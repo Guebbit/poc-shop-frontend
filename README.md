@@ -8,6 +8,20 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ---
 
+## This branch: demo-shop
+
+`demo-shop` holds every frontend module, the shop included: storefront, cart, orders and the
+rest. It is a working e-commerce demo, answered by the paired backend's seeded data.
+
+It is for people who want to see the whole shop in the browser, or start a project from all of it.
+
+Two other branches are meant as lighter starting points; each one's README says what it holds today:
+
+- `core`: meant for the base modules, without the shop.
+- `main`: meant as an empty skeleton: the kernel and the `example` module.
+
+---
+
 ## Start here
 
 > Requires **[Node.js 24+](https://nodejs.org/)** (the repo and CI run 26, see `.nvmrc`) and `npm`.
