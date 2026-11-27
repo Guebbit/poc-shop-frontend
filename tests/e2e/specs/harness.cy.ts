@@ -2,25 +2,25 @@
 /**
  * @module
  * The journey harness itself: `cy.travel`, the session mode, the persona and staff accounts, a
- * second device, a signed payment webhook, the webhook sink, the job lever, and the browser
- * helpers. A journey spec leans on them, so they are proven once here rather than by whichever
- * journey lands first. `cy.step`'s failure prefix is a pure function, tested in
- * `tests/unit/scripts/e2e/step-prefix.spec.ts`.
+ * second device, the webhook sink, the job lever, and the browser helpers. A journey spec leans
+ * on them, so they are proven once here rather than by whichever journey lands first. The
+ * shop-only levers are in `harness.shop.cy.ts`. `cy.step`'s failure prefix is a pure function,
+ * tested in `tests/unit/scripts/e2e/step-prefix.spec.ts`.
  *
  * The clock, the sink and the job lever are demo-only (the backend's `/__test/*` and a listener
  * this process hosts), so those cases open with `cy.skipUnlessDemo()`; the rest run on both profiles.
  */
 import {
     loginDevice,
-    postPaymentWebhook,
     refreshDevice,
     requestAsDevice,
     webhookSink
 } from '../../support/e2e/harness';
+import { eventually } from '../../support/e2e/steps';
 
-/** The one slice of `GET /products/facets` the cache spec reads. */
-interface FacetsBody {
-    categories: { name: string }[];
+/** The one slice of `GET /webhooks/deliveries` the sink case reads. */
+interface DeliveriesBody {
+    items: { id: string; eventType: string }[];
 }
 
 /** One hour, in milliseconds. */
@@ -163,34 +163,35 @@ describe('The journey harness', () => {
         });
     });
 
-    describe('a payment-provider webhook', () => {
-        it('is accepted when signed, and refused when the signature is stale', () => {
-            postPaymentWebhook({ id: 'evt-harness-ignored' }).should('equal', 204);
-
-            const anHourAgo = Math.floor(Date.now() / 1000) - HOUR_MS / 1000;
-            postPaymentWebhook({ id: 'evt-harness-stale' }, anHourAgo).should('equal', 400);
-        });
-    });
-
     describe('the webhook sink', () => {
         it('receives a replayed delivery, signed with the seeded subscription secret', () => {
             cy.skipUnlessDemo();
 
             webhookSink.clear();
 
-            cy.step('picks a delivery the shop build left behind');
-            cy.apiAs<{ items: { id: string }[] }>('admin', 'GET', '/webhooks/deliveries').then(
-                (deliveries) => {
-                    expect(deliveries?.items, 'seeded deliveries').to.have.length.greaterThan(0);
-
-                    cy.step('replays it');
-                    cy.apiAs(
-                        'admin',
-                        'POST',
-                        `/webhooks/deliveries/${deliveries!.items[0].id}/replay`
-                    );
-                }
+            cy.step('publishes an example, which the seeded subscription is told about');
+            cy.createExample().then((example) =>
+                cy.apiAs('admin', 'POST', `/examples/${example.id}/publish`)
             );
+            eventually(
+                () => cy.apiAs<DeliveriesBody>('admin', 'GET', '/webhooks/deliveries'),
+                (deliveries) => deliveries?.items[0]?.eventType === 'example.published'
+            ).then((deliveries) => {
+                expect(deliveries?.items[0]?.eventType, 'newest delivery').to.equal(
+                    'example.published'
+                );
+
+                // The demo has no broker: the delivery waits as `pending` until the sweep sends it.
+                cy.runJob('sweep-webhook-retries');
+                eventually(
+                    () => webhookSink.requests(),
+                    (requests) => requests.length > 0
+                ).should('have.length.greaterThan', 0);
+                webhookSink.clear();
+
+                cy.step('replays that delivery');
+                cy.apiAs('admin', 'POST', `/webhooks/deliveries/${deliveries!.items[0].id}/replay`);
+            });
 
             cy.step('reads what arrived');
             webhookSink.requests().then((requests) => {
@@ -202,10 +203,13 @@ describe('The journey harness', () => {
     });
 
     describe('the job lever', () => {
-        it('runs reap-orders on demand, and refuses a job it does not carry', () => {
+        it('runs reap-account-exports on demand, and refuses a job it does not carry', () => {
             cy.skipUnlessDemo();
 
-            cy.runJob('reap-orders').should('deep.equal', { job: 'reap-orders', result: 0 });
+            cy.runJob('reap-account-exports').should('deep.equal', {
+                job: 'reap-account-exports',
+                result: { rows: 0, files: 0 }
+            });
             cy.env(['apiUrl']).then(({ apiUrl }) => {
                 cy.request({
                     method: 'POST',
@@ -238,40 +242,6 @@ describe('The journey harness', () => {
             cy.window().then((win) => win.open('/en/about', '_blank'));
 
             cy.get('@windowOpen').should('be.calledOnceWith', '/en/about', '_blank');
-        });
-    });
-
-    describe('cy.restore and the browser cache', () => {
-        it('empties the HTTP cache, so a cached facets read is not replayed against new data', () => {
-            // Only a real response cache answers `Cache-Control: max-age`; the demo's is off.
-            cy.skipUnlessLive();
-
-            const category = `harnesscat${String(Date.now())}`;
-
-            cy.env(['apiUrl']).then(({ apiUrl }) => {
-                /** Reads the facets through the page's own fetch, so the browser cache is in play. */
-                const facetNames = () =>
-                    cy.window().then((win) =>
-                        win
-                            .fetch(`${String(apiUrl)}/products/facets`)
-                            .then((response) => response.json() as Promise<FacetsBody>)
-                            .then((body) => body.categories.map(({ name }) => name))
-                    );
-
-                cy.step('a product in a new category lands, and a browser read caches the chips');
-                cy.apiAs('admin', 'POST', '/products', {
-                    price: '1.00',
-                    categories: [category],
-                    title: category
-                });
-                facetNames().should('include', category);
-
-                cy.step(
-                    'a restore removes the product, and the next read must not replay the chips'
-                );
-                cy.restore();
-                facetNames().should('not.include', category);
-            });
         });
     });
 });
