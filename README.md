@@ -8,17 +8,16 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ---
 
-## This branch: demo-shop
+## This repository: the shop
 
-`demo-shop` holds every frontend module, the shop included: storefront, cart, orders and the
-rest. It is a working e-commerce demo, answered by the paired backend's seeded data.
+This is the shop tier, `poc-shop-frontend` (the name stays open until the move to its own repos).
+It holds every frontend module, the shop included: storefront, cart, orders and the rest.
+It is a working e-commerce demo, answered by the paired backend's seeded data.
 
-It is for people who want to see the whole shop in the browser, or start a project from all of it.
+The tiers become repos, not branches; their names stay open until that move. Today:
 
-Two other branches are meant as lighter starting points; each one's README says what it holds today:
-
-- `core`: meant for the base modules, without the shop.
-- `main`: meant as an empty skeleton: the kernel and the `example` module.
+- core: the base modules, without the shop (today the `core` branch of this repository).
+- empty: the kernel and the `notes` module (planned).
 
 ---
 
