@@ -104,6 +104,7 @@ export default {
             defineAsyncComponent(() => import('./components/OrdersPrivacyItem.vue'))
         ]
     },
+    tourDefinitions: { 'order-staff': { version: 1 } },
     tours: [
         {
             tour: 'order-staff',

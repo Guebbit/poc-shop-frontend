@@ -12,6 +12,7 @@ import {
     collectModuleRecordRoutes,
     collectModuleRoutes,
     collectModuleSession,
+    collectModuleTourDefinitions,
     collectModuleTours,
     groupNavigation,
     sortNavigation
@@ -286,6 +287,27 @@ describe('collectModuleRecordRoutes', () => {
                 { ...makeModule('other'), recordRoutes: { user: 'OtherTarget' } }
             ])
         ).toThrow('Record link type "user" is declared by more than one module.');
+    });
+});
+
+describe('collectModuleTourDefinitions', () => {
+    it('merges the tours every module owns, by id, and skips a module with none', () => {
+        const tours = collectModuleTourDefinitions([
+            { ...makeModule('cart'), tourDefinitions: { checkout: { version: 2 } } },
+            makeModule('quiet'),
+            { ...makeModule('orders'), tourDefinitions: { 'order-staff': { version: 1 } } }
+        ]);
+
+        expect(tours).toEqual({ checkout: { version: 2 }, 'order-staff': { version: 1 } });
+    });
+
+    it('refuses a tour two modules both own, naming it', () => {
+        expect(() =>
+            collectModuleTourDefinitions([
+                { ...makeModule('cart'), tourDefinitions: { checkout: { version: 1 } } },
+                { ...makeModule('orders'), tourDefinitions: { checkout: { version: 1 } } }
+            ])
+        ).toThrow('Tour "checkout" is declared by more than one module.');
     });
 });
 
