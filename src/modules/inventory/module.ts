@@ -76,6 +76,7 @@ export default {
             badge: () => useWorkCount('salesPreorders')
         }
     ],
+    tourDefinitions: { 'stock-board': { version: 1 } },
     tours: [
         {
             tour: 'stock-board',

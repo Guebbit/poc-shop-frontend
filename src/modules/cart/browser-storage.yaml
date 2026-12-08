@@ -1,0 +1,28 @@
+# What this module leaves in a visitor's browser. Joined with the shell's rows by `npm run regenerate`;
+# the format is described in `shared/rules/browser-storage.yaml`.
+items:
+    guestCart:
+        name: guest-cart
+        setter: frontend
+        kind: localStorage
+        necessity: necessary
+        group: cart
+    guestCartMergeAttempt:
+        name: guest-cart-merge-attempt
+        setter: frontend
+        kind: localStorage
+        necessity: necessary
+        group: cart
+    # A prefix: the signed-in user's id follows it.
+    checkoutDraft:
+        name: 'checkout-draft:'
+        setter: frontend
+        kind: sessionStorage
+        necessity: necessary
+        group: cart
+    checkoutAttempt:
+        name: checkout-attempt
+        setter: frontend
+        kind: sessionStorage
+        necessity: necessary
+        group: cart

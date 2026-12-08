@@ -6,10 +6,7 @@
  * without `cart` lists none of them.
  */
 import { useI18n } from 'vue-i18n';
-import {
-    BROWSER_STORAGE_ITEMS,
-    type BrowserStorageItem
-} from '@/infrastructure/browser-storage.ts';
+import { BROWSER_STORAGE_ITEMS } from '@/infrastructure/browser-storage.ts';
 import BrowserStorageRow from '@/ui/molecules/BrowserStorageRow.vue';
 
 /**
@@ -18,19 +15,9 @@ import BrowserStorageRow from '@/ui/molecules/BrowserStorageRow.vue';
 const { t } = useI18n();
 
 /**
- * The ids this module sets.
+ * The rows this module declares in its own `browser-storage.yaml`.
  */
-const CART_ITEMS: ReadonlySet<BrowserStorageItem['id']> = new Set([
-    'guestCart',
-    'guestCartMergeAttempt',
-    'checkoutDraft',
-    'checkoutAttempt'
-]);
-
-/**
- * The cart's rows, in the order the shared inventory lists them.
- */
-const items = BROWSER_STORAGE_ITEMS.filter((item) => CART_ITEMS.has(item.id));
+const items = BROWSER_STORAGE_ITEMS.filter((item) => item.owner === 'cart');
 </script>
 
 <template>

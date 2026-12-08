@@ -137,6 +137,7 @@ export default {
             }
         }
     ],
+    tourDefinitions: { checkout: { version: 1 } },
     tours: [
         // The welcome tour's cart step: the shell has no cart of its own to point at.
         {
