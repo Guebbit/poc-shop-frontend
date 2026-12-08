@@ -3,6 +3,7 @@
  * Module manifest: wires the tasks routes, nav entries, response schemas
  * and locale loaders into the app's module registry.
  */
+import { defineAsyncComponent } from 'vue';
 import { Inbox, LifeBuoy, Mail } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule, AppNavigationEntry } from '@/kernel/registry';
@@ -17,6 +18,9 @@ import { useTaskBadge } from './composables/use-task-badge';
  *
  * A contact form and an inbox. Every application grows one, none of them differ, and this one
  * references no other domain’s records.
+ *
+ * Its one contribution: a line in the red box of `site`'s privacy page, through the `privacy-sections`
+ * slot (`components/TasksPrivacyItem.vue`).
  *
  * Context map: `docs/modules/tasks.md` § "Its neighbourhood".
  *
@@ -79,6 +83,12 @@ export default {
             : [])
     ],
     responseSchemas: () => import('./response-schemas').then((m) => m.tasksResponseSchemas),
+    // What the copies of contact-form messages need written on the privacy page.
+    slots: {
+        'privacy-sections': [
+            defineAsyncComponent(() => import('./components/TasksPrivacyItem.vue'))
+        ]
+    },
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)

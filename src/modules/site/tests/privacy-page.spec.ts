@@ -1,14 +1,14 @@
 /**
- * `PrivacyPage` — opens with the operator's identity: the controller GDPR Art. 13(1)(a) names, on
- * a site that may have no shop.
+ * `PrivacyPage` — opens with the missing-text box and its checklist of what each part still needs
+ * written, then the operator's identity: the controller GDPR Art. 13(1)(a) names.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Ref } from 'vue';
 import PrivacyPage from '../views/PrivacyPage.vue';
 import { publicConfig } from '@/infrastructure/config.ts';
 import { i18n, loadLocale } from '@/i18n';
-import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
+import { SLOTS_KEY, type Slots } from '@/kernel/slots.ts';
 import vuetify from '@/ui/vuetify';
 import { configAnswer } from '../../../../tests/support/unit/config-answer.ts';
 
@@ -26,10 +26,16 @@ beforeEach(() => {
     return loadLocale('en');
 });
 
+afterEach(() => {
+    i18n.global.locale.value = 'en';
+});
+
 describe('PrivacyPage', () => {
     it('shows who the controller is once the config has loaded', () => {
         // `publicConfig` is a plain ref under the mock above; the single cast bridges the readonly type.
-        (publicConfig as Ref<unknown>).value = configAnswer();
+        (publicConfig as Ref<unknown>).value = configAnswer({
+            operator: { ...configAnswer().operator, legalName: 'Example S.r.l.' }
+        });
         const wrapper = mount(PrivacyPage, {
             global: {
                 plugins: [vuetify, i18n],
@@ -39,37 +45,105 @@ describe('PrivacyPage', () => {
 
         return flushPromises().then(() => {
             expect(wrapper.get('[data-test="operator-identity"]').text()).toContain(
-                'Guebbit Demo Shop Srl'
+                'Example S.r.l.'
             );
         });
     });
 
-    it.each(['en', 'it'])(
-        'puts the scope line before the first paragraph and draws both paragraphs (%s)',
-        (locale) =>
-            loadLocale(locale).then(() => {
-                (publicConfig as Ref<unknown>).value = configAnswer();
-                const wrapper = mount(PrivacyPage, {
-                    global: {
-                        plugins: [vuetify, i18n],
-                        stubs: { StaticPageLinks: true, BrowserStorageTable: true }
-                    }
-                });
-                // Read from the dictionary, so the spec holds whatever the words are.
-                const { tm, rt, t } = i18n.global;
-                const paragraphs = staticPageParagraphs(tm, rt, 'static-pages.privacy.paragraphs');
+    it('puts the missing-text box before the operator block, and says no scope line of its own', () => {
+        (publicConfig as Ref<unknown>).value = configAnswer();
+        const wrapper = mount(PrivacyPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+            }
+        });
 
-                return flushPromises().then(() => {
-                    const text = wrapper.text();
-                    expect(wrapper.get('[data-test="privacy-scope"]').text()).toBe(
-                        t('static-pages.privacy.scope')
-                    );
-                    expect(paragraphs).toHaveLength(2);
-                    for (const paragraph of paragraphs) expect(text).toContain(paragraph);
-                    expect(text.indexOf(t('static-pages.privacy.scope'))).toBeLessThan(
-                        text.indexOf(paragraphs[0])
-                    );
-                });
-            })
-    );
+        return flushPromises().then(() => {
+            const html = wrapper.html();
+            expect(html.indexOf('data-test="legal-placeholder"')).toBeLessThan(
+                html.indexOf('data-test="operator-identity"')
+            );
+            expect(wrapper.find('[data-test="privacy-scope"]').exists()).toBe(false);
+        });
+    });
+
+    it('keeps the missing-text box and shows no operator block when none is set', () => {
+        // `configAnswer` fills a missing operator with its default, so the spread removes it.
+        (publicConfig as Ref<unknown>).value = { ...configAnswer(), operator: undefined };
+        const wrapper = mount(PrivacyPage, {
+            global: {
+                plugins: [vuetify, i18n],
+                stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+            }
+        });
+
+        return flushPromises().then(() => {
+            expect(wrapper.find('[data-test="legal-placeholder"]').exists()).toBe(true);
+            expect(wrapper.find('[data-test="operator-identity"]').exists()).toBe(false);
+        });
+    });
+});
+
+/**
+ * Mounts the page with what modules contribute to the `privacy-sections` slot.
+ *
+ * @param slots - What modules contribute to the shell's slots.
+ */
+const mountPage = (slots: Slots = {}) => {
+    (publicConfig as Ref<unknown>).value = configAnswer();
+    return mount(PrivacyPage, {
+        global: {
+            plugins: [vuetify, i18n],
+            provide: { [SLOTS_KEY as symbol]: slots },
+            stubs: { StaticPageLinks: true, BrowserStorageTable: true }
+        }
+    });
+};
+
+describe('PrivacyPage checklist', () => {
+    it('lists the three items true on every tier inside the red box, with no module present', () => {
+        const wrapper = mountPage();
+
+        const items = wrapper
+            .get('[data-test="legal-missing"]')
+            .findAll('[data-test="legal-checklist-item"]');
+        expect(items.map((item) => item.text())).toEqual([
+            expect.stringContaining('right to complain to the data-protection authority'),
+            expect.stringContaining('usage statistics the consent banner asks about'),
+            expect.stringContaining('crash reports sent from the browser')
+        ]);
+        for (const item of items) {
+            expect(item.text()).toContain('[Legal text needed] Describe');
+            expect(item.text()).toContain('Lorem ipsum');
+        }
+    });
+
+    it('adds what a module contributes, after the three, and nothing when none does', () => {
+        const wrapper = mountPage({
+            'privacy-sections': [
+                { template: '<li data-test="from-a">a</li>' },
+                { template: '<li data-test="from-b">b</li>' }
+            ]
+        });
+
+        const items = wrapper.get('[data-test="privacy-checklist"]').findAll('li');
+        expect(items).toHaveLength(5);
+        expect(items.slice(3).map((item) => item.attributes('data-test'))).toEqual([
+            'from-a',
+            'from-b'
+        ]);
+        expect(mountPage().findAll('[data-test="privacy-checklist"] li')).toHaveLength(3);
+    });
+
+    it('is written in Italian for an Italian visitor', () => {
+        return loadLocale('it').then(() => {
+            i18n.global.locale.value = 'it';
+            const wrapper = mountPage();
+
+            expect(wrapper.get('[data-test="privacy-checklist"]').text()).toContain(
+                'Testo legale necessario'
+            );
+        });
+    });
 });

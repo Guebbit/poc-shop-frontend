@@ -34,7 +34,9 @@ owners. The contact picker's "no category" option is `contact-page.category-none
 wording ("Not sure"), distinct from the staff label `task-category.none`.
 
 A task references no other domain's records, and every screen talks only to this module's own
-endpoints — so it depends on nothing and nothing depends on it.
+endpoints — so it depends on nothing and nothing depends on it. The one thing it gives away is a line in
+the red box of [`site`](./site.md)'s privacy page (`components/TasksPrivacyItem.vue`, the `privacy-sections`
+slot): what the operator must write about the copies kept of contact-form messages.
 
 The three screens (`Contact`, `TaskInbox`, `TaskDetail`) are the two ends of one workflow and share
 nothing but a store: `contact` is public, the other two need `['read', 'Task']`. That split is a property of the routes' own

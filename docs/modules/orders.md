@@ -198,6 +198,8 @@ flagged accounts nobody has acted on (`held-accounts-badge-store.ts`). The buyer
 `PurchaseHoldNotice`, contributed to the `profile-sections` slot of `account` and the `cart-notices`
 slot of `cart`; it reads the `purchaseHold` member of `GET /account` itself (`own-purchase-hold-store.ts`),
 because the profile store keeps the writable `Account` and drops what other modules add to the view.
+It also adds its item to the red box on the privacy page (`OrdersPrivacyItem`, the `privacy-sections` slot of
+[`site`](./site.md)): what the operator must write about the hold.
 
 ## The statuses beside `status`, and the withdrawal button
 
