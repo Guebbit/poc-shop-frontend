@@ -20,7 +20,7 @@ export default {
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { publicConfig } from '@/infrastructure/config.ts';
-import LegalPlaceholder from '@/ui/molecules/LegalPlaceholder.vue';
+import TermsChecklist from '../components/TermsChecklist.vue';
 import { useSlot } from '@/kernel/slots.ts';
 import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
 import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
@@ -53,7 +53,7 @@ const accessibilityItems = computed(() =>
                 {{ t('static-pages.terms.version', { version: publicConfig.termsVersion }) }}
             </p>
 
-            <LegalPlaceholder page="terms" />
+            <TermsChecklist />
 
             <section data-test="terms-accessibility" class="mb-6">
                 <h2 class="mb-2 text-xl font-bold">

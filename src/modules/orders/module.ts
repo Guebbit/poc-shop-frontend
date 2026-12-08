@@ -98,7 +98,11 @@ export default {
         'profile-sections': [
             defineAsyncComponent(() => import('./components/PurchaseHoldNotice.vue'))
         ],
-        'cart-notices': [defineAsyncComponent(() => import('./components/PurchaseHoldNotice.vue'))]
+        'cart-notices': [defineAsyncComponent(() => import('./components/PurchaseHoldNotice.vue'))],
+        // What the purchase hold needs written on the privacy page.
+        'privacy-sections': [
+            defineAsyncComponent(() => import('./components/OrdersPrivacyItem.vue'))
+        ]
     },
     tours: [
         {
