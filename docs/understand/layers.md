@@ -46,9 +46,8 @@ Two modules that each need the other are not a dependency pair: either they are 
 of them is holding state that belongs to the other. A cycle anywhere in the `dependsOn` graph fails every
 `npm run lint` — a top-level check in `eslint.config.ts`, `scripts/module-manifest.ts`'s
 `assertAcyclicModuleEdges` — so this is a rule for review at the moment a new edge is proposed, not
-only after the fact. `cart` and `products` once needed each other; the product page's buttons
-now reach it as contributions to a slot instead of imports, so every edge points one way. The
-slot's name is declared by its owner, `products`, in its own `module.ts`; the kernel
+only after the fact. Two modules that needed each other reach one another as contributions to a slot instead of imports, so every edge points one way. A
+slot's name is declared by its owner, in its own `module.ts`; the kernel
 (`src/kernel/slots.ts`) names only the shell's slots and `profile-sections`.
 
 The modules in this build are the folders under `src/modules/`; [the module map](../modules/start.md#the-whole-map)
@@ -56,7 +55,7 @@ draws them, and `tests/cross-cutting/module-map.spec.ts` keeps it true.
 
 `notes` is the odd one: it serves no business at all. It is a small note domain with its own
 screens, store, form, teaching route guard and provide/inject pair: everything that exists to show
-the shape of a module rather than to run a shop. A module rather than part of the app shell
+the shape of a module rather than to run a business. A module rather than part of the app shell
 precisely because that makes it deletable in one `rm -rf` plus one line, which is the first thing
 anyone starting a real project from this repo should do once they have their own domain.
 
@@ -177,7 +176,7 @@ Reading them as one is the usual source of confusion.
 
 The payoff is not tidiness. A call sitting one step out is testable without mounting anything,
 reusable by a second component, and mockable in one place — `persistLocalePreference` in
-`modules/account/locale-preference.ts` is the reference case, five unit tests and no component in sight.
+a locale-preference file is the reference case, five unit tests and no component in sight.
 
 ### The corollary that trips people up
 
@@ -194,10 +193,10 @@ instead of two.
 `AppNavigation.vue` is 466 lines and that is fine — all of it is shell assembly (collecting the
 registry, filtering by `canAccess`, the `hasRoute` guards, the theme toggle, drawer state). A
 container is _allowed_ to know many things. When one gets genuinely unwieldy the release valve is a
-composable beside it — the shape `useAdminObservability` already has — never props and emits.
+composable beside it — the shape a fork's `useAdminObservability` has in core — never props and emits.
 
 `defineEmits` is ordinary here too — a form card's `submit`, a challenge's `solved` — but it also
-carries one thing more specific: a **domain component crossing a module boundary**. `PaymentPanel`
+carries one thing more specific: a **domain component crossing a module boundary**. A fork's `PaymentPanel`
 and `ShipmentPanel` are the case to read for that: the emit _is_ the published language — the panel
 says "a payment happened" and the order page decides what that means, neither side learning the
 other's store.
@@ -210,7 +209,7 @@ A call to the generated client has two homes, and one question picks between the
 > deduplicated, or be invalidated by a write.
 
 - **Yes: the module's `store.ts`**, through the toolkit and WITH a `key`. A write to a cached
-  resource lives there too. `fetchTranslationLocales` in the products store is the case to read.
+  resource lives there too. a store's own translation reads are the case to read.
 - **No: a composable.** The state belongs to one mounted instance: a debounced search, an
   advisory check, a preview, a panel mounted twice. Calling `@api` directly is legal here
   (Composable → Client in the diagram above, for one-shot calls only).

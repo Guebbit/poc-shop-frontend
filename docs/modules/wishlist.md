@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # wishlist
@@ -55,6 +56,17 @@ ships {date}" (blue) for a product sold before its release date. "Move to cart" 
 disabled only for a removed product. A move that adds nothing (sold out, off sale, or the cart
 already holds all that can be bought) answers the wishlist with `warnings[]`: the line stays saved
 and a warning toast says so. A wishlist line holds no quantity, so it is never "Only {n} available".
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term             | What it means here                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| **Wishlist**     | The visitor’s saved products. Holds references and nothing else — no quantity, no price. |
+| **Move to cart** | The list’s only exit: a saved line becomes a cart line and leaves the list.              |
+
+---
 
 ## State
 

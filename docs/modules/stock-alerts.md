@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # stock-alerts
@@ -32,6 +33,15 @@ when the product can be ordered again, then forgets the request.
 The button is contributed by this module's manifest to the `product-actions` slot
 [`products`](./products.md) owns (`components/NotifyMeButton.vue`), so the page and the card never
 import it, the same way the wishlist's heart reaches them.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term             | What it means here                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| **Notify me**    | The request a shopper makes where a product cannot be ordered, to be told when it can. |
+| **Open request** | A Notify me still waiting; the account page lists them.                                |
 
 ## State
 

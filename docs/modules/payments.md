@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # payments
@@ -142,6 +143,15 @@ staff-only rows, `dispute_opened` and `dispute_closed`.
 
 **What the page does not show** is an amount mismatch: the order is cancelled and refunded
 automatically and the only trace is an audit row, so the tab points at the audit log.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term         | What it means here                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| **Payment**  | The money behind one order. A panel on the order page, never a page of its own.                  |
+| **Provider** | The outside system that actually charges. Faked here, behind the same seam a real one would use. |
 
 ## State
 

@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # stats
@@ -83,6 +84,17 @@ Three rules keep it safe:
 The CSV is built in the browser from the rows on screen. An aggregate holds no personal data, so it
 needs no server route and no step-up; a cell a spreadsheet would read as a formula is prefixed with
 `'`.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term          | What it means here                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Net sales** | Goods sold, net of VAT, minus reversals. Computed by the backend from invoices and credit notes, never here. |
+| **Reversal**  | The goods part of a credit note, dated when it was issued.                                                   |
+| **Bucket**    | One day, week (Monday) or month of a series, edged at the shop's local midnight.                             |
+| **Period**    | Two calendar days and a bucket size: the one question every stats page asks.                                 |
 
 ## State
 

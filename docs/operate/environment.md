@@ -177,7 +177,7 @@ nothing. See [Observability](./observability.md).
 
 In production the receiver is the backend's opt-in `faro` profile: set `VITE_FARO_URL` on the
 container (it reaches the app as the runtime `FARO_URL`) to its `/collect` URL after
-[turning it on](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/operate/first-deploy-monitoring.md#browser-telemetry).
+[adding it](https://github.com/Guebbit/boilerplate-node-backend/blob/main/docs/operate/first-deploy-monitoring.md#browser-telemetry).
 
 ## `security.txt`
 

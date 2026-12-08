@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # delivery
@@ -123,6 +124,15 @@ about a late date and never asks or cancels: that rule lives in the backend's `d
 The buyer cancels on their own order page (the same card sits beside the order's cancel), and the
 notice in the bell links there. There is no question to answer and no button for it: doing nothing
 keeps them waiting.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term                | What it means here                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Shipping method** | A named way to ship, with a price the server quotes. Chosen in the cart, frozen on the order.                         |
+| **Shipment**        | The parcel panel on an order — read-only once shipped; staff records the handover and arrival through it before that. |
 
 ## State
 

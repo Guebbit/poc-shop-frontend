@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: generic
 ---
 
 # tasks
@@ -107,6 +108,15 @@ unset or blank, neither the route nor the entry exists: there is no link to a pa
 The URL is read once, when the module loads, so changing it is a container restart. The backend
 sends nothing for this (no `GET /config` field); the backend's Zammad module page, in its own
 repository, covers the staff entry from the other side.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term                | What it means here                                                          |
+| ------------------- | --------------------------------------------------------------------------- |
+| **Contact request** | A message from anyone, account or not. Identified by the email on the form. |
+| **Inbox**           | The staff side of the same collection. Triage, nothing more.                |
 
 ## State
 

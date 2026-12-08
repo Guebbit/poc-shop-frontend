@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # returns
@@ -145,6 +146,16 @@ page says so on the line, and the product form has the switch. The refusal itsel
 
 The return address the shop asks goods to be sent to is read from `GET /delivery/methods` and named in
 the acknowledgement email; this module does not show it on the return page.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term             | What it means here                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| **Return**       | The customer's request to send goods back, its own record beside the order.                               |
+| **Withdrawal**   | A return whose reason is `withdrawal`: the EU "withdraw from contract here" button, the same create call. |
+| **Return queue** | The staff side: approve, receive, or cancel what has not shipped.                                         |
 
 ## State
 

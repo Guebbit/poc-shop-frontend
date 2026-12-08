@@ -27,6 +27,8 @@ Current scope of `asyncapi.yaml`:
 | users         | webhook   | `user.erased`, `user.updated`                                                                                            |
 | notes         | webhook   | `note.published`                                                                                                         |
 
+Each module with a stream or webhook declares its channels in its own fragment.
+
 SSE channels are streams this app opens. Webhook channels bind to `subscriberEndpoint`: outbound HTTPS deliveries from the backend to a subscriber URL, which a browser never receives, so only their contract is shared. The backend's RabbitMQ worker queues are not here — see below.
 
 ## This repo holds the SHARED HALF of the contract
@@ -71,12 +73,11 @@ The file is named after the spec it comes from, which is also what the backend c
 gitignored and rebuilt by `postinstall`.
 
 Import from `@types` — `src/types/index.ts` re-exports the generated file. The shapes the
-contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are the
-`observability` module's own, in `src/modules/observability/types.ts`:
+contract does not describe are the owning module's own, in its own types file:
 
 ```ts
-import type { SseEventName, SseEventPayload, MetricsSnapshotEvent } from '@types';
-import { OBSERVABILITY_CHANNELS } from '@types';
+import type { SseEventName, SseEventPayload } from '@types';
+import { REALTIME_SSE_EVENT_NAMES } from '@types';
 ```
 
 **Never edit `asyncapi.generated.ts` by hand** — it is overwritten on every `gen:asyncapi` run.
@@ -98,7 +99,7 @@ npm run check                 # among its checks: the spec is the backend's byte
 ## Shared with the backend
 
 `scripts/contracts/generate-asyncapi-types.ts` and the backend's generator of the same name are **not** byte-identical: this copy emits an
-inlined-JSON-Schema map for `create-sse-client.ts`'s runtime SSE-frame validation, which the
+inlined-JSON-Schema map for the SSE client's runtime SSE-frame validation, which the
 backend copy has no use for and emits queue-payload Zod validators instead. What both copies
 still share is the input format, the channel/message-naming machinery, and `--out` being a
 required argument, not a hardcoded default — which is why the two repos are free to write it to
@@ -130,8 +131,7 @@ gate over its own copy.
 
 ### One alias per payload shape
 
-Several messages share one payload — `observability.metrics.snapshot`, `.updated` and `heartbeat`
-all carry `ObservabilityMetricsPayload`. Aliasing each separately produced three names for one
+Several messages can share one payload (for example three event names that all carry one metrics payload). Aliasing each separately produced three names for one
 shape, and no hand-written caller used any of them: real code imports the shared payload type
 directly, the same way `boilerplate-node-backend/src/infrastructure/adapters/mailer.ts` names its
 own `EmailJob` rather than a generated
@@ -154,8 +154,8 @@ flowchart LR
     Spec --> Gen[npm run gen:asyncapi]
     Gen --> Types[contracts/asyncapi.generated.ts]
     Types --> Clients[createSseClient]
-    Clients --> Stores[realtimeObservability store]
-    Stores --> View[RealtimePlayground view]
+    Clients --> Stores[a realtime store]
+    Stores --> View[a streaming view]
 ```
 
 The contract changes in the backend, not here. After it arrives (`npm run sync:frontend` over there,
@@ -163,13 +163,12 @@ or a hand copy):
 
 1. `npm install` (or `npm run gen:asyncapi`) — regenerate types; they are gitignored, so there is no diff to commit.
 2. Update realtime clients/stores if channel names or payload shapes changed.
-3. Validate in the `RealtimePlayground` view before broader integration.
+3. Validate in the streaming view that consumes them before broader integration.
 
 ## Naming convention
 
-Channels use dot-separated topic-style naming (e.g. `observability.metrics.snapshot`). The generator
-derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (`OBSERVABILITY_CHANNELS`,
-`NOTIFICATIONS_CHANNELS`, ...), and together they feed `SseEventName` and `SseEventPayloadMap` — the
+Channels use dot-separated topic-style naming (e.g. `note.published`). The generator
+derives the FE types from them: each stream's channels become one `<STREAM>_CHANNELS` constant (for example `NOTIFICATIONS_CHANNELS`), and together they feed `SseEventName` and `SseEventPayloadMap` — the
 single source of truth for SSE event names, never hardcode strings.
 
 ## How this complements OpenAPI

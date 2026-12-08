@@ -5,6 +5,10 @@ audience: [developer]
 
 # End-to-end tests and journeys
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real backend.
 
 ## The suite
@@ -31,16 +35,10 @@ The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real back
 | `tests/e2e/visual/__snapshots__/*.png` | The shell's committed visual baselines, `<name>.<viewport>[.dark].png` — what a page is _supposed_ to look like. A failure diff is never committed: recording a failure as expected output is how a regression becomes the baseline. | [Visual Regression](../build/visual-regression.md) |
 | `tests/e2e/fixtures/*`                 | Files the browser suites upload, including one that is deliberately not an image.                                                                                                                                                    | [Security](../understand/security.md)              |
 
-**Role sweeps.** A module's `roles.cy.ts` walks its pages once per staff persona through
-`sweepRoles` (`tests/support/e2e/role-sweep.ts`): an allowed page renders and calls no door that
-answers 401 or 403, a refused one turns the visitor back, and the menu link and the `session.can`-gated
-buttons follow. What a persona may open is derived from its own the `abilities` of `GET /account`, never
-typed into a case. How it works: [Live E2E](../build/live-e2e.md#the-role-sweep).
-
 ### Journeys — stories that cross modules
 
 A story that walks **one** module lives in that module's `tests/e2e/`. A story that crosses
-several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing glob already matches.
+several lives in a journey spec under `tests/e2e/specs/` — the existing glob already matches.
 
 ```mermaid
 flowchart LR
@@ -50,8 +48,8 @@ flowchart LR
     S -->|"cy.loginAs('twoFactor')"| P["persona accounts"]
 ```
 
-- **The header is mandatory.** A first line `// requires-module: cart, orders` (or `none`) names
-  the modules the spec needs. `git grep "requires-module:.*\bcart\b"` finds the specs that go with a
+- **The header is mandatory.** A first line `// requires-module: notes, users` (or `none`) names
+  the modules the spec needs. `git grep "requires-module:.*\bnotes\b"` finds the specs that go with a
   deleted module, and `tests/cross-cutting/journey-headers.spec.ts` (the check is
   `scripts/spec-headers.ts`) refuses a journey with none, or one naming something that is not a module.
 - **Ids** carry a prefix, and an id is never reused (so a number missing from a prefix is a retired story):
@@ -75,11 +73,10 @@ flowchart LR
 - **One alias, one `cy.intercept`.** Registering the same alias again keeps the old routes under it,
   and `cy.wait('@alias')` yields the first request that has COMPLETED among all of them, which can
   be an earlier call's answer, not the one just sent. Register once before a loop, or give each call
-  its own alias (`addOpenProductToCart` does). A status assertion on a stale answer passes or fails
+  its own alias. A status assertion on a stale answer passes or fails
   by timing.
 - **`cy.travel(ms)`** moves the demo backend's clock forward (`POST /__test/clock`); the browser's
-  clock does not move. It runs no job: trigger the reaction through its own door (the reservation
-  sweep is `POST /inventory/reservations/sweep`), or run a declared job with `cy.runJob(name)`
+  clock does not move. It runs no job: trigger the reaction through its own door (a purge job is `POST /__test/jobs/:name`), or run a declared job with `cy.runJob(name)`
   (yields `{ job, result }`; a name the backend does not carry fails and lists the ones it does).
   Open a time journey with `cy.skipUnlessDemo()`. A `loginAs` session is the short tier (1 day): a jump beyond a day ends it, and a staff or admin session also ends after 30 minutes without a request — sign in again after any longer jump.
 - **`cy.travelEverywhere(ms)`** moves both clocks: the server's, and a Date-only browser clock for a
@@ -92,8 +89,8 @@ flowchart LR
   imports nothing from `scenario.ts`: a spec file that imports that module gets its own copy of
   the backend's description, which `cy.restore()` never refreshes, so `order.*` ids — new after
   every live reset — go stale and `cy.subjectId` answers with the previous test's rows.
-- **Staff** are `manager`, `warehouse`, `support` (one shop role each) and `operator` (a platform
-  role only, with no shop membership). Their passwords are the backend's `NODE_SEED_<NAME>_PASSWORD`.
+- **Staff** are `manager`, `support`, `editor`, `moderator` and `admin` (one tenant role each) and `operator` (a platform
+  role only, with no tenant membership). Their passwords are the backend's `NODE_SEED_<NAME>_PASSWORD`.
 
 ```mermaid
 flowchart LR
@@ -143,25 +140,29 @@ flowchart LR
   key as the bearer and no cookie, from Node. `requestAsGuest` is the same with no credential.
   `loginDeviceWith(email, password)` is `loginDevice` for an account a journey made itself.
 - **`cy.emailTo(address, matches?)`** keeps looking until an email passes `matches` — a sign-up's
-  verify mail, then the order's, go to one address. `mailMentions(email, needle)` asks one question
+  verify mail, then another, go to one address. `mailMentions(email, needle)` asks one question
   of both profiles: an inbox gives a body and its links, the outbox gives `key: value` lines.
-  No mail carries an invoice: the PDF is issued on payment and fetched from the order page.
 - **`cy.grantClipboard()`** lets the page read the clipboard (over the DevTools protocol, so a
   Chromium-family browser); **`cy.stubWindowOpen()`** stubs `window.open` as `@windowOpen`. Call
   either after `cy.visit()`.
 - **The antibot run.** A spec named `<name>.antibot.cy.ts` runs against a backend with the
   human-challenge provider on, in its own shard — see [Live E2E](../build/live-e2e.md#the-antibot-run). `solveHumanCheck()`
-  (in `steps.ts`) ticks the widget and waits for its proof-of-work; the form's own button is pressed
-  after it.
+  (a step a tier that routes sign-up keeps beside its antibot specs) ticks the widget and waits for
+  its proof-of-work; the form's own button is pressed after it.
 - **The consent build.** A build with Umami configured (`VITE_UMAMI_WEBSITE_ID`) asks every first-time
   visitor for analytics consent; the global hook answers "denied" for every spec so the banner never
   shifts a page. A journey about consent clears the cookie and skips itself when no banner shows
-  (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op. The rows Umami
-  holds are read only on live (`withUmami`, `CU25`).
+  (`VI4`, `AC12`, like `consent.cy.ts`), so on a build without Umami it is a no-op.
 
-Every journey is a spec in `tests/e2e/specs/journeys/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
+Every journey is a spec under `tests/e2e/specs/`: its file name is the story, its `@module` header tells it, and the `@smoke` tag puts it in the push tier ([Live E2E — Tiers](../build/live-e2e.md#tiers)).
 
 ## Read next
 
 - [Tests](./tests.md) — the other suites and the harness
 - [Live E2E](../build/live-e2e.md) — running them against a live stack
+
+## The role sweep
+
+`sweepRoles(label, cases)` (`tests/support/e2e/role-sweep.ts`) signs each persona in once, with `cy.loginAsFast` (one `POST /account/login` and the `isAuth` hint, no form), and walks a module's pages. Each module's `roles.cy.ts` holds its case list. What a persona may open is derived from its own the `abilities` of `GET /account`, evaluated like `session.can` (both scopes), never typed. An allowed page must render, keep its path and call no door that answers 401 or 403; a refused one turns the visitor back. A case with no `can` asks no rule, so every persona, the shopper included, must load it. The jwt leg only: the doors a page calls do not depend on how the session is kept.
+
+On a tier with several roles; the walk lives in `tests/support/e2e/role-sweep.ts`.
