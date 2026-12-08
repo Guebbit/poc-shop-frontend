@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # notifications
@@ -160,6 +161,21 @@ session without `read:Notification`.
 | Focus           | Moves into the panel on open; Escape closes it and returns focus to the bell.                                                                                                                                                                                                                                                                                 |
 
 Staff nav badges count open work, not unread notices, so opening the bell never empties them: see [`shop-tasks`](./shop-tasks.md#the-nav-badges). A staff notice arriving only tells them to re-read.
+
+## Realtime
+
+The notifications stream (`NOTIFICATIONS_CHANNELS`) is read by the inbox through the SSE client of [Realtime (SSE)](../understand/realtime.md); `use-inbox-lifecycle` owns its connection.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term             | What it means here                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Notification** | A message the server keeps for one person until they delete it. Stored as a `code` and its facts, never as text.                   |
+| **Toast**        | A message that lives in the page's memory and goes away on its own. Not the same thing: a notification is also shown as one, once. |
+| **Bell**         | The app bar's button and panel: the badge counts the unread, opening it marks them read, each row has its own delete button.       |
+| **Unread**       | A notification with no `readAt`. The badge counts these.                                                                           |
 
 ## State
 

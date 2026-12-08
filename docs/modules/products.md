@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: core
 ---
 
 # products
@@ -198,6 +199,16 @@ A hidden product is a 404 for a shopper, so there is nothing to rank: a cart or 
 points at one reads "No longer available" (see [cart](./cart.md#a-product-that-is-gone)). Staff
 edit the flag with the "On sale" switch on the create and edit forms; the admin list has a column
 and a "Sale status" filter beside `active`.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term          | What it means here                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Product**   | A sellable item as the API returns it. Identified by id; the name is not unique.                              |
+| **Catalogue** | The list view, with its filters and paging. The filters are query parameters — the server does the filtering. |
+| **Stock**     | Units on the shelf, read from the response. This client displays availability and never decides it.           |
 
 ## State
 

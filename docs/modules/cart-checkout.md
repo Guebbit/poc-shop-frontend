@@ -1,6 +1,8 @@
 ---
 type: concept
 audience: [developer]
+parent: cart
+group: core
 ---
 
 # The checkout flow

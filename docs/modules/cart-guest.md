@@ -1,6 +1,8 @@
 ---
 type: concept
 audience: [developer]
+parent: cart
+group: core
 ---
 
 # The guest cart and the page that follows the server
@@ -216,3 +218,7 @@ narrows the gap; the shopper who never leaves the page is covered by
 
 - [`cart`](./cart.md) — the store, answers in order, the checkout key
 - [The checkout flow](./cart-checkout.md) — the screen and what the server decides
+
+## Storage
+
+The guest cart expires. It is stored as `{ savedAt, lines }` and dropped when read after thirty days without a change.

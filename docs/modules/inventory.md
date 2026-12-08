@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: supporting
 ---
 
 # inventory
@@ -109,6 +110,21 @@ flowchart LR
   be moved before the date passes), plus state and product. Each row shows the order (linked), buyer,
   lines, paid date, promised and expected dates (and the slip), the state, the answer deadline when an
   answer is owed, who cancelled, and the last notice.
+
+## In the browser tests
+
+A reaction that runs on a clock is triggered through its own door: the reservation sweep is `POST /inventory/reservations/sweep`.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term                | What it means here                                                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stock movement**  | One row explaining a change in stock: how many, and why. Written by the server, listed here.                                                                   |
+| **Inventory level** | What is on the shelf for one product right now: on hand, reserved, and the difference a shopper can actually buy.                                              |
+| **Receipt**         | Stock arriving. Raises what is on hand and nothing else, so a delivery is sellable the moment it lands.                                                        |
+| **Adjustment**      | A stocktake correction, signed — shrinkage is the common case and it is negative. Refused when it would leave fewer units than are already promised to orders. |
 
 ## State
 

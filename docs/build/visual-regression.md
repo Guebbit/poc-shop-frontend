@@ -113,7 +113,7 @@ flowchart TB
 - **Touch is on for phone and tablet.** Vuetify ships CSS that exists only under `hover: none` (the `clearable` icon, for one), so a phone shot taken with a mouse is not what a phone shows. Desktop cases run with touch off.
 - **Segments, not `fullPage`.** Content below the fold is a named `scrollTo` element scrolled just under the app bar, which is what a phone shows after scrolling. A stitched full page repeats the fixed bar in every segment, and a tall viewport changes the layout it is meant to photograph.
 - **The light theme is asserted.** The default theme is `system`, so on a dark OS a light case would otherwise record dark pixels without any error.
-- **The dark set** is three phone shots (`home`, `products-list`, `cart, one line`).
+- **The dark set** is empty today: a case opts in with `theme: 'dark'`.
 - **Same thresholds at every size.** `MAX_DIFFERING_RATIO` is a share of the image, and a phone holds about as much text per pixel as a desktop, so the share is the right unit.
 - **Device pixel ratio 1**, enforced by the size guard rather than a browser flag.
 
@@ -122,13 +122,13 @@ flowchart TB
 Beside the spec that takes them:
 
 ```
-src/modules/products/tests/e2e/
-  products.visual.cy.ts
-  __snapshots__/products-list.desktop.png
-  __snapshots__/products-list.phone.png
+src/modules/<module>/tests/e2e/
+  <module>.visual.cy.ts
+  __snapshots__/<screen>.desktop.png
+  __snapshots__/<screen>.phone.png
 ```
 
-`cy.compareSnapshot()` resolves the directory from `Cypress.spec.relative`, so nothing is configured per module — a new module's baseline, once recorded by update mode, lands in the right place by existing. **The point is deletion**: `rm -rf src/modules/products` takes its photographs with it, where a central folder would be left holding a picture of a screen the app no longer serves and nothing would ever notice.
+`cy.compareSnapshot()` resolves the directory from `Cypress.spec.relative`, so nothing is configured per module — a new module's baseline, once recorded by update mode, lands in the right place by existing. **The point is deletion**: `rm -rf src/modules/notes` takes its photographs with it, where a central folder would be left holding a picture of a screen the app no longer serves and nothing would ever notice.
 
 Diffs go the other way, to `reports/visual-diff/` — one gitignored folder, because a diff is throwaway output of a failed run and CI uploads it from one place.
 
@@ -246,7 +246,7 @@ what the backend's CORS list expects.
 ### What varies between two runs of an unchanged app
 
 A screen that shows a value minted per run — an id created at boot, a date relative to today, a
-freshly random backup code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
+freshly random code, a live counter or a clock — cannot be compared as it stands. `sweepVisual`'s `redact` option
 replaces those elements' text with one fixed placeholder before the photograph. Replaced, not
 hidden: a hidden table cell still sizes its column by the text inside it.
 
@@ -270,8 +270,6 @@ Visual regression plugins wrap roughly this much code around `pixelmatch`. The p
 | `scripts/e2e/shot-size.ts`                         | Pure: `shotSizeProblem`, the guard against a clamped screenshot                                                                          |
 | `src/modules/<name>/tests/e2e/__snapshots__/*.png` | The committed baselines, `<name>.<viewport>[.dark].png` — reviewed as images, in the PR diff                                             |
 | `reports/visual-diff/`                             | Diff images written on failure. Not committed                                                                                            |
-
-Note the directory split: the visual spec lives under `tests/e2e/visual/` rather than `tests/e2e/specs/`, because the ordinary `npm run test:e2e` run must not record or compare screenshots. Each npm script scopes itself with `--spec`.
 
 ## Commands
 

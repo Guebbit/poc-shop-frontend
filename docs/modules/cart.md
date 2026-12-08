@@ -1,6 +1,7 @@
 ---
 type: concept
 audience: [developer]
+group: core
 ---
 
 # cart
@@ -202,6 +203,17 @@ deleted) keeps its line, marked "No longer available" beside its Remove button: 
 drops a line, and a hidden product that comes back is still in the cart. A failed read marks
 nothing, and neither does a read that a language switch cancelled: neither is evidence that a
 product is gone. At sign-in the merge reports such a line as `removed`.
+
+## Terms
+
+The words this module uses, as it means them.
+
+| Term          | What it means here                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Cart**      | A VIEW of the server’s cart, not a second copy of it. Every mutation is a request; the store holds the answer.          |
+| **Cart line** | A product and a quantity, as the API returns them. Prices come down with the response — this client never computes one. |
+| **Checkout**  | The flow that turns the cart into an order: address, shipping, payment. The steps are this module’s; the rules are not. |
+| **Badge**     | The header’s item count. The reason siblings refresh this store after writing to it.                                    |
 
 ## State
 
