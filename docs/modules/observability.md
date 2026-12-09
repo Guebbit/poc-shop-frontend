@@ -153,7 +153,7 @@ operator's tool, and the route's `meta.can` is the only place that is declared.
 
 The SSE client and the generated event types are [Realtime (SSE)](../understand/realtime.md). What this module adds:
 
-- It demonstrates the stream in the `RealtimePlayground` view (`/:locale/playground/realtime`), through the `realtimeObservability` store.
+- It demonstrates the stream in the `RealtimePlayground` view (`/:locale/playground/realtime`), through the `useObservabilityRealtimeStore` store.
 - The types the contract does not describe (`RealtimeMetricsEntry`, `RealtimeConnectionStatus`) are its own, in `src/modules/observability/types.ts`; the channels are `OBSERVABILITY_CHANNELS`.
 - Requires a signed-in user who can `read` `ObservabilitySnapshot` — anyone else is redirected Home by the route's `meta.access: 'auth'` and `meta.can`. The stream itself (`GET /observability/events`) needs the platform-scope `read:ObservabilitySnapshot` rule on the API side too.
 

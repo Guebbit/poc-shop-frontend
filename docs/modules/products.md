@@ -55,6 +55,8 @@ rendering while the refetch runs. That window is the lists': a price or title a 
 grid is fine, because the server re-checks the product at add-to-cart and at checkout. Stock is not
 in this answer at all: it is the availability read below, with its own lifetime.
 
+`fetchTranslationLocales` in the store is the worked case of a cached read behind its own `key` (`GET /locales`), the one to read when a screen needs a resource the store does not own ([Layers](../understand/layers.md)).
+
 The **product page** does not wait for it. `ProductTarget.vue` watches its record with `staleTime: 0`, so
 every open renders the cached copy at once and swaps the fresh one in (stale-while-revalidate, the
 default behaviour of the query library the toolkit sits on). A checkout the server refuses for good
