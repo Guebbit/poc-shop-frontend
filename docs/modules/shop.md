@@ -32,3 +32,13 @@ module's own `locales/`. A build without the shop shows the layout hero and noth
 Who runs the site is not here. The operator's legal identity and the Terms version come from
 `GET /config` (`src/infrastructure/config.ts`), which the core reads, so the footer, the Terms, the
 Legal notice and the Privacy pages work with this module removed.
+
+## Running and testing the shop
+
+Shared pages describe the apparatus; the shop's own facts live here.
+
+- **Run it.** `npm --prefix ../boilerplate-node-backend run demo` boots the real API on an in-memory, seeded database, on :3000 (data resets when the process does; cache and queue run `disabled`). Open `http://localhost:8080` for a product grid with demo items, a working cart and a working login (`customer@example.com` / `Demo-User1!`); the locale-first route is `/en/products` ([Run locally](../build/run-locally.md)).
+- **The demo dataset.** `boilerplate-node-backend/scenarios/*.ts`: the seeded records, one file per module that owns them (ids, emails, roles, titles, prices, who has what in their cart and their orders). It is the one dataset a human sees when opening either app; every restore reseeds it, and `cy.loginAs('user')` types its credentials into a real form, so it cannot be generated. A shape it cannot produce is a record to add to the dataset, not a generator to introduce ([The demo profile](../build/demo-profile.md)). It differs from the backend's `src/modules/<name>/factories.ts` ("give me _a_ product") and from `boilerplate-node-backend/tests/support/contract-data.ts` (payloads that violate one declared constraint): three different questions.
+- **Counts and roles.** `cy.loginAs('admin')` holds the shop's `admin` role and the installation's `operator` role, so it reaches both the shop screens and the observability dashboard. `cy.navigateTo('/en/products')` goes by path, never by label. An assertion on a count is an assertion about a role.
+- **Unit counts.** The per-module test table prints `account` (4 files, 47 tests) and `products` (4 files, 34 tests) ([Testing and docs](../build/testing-and-docs.md)).
+- **Replay.** `cy.restore()` replays the shop it built at boot ([Live E2E](../build/live-e2e.md)).

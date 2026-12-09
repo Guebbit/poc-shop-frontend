@@ -38,7 +38,7 @@ The `tests/e2e/` half of [Tests](./tests.md): a real browser against a real back
 ### Journeys — stories that cross modules
 
 A story that walks **one** module lives in that module's `tests/e2e/`. A story that crosses
-several lives in a journey spec under `tests/e2e/specs/` — the existing glob already matches.
+several lives in `tests/e2e/specs/journeys/<id>-<slug>.cy.ts` — the existing glob already matches.
 
 ```mermaid
 flowchart LR
@@ -89,7 +89,7 @@ flowchart LR
   imports nothing from `scenario.ts`: a spec file that imports that module gets its own copy of
   the backend's description, which `cy.restore()` never refreshes, so `order.*` ids — new after
   every live reset — go stale and `cy.subjectId` answers with the previous test's rows.
-- **Staff** are `manager`, `support`, `editor`, `moderator` and `admin` (one tenant role each) and `operator` (a platform
+- **Staff** are `manager`, `warehouse`, `support`, `editor`, `moderator` and `admin` (one tenant role each) and `operator` (a platform
   role only, with no tenant membership). Their passwords are the backend's `NODE_SEED_<NAME>_PASSWORD`.
 
 ```mermaid

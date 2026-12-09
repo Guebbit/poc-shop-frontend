@@ -90,6 +90,21 @@ The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4
 
 That is 43 images: 23 desktop, 14 phone, 3 tablet and 3 dark phone.
 
+The screens on core, by owner (a tier with more modules adds rows to this table, never to another page):
+
+| Screen                                                                        | Owner           | Viewports      | Layout family it stands for            |
+| ----------------------------------------------------------------------------- | --------------- | -------------- | -------------------------------------- |
+| `login`                                                                       | `account`       | desktop, phone | centred narrow form at full width      |
+| `login, 2FA challenge`                                                        | `account`       | desktop        | second step                            |
+| `profile, 2FA panel off`, `profile, 2FA backup codes`                         | `account`       | desktop        | settings card, modal over a page       |
+| `users-list`                                                                  | `users`         | desktop        | admin data table                       |
+| `locales-list`, `locales-dictionary`, `locale-entries`, `entity-translations` | `locales`       | desktop        | admin tables, wide matrix, tabbed form |
+| `admin-dashboard`                                                             | `observability` | desktop        | KPI tiles, dense numbers               |
+| `realtime-playground`                                                         | `observability` | desktop        | live-updating panels                   |
+| `list`, `detail`, `published`                                                 | `notes`         | desktop        | list, detail, public view              |
+
+That is 15 images: 14 desktop and 1 phone.
+
 ## Phone, tablet and dark baselines
 
 A case expands to one test per viewport and theme, and each is its own file, `<name>.<viewport>[.dark].png`, desktop included, so one screen's variants sit together in a pull request's file list.
@@ -113,7 +128,7 @@ flowchart TB
 - **Touch is on for phone and tablet.** Vuetify ships CSS that exists only under `hover: none` (the `clearable` icon, for one), so a phone shot taken with a mouse is not what a phone shows. Desktop cases run with touch off.
 - **Segments, not `fullPage`.** Content below the fold is a named `scrollTo` element scrolled just under the app bar, which is what a phone shows after scrolling. A stitched full page repeats the fixed bar in every segment, and a tall viewport changes the layout it is meant to photograph.
 - **The light theme is asserted.** The default theme is `system`, so on a dark OS a light case would otherwise record dark pixels without any error.
-- **The dark set** is empty today: a case opts in with `theme: 'dark'`.
+- **The dark set** is three phone shots (`home`, `products-list`, `cart, one line`): a case opts in with `theme: 'dark'`.
 - **Same thresholds at every size.** `MAX_DIFFERING_RATIO` is a share of the image, and a phone holds about as much text per pixel as a desktop, so the share is the right unit.
 - **Device pixel ratio 1**, enforced by the size guard rather than a browser flag.
 

@@ -5,6 +5,10 @@ audience: [developer]
 
 # Accessibility Testing
 
+::: tip Module names in examples
+This page describes the Cypress apparatus. An example that names a module (`products`, `account`) shows the pattern: use a module your build has, `notes` on every build.
+:::
+
 Automated accessibility checks over the routes a user actually reaches. `axe` is injected into the running page and run against the DOM as it currently stands — and, for the states a visitor has to act to reach, against the page after that action. A second, smaller suite presses real keys, and a lint plugin reads every template before any of it runs.
 
 ## What this can and cannot tell you
@@ -53,7 +57,7 @@ A retried test overwrites its own entry rather than appending; the four CI shard
 
 ### The rule set is pinned
 
-axe's default is "everything except experimental", and what "everything" means moves with every axe-core release: an `npm update` could add a rule and fail a page that had not changed. `cy.checkPageA11y()` therefore passes `runOnly` by tag — `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`. One AAA rule, `identical-links-same-purpose` (same link text, same destination), is **reported, not gated**: axe can only answer "pass" or "incomplete" for it, so `checkPageA11y` runs it in its own pass and writes its `incomplete` nodes into the report as `needsReview`, for a person to read. Gating on `violations` only, with `incomplete` kept for manual review, is how GOV.UK, jest-axe, Playwright and Storybook use axe. The law asks AA (2.4.4, a link text that names its destination); that two notices of one code read differently is proven by `notifications-bell.spec.ts`. The contract is written down; widening it is an edit to one list.
+axe's default is "everything except experimental", and what "everything" means moves with every axe-core release: an `npm update` could add a rule and fail a page that had not changed. `cy.checkPageA11y()` therefore passes `runOnly` by tag — `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, `best-practice`. One AAA rule, `identical-links-same-purpose` (same link text, same destination), is **reported, not gated**: axe can only answer "pass" or "incomplete" for it, so `checkPageA11y` runs it in its own pass and writes its `incomplete` nodes into the report as `needsReview`, for a person to read. Gating on `violations` only, with `incomplete` kept for manual review, is how GOV.UK, jest-axe, Playwright and Storybook use axe. The law asks AA (2.4.4, a link text that names its destination). The contract is written down; widening it is an edit to one list.
 
 ## Waiting for content, not the shell
 
@@ -127,11 +131,11 @@ If an exclusion ever becomes necessary again, exclude the ELEMENT and never the 
 
 ## Why a sweep per module, and not one central list
 
-There is no central spec listing every route. A central list would survive a **deleted module** badly: `rm -rf src/modules/users` would leave it naming `/en/users` and `/en/users/create`, and the a11y suite would fail on routes the app no longer serves. Routes belong to modules, so their accessibility coverage does too.
+There is no central spec listing every route. A central list would survive a **deleted module** badly: `rm -rf src/modules/notes` would leave it naming `/en/notes` and `/en/notes/create`, and the a11y suite would fail on routes the app no longer serves. Routes belong to modules, so their accessibility coverage does too.
 
 The readable list was not discarded, it was **upgraded into an assertion**. `tests/cross-cutting/a11y-coverage.spec.ts` fails when a module declaring routes has no sweep, and fails the other way too when a sweep outlives the routes it audited. A list that is checked beats a list that is merely readable, because nothing obliges a reader to read it.
 
-Modules serving no page — `delivery`, `payments`, reached through the cart and the order flow — are exempt, and that exemption is the rule rather than a hole in it: there is nothing for axe to visit.
+Modules serving no page (for example `payments`, on a tier that has it) — are exempt, and that exemption is the rule rather than a hole in it: there is nothing for axe to visit.
 
 ### The guard is route-aware
 
@@ -163,7 +167,6 @@ An axe sweep reads the DOM and asks whether the markup is well-formed. It cannot
 | ArrowDown opens the administration menu; Escape closes it and leaves focus on the button   | `AppNavMenu.vue` over Vuetify's `v-menu`          |
 | ArrowDown opens the language switcher; Escape closes it and leaves focus on the button     | `AppLanguageSwitcher.vue` over Vuetify's `v-menu` |
 | The confirmation dialog keeps focus inside; Escape declines                                | `DialogHost.vue`                                  |
-| A facet chip toggles `aria-pressed` with Enter and with Space                              | `ProductsList.vue`                                |
 
 Each case is one control. The FR12 [journey](../reference/tests-e2e.md#journeys-—-stories-that-cross-modules) walks a whole purchase with no mouse, the address and cancel dialogs included, so a trap on any page between the bar and a refunded order fails there too.
 
@@ -183,23 +186,22 @@ The whole set, nothing switched off. The rules that look at native `<label>`/`<i
 
 ## File map
 
-| Path                                        | Contents                                                                                                                                                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/modules/<name>/tests/e2e/a11y.cy.ts`   | One per routed module: the route list, and the auth level to read it at                                                                                                         |
-| `tests/e2e/specs/a11y.cy.ts`                | The shell's own routes — home, the prose pages, the error page — and the chrome's states: drawer, language menu, tooltip, account and administration menus, dark theme, Italian |
-| `tests/e2e/specs/keyboard.cy.ts`            | The keyboard contract: skip link, focus on navigation, tooltip, menus, drawer, dialog, chips                                                                                    |
-| `tests/support/e2e/apply-viewport.ts`       | `applyViewport(name)`: the one seam that sets a device size from the matrix, checks the page got it, and switches touch emulation                                               |
-| `tests/support/e2e/a11y-sweep.ts`           | `sweepA11y()`: the describe, the login, the optional viewport / theme / `prepare`, the axe call, then the [layout matrix](./layout-sweep.md). Names no domain                   |
-| `tests/support/e2e/sweep-state.ts`          | `reachState()` and `switchToDarkTheme()`: getting a page into the state a sweep audits, shared with the layout and visual cases                                                 |
-| `tests/support/e2e/layout-checks.ts`        | The layout checks and the 44 px comfort pass: see [Layout Sweep](./layout-sweep.md)                                                                                             |
-| `tests/cross-cutting/a11y-coverage.spec.ts` | Parses every `routes.ts` against its sweep; fails on an unswept route, a swept path no route serves, or a sweep that outlives its module. Holds `EXEMPT`                        |
-| `tests/support/e2e/commands.ts`             | `cy.checkPageA11y()`: the single axe pass with pinned tags, the impact threshold, the report task call                                                                          |
-| `tests/support/e2e/a11y-task.ts`            | The Node side: writes every finding to `reports/a11y/<spec>.json`. Registered in `cypress.config.ts`                                                                            |
-| `tests/e2e/specs/touch.cy.ts`               | The shell's touch contract: drawer, menus, tooltips, swipe, and the scan's red/green case                                                                                       |
-| `tests/support/e2e/touch-task.ts`           | The Node side of the scan: writes `reports/touch/<spec>.json`. Registered in `cypress.config.ts`                                                                                |
-| `tests/support/e2e/touch.ts`                | The touch commands and the reachability scan: see [Touch testing](./touch-testing.md)                                                                                           |
-| `tests/support/e2e/e2e.ts`                  | Imports `cypress-axe` (`cy.injectAxe()` / `cy.checkA11y()`) and `cypress-real-events` (`cy.realPress()`)                                                                        |
-| `eslint.config.ts`                          | `eslint-plugin-vuejs-accessibility`, `flat/recommended`, scoped to `src/**/*.vue`                                                                                               |
+| Path                                      | Contents                                                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/modules/<name>/tests/e2e/a11y.cy.ts` | One per routed module: the route list, and the auth level to read it at                                                                                                         |
+| `tests/e2e/specs/a11y.cy.ts`              | The shell's own routes — home, the prose pages, the error page — and the chrome's states: drawer, language menu, tooltip, account and administration menus, dark theme, Italian |
+| `tests/e2e/specs/keyboard.cy.ts`          | The keyboard contract: skip link, focus on navigation, tooltip, menus, drawer, dialog, chips                                                                                    |
+| `tests/support/e2e/apply-viewport.ts`     | `applyViewport(name)`: the one seam that sets a device size from the matrix, checks the page got it, and switches touch emulation                                               |
+| `tests/support/e2e/a11y-sweep.ts`         | `sweepA11y()`: the describe, the login, the optional viewport / theme / `prepare`, the axe call, then the [layout matrix](./layout-sweep.md). Names no domain                   |
+| `tests/support/e2e/sweep-state.ts`        | `reachState()` and `switchToDarkTheme()`: getting a page into the state a sweep audits, shared with the layout and visual cases                                                 |
+| `tests/support/e2e/layout-checks.ts`      | The layout checks and the 44 px comfort pass: see [Layout Sweep](./layout-sweep.md)                                                                                             |
+| `tests/support/e2e/commands.ts`           | `cy.checkPageA11y()`: the single axe pass with pinned tags, the impact threshold, the report task call                                                                          |
+| `tests/support/e2e/a11y-task.ts`          | The Node side: writes every finding to `reports/a11y/<spec>.json`. Registered in `cypress.config.ts`                                                                            |
+| `tests/e2e/specs/touch.cy.ts`             | The shell's touch contract: drawer, menus, tooltips, swipe, and the scan's red/green case                                                                                       |
+| `tests/support/e2e/touch-task.ts`         | The Node side of the scan: writes `reports/touch/<spec>.json`. Registered in `cypress.config.ts`                                                                                |
+| `tests/support/e2e/touch.ts`              | The touch commands and the reachability scan: see [Touch testing](./touch-testing.md)                                                                                           |
+| `tests/support/e2e/e2e.ts`                | Imports `cypress-axe` (`cy.injectAxe()` / `cy.checkA11y()`) and `cypress-real-events` (`cy.realPress()`)                                                                        |
+| `eslint.config.ts`                        | `eslint-plugin-vuejs-accessibility`, `flat/recommended`, scoped to `src/**/*.vue`                                                                                               |
 
 ## Commands
 
@@ -207,9 +209,8 @@ The whole set, nothing switched off. The rules that look at native `<label>`/`<i
 | ------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `npm run test:e2e`                                                        | Runs every module's sweep with the rest of the suite |
 | `E2E_SPEC='src/modules/*/tests/e2e/a11y.cy.ts' npm run test:e2e:serial`   | Every sweep, and nothing else                        |
-| `E2E_SPEC=src/modules/users/tests/e2e/a11y.cy.ts npm run test:e2e:serial` | One module's                                         |
+| `E2E_SPEC=src/modules/notes/tests/e2e/a11y.cy.ts npm run test:e2e:serial` | One module's                                         |
 | `E2E_SPEC=tests/e2e/specs/keyboard.cy.ts npm run test:e2e:serial`         | The keyboard suite alone                             |
-| `npx vitest run tests/cross-cutting/a11y-coverage.spec.ts`                | Just the "is every route covered" check              |
 | `npm run lint`                                                            | Includes the template a11y rules                     |
 
 ## Adding a route

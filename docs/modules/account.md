@@ -111,6 +111,7 @@ this module does not know it exists.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Signed in, profile loaded     | The account's own `analyticsConsent` rules, over the guest cookie; the banner stays hidden while the account holds an answer          |
 | Signed in, banner or link     | Its buttons write the account (`PATCH /account`), never the guest cookie                                                              |
+| Logout / account deletion     | the guest cookie's answer applies again                                                                                               |
 | Footer "Privacy choices" link | Reopens the banner for any visitor, so withdrawing is as easy as agreeing (GDPR Art. 7(3)); signed in, its answer goes to the account |
 
 The page that owns the banner and the cookie is [Umami](../operate/umami.md).
@@ -282,6 +283,50 @@ slow network greys things out rather than opening them.
 ## In the browser tests
 
 The rows Umami holds are read only on a live run (`withUmami`, `CU25`); on a build without Umami `consent.cy.ts` is a no-op for them.
+
+## Attack defences this module owns
+
+The family-by-family view is [Web attack defences](../understand/web-attack-defences.md). The access token lives in
+a Pinia ref, in memory only, and is attached explicitly per request; it is never in a cookie, never
+in `localStorage`. The only thing the browser sends automatically is the refresh cookie, and that
+one is `HttpOnly` — set by the backend, unreadable from here by construction.
+
+| Attack                                               | Control                                                                                                                                                                                                                                                                                                                                                                      | Where                                                                                                                                                                     |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sensitive data in client storage                     | the access token is a Pinia `ref`, never written to `localStorage`/`sessionStorage`/a JS-readable cookie — a stolen bundle or a `localStorage`-reading extension gets nothing live                                                                                                                                                                                           | `modules/account/stores/credential.ts#accessToken`                                                                                                                        |
+| Session hijacking / sidejacking (partial)            | the one long-lived credential (`HttpOnly` refresh cookie) never reaches JS at all, on this side or an attacker's                                                                                                                                                                                                                                                             | `modules/account/stores/credential.ts`, `boilerplate-node-backend/src/modules/account/session/jwt.ts`                                                                     |
+| Insecure "keep me logged in"                         | `isAuth`/`rememberMe` are hints, not credentials — a forged `isAuth=true` cookie makes `tryRestoreAuth` attempt a refresh that the real `HttpOnly` cookie (or its absence) still decides                                                                                                                                                                                     | `modules/account/stores/credential.ts#setAccessToken`, `modules/account/stores/credential.ts#restore` (called by `app/guards/authentications.ts#tryRestoreAuth`)          |
+| Predictable session tokens / remember-me token flaws | this app mints nothing — both tokens are the backend's; the frontend's own `rememberMe` marker is only a marker, never a token's shape                                                                                                                                                                                                                                       | `modules/account/stores/credential.ts`                                                                                                                                    |
+| Cross-site request forgery — **shared**              | every state-changing call carries its credential as an explicit `Authorization: Bearer` header this app attaches in code — never a cookie the browser would attach on its own to a forged cross-site request. The one cookie the browser DOES send automatically (the refresh token) only answers `POST /account/refresh`, which mints a token rather than mutating anything | `infrastructure/http/interceptors.ts#onRequest`, `boilerplate-node-backend/src/modules/account/session/jwt.ts`                                                            |
+| Login CSRF on the OAuth callback — **shared**        | this app's only role is a top-level navigation to a URL this app hard-codes (`${apiBaseURL}/account/oauth/:provider}`); the `state` cookie that defeats login CSRF is minted and checked entirely server-side                                                                                                                                                                | `modules/account/stores/oauth-providers.ts#oauthStartUrl`, `boilerplate-node-backend/src/modules/account/oauth/state.ts`                                                  |
+| Cookie flag omissions — **shared**                   | the `rememberMe` cookie the account credential store writes itself (the backend sets `isAuth`) carries `SameSite=Lax`, plus `Secure` whenever `location.protocol` is `https:` — checked at write time rather than hard-coded, since a `Secure` cookie is silently dropped by the browser on plain HTTP and that would break the local dev server                             | `modules/account/stores/credential.ts#applyRememberChoice`                                                                                                                |
+| Open redirect                                        | the login/sign-up/OAuth `?continue=` target is handed to `router.push({ path })`, never `location.href` — vue-router resolves it against ITS OWN route table, so a value like `https://evil.example` cannot become a cross-origin navigation, only a route miss                                                                                                              | `app/router/navigation.ts#loginContinueTo`/`signUpContinueTo`, `modules/account/composables/use-post-login-redirect.ts`, `modules/account/views/OAuthCallback.vue`        |
+| OAuth — `redirect_uri` manipulation (partial)        | the button never accepts or forwards a redirect target — it always points at this app's own hard-coded `${apiBaseURL}/account/oauth/:provider`, so there is no client-supplied URL for a callback to honour in the first place                                                                                                                                               | `modules/account/stores/oauth-providers.ts#oauthStartUrl`                                                                                                                 |
+| HTML injection via an error/status parameter         | the OAuth callback's `?error=` is matched against a closed set of known codes before it is used to look up a translation key; an unrecognised value falls back to a generic message rather than being rendered                                                                                                                                                               | `modules/account/views/OAuthCallback.vue#KNOWN_ERROR_CODES`                                                                                                               |
+| Autocomplete on sensitive fields                     | password fields use `autocomplete="new-password"`/`"current-password"` (never left unset, never `off`) and every OTP input uses `autocomplete="one-time-code"`, so a browser or password manager fills the right box instead of guessing                                                                                                                                     | `modules/account/components/ProfilePasswordChange.vue`, `Signup.vue`, `PasswordResetConfirm.vue`, `TwoFactorChallenge.vue`, `TwoFactorEnroll.vue`, `ProfileTwoFactor.vue` |
+
+## The `/account` re-read rule
+
+A write that changes the user record is followed by a plain `GET /account`, so the held `ETag` is fresh
+([Request flow](../understand/request-flow-strategies.md) says why a write forgets its tag). **Re-read
+`GET /account` after every write that changes the user record**: an email change (request, cancel,
+resend, confirm), the password, the export request, the avatar, every two-factor write (setup,
+confirm, remove, disable, backup codes) and an OAuth unlink.
+
+Writes that do not change it (the idle touch, `POST /account/password/check`, the verification resend,
+sessions revoke, logout-all) still drop the tag and are not re-read: the next profile save goes out
+unconditional, which is accepted because the profile page reads on mount. The profile picture panel
+reloads `/account` and leaves the details form's typing alone.
+
+Which `/account` calls belong to the credential store (the session, the refresh, the idle touch) and
+which to the profile store (the record itself) is the table under "Where token logic lives".
+
+## Examples the shared pages point at
+
+- **Unit tests.** `src/modules/account/tests/session-refresh.spec.ts` (and `step-up.spec.ts`, the two `http-validate-*.spec.ts`) is not stubbed at the module boundary: the 401 → refresh → replay flow lives inside axios's interceptor chain, so the spec mocks the network with MSW (`GET /account/refresh`). It is the one spec that exercises a cross-origin call, by echoing the CORS headers itself ([Unit testing](../build/unit-testing.md)).
+- **Enums.** `ReauthPasswordRequest.method` generates `ReauthPasswordRequestMethod` (schema name + property name); an enum named in the contract (`OutsideMoneyMethod`) keeps its own name ([OpenAPI workflow](../build/openapi-workflow.md)).
+- **The tag.** `/account` follows one re-read rule, written under [The `/account` re-read rule](#the-account-re-read-rule); the address book is not part of the `/account` answer, so writing it drops the tag without a re-read.
+- **Umami.** Signed in, the account's `analyticsConsent` rules over the guest cookie and the banner's buttons write `PATCH /account`; logout and account deletion hand back to the guest cookie ([Analytics consent when signed in](#analytics-consent-when-signed-in)).
 
 ## Terms
 
@@ -521,4 +566,5 @@ the server's own breach check. See `composables/use-password-strength.ts`.
 - [Security](../understand/security.md) — the token, the guards, and what the client never stores
 - [Sitemap & Access Control](../understand/sitemap.md) — the guest-only and auth-only routes
 - [Domain Layer](../understand/domain-layer.md) — why `shared-kernel` does not appear on this map
+- [OWASP JWT Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html)
 - [State & Routing](../understand/state-and-routing.md) — how a guard reads the session
