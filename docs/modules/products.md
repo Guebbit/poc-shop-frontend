@@ -202,6 +202,18 @@ points at one reads "No longer available" (see [cart](./cart.md#a-product-that-i
 edit the flag with the "On sale" switch on the create and edit forms; the admin list has a column
 and a "Sale status" filter beside `active`.
 
+## Examples the shared pages point at
+
+Shared pages name a module's own files as their worked examples; these are the ones this module owns.
+
+- **Multipart.** Eight operations accept the same payload as JSON or `multipart/form-data`: replace and update the account, create and replace/update a user, create and replace/update a product. `store.ts` branches on `imageUpload` to pick `createProductWithMultipart` or `createProduct`, and is the reference for the pattern ([OpenAPI workflow](../build/openapi-workflow.md)). `ProductEdit.vue` passes `onUploadProgress` through `updateProductByIdWithMultipart(id, body, { onUploadProgress })` without bypassing the generated client.
+- **Conditional writes.** The `If-Match` walk-through in [Request flow](../understand/request-flow-strategies.md) reads `GET /products/1`, then `PATCH /products/1`, and again when someone else saved meanwhile.
+- **Bulk action.** `ProductsList.vue` is the worked example of a bulk action behind a confirm dialog, and its `products-load-failed` state is the list's error state with a Retry.
+- **Record not there.** `ProductTarget.vue` is a detail page whose id the API answers 404 or 403; `ProductEdit.vue`'s uncached read is the read with no `watch*`.
+- **Facet chip a11y.** A facet chip toggles `aria-pressed` with Enter and with Space (`ProductsList.vue`), asserted by the keyboard sweep ([Accessibility testing](../build/accessibility-testing.md)).
+- **Analytics.** The browser sends one named event, `products_searched`, from the search form in `ProductsList.vue` (`text` when typed, `page`, `result_count`). A product page opened is the tag's own pageview of `/<lang>/products/<id>`.
+- **Seeded data.** Non-admins see 4 of the 6 seeded products (one is soft-deleted, one inactive). `src/modules/products/tests/store.spec.ts` carries its own product literal: one is not yet a pattern for a shared builder.
+
 ## Terms
 
 The words this module uses, as it means them.
