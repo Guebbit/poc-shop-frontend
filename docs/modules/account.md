@@ -321,7 +321,7 @@ reloads `/account` and leaves the details form's typing alone.
 Which `/account` calls belong to the credential store (the session, the refresh, the idle touch) and
 which to the profile store (the record itself) is the table under "Where token logic lives".
 
-## Examples the shared pages point at
+## Examples
 
 - **Unit tests.** `src/modules/account/tests/session-refresh.spec.ts` (and `step-up.spec.ts`, the two `http-validate-*.spec.ts`) is not stubbed at the module boundary: the 401 → refresh → replay flow lives inside axios's interceptor chain, so the spec mocks the network with MSW (`GET /account/refresh`). It is the one spec that exercises a cross-origin call, by echoing the CORS headers itself ([Unit testing](../build/unit-testing.md)).
 - **Enums.** `ReauthPasswordRequest.method` generates `ReauthPasswordRequestMethod` (schema name + property name); an enum named in the contract (`OutsideMoneyMethod`) keeps its own name ([OpenAPI workflow](../build/openapi-workflow.md)).

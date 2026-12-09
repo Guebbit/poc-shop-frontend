@@ -204,7 +204,7 @@ drops a line, and a hidden product that comes back is still in the cart. A faile
 nothing, and neither does a read that a language switch cancelled: neither is evidence that a
 product is gone. At sign-in the merge reports such a line as `removed`.
 
-## Examples the shared pages point at
+## Examples
 
 - **Unit tests.** The store spec stubs `@api` with `getCart` and `addCartItem` returning one `CART`; its header comment names the two regressions the layer catches (a store that forgets to fire, or over-fires, an analytics event, and an empty not-yet-fetched state) ([Unit testing](../build/unit-testing.md)).
 - **Journey.** `cart.cy.ts` walks browse → cart → checkout across three modules and belongs to none of them.
