@@ -193,6 +193,7 @@ const { sync: syncUrl } = useListUrlState({
         paidFrom: 'string',
         paidTo: 'string',
         // The account page never carries the owner in its URL: it is pinned, not chosen.
+        // eslint-disable-next-line vue/no-ref-object-reactivity-loss -- the filter schema is read once per mount, and staff-ness is fixed for the page
         ...(isStaff.value ? { userId: 'string' as const } : {}),
         deleted: Object.values(DeletedFilter),
         sort: 'string'
