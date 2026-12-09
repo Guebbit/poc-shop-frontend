@@ -144,7 +144,7 @@ staff-only rows, `dispute_opened` and `dispute_closed`.
 **What the page does not show** is an amount mismatch: the order is cancelled and refunded
 automatically and the only trace is an audit row, so the tab points at the audit log.
 
-## Examples the shared pages point at
+## Examples
 
 - **Error codes.** A `PAYMENT_DECLINED` problem answer carries its machine-readable code in `errors[]`, which the checkout reads next to `REAUTH_REQUIRED` ([Endpoints](../reference/endpoints.md)).
 - **Search by reference.** `OrderReferenceSearch.vue` is the worked example of an input with its own dedicated button and its own error slot ([Request flow](../understand/request-flow-strategies.md)).

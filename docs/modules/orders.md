@@ -222,7 +222,7 @@ order's own cancel is there if they do not want to wait. Nothing is asked of the
 
 No mail carries an invoice: the PDF is issued on payment and fetched from the order page.
 
-## Examples the shared pages point at
+## Examples
 
 - **The tag a write forgets.** `PUT /orders/1/shipping-address` changes the row and answers no tag, so everything held under that path is dropped rather than sent stale. A cancel is the exception: its answer carries the order's new tag and `Content-Location: /orders/1`, which is kept. The order is re-read after an address `PUT`, a payment or a note ([Request flow](../understand/request-flow-strategies.md)).
 - **Files the server names.** The invoice, a credit note and the orders CSV come with `Content-Disposition` (RFC 6266): `invoice-<number>.pdf`, `orders-<shop date>.csv`. `GET /orders/1/invoice` answers `filename="invoice-2026-0042.pdf"`.

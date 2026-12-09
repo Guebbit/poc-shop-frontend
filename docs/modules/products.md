@@ -202,9 +202,7 @@ points at one reads "No longer available" (see [cart](./cart.md#a-product-that-i
 edit the flag with the "On sale" switch on the create and edit forms; the admin list has a column
 and a "Sale status" filter beside `active`.
 
-## Examples the shared pages point at
-
-Shared pages name a module's own files as their worked examples; these are the ones this module owns.
+## Examples
 
 - **Multipart.** Eight operations accept the same payload as JSON or `multipart/form-data`: replace and update the account, create and replace/update a user, create and replace/update a product. `store.ts` branches on `imageUpload` to pick `createProductWithMultipart` or `createProduct`, and is the reference for the pattern ([OpenAPI workflow](../build/openapi-workflow.md)). `ProductEdit.vue` passes `onUploadProgress` through `updateProductByIdWithMultipart(id, body, { onUploadProgress })` without bypassing the generated client.
 - **Conditional writes.** The `If-Match` walk-through in [Request flow](../understand/request-flow-strategies.md) reads `GET /products/1`, then `PATCH /products/1`, and again when someone else saved meanwhile.

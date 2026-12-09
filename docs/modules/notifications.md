@@ -166,6 +166,10 @@ Staff nav badges count open work, not unread notices, so opening the bell never 
 
 The notifications stream (`NOTIFICATIONS_CHANNELS`) is read by the inbox through the SSE client of [Realtime (SSE)](../understand/realtime.md); `use-inbox-lifecycle` owns its connection.
 
+## Examples
+
+- **Two notices of one code read differently.** That the bell shows two notices of the same code with distinct link text is proven by `notifications-bell.spec.ts`, which is the proof behind the one AAA axe rule reported rather than gated ([Accessibility testing](../build/accessibility-testing.md)).
+
 ## Terms
 
 The words this module uses, as it means them.
