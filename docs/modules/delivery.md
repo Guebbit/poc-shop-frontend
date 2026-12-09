@@ -148,6 +148,10 @@ This module routes to nothing. It contributes components, schemas or a store to 
 
 Method, path pattern, response schema and owning module of every operation: `contracts/rest.generated/routes.ts` (rows with `module: "delivery"`). Auth is in the backend contract.
 
+#### Terms page items
+
+Fills the `terms-sections` slot of [`account`](./account.md) with `components/DeliveryTermsItem.vue`: what the operator must write about the delivery. A description, never the text; a build without this module lists none of it. The item carries the id `terms-delivery`, which the cart's line before the order button links to.
+
 ## Files
 
 The folder is `src/modules/delivery/`; each file's own `@module` header says what it is.

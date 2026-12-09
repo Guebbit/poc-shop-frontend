@@ -4,6 +4,7 @@
  * response schemas and locale loaders. No routes — see the doc on the default export for why.
  */
 
+import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 
@@ -54,5 +55,9 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    slots: {
+        // What delivery needs written on the terms page.
+        'terms-sections': [defineAsyncComponent(() => import('./components/DeliveryTermsItem.vue'))]
     }
 } satisfies AppModule;

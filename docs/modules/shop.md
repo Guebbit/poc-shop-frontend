@@ -33,6 +33,10 @@ Who runs the site is not here. The operator's legal identity and the Terms versi
 `GET /config` (`src/infrastructure/config.ts`), which the core reads, so the footer, the Terms, the
 Legal notice and the Privacy pages work with this module removed.
 
+## On the Terms page
+
+It fills the `terms-sections` slot of [`account`](./account.md) with two items: `components/ShopTermsItem.vue`, what the operator must write about the backorder promise (a description, never the text), and `components/ShopAccessibilityStatement.vue`, the accessibility statement the operator must write, with the lines it must cover (EAA Annex V) and the microenterprise exemption; its words are this module's `terms-accessibility` locale keys. A build without this module lists neither.
+
 ## Running and testing the shop
 
 Shared pages describe the apparatus; the shop's own facts live here.

@@ -2,9 +2,11 @@
  * @module
  * App-module manifest: a plain object satisfying `AppModule`. No routes, no navigation: the
  * module loads the shop's settings at boot, validates their response, and contributes the
- * storefront landing to the Home page.
+ * storefront landing to the Home page. It also adds two items to the Terms page's red box (the
+ * backorder promise and the accessibility statement).
  */
 
+import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { loadShop } from './shop';
@@ -46,7 +48,12 @@ export default {
      * would land after the route's own and shift the page (content and a scrollbar appearing).
      */
     slots: {
-        home: [ShopLanding]
+        home: [ShopLanding],
+        // What the backorder promise and the accessibility statement need written on the terms page.
+        'terms-sections': [
+            defineAsyncComponent(() => import('./components/ShopTermsItem.vue')),
+            defineAsyncComponent(() => import('./components/ShopAccessibilityStatement.vue'))
+        ]
     },
     setup: () => {
         /** loadShop never rejects (it logs and leaves the shop empty), so a floating promise is safe. */

@@ -184,6 +184,10 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 Entries are declared in `src/modules/returns/module.ts`. Badges: `SalesReturns` — `returns`: returns waiting for a decision.
 
+#### Terms page items
+
+Fills the `terms-sections` slot of [`account`](./account.md) with `components/ReturnsTermsItems.vue`: what the operator must write about the right of withdrawal, with its model form, and the 2-year legal guarantee. A description, never the text; a build without this module lists none of it. The withdrawal item carries the id `terms-withdrawal`, which the cart's line before the order button links to.
+
 ## Files
 
 The folder is `src/modules/returns/`; each file's own `@module` header says what it is.

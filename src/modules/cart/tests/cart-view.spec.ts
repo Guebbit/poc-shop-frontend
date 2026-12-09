@@ -291,11 +291,17 @@ describe('a line’s picture', () => {
 });
 
 describe('the order button', () => {
-    it('has the terms and the privacy notice linked right above it', () =>
+    it('has the terms, their withdrawal and delivery sections and the privacy notice linked right above it', () =>
         mountCart().then(({ wrapper }) => {
             const notice = wrapper.get('[data-test=cart-order-terms]');
 
-            expect(notice.findAll('a')).toHaveLength(2);
+            // The terms, the two sections the buyer must see (withdrawal, delivery) and the privacy notice.
+            const hrefs = notice.findAll('a').map((link) => link.attributes('href'));
+            expect(hrefs).toHaveLength(4);
+            expect(hrefs.filter((href) => href?.endsWith('/terms#terms-withdrawal'))).toHaveLength(
+                1
+            );
+            expect(hrefs.filter((href) => href?.endsWith('/terms#terms-delivery'))).toHaveLength(1);
             // Above the button, not elsewhere on the page: the buyer reads it at the moment of ordering.
             const html = wrapper.html();
             expect(html.indexOf('data-test="cart-order-terms"')).toBeLessThan(

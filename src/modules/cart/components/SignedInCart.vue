@@ -863,6 +863,30 @@ onMounted(() =>
                                 {{ t('static-pages.terms.title') }}
                             </RouterLink>
                         </template>
+                        <!-- Anchors on the items `returns` and `delivery` add to the Terms page. -->
+                        <template #withdrawal>
+                            <RouterLink
+                                :to="
+                                    routerLinkI18n({
+                                        name: 'StaticTerms',
+                                        hash: '#terms-withdrawal'
+                                    })
+                                "
+                                class="underline"
+                            >
+                                {{ t('cart-page.link-terms-withdrawal') }}
+                            </RouterLink>
+                        </template>
+                        <template #delivery>
+                            <RouterLink
+                                :to="
+                                    routerLinkI18n({ name: 'StaticTerms', hash: '#terms-delivery' })
+                                "
+                                class="underline"
+                            >
+                                {{ t('cart-page.link-terms-delivery') }}
+                            </RouterLink>
+                        </template>
                         <template #privacy>
                             <RouterLink v-if="privacyLink" :to="privacyLink" class="underline">
                                 {{ t('static-pages.privacy.title') }}

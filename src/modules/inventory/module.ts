@@ -116,6 +116,10 @@ export default {
         // The availability reads behind the product views' badges: renders nothing, see `availability.ts` in `products`.
         'availability-watch': [
             defineAsyncComponent(() => import('./components/AvailabilityWatcher.vue'))
+        ],
+        // What the preorder limit needs written on the terms page.
+        'terms-sections': [
+            defineAsyncComponent(() => import('./components/InventoryTermsItem.vue'))
         ]
     }
 } satisfies AppModule;
