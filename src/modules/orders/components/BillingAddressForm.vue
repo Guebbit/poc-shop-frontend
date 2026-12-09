@@ -66,6 +66,7 @@ const {
     loading,
     addressError,
     submit
+    // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 } = useAddressCorrectionForm({
     initial: {
         fullName: props.address?.fullName ?? '',

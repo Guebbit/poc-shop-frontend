@@ -52,11 +52,13 @@ const { loading } = storeToRefs(inventoryStore);
 /**
  * The limit being typed; `undefined` while the field is empty.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const limit = ref<number | undefined>(props.level.backorderLimit);
 
 /**
  * Whether the product has no cap at all.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const unlimited = ref(props.level.backorderLimit === undefined);
 
 /**

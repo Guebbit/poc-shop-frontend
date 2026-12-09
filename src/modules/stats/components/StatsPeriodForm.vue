@@ -56,6 +56,7 @@ const { t } = useI18n();
 /**
  * What the fields hold, before it is applied.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const draft = ref<StatsPeriodChoice>({ ...props.modelValue });
 
 /**

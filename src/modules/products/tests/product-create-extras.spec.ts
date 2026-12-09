@@ -84,6 +84,7 @@ describe('ProductCreate — the product-create-extras slot', () => {
         const Extra = defineComponent({
             props: { registerAfterCreate: { type: Function, required: true } },
             setup: (props) => {
+                // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- a test component that registers its step once at setup
                 (props.registerAfterCreate as (step: (id: string) => Promise<void>) => void)(
                     record
                 );

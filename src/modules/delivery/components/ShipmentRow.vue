@@ -69,6 +69,7 @@ const { loading } = storeToRefs(deliveryStore);
 /**
  * The tracking field's text; empty until staff start editing.
  */
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 const trackingDraft = ref(props.shipment.trackingCode ?? '');
 
 /**

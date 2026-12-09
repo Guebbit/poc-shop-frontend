@@ -19,6 +19,7 @@ const { productIds, staleTime, withStockCount } = defineProps<{
     withStockCount?: boolean;
 }>();
 
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- `staleTime` is fixed per host view (0 on a product page, 30 s on a list), read once
 useWatchAvailability(() => productIds, staleTime);
 
 useStockCount(() => (withStockCount ? productIds : []));

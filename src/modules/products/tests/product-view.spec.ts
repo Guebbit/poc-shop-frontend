@@ -215,6 +215,7 @@ describe('the availability-watch slot', () => {
             withStockCount: { type: Boolean, default: false }
         },
         setup: (props) => {
+            // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- a probe component that records the props it first received
             seen.push({
                 productIds: props.productIds as string[],
                 staleTime: props.staleTime,

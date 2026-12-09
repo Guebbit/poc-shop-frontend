@@ -99,6 +99,7 @@ const schema = computed(() =>
  * Field state, errors and submit gating, seeded with the mode's default amount sign.
  */
 const { form, formErrors, showFormErrors, handleSubmit, applyServerErrors } =
+    // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
     useStructureFormValidation(
         { productId: '', amount: props.mode === 'receipt' ? 10 : -1, note: '' },
         schema,

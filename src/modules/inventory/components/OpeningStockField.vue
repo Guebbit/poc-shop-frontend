@@ -46,6 +46,7 @@ const { receive } = useInventoryStore();
  */
 const openingStock = ref(0);
 
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- `registerAfterCreate` registers the step once at setup, the function itself does not change
 registerAfterCreate((productId) => {
     const quantity = openingStock.value;
     if (!session.can('create', 'StockMovement') || !quantity || quantity < 1)

@@ -147,6 +147,8 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 - MUST NOT build guardrails for staff against their own choices: no extra confirmations, no
   two-step dialogs, no refusals for a lock-out or an odd set-up. Staff get the instrument and a
   guide entry. Guard only what would break consistency.
+- **The shop is the maintained demo:** keep shared files identical to core; differences only in
+  shop modules.
 
 ## Async and error handling
 
