@@ -102,7 +102,9 @@ export default {
         // What the purchase hold needs written on the privacy page.
         'privacy-sections': [
             defineAsyncComponent(() => import('./components/OrdersPrivacyItem.vue'))
-        ]
+        ],
+        // What the pause after repeated cancellations needs written on the terms page.
+        'terms-sections': [defineAsyncComponent(() => import('./components/OrdersTermsItem.vue'))]
     },
     tourDefinitions: { 'order-staff': { version: 1 } },
     tours: [

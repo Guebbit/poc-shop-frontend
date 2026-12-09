@@ -262,6 +262,10 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 Entries are declared in `src/modules/orders/module.ts`. Badges: `SalesOrders` — `salesOrders`: orders paid and not yet with a carrier; `HeldAccounts` — the total of the held accounts list filtered to `review=true`: accounts the shop flagged that nobody has acted on.
 
+#### Terms page items
+
+Fills the `terms-sections` slot of [`account`](./account.md) with `components/OrdersTermsItem.vue`: what the operator must write about the pause on new orders after repeated cancellations. A description, never the text; a build without this module lists none of it.
+
 ## Files
 
 The folder is `src/modules/orders/`; each file's own `@module` header says what it is.

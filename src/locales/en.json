@@ -297,32 +297,7 @@
         },
         "terms": {
             "title": "Terms of service",
-            "version": "Version {version}",
-            "accessibility": {
-                "title": "Accessibility statement",
-                "intro": "We aim to meet WCAG 2.2 level AA. This statement follows the European Accessibility Act (Directive (EU) 2019/882), Annex V.",
-                "checklist-title": "The operator must state:",
-                "items": [
-                    "A general description of the service in accessible formats",
-                    "What a customer needs to understand how the service works",
-                    "How the service meets the accessibility requirements of Annex I"
-                ],
-                "exemption": "A microenterprise that sells services is exempt from these requirements (Directive 2019/882, Art. 4(5)). A shop that relies on the exemption may say so here."
-            },
-            "placeholder": {
-                "notice": "Placeholder: this shop has not supplied its terms of sale. The operator must replace this text before going live.",
-                "checklist-title": "The real text must cover:",
-                "sections": [
-                    "Seller identity",
-                    "Prices and payment",
-                    "Delivery",
-                    "Preorder and backorder",
-                    "Your right of withdrawal, with its model form",
-                    "The 2-year legal guarantee",
-                    "Pausing new orders after repeated cancellations: what triggers it, how long it lasts, that it never blocks a withdrawal or the orders you already have, and how to contest it",
-                    "Complaints"
-                ]
-            }
+            "version": "Version {version}"
         },
         "privacy": {
             "title": "Privacy"

@@ -4,6 +4,7 @@
  * locale loaders the app registry needs to wire the panel in.
  */
 import { Landmark } from 'lucide-vue-next';
+import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { useWorkCount } from '@/kernel/work-counts.ts';
@@ -70,5 +71,9 @@ export default {
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
         it: () => import('./locales/it.json').then(dictionary)
+    },
+    slots: {
+        // What prices and payment need written on the terms page.
+        'terms-sections': [defineAsyncComponent(() => import('./components/PaymentsTermsItem.vue'))]
     }
 } satisfies AppModule;

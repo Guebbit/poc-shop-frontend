@@ -98,6 +98,9 @@ describe('CU1 · First purchase, from nothing', { tags: '@smoke' }, () => {
             .should('exist')
             .within(() => {
                 cy.get('a[href$="/terms"]').should('exist');
+                // The two sections the buyer must see before ordering: the items `returns` and `delivery` add to the Terms page.
+                cy.get('a[href$="/terms#terms-withdrawal"]').should('exist');
+                cy.get('a[href$="/terms#terms-delivery"]').should('exist');
                 cy.get('a[href$="/privacy"]').should('exist');
             });
         cy.get('[data-test=cart-checkout]').should('not.be.disabled').click();

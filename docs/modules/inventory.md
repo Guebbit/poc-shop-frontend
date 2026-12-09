@@ -144,6 +144,10 @@ Method, path pattern, response schema and owning module of every operation: `con
 
 Entries are declared in `src/modules/inventory/module.ts`. Badges: `InventoryLedger` — `inventory`: levels at or under the low-stock threshold; `PreordersBoard` — `salesPreorders`: late fulfillment orders.
 
+#### Terms page items
+
+Fills the `terms-sections` slot of [`account`](./account.md) with `components/InventoryTermsItem.vue`: what the operator must write about the preorder limit. A description, never the text; a build without this module lists none of it.
+
 ## Files
 
 The folder is `src/modules/inventory/`; each file's own `@module` header says what it is.
