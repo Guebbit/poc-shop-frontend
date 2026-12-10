@@ -1,6 +1,6 @@
 /**
  * @module
- * Shared list of the site's prose pages (about/FAQ/terms/privacy/legal) and the one formula that
+ * Shared list of the site's prose pages (terms/privacy/legal) and the one formula that
  * turns a page name into its route name. The router, the footer and every page that cross-links
  * its siblings all read from here, so the mapping lives in exactly one place.
  */
@@ -24,22 +24,3 @@ export type StaticPageName = (typeof STATIC_PAGES)[number];
  */
 export const staticPageRouteName = (page: StaticPageName): string =>
     'Static' + page[0].toUpperCase() + page.slice(1);
-
-/**
- * Resolves a `tm()` lookup into rendered paragraph strings, `rt()`-processed for any rich-text
- * formatting. `tm` answers `{}` for a path the dictionary does not carry, and an empty object
- * taken for an array would render nothing — so a non-array result becomes an empty list.
- *
- * @param tm - The active `useI18n().tm` function.
- * @param rt - The active `useI18n().rt` function.
- * @param path - Dictionary path holding the paragraph array.
- * @returns The paragraphs, rendered.
- */
-export const staticPageParagraphs = (
-    tm: (path: string) => unknown,
-    rt: (message: string) => string,
-    path: string
-): string[] => {
-    const messages = tm(path);
-    return Array.isArray(messages) ? messages.map((message) => rt(message as string)) : [];
-};

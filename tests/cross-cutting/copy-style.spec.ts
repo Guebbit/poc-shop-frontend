@@ -183,9 +183,13 @@ const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = 
     'banned-term': {
         why: 'Written before the list: `click` as a noun or verb in the demo About page, `log in` twice, `basket` once.',
         hits: [
-            ['src/locales/en.json', 'static-pages.about.intro[2]', 'click'],
-            ['src/locales/en.json', 'static-pages.about.features.wishlist.text', 'click'],
-            ['src/locales/en.json', 'static-pages.about.features.theme.text', 'click'],
+            ['src/modules/shop/locales/en.json', 'static-pages.about.intro[2]', 'click'],
+            [
+                'src/modules/shop/locales/en.json',
+                'static-pages.about.features.wishlist.text',
+                'click'
+            ],
+            ['src/modules/shop/locales/en.json', 'static-pages.about.features.theme.text', 'click'],
             ['src/modules/account/locales/en.json', 'two-factor-challenge-page.expired', 'log in'],
             [
                 'src/modules/account/locales/en.json',

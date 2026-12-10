@@ -108,14 +108,12 @@ describe('document title and announcer', () => {
      * Every route that renders a page declares a title. The shell's own records are the ones
      * a platform spec may name; each module pins its own in `src/modules/<name>/tests/routes.spec.ts`.
      */
-    it.each(['Home', 'StaticAbout', 'StaticFaq', 'Error'])(
-        'declares a title on the %s route',
-        (name) =>
-            loadRouter().then((router) => {
-                expect(
-                    router.resolve({ name, params: { locale: 'en', status: '404' } }).meta.title
-                ).toBeTruthy();
-            })
+    it.each(['Home', 'Error'])('declares a title on the %s route', (name) =>
+        loadRouter().then((router) => {
+            expect(
+                router.resolve({ name, params: { locale: 'en', status: '404' } }).meta.title
+            ).toBeTruthy();
+        })
     );
 
     /**
@@ -230,8 +228,8 @@ describe('unknown routes', () => {
 
     it('keeps a deeper locale-less path too', () =>
         loadRouter().then((router) =>
-            router.push('/faq').then(() => {
-                expect(router.currentRoute.value.name).toBe('StaticFaq');
+            router.push('/notes/published/an-example').then(() => {
+                expect(router.currentRoute.value.name).toBe('NotePublished');
             })
         ));
 
@@ -274,24 +272,13 @@ describe('unknown routes', () => {
 });
 
 /**
- * The shop's prose pages — four route records, four components, one naming formula.
+ * The prose pages — the module-owned route records, one naming formula.
  *
  * Worth pinning because the NAME is computed (`'Static' + page[0].toUpperCase() + page.slice(1)`)
  * and every navigation to these pages is by name. An off-by-one in that expression produces
- * `StaticAbout` → `Staticbout`, which TypeScript cannot see and which fails only as a dead link.
+ * `StaticLegal` → `Staticlegal`, which TypeScript cannot see and which fails only as a dead link.
  */
 describe('static prose pages', () => {
-    it.each([
-        ['about', 'StaticAbout'],
-        ['faq', 'StaticFaq']
-    ])('serves /%s as the route named %s', (page, name) =>
-        loadRouter().then((router) =>
-            router.push(`/en/${page}`).then(() => {
-                expect(router.currentRoute.value.name).toBe(name);
-            })
-        )
-    );
-
     // Terms lives with `account` and Privacy with `site`: their routes are the modules', spliced in.
     it.each([
         ['terms', 'StaticTerms'],

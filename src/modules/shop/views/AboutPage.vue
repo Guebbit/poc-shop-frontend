@@ -34,8 +34,8 @@ import {
 } from 'lucide-vue-next';
 import StaticPageLinks from '@/ui/molecules/StaticPageLinks.vue';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
-import { SIGN_UP_ROUTE_NAME } from '@/app/router/navigation.ts';
-import { staticPageParagraphs, staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import { staticPageRouteName } from '@/infrastructure/static-pages.ts';
+import { staticPageParagraphs } from '../static-page-paragraphs';
 
 /**
  * Translation helpers: `t` for plain strings, `tm`/`rt` for the raw paragraph lists resolved by
@@ -94,7 +94,7 @@ const hasProductsList = computed(() => router.hasRoute('ProductsList'));
 /**
  * Whether sign-up is part of this build — the second CTA points at it.
  */
-const hasSignUp = computed(() => router.hasRoute(SIGN_UP_ROUTE_NAME));
+const hasSignUp = computed(() => router.hasRoute('Signup'));
 </script>
 
 <template>
@@ -181,7 +181,7 @@ const hasSignUp = computed(() => router.hasRoute(SIGN_UP_ROUTE_NAME));
                         <v-btn
                             v-if="hasSignUp"
                             variant="tonal"
-                            :to="routerLinkI18n({ name: SIGN_UP_ROUTE_NAME })"
+                            :to="routerLinkI18n({ name: 'Signup' })"
                         >
                             {{ t('static-pages.about.try.button-signup') }}
                         </v-btn>
