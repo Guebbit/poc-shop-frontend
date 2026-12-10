@@ -23,6 +23,8 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aLanguage } from '../../../../tests/support/unit/fixtures-locales.ts';
+import { aProduct } from './product-fixtures.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 wireModulesIntoCore();
@@ -45,19 +47,7 @@ const router = createRouter({
  * A `GET /locales` payload with one active locale, `en` — also the deployment's fallback.
  */
 const LOCALES_RESPONSE = {
-    locales: [
-        {
-            tag: 'en',
-            name: 'English',
-            nativeName: 'English',
-            direction: 'ltr',
-            active: true,
-            apps: ['demo-fe'],
-            source: 'static',
-            entryCount: 0,
-            revision: 1
-        }
-    ],
+    locales: [aLanguage()],
     default: 'en',
     fallback: 'en'
 };
@@ -65,14 +55,14 @@ const LOCALES_RESPONSE = {
 /**
  * A `GET /products/p1` payload with a row for the fallback locale only.
  */
-const ADMIN_RESPONSE = {
+const ADMIN_RESPONSE = aProduct({
     id: 'p1',
     title: 'Widget',
     price: '9.99',
     currency: 'EUR',
     source: { title: 'Widget', description: 'A widget' },
     translations: {}
-};
+});
 
 /**
  * A promise this spec resolves on its own schedule — one per raced endpoint, so the test controls

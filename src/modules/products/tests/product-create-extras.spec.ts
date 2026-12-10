@@ -17,6 +17,8 @@ import { collectModuleRoutes } from '@/kernel/registry';
 import { SLOTS_KEY } from '@/kernel/slots.ts';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aLanguage } from '../../../../tests/support/unit/fixtures-locales.ts';
+import { aProduct } from './product-fixtures.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 wireModulesIntoCore();
@@ -33,19 +35,7 @@ const router = createRouter({
 
 /** The `GET /locales` answer: one active language, `en`, also the fallback. */
 const LOCALES_RESPONSE = {
-    locales: [
-        {
-            tag: 'en',
-            name: 'English',
-            nativeName: 'English',
-            direction: 'ltr',
-            active: true,
-            apps: ['demo-fe'],
-            source: 'static',
-            entryCount: 0,
-            revision: 1
-        }
-    ],
+    locales: [aLanguage()],
     default: 'en',
     fallback: 'en'
 };
@@ -58,11 +48,11 @@ beforeEach(() => {
             return Promise.resolve(parseOrvalFixture('GET', '/locales', LOCALES_RESPONSE));
         if (config.method === 'POST')
             return Promise.resolve(
-                parseOrvalFixture('POST', '/products', {
-                    id: 'p2',
-                    title: 'New',
-                    price: '1.00'
-                })
+                parseOrvalFixture(
+                    'POST',
+                    '/products',
+                    aProduct({ id: 'p2', title: 'New', price: '1.00' })
+                )
             );
         return Promise.resolve(undefined);
     });

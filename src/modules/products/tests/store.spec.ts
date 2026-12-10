@@ -30,25 +30,31 @@ import {
 import type { Product } from '@types';
 
 import * as schemas from '@api/schemas';
-import { NO_PRODUCT_ACTIONS } from './product-fixtures.ts';
+import { NO_PRODUCT_ACTIONS, aProduct } from './product-fixtures.ts';
+import { aLanguage } from '../../../../tests/support/unit/fixtures-locales.ts';
 
 wireModulesIntoCore();
 
+/**
+ * What the transport answers when a case sets nothing else, by the contract.
+ *
+ * @param config - the request the mocked transport got
+ */
+const answerOf = (config: { url?: string; method?: string }) => {
+    if (config.method?.toUpperCase() === 'DELETE') return undefined;
+    const product = aProduct({ title: 'T', price: '1.00' });
+    return config.url === '/products/search'
+        ? { items: [product], meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 } }
+        : product;
+};
+
 vi.mock('@/infrastructure/http', () => ({
     /**
-     * A delete answers with no `data` at all — every OTHER write here answers with the record —
-     * so the method picks which envelope shape this default resolves.
+     * A delete answers with no `data` at all, a search with a page of the product, and every
+     * OTHER write here with the record — so the method and URL pick which shape this resolves.
      */
     orvalMutator: vi.fn((config: { url?: string; method?: string }) =>
-        Promise.resolve(
-            parseOrvalFixture(
-                config.method,
-                config.url,
-                config.method?.toUpperCase() === 'DELETE'
-                    ? undefined
-                    : { id: 'p1', title: 'T', price: '1.00', currency: 'EUR' }
-            )
-        )
+        Promise.resolve(parseOrvalFixture(config.method, config.url, answerOf(config)))
     )
 }));
 
@@ -119,17 +125,15 @@ const productReads = () =>
     vi.mocked(orvalMutator).mock.calls.filter(([config]) => config.url === '/products/p1').length;
 
 /** One manifest row, as `GET /locales` reports it. */
-const row = (tag: string, active: boolean) => ({
-    tag,
-    name: tag,
-    nativeName: tag.toUpperCase(),
-    direction: 'ltr',
-    active,
-    apps: ['frontend'],
-    source: 'dynamic',
-    entryCount: 0,
-    revision: 1
-});
+const row = (tag: string, active: boolean) =>
+    aLanguage({
+        tag,
+        name: tag,
+        nativeName: tag.toUpperCase(),
+        active,
+        apps: ['frontend'],
+        source: 'dynamic'
+    });
 
 /** How many `GET /locales` requests the transport has seen. */
 const localeReads = () =>
@@ -176,12 +180,7 @@ describe('useProductsStore', () => {
                      * wrapper that forgot to unwrap `response.data` would navigate to
                      * `/products/undefined` rather than fail visibly here.
                      */
-                    expect(created).toEqual({
-                        id: 'p1',
-                        title: 'T',
-                        price: '1.00',
-                        currency: 'EUR'
-                    });
+                    expect(created).toEqual(aProduct({ title: 'T', price: '1.00' }));
                 }));
 
         it('posts multipart to /products when an image is attached', () =>

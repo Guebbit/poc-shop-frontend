@@ -17,6 +17,7 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { orvalMutator } from '@/infrastructure/http';
 import { useOrderRefund } from '../composables/use-order-refund';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aPayment } from './payment-fixtures.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
@@ -29,27 +30,33 @@ wireModulesIntoCore();
  * @param owed - the refund ids named by `actions.settleRefundByHand`
  * @param recordLateTransfer - the payment's `actions.recordLateTransfer`
  */
-const payment = (refund: boolean, owed: string[] = [], recordLateTransfer = false) => ({
-    id: 'p1',
-    orderId: 'o1',
-    userId: 'u1',
-    amount: '50.00',
-    currency: 'EUR',
-    status: 'succeeded',
-    displayStatus: refund ? 'succeeded' : 'refunded',
-    provider: 'fake',
-    method: 'card',
-    amountRefunded: refund ? '0.00' : '50.00',
-    refunds: owed.map((id) => ({
-        id,
-        amount: '12.00',
-        currency: 'EUR',
-        status: 'pending',
-        reason: 'goodwill',
-        createdAt: '2026-03-05T10:00:00Z'
-    })),
-    actions: { pay: false, sync: false, refund, settleRefundByHand: owed, recordLateTransfer }
-});
+const payment = (refund: boolean, owed: string[] = [], recordLateTransfer = false) =>
+    aPayment({
+        id: 'p1',
+        orderId: 'o1',
+        userId: 'u1',
+        status: 'succeeded',
+        displayStatus: refund ? 'succeeded' : 'refunded',
+        provider: 'fake',
+        amountRefunded: refund ? '0.00' : '50.00',
+        refunds: owed.map((id) => ({
+            id,
+            amount: '12.00',
+            currency: 'EUR',
+            status: 'pending',
+            reason: 'goodwill',
+            createdAt: '2026-03-05T10:00:00Z'
+        })),
+        actions: {
+            pay: false,
+            sync: false,
+            refund,
+            settleRefundByHand: owed,
+            cancelRefund: [],
+            syncRefunds: false,
+            recordLateTransfer
+        }
+    });
 
 /** Canned response per `METHOD /url` key, set by each test before it acts. */
 let responses: Record<string, unknown>;

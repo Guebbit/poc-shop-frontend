@@ -335,6 +335,7 @@ describe('fetchReturnOptions', () => {
             orderId: 'o1',
             currency: 'EUR',
             reasons: ['withdrawal', 'defective'],
+            exceptions: [],
             returnable: [{ productId: 'p1', title: 'Shirt', quantity: 1, withdrawable: true }],
             cancelable: []
         };
