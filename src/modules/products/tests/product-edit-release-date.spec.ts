@@ -29,6 +29,8 @@ import vuetify from '@/ui/vuetify';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aLanguage } from '../../../../tests/support/unit/fixtures-locales.ts';
+import { aProduct } from './product-fixtures.ts';
 import * as schemas from '@api/schemas';
 import {
     contractRequest,
@@ -50,19 +52,7 @@ const router = createRouter({
 
 /** The `GET /locales` answer: one active language, `en`, also the fallback. */
 const LOCALES_RESPONSE = {
-    locales: [
-        {
-            tag: 'en',
-            name: 'English',
-            nativeName: 'English',
-            direction: 'ltr',
-            active: true,
-            apps: ['demo-fe'],
-            source: 'static',
-            entryCount: 0,
-            revision: 1
-        }
-    ],
+    locales: [aLanguage()],
     default: 'en',
     fallback: 'en'
 };
@@ -85,12 +75,14 @@ const deferred = <T>() => {
  * post-submit reload has something valid to land on.
  */
 const echo = (body: Record<string, unknown>) => ({
-    id: 'p1',
-    title: 'Widget',
-    price: '9.99',
-    currency: 'EUR',
-    source: { title: 'Widget', description: 'A widget' },
-    translations: {},
+    ...aProduct({
+        id: 'p1',
+        title: 'Widget',
+        price: '9.99',
+        currency: 'EUR',
+        source: { title: 'Widget', description: 'A widget' },
+        translations: {}
+    }),
     ...body
 });
 

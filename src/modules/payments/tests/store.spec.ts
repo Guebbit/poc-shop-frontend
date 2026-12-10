@@ -29,27 +29,13 @@ import {
 wireModulesIntoCore();
 
 /** A payment awaiting confirmation, the shape the mocked API returns. */
-const PAYMENT = {
+const PAYMENT = aPayment({
     id: 'payment-1',
     orderId: 'order-1',
     userId: 'user-1',
-    amount: '50.00',
-    currency: 'EUR',
     status: 'requires_confirmation',
-    provider: 'fake',
-    method: 'card',
-    amountRefunded: '0.00',
-    refunds: [],
-    actions: {
-        pay: false,
-        sync: false,
-        refund: false,
-        settleRefundByHand: [],
-        cancelRefund: [],
-        syncRefunds: false,
-        recordLateTransfer: false
-    }
-};
+    displayStatus: 'incomplete'
+});
 
 /** Canned response per `METHOD /url` key; an `Error` or `Declined` entry makes the call reject. */
 let responses: Record<string, unknown>;

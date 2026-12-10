@@ -13,23 +13,20 @@ import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import { useRecordOfflinePayment } from '../composables/use-record-offline-payment.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { aPayment } from './payment-fixtures.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 
 wireModulesIntoCore();
 
 /** A cash payment recorded by the till, the shape the mocked API returns. */
-const PAYMENT = {
+const PAYMENT = aPayment({
     id: 'p1',
-    orderId: 'o1',
     userId: 'u1',
-    amount: '50.00',
-    currency: 'EUR',
-    status: 'succeeded',
     provider: 'manual',
     method: 'cash',
     reference: 'till-1'
-};
+});
 
 /** Canned response per `METHOD /url` key; a `Declined` entry makes the call reject. */
 let responses: Record<string, unknown>;

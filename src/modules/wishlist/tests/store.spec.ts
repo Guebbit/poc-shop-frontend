@@ -16,6 +16,7 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { orvalMutator } from '@/infrastructure/http';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
+import { aCart } from '../../cart/tests/cart-fixtures.ts';
 
 wireModulesIntoCore();
 
@@ -25,7 +26,11 @@ let responses: Record<string, unknown>;
 vi.mock('@/infrastructure/http', () => ({
     orvalMutator: vi.fn((config: { url: string; method: string }) => {
         const key = `${config.method?.toUpperCase()} ${config.url}`;
-        return Promise.resolve(parseOrvalFixture(config.method, config.url, responses[key]));
+        const answer = responses[key];
+        // A promise is a transport failure a case staged (a rejection), not a body to check.
+        return answer instanceof Promise
+            ? answer
+            : Promise.resolve(parseOrvalFixture(config.method, config.url, answer));
     })
 }));
 
@@ -49,18 +54,7 @@ beforeEach(() => {
         'POST /wishlist/items/p1/move-to-cart': {
             items: [{ productId: 'p2' }]
         },
-        'GET /cart': {
-            items: [],
-            summary: {
-                itemsCount: 0,
-                totalQuantity: 0,
-                itemsTotal: '0.00',
-                shippingCost: '0.00',
-                totalPrice: '0.00',
-                currency: 'EUR'
-            },
-            shipping: { required: false, selected: null, options: [] }
-        }
+        'GET /cart': aCart([])
     };
 });
 

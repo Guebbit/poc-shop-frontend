@@ -33,7 +33,8 @@ const MOVEMENT = {
     productId: 'p1',
     reason: 'reserve',
     onHandDelta: 0,
-    reservedDelta: 2
+    reservedDelta: 2,
+    backorderedDelta: 0
 };
 
 /**
