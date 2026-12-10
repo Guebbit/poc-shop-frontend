@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { staticPageParagraphs } from '@/infrastructure/static-pages.ts';
+import { staticPageParagraphs } from '../static-page-paragraphs';
 
 /**
  * Translation helpers: `t` for the lines of prose, `tm`/`rt` for the list of what the operator must state.

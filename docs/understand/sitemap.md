@@ -65,6 +65,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`returns`](../modules/returns.md)             | `returns`                              | `ReturnsList`             | `auth`   | —                            | `views/ReturnsList.vue`             |
 | [`returns`](../modules/returns.md)             | `sales/returns`                        | `SalesReturns`            | `auth`   | `read Return`                | `views/ReturnsList.vue`             |
 | [`returns`](../modules/returns.md)             | `returns/:id`                          | `ReturnTarget`            | `auth`   | —                            | `views/ReturnTarget.vue`            |
+| [`shop`](../modules/shop.md)                   | `about`                                | `StaticAbout`             | `public` | —                            | `views/AboutPage.vue`               |
+| [`shop`](../modules/shop.md)                   | `faq`                                  | `StaticFaq`               | `public` | —                            | `views/FaqPage.vue`                 |
 | [`site`](../modules/site.md)                   | `privacy`                              | `StaticPrivacy`           | `public` | —                            | `views/PrivacyPage.vue`             |
 | [`site`](../modules/site.md)                   | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
 | [`stats`](../modules/stats.md)                 | `sales/stats`                          | `StatsDashboard`          | `auth`   | `read Stats`                 | `views/StatsDashboard.vue`          |
@@ -84,7 +86,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/deliveries`                  | `WebhookDeliveries`       | `auth`   | `read WebhookSubscription`   | `views/WebhookDeliveries.vue`       |
 | [`wishlist`](../modules/wishlist.md)           | `wishlist`                             | `Wishlist`                | `auth`   | —                            | `views/Wishlist.vue`                |
 
-65 screens across 18 modules.
+67 screens across 19 modules.
 
 <!-- sitemap:end -->
 
@@ -120,12 +122,11 @@ The phone drawer opens from the **right**, under the hamburger that sits last in
 These come from `src/app/router/`, not from a module, which is why they are not in the table above.
 They exist whether or not any domain is enabled.
 
-| Route                              | Route name      | Access                 |
-| ---------------------------------- | --------------- | ---------------------- |
-| `/:locale/`                        | `Home`          | public                 |
-| `/:locale/error/:status/:message?` | `Error`         | public                 |
-| `/:locale/about` · `/faq`          | `StaticAbout` … | public                 |
-| `/:locale/:catchAll(.*)`           | —               | redirect → `Error 404` |
+| Route                              | Route name | Access                 |
+| ---------------------------------- | ---------- | ---------------------- |
+| `/:locale/`                        | `Home`     | public                 |
+| `/:locale/error/:status/:message?` | `Error`    | public                 |
+| `/:locale/:catchAll(.*)`           | —          | redirect → `Error 404` |
 
 ## Navigation flow
 

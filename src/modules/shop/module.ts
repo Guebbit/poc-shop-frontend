@@ -1,22 +1,24 @@
 /**
  * @module
- * App-module manifest: a plain object satisfying `AppModule`. No routes, no navigation: the
- * module loads the shop's settings at boot, validates their response, and contributes the
- * storefront landing to the Home page. It also adds two items to the Terms page's red box (the
- * backorder promise and the accessibility statement).
+ * App-module manifest: a plain object satisfying `AppModule`. The module loads the shop's settings
+ * at boot, validates their response, and contributes the storefront landing to the Home page. It
+ * also adds two items to the Terms page's red box (the backorder promise and the accessibility
+ * statement), and owns the About and FAQ pages with their menu entry.
  */
 
 import { defineAsyncComponent } from 'vue';
+import { Info } from 'lucide-vue-next';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { loadShop } from './shop';
 import ShopLanding from './components/ShopLanding.vue';
+import routes from './routes';
 
 /**
  * The shop's settings, loaded once at boot, and the storefront landing on the Home page.
  *
- * Page-less and owned by the shop tier: deleting it removes the load and
- * its readers together, and the core, which reads `GET /config`, never notices.
+ * Owned by the shop tier: deleting it removes the load, its readers and the About and FAQ pages
+ * together, and the core, which reads `GET /config`, never notices.
  *
  * Context map: `docs/modules/shop.md`.
  */
@@ -37,7 +39,11 @@ export default {
               }
           ]
         : undefined,
-    routes: [],
+    routes,
+    // One entry reaches both prose pages (and the legal ones): they cross-link at the bottom.
+    navigation: [
+        { name: 'StaticAbout', label: 'navigation.label-about', plural: 1, order: 99, icon: Info }
+    ],
     responseSchemas: () => import('./response-schemas').then((m) => m.shopResponseSchemas),
     locales: {
         en: () => import('./locales/en.json').then(dictionary),
