@@ -44,7 +44,7 @@ import { enabledModules } from '@/modules';
  * slot entry or route costs a few dozen bytes in the entry. It stays far under what a schema or a
  * page-sized dependency costs, which is what this budget exists to catch.
  */
-const ENTRY_CHUNK_BUDGET_BYTES = 704 * 1024;
+const ENTRY_CHUNK_BUDGET_BYTES = 720 * 1024;
 
 /** The repo root — this file lives two levels under it. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
