@@ -123,8 +123,8 @@ export const formatDay = (value?: string | null) =>
     });
 
 /**
- * A date the server fixed as a UTC calendar day (a withdrawal deadline is the last instant of its
- * UTC day), printed as that same day, the month in words ("5 December 2026"), never a time.
+ * A date the server fixed as a UTC calendar day (a deadline shown as a date is the last instant of
+ * its UTC day), printed as that same day, the month in words ("5 December 2026"), never a time.
  * {@link formatDate} would use the browser's zone and show the NEXT day east of UTC.
  *
  * @param value - ISO 8601 date/datetime string, possibly nullish.

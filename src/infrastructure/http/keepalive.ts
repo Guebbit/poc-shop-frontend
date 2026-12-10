@@ -31,7 +31,7 @@ export const sendKeepalive = (
         Accept: 'application/json, application/problem+json',
         'Accept-Language': getCurrentLocale()
     };
-    sessionCredential()?.authorizeFetch(headers);
+    sessionCredential()?.authorize(headers);
     /**
      * https://developer.mozilla.org/docs/Web/API/Request/keepalive — `keepalive` lets the request
      * finish after the page is gone; the body is capped at 64 KiB, far above a quantity.

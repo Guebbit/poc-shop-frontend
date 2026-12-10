@@ -419,7 +419,6 @@ describe('collectModuleSession', () => {
     /** A credential that holds nothing; only its identity matters here. */
     const credential: SessionCredential = {
         authorize: () => {},
-        authorizeFetch: () => {},
         hasSession: () => false,
         restore: () => Promise.resolve(),
         onUnauthorized: (error) => Promise.reject(error),

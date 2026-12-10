@@ -159,7 +159,7 @@ export const isRetryableFailure = (error: unknown): boolean =>
  * is final for that key: the API stores it and replays it for the retention window, so resending
  * the key would only replay the failure. The caller re-reads what the call was about instead.
  *
- * Not {@link isRetryableFailure}: the cart's checkout still resends its key after a 5xx.
+ * Not {@link isRetryableFailure}: a client that resends its key after a 5xx does not take this check.
  *
  * @param error - Unknown rejected value, normally the envelope from `onResponseReject`.
  * @returns `true` when the next attempt is the same attempt.

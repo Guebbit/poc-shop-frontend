@@ -15,7 +15,7 @@ import { defineStore } from 'pinia';
 import type { ActionOn, PermissionAction, PermissionSubject } from '@api/permission-vocabulary';
 import { createMongoAbility, type MongoAbility, type RawRuleOf } from '@casl/ability';
 import { unpackRules, type PackRule } from '@casl/ability/extra';
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import type { AxiosError } from 'axios';
 import type {
     AxiosResponseErrorBody,
     AxiosResponseErrorData
@@ -24,23 +24,17 @@ import type {
 /**
  * What a module that owns the sign-in declares to the shell as `AppModule.session`. Each member
  * answers a question the shell asks but cannot answer: the shell only decides WHEN to ask.
- * Declared here, not in the kernel: interceptors, keepalive and step-up are infrastructure, which
+ * Declared here, not in the kernel: interceptors and step-up are infrastructure, which
  * may not import the kernel.
  */
 export interface SessionCredential {
     /**
-     * Puts the credential on an outgoing API request (the bearer header). Called by the request
-     * interceptor for every request.
-     *
-     * @param config - the outgoing request config, edited in place
-     */
-    authorize(config: InternalAxiosRequestConfig): void;
-    /**
-     * Puts the credential on the headers of the raw `fetch` that outlives the page.
+     * Puts the credential on the headers of an outgoing request (the bearer header). Called by the
+     * request interceptor for every request.
      *
      * @param headers - the request headers, edited in place
      */
-    authorizeFetch(headers: Record<string, string>): void;
+    authorize(headers: Record<string, string>): void;
     /**
      * Whether a session is held, in whichever way the deployment keeps one (a token or a cookie).
      */
