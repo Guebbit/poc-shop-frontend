@@ -8,8 +8,8 @@ group: supporting
 
 ::: tip At a glance
 **Owns** — the signed-in visitor's inbox: the bell in the app bar, its panel, the live stream that keeps it current, and the wording of the core's codes (`notifications.staff.*`, in `notices.ts`).
-**Depends on** — nothing. The server writes the notifications; this module only reads and renders them. Every other code is worded and linked by the module that owns it, through `AppModule.notices`.
-**Breaks if you change** — the shape of `AppNotice` / `NoticeTarget` (`src/kernel/registry.ts`) and the core's codes. A code no enabled module declares reads as a generic message.
+**Depends on** — `tasks`, for the task kinds and categories its notices word. The server writes the notifications; this module only reads and renders them. Every other code is worded and linked by the module that owns it, through the registry in `notice-registry.ts`.
+**Breaks if you change** — the shape of `AppNotice` / `NoticeTarget` (`notice-registry.ts`) and the core's codes. A code no enabled module declares reads as a generic message.
 :::
 
 | Fact          | This module                                                                    |
@@ -19,9 +19,9 @@ group: supporting
 
 ## Its neighbourhood
 
-`notifications` sits on no edge of the context map: nothing imports it and it imports nothing. Other
-modules reach it through the registry instead: they declare `AppModule.notices` entries, and the
-bell asks the registry for a code's sentence and target.
+`notifications` owns the notice registry. A module that owns a code imports `registerNotices` and
+calls it from its `setup` (`shop-tasks` does, through a lazy import), and the bell asks the registry for a code's
+sentence and target. The registry is reactive, so a row shown before its module registered is worded once it does, and it refuses a code two modules both register.
 
 The context map is drawn once, in [the whole map](./start.md#the-whole-map).
 
@@ -92,15 +92,14 @@ after 1, 2, 4 ... seconds (capped at 30), and every open is followed by a fresh 
 ### The text
 
 `Notification` is a union on `code`, and each variant carries its own typed `params`.
-The core never names a project's code. Each module declares the codes it owns in
-`AppModule.notices`: a map from code to `{ describe, target? }`, collected like `navigation` and
-installed once at boot (`registerNotices`). The inbox store asks the registry for the sentence and
-the link of every row (`noticeOf`), so a build without a module simply words its codes as a generic
-notification.
+The core never names a project's code. Each module registers the codes it owns from its `setup`
+(`registerNotices`): a map from code to `{ describe, target? }`. The inbox store asks the registry for
+the sentence and the link of every row (`noticeOf`), so a build without a module simply words its
+codes as a generic notification.
 
 Who is told of a code, and whether it also mails, is the server's routing and not copied here.
 The `params` of a code are in the contract (`contracts/rest.generated/schemas.zod.ts`).
-Each module declares the copy and the link of its own codes in `AppModule.notices`.
+Each module registers the copy and the link of its own codes through `registerNotices`.
 
 A task notice reads "{kind}" (a contact message adds its category). Kind and category are closed
 codes the server sends; their words are the co-owned `task-kind.*` and `task-category.*`

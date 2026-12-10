@@ -12,6 +12,7 @@
  */
 
 export * from './enums';
+export * from './record-routes';
 export * from './store';
 export * from './task-kind';
 export * from './task-ref';

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { productName } from '../describe';
 import { shopNotices } from '../notices';
 import type { Notification } from '@types';
-import type { NoticeContext } from '@/kernel/registry';
+import type { NoticeContext } from '@/modules/notifications';
 import { asStub } from '../../../../tests/support/stub.ts';
 
 /**

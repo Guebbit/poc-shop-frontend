@@ -9,18 +9,17 @@
  * canned answer cannot drift from the contract. The generated client, the toolkit store and this
  * store are real, because the property under test is how they work together.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { EToastType, useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useNotificationsInboxStore } from '../store';
 import { orvalMutator } from '@/infrastructure/http';
 import { i18n, loadLocale } from '@/i18n';
-import { registerNotices } from '@/kernel/inbox-notices';
-import { collectModuleNotices } from '@/kernel/registry';
-import type { AppNotice } from '@/kernel/registry';
-import { enabledModules } from '@/modules';
+import { registerNotices } from '../notice-registry';
+import type { AppNotice } from '../notice-registry';
 import type { Notification } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { wireNotices } from '../../../../tests/support/unit/wire-notices.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 
 wireModulesIntoCore();
@@ -111,8 +110,14 @@ const ECHO_CODE = 'test.echo-preferred';
  */
 const echoPreferred: AppNotice = { describe: (_notice, { preferred }) => preferred.join(',') };
 
+beforeAll(() =>
+    // The stand-in code is added beside the real ones, which each module's `setup` registers.
+    wireNotices().then(() => {
+        registerNotices({ [ECHO_CODE]: echoPreferred });
+    })
+);
+
 beforeEach(() => {
-    registerNotices(collectModuleNotices(enabledModules));
     setActivePinia(createPinia());
     vi.clearAllMocks();
     answers = {
@@ -693,7 +698,6 @@ describe('retranslate', () => {
 
     it("tries the reader's language, then the shop's main one", () => {
         const inbox = useNotificationsInboxStore();
-        registerNotices({ [ECHO_CODE]: echoPreferred });
         // A code the contract does not list, on purpose: a function answer skips the contract check.
         answers['GET /notifications'] = () =>
             Promise.resolve({ items: [{ ...row('n1'), code: ECHO_CODE }] });
@@ -712,7 +716,6 @@ describe('retranslate', () => {
     it('tries only the reader’s language when the shop has no single main language', () => {
         const inbox = useNotificationsInboxStore();
         const configured = i18n.global.fallbackLocale.value;
-        registerNotices({ [ECHO_CODE]: echoPreferred });
         // A code the contract does not list, on purpose: a function answer skips the contract check.
         answers['GET /notifications'] = () =>
             Promise.resolve({ items: [{ ...row('n1'), code: ECHO_CODE }] });

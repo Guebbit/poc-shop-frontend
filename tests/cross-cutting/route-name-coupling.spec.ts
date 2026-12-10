@@ -85,12 +85,13 @@ const isGuarded = (source: string, name: string): boolean => {
 };
 
 /**
- * Whether a file declares notices, i.e. imports `AppNotice` or `NoticeTarget` from the registry.
+ * Whether a file declares notices, i.e. imports `AppNotice` or `NoticeTarget` from the notifications
+ * module: its barrel, or its own `notice-registry` file from inside it.
  *
  * @param source - one file's full text.
  */
 const declaresNotices = (source: string): boolean =>
-    /import\s+type\s*\{[^}]*\b(?:AppNotice|NoticeTarget)\b[^}]*\}\s*from\s*["']@\/kernel\/registry/.test(
+    /import\s+type\s*\{[^}]*\b(?:AppNotice|NoticeTarget)\b[^}]*\}\s*from\s*["'](?:@\/modules\/notifications|(?:\.\.?\/)+notice-registry)/.test(
         source
     );
 
@@ -99,8 +100,9 @@ const declaresNotices = (source: string): boolean =>
  * reader guards them by construction:
  * - In a file that declares notices, `route: 'Name'` (`AppNotice.target`, the inbox store's
  *   `targetOf`, the bell, then `useNotificationLink` through `linkIfRouted`).
- * - A manifest's `recordRoutes`, `auditTargets` or `eventTargets` map `{ type: 'Name' }` (the task
- *   page, the audit link and the bell, each through `linkIfRouted`).
+ * - A manifest's `auditTargets` or `eventTargets` map `{ type: 'Name' }`, and the map a `setup`
+ *   hands `registerRecordRoutes` (the task page, the audit link and the bell, each through
+ *   `linkIfRouted`).
  * - A manifest's `devBlocks`: the development panel draws a line only when its route's owner is
  *   enabled and `router.hasRoute` says yes.
  * Any OTHER mention of the name in the file stays visible.
@@ -109,7 +111,8 @@ const declaresNotices = (source: string): boolean =>
  */
 const sweptText = (source: string): string =>
     (declaresNotices(source) ? source.replaceAll(/\broute:\s*["']\w+["']/g, '') : source)
-        .replaceAll(/\b(?:recordRoutes|auditTargets|eventTargets):\s*\{[^}]*\}/g, '')
+        .replaceAll(/\b(?:auditTargets|eventTargets):\s*\{[^}]*\}/g, '')
+        .replaceAll(/\bregisterRecordRoutes\(\s*\{[^}]*\}\s*\)/g, '')
         .replaceAll(/\bdevBlocks:\s*import\.meta\.env\.DEV[\s\S]*?:\s*undefined,/g, '');
 
 /**
@@ -181,7 +184,7 @@ describe('a module names only its own, the shell’s, or a dependsOn sibling’s
 });
 
 describe('a notice target is guarded by construction', () => {
-    const noticeImport = "import type { NoticeTarget } from '@/kernel/registry';\n";
+    const noticeImport = "import type { NoticeTarget } from '@/modules/notifications';\n";
     const none = new Set<string>();
 
     it('lets a notice file name a route as its target', () => {
@@ -196,5 +199,29 @@ describe('a notice target is guarded by construction', () => {
         const source = `${noticeImport}const t = { route: 'UserTarget' };\nrouter.push({ name: 'UserTarget' });`;
 
         expect(unguardedIn(source, none)).toEqual(['UserTarget']);
+    });
+});
+
+describe('a registered record route is guarded by construction', () => {
+    const none = new Set<string>();
+
+    it('lets a setup name a route in the map it registers', () => {
+        expect(
+            unguardedIn("setup: () => registerRecordRoutes({ order: 'OrderTarget' }),", none)
+        ).toEqual([]);
+    });
+
+    it('still refuses the same route named anywhere else in the file', () => {
+        const source =
+            "setup: () => registerRecordRoutes({ order: 'OrderTarget' }),\nrouter.push({ name: 'OrderTarget' });";
+
+        expect(unguardedIn(source, none)).toEqual(['OrderTarget']);
+    });
+
+    it('reads a notices file inside the notifications module by its own registry file', () => {
+        const source =
+            "import type { NoticeTarget } from './notice-registry';\nconst t = { route: 'UserTarget' };";
+
+        expect(unguardedIn(source, none)).toEqual([]);
     });
 });

@@ -5,7 +5,7 @@
  * mocked transport and stream, attached to the document because Vuetify teleports the panel there
  * and axe only audits a real layout tree.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -22,10 +22,13 @@ import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import type { Notification } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { wireNotices } from '../../../../tests/support/unit/wire-notices.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
+
+beforeAll(wireNotices);
 
 // The bell starts the inbox lifecycle; its stream is not what is under test here.
 vi.mock('@/infrastructure/create-sse-client', () => ({

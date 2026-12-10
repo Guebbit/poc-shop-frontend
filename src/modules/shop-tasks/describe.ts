@@ -8,7 +8,7 @@
  * product it is about.
  */
 import type { Notification, ProductTitles } from '@types';
-import type { NoticeContext } from '@/kernel/registry';
+import type { NoticeContext } from '@/modules/notifications';
 
 /**
  * The contract's variant for one shop code, so a builder's `params` are typed per code.

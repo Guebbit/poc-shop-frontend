@@ -46,7 +46,7 @@
     "analytics-consent": {
         "banner-label": "Consenso analitico",
         "message": "Vorremmo misurare come viene usato il sito e dove si rompe. Nulla viene misurato finché non accetti, e la tua risposta vale per tutto ciò che è elencato qui. Puoi cambiare idea in qualsiasi momento da \"Scelte sulla privacy\" nel piè di pagina.",
-        "usage": "[Testo legale necessario: che cosa misurano le statistiche d'uso di questo negozio, nella riga che mostra il banner del consenso. Deve nominare le pagine visitate e le azioni compiute sul sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
+        "usage": "[Testo legale necessario: che cosa misurano le statistiche d'uso di questo sito, nella riga che mostra il banner del consenso. Deve nominare le pagine visitate e le azioni compiute sul sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
         "crash-reports": "Segnalazioni di errore e velocità delle pagine: errori, quanto velocemente si caricano le pagine e l'indirizzo di ciascuna (mai ciò che segue un ? o un #), inviati al nostro server.",
         "privacy-choices": "Scelte sulla privacy",
         "button-accept": "Accetta",
@@ -71,7 +71,6 @@
         "label-admin-menu": "Amministrazione",
         "section-main": "Naviga",
         "section-account": "Il tuo account",
-        "group-sales": "Vendite",
         "section-admin": "Amministrazione",
         "skip-to-content": "Vai al contenuto principale",
         "badge-items": "{n} elemento | {n} elementi"
@@ -305,12 +304,12 @@
         },
         "legal": {
             "title": "Note legali",
-            "intro": "Chi gestisce questo negozio."
+            "intro": "[Testo legale necessario: una riga che dica chi gestisce questo sito. Da fornire dall'utente.] Lorem ipsum dolor sit amet."
         }
     },
     "browser-storage": {
         "title": "Cookie e archiviazione",
-        "intro": "Tutto ciò che questo sito lascia nel tuo browser. Gli elementi strettamente necessari ti tengono connesso, conservano il carrello o ricordano una scelta che hai fatto, quindi non richiedono il tuo consenso.",
+        "intro": "[Testo legale necessario: l'introduzione di una riga alla tabella di cookie e archiviazione. Deve dire che cos'è un elemento strettamente necessario e che non richiede consenso. Da fornire dall'utente.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "columns": {
             "name": "Nome",
             "kind": "Tipo",
@@ -320,7 +319,6 @@
             "lifetime": "Durata",
             "necessity": "Consenso"
         },
-        "checkout-draft-suffix": "seguito dall'id del tuo account",
         "kind": {
             "cookie": "Cookie",
             "localStorage": "Archiviazione locale",

@@ -10,6 +10,16 @@ import type { AppModule } from '@/kernel/registry';
 import { useWorkCount } from '@/kernel/work-counts.ts';
 import routes from './routes';
 
+declare global {
+    /**
+     * Build-time switch that shows the test-card picker outside dev (`PaymentPanel.vue`); `build:e2e`
+     * sets it. Deleting this folder takes the name with it.
+     */
+    interface ImportMetaEnv {
+        readonly VITE_TEST_CARDS?: string;
+    }
+}
+
 /**
  * The payment behind an order — a panel — and the staff's page over every payment.
  *

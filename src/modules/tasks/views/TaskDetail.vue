@@ -29,8 +29,8 @@ import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
-import { recordRouteOf } from '@/kernel/record-routes.ts';
 import { formatDateTime } from '@/infrastructure/utils/formatters.ts';
+import { recordRouteOf } from '../record-routes.ts';
 import { useTouchFriendlySize } from '@/ui/composables/use-touch-friendly-size.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
@@ -101,7 +101,7 @@ const { run } = useRowActions({ report, clear });
 /**
  * The page a link to the task's record opens, when this build ships one.
  *
- * Only the record types a module declared a staff page for are linked (`recordRoutes`); the rest
+ * Only the record types a module registered a staff page for are linked (`registerRecordRoutes`); the rest
  * show as plain text.
  */
 const recordLink = computed(() => {

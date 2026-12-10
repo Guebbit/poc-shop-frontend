@@ -1,1 +1,4 @@
 tags: [tier:shop]
+dependsOn:
+    - notifications
+    - tasks

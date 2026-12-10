@@ -5,7 +5,7 @@
  */
 import type { EToastType } from '@guebbit/vue-toolkit';
 import type { NotificationAudience } from '@types';
-import type { NoticeTarget } from '@/kernel/registry';
+import type { NoticeTarget } from './notice-registry';
 
 /**
  * One row of the bell's panel.

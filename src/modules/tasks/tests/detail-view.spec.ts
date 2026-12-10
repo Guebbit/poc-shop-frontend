@@ -16,12 +16,15 @@ import { useSessionStore } from '@/infrastructure/session.ts';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
+import tasksModule from '../module';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aTask } from '../../../../tests/support/unit/fixtures-tasks.ts';
 import type { Task } from '@types';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
+// The record routes come from each module's `setup`, which the wiring helper does not run.
+tasksModule.setup();
 
 /**
  * The real app router: the page reads the task id off the address.

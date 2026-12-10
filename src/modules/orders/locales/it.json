@@ -175,6 +175,7 @@
         "override-done": "Stato dell'ordine corretto."
     },
     "navigation": {
+        "group-sales": "Vendite",
         "label-orders": "Ordini",
         "label-sales-orders": "Ordini vendite",
         "label-held-accounts": "Account bloccati"

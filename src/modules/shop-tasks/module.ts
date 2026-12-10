@@ -8,14 +8,17 @@
 import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
+import { logger } from '@/infrastructure/utils/logger.ts';
+import { registerRecordRoutes } from '@/modules/tasks';
 import { shopNotices } from './notices';
 
 /**
  * The shop's to-dos and notices on the client: how each `shop-tasks.*` notification code reads and
  * where it links, and the labels of the shop's task kinds, categories and link types.
  *
- * Depends on no sibling. A link names a sibling's route and the bell binds it only when this
- * build ships that route, so removing the sibling removes the link and nothing else.
+ * Depends on `notifications` and `tasks`, whose registries it fills from `setup`. A link names a
+ * sibling's route and the bell binds it only when this build ships that route, so removing that
+ * sibling removes the link and nothing else.
  *
  * Deleting it costs the shop's notices their wording (they read as a generic notification), never
  * the bell or the tasks inbox.
@@ -38,9 +41,20 @@ export default {
           ]
         : undefined,
     routes: [],
-    notices: shopNotices,
-    // The staff pages a task linked to an order or a return opens, named like the notices' links.
-    recordRoutes: { order: 'OrderTarget', return: 'ReturnTarget' },
+    // The shop's notification codes, and the staff pages a task linked to an order or a return opens.
+    setup: () => {
+        registerRecordRoutes({ order: 'OrderTarget', return: 'ReturnTarget' });
+        // Lazy: the notifications barrel carries the bell's store, which the first-paint budget
+        // (`tests/cross-cutting/entry-chunk-budget.spec.ts`) keeps out of the entry. The registry is
+        // reactive, so a row rendered before this lands is worded once it does.
+        import('@/modules/notifications')
+            .then(({ registerNotices }) => {
+                registerNotices(shopNotices);
+            })
+            .catch((error: unknown) => {
+                logger.error('[ShopTasks] Could not register the shop notices:', error);
+            });
+    },
     responseSchemas: () => import('./response-schemas').then((m) => m.shopTasksResponseSchemas),
     locales: {
         en: () => import('./locales/en.json').then(dictionary),

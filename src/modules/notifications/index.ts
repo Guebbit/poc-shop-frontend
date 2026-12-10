@@ -11,6 +11,7 @@
  * The rule: `docs/understand/strategic-ddd.md` §5.
  */
 
+export * from './notice-registry';
 export * from './notices';
 export * from './store';
 export * from './types';

@@ -175,6 +175,7 @@
         "override-done": "Order status corrected."
     },
     "navigation": {
+        "group-sales": "Sales",
         "label-orders": "Orders",
         "label-sales-orders": "Sales orders",
         "label-held-accounts": "Held accounts"
