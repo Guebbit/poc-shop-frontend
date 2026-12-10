@@ -15,6 +15,7 @@ import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts
 import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import {
+    contractBody,
     contractRequest,
     parseOrvalFixture
 } from '../../../../tests/support/unit/orval-fixture-schema.ts';
@@ -105,7 +106,8 @@ beforeEach(() => {
         'PATCH /delivery/shipments/s1': aShipment({ trackingCode: 'TRK-9' }),
         'POST /delivery/shipments/s1/deliver': aShipment({ status: 'delivered' }),
         'POST /delivery/shipments/s1/mark-lost': aShipment({ status: 'lost', lostReason: 'lost' }),
-        'POST /orders/order-3/process': {
+        // The order the process door answers: a whole one, with its three statuses and its doors.
+        'POST /orders/order-3/process': contractBody(schemas.ProcessOrderResponse, {
             id: 'order-3',
             userId: 'u1',
             email: 'shopper@example.com',
@@ -118,8 +120,27 @@ beforeEach(() => {
             shippingNetAmount: '0.00',
             shippingTaxAmount: '0.00',
             taxSummary: [],
-            status: 'processing'
-        }
+            status: 'processing',
+            paymentStatus: 'unpaid',
+            fulfillmentStatus: 'unfulfilled',
+            returnStatus: 'none',
+            currency: 'EUR',
+            orderNumber: '2026-000001',
+            actions: {
+                cancel: false,
+                pay: false,
+                recordPayment: false,
+                process: false,
+                overrideStatus: [],
+                correctAddress: false,
+                correctBilling: false,
+                withdraw: false,
+                delete: false,
+                hardDelete: false,
+                restore: false,
+                invoice: false
+            }
+        })
     };
 });
 

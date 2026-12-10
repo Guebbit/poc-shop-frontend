@@ -16,6 +16,7 @@ import { useSessionStore, type SessionViewer } from '@/infrastructure/session.ts
 import { asStub } from '../../../../tests/support/stub.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { keyedWriteCases } from '../../../../tests/support/unit/keyed-write-cases.ts';
+import { aTaskListItem } from '../../../../tests/support/unit/fixtures-tasks.ts';
 import {
     contractRequest,
     parseOrvalFixture
@@ -84,7 +85,15 @@ let responses: Record<string, unknown>;
 const taskStateEnvelope = (method: string | undefined, url: string | undefined) => {
     if (method === 'POST' && url === '/tasks/search')
         return {
-            items: currentTask ? [currentTask] : [],
+            // A search answers list rows (a preview, no notes), not the whole task.
+            items: currentTask
+                ? [
+                      aTaskListItem({
+                          id: currentTask.id,
+                          status: currentTask.status === 'resolved' ? 'resolved' : 'new'
+                      })
+                  ]
+                : [],
             meta: currentTask
                 ? { page: 1, pageSize: 10, totalItems: 31, totalPages: 4 }
                 : { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 }

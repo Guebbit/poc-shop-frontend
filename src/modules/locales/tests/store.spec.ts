@@ -403,10 +403,8 @@ describe('entry search and removal', () => {
 
     it("searches with an empty tag when the filters name none — the `?? ''` arm", () => {
         const store = useLocalesStore();
-        responses['GET /locales//entries'] = {
-            items: [],
-            meta: { totalItems: 0, totalPages: 0 }
-        };
+        // `/locales//entries` is no route of the contract, so the mock answers nothing for it:
+        // the case only reads the URL the store built.
         store.filters = { text: 'bus' };
         return store
             .watchSearchEntries()

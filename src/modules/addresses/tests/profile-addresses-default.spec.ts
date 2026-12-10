@@ -153,9 +153,8 @@ describe('a book that already holds an address', () => {
     });
 
     it('sends default: true when checked, and no `default` key at all when left unchecked', () => {
-        responses['POST /account/addresses'] = {
-            addresses: [HOME, { ...HOME, id: 'a2' }]
-        };
+        // The create answers the new address itself, not the book.
+        responses['POST /account/addresses'] = { ...HOME, id: 'a2' };
         const wrapper = mountAddresses();
 
         return flushPromises()
@@ -174,9 +173,8 @@ describe('a book that already holds an address', () => {
     });
 
     it('omits `default` entirely when the checkbox is left unchecked', () => {
-        responses['POST /account/addresses'] = {
-            addresses: [HOME, { ...HOME, id: 'a2' }]
-        };
+        // The create answers the new address itself, not the book.
+        responses['POST /account/addresses'] = { ...HOME, id: 'a2' };
         const wrapper = mountAddresses();
 
         return flushPromises()

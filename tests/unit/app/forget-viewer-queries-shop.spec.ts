@@ -17,23 +17,23 @@ import { useProductsStore } from '@/modules/products';
 import { parseOrvalFixture } from '../../support/unit/orval-fixture-schema.ts';
 import { asStub } from '../../support/stub.ts';
 import { wireModulesIntoCore } from '../../support/unit/wire-modules.ts';
+import { aLanguage } from '../../support/unit/fixtures-locales.ts';
+import { aProduct } from '../../../src/modules/products/tests/product-fixtures.ts';
 
 wireModulesIntoCore();
 
 vi.mock('@/infrastructure/http', () => ({ orvalMutator: vi.fn() }));
 
 /** One manifest row, as `GET /locales` reports it. */
-const row = (tag: string, active: boolean) => ({
-    tag,
-    name: tag,
-    nativeName: tag.toUpperCase(),
-    direction: 'ltr',
-    active,
-    apps: ['frontend'],
-    source: 'dynamic',
-    entryCount: 0,
-    revision: 1
-});
+const row = (tag: string, active: boolean) =>
+    aLanguage({
+        tag,
+        name: tag,
+        nativeName: tag.toUpperCase(),
+        active,
+        apps: ['frontend'],
+        source: 'dynamic'
+    });
 
 /** Locale rows the manifest answers with. */
 const manifest = { rows: [row('en', true)] };
@@ -49,7 +49,7 @@ const answer = () =>
                     config.url,
                     config.url === '/locales'
                         ? { locales: manifest.rows, default: 'en', fallback: 'en' }
-                        : { id: 'p1', title: 'T', price: '1.00', currency: 'EUR' }
+                        : aProduct({ title: 'T', price: '1.00' })
                 )
             )
         );

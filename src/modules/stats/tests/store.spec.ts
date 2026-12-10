@@ -22,7 +22,7 @@ wireModulesIntoCore();
 const PERIOD = { from: '2026-10-01', to: '2026-10-07', interval: 'day', timeZone: 'Europe/Rome' };
 
 /** One set of figures; every field the contract requires. */
-const figures = (totalSales: number) => ({
+const figures = (totalSales: string) => ({
     orders: 2,
     unitsOrdered: 3,
     unitsReversed: 1,
@@ -76,9 +76,9 @@ beforeEach(() => {
             currencies: [
                 {
                     currency: 'EUR',
-                    totals: figures(90),
-                    previous: figures(60),
-                    buckets: [{ start: '2026-09-30T22:00:00.000Z', figures: figures(90) }]
+                    totals: figures('90.00'),
+                    previous: figures('60.00'),
+                    buckets: [{ start: '2026-09-30T22:00:00.000Z', figures: figures('90.00') }]
                 }
             ]
         },
@@ -169,7 +169,7 @@ describe('loadDashboard', () => {
         return store
             .loadDashboard({ from: '2026-10-01', to: '2026-10-07', interval: 'day' })
             .then(() => {
-                expect(store.sales?.currencies[0].totals.totalSales).toBe(90);
+                expect(store.sales?.currencies[0].totals.totalSales).toBe('90.00');
                 expect(store.products?.products[0].title).toBe('Kibble');
                 expect(store.categories?.categories[0].category).toBe('Food');
                 expect(store.paymentMix?.rows[0].provider).toBe('fake');

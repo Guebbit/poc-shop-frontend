@@ -103,7 +103,7 @@ const toolkit = () => useNotificationsStore();
 /**
  * A code no real module declares; the stand-in notice below echoes the languages it was handed.
  */
-// Cast to `never` where used: the contract's union does not list this code, on purpose.
+// The contract's union does not list this code, on purpose: its rows are answered unchecked.
 const ECHO_CODE = 'test.echo-preferred';
 
 /**
@@ -347,7 +347,7 @@ describe('a read that is still out when something else happens', () => {
     it('does not bring back a row the owner dismissed meanwhile', async () => {
         const inbox = useNotificationsInboxStore();
         inbox.receiveCreated({ notification: row('n1') });
-        answers['DELETE /notifications/n1'] = {};
+        answers['DELETE /notifications/n1'] = undefined;
         const release = holdRead([row('n1')]);
         const reading = inbox.sync();
 
@@ -491,7 +491,9 @@ describe('markAllRead', () => {
         inbox.receiveCreated({ notification: row('n1') });
         const answer = Promise.withResolvers<undefined>();
         answers['POST /notifications/read-all'] = () =>
-            answer.promise.then(() => parseOrvalFixture('POST', '/notifications/read-all', {}));
+            answer.promise.then(() =>
+                parseOrvalFixture('POST', '/notifications/read-all', undefined)
+            );
 
         const marking = inbox.markAllRead();
         inbox.receiveCreated({ notification: row('n2') });
@@ -631,7 +633,7 @@ describe('dismissAll', () => {
         inbox.receiveCreated({ notification: row('n1') });
         const answer = Promise.withResolvers<undefined>();
         answers['DELETE /notifications'] = () =>
-            answer.promise.then(() => parseOrvalFixture('DELETE', '/notifications', {}));
+            answer.promise.then(() => parseOrvalFixture('DELETE', '/notifications', undefined));
 
         const dismissing = inbox.dismissAll();
         inbox.receiveCreated({ notification: row('n2') });
@@ -692,7 +694,9 @@ describe('retranslate', () => {
     it("tries the reader's language, then the shop's main one", () => {
         const inbox = useNotificationsInboxStore();
         registerNotices({ [ECHO_CODE]: echoPreferred });
-        serverHolds([{ ...row('n1'), code: ECHO_CODE as never }]);
+        // A code the contract does not list, on purpose: a function answer skips the contract check.
+        answers['GET /notifications'] = () =>
+            Promise.resolve({ items: [{ ...row('n1'), code: ECHO_CODE }] });
 
         return inbox
             .sync()
@@ -709,7 +713,9 @@ describe('retranslate', () => {
         const inbox = useNotificationsInboxStore();
         const configured = i18n.global.fallbackLocale.value;
         registerNotices({ [ECHO_CODE]: echoPreferred });
-        serverHolds([{ ...row('n1'), code: ECHO_CODE as never }]);
+        // A code the contract does not list, on purpose: a function answer skips the contract check.
+        answers['GET /notifications'] = () =>
+            Promise.resolve({ items: [{ ...row('n1'), code: ECHO_CODE }] });
 
         return inbox
             .sync()
