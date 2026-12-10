@@ -1,0 +1,6 @@
+# The prose pages the shop adds to the site's own (`shared/rules/static-pages.yaml`), after them
+# in link order. A name is also its route name and its translation namespace, so each page
+# needs a view in `views/`, a route in `routes.ts` and its text in `locales/`.
+pages:
+    - about
+    - faq

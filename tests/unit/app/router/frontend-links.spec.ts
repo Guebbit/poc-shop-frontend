@@ -42,6 +42,8 @@ const served = new Set(enabledModules.map(({ name }) => name));
  * resolve, so a new link cannot slip past the check by being left off.
  */
 const OWNER: Record<string, string> = {
+    about: 'shop',
+    faq: 'shop',
     order: 'orders',
     contact: 'tasks',
     task: 'tasks',

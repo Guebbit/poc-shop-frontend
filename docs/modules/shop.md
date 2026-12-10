@@ -7,7 +7,7 @@ group: supporting
 # shop
 
 ::: tip At a glance
-**Owns** — the shop's commerce settings, read once from `GET /shop`: currency, decimal places, ship-to countries, backorder promise and time zone. Also the storefront landing on the Home page.
+**Owns** — the shop's commerce settings, read once from `GET /shop`: currency, decimal places, ship-to countries, backorder promise and time zone. Also the storefront landing on the Home page, and the About and FAQ pages with their menu entry.
 **Depends on** — nothing. `cart`, `delivery`, `orders` and `products` read it through the barrel.
 **Breaks if you change** — the barrel's readers (`shopCurrency`, `shipToCountries`, `backorderPromiseDays`, `loadShop`). Four modules import them.
 :::
@@ -28,6 +28,15 @@ The Home page itself is an empty shell in the app tier. The shop fills it: `modu
 `ProductsList` is routed) to the `home` slot, imported statically (it is the page: a lazy chunk would
 land after the route's own and shift it), with its copy under `shop-landing.*` in the
 module's own `locales/`. A build without the shop shows the layout hero and nothing else.
+
+The module also owns the shop's two prose pages, About and FAQ. It lists them in its own
+`static-pages.yaml` (the build adds them to the shell's terms, privacy and legal, so the footer and
+the pages' cross-links list them last), declares their routes in `routes.ts` and the one menu
+entry that reaches them in `module.ts`, and keeps their views in `views/` and their words under
+`static-pages.about.*` and `static-pages.faq.*` in its `locales/` (the `static-pages` namespace is
+shared with the shell, one entry per page). Both are public. A build without this module has
+neither page, no menu entry and no footer link to them; `src/modules/shop/static-page-paragraphs.ts` is the one
+reader of their paragraph lists, and the accessibility statement uses it too.
 
 Who runs the site is not here. The operator's legal identity and the Terms version come from
 `GET /config` (`src/infrastructure/config.ts`), which the core reads, so the footer, the Terms, the

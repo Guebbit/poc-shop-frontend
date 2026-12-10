@@ -2,8 +2,8 @@
  * @module
  * The leave guard on a staff edit form: a half-typed price is not thrown away by a click on a
  * menu link without asking, Stay keeps the typed value, Leave navigates, and a saved form leaves
- * silently. `about` is a shell-owned page, so the click is an in-app navigation whatever modules
- * this build ships.
+ * silently. `about` is the shop's page, and products depends on shop, so the click is an in-app
+ * navigation in every build that ships products.
  */
 
 /** The price typed and not saved. */
