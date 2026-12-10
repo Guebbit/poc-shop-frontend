@@ -46,7 +46,7 @@
     "analytics-consent": {
         "banner-label": "Analytics consent",
         "message": "We'd like to measure how the site is used and where it breaks. Nothing is measured until you say yes, and your answer covers everything listed here. You can change your mind any time from \"Privacy choices\" in the footer.",
-        "usage": "[Legal text needed: what the usage statistics of this shop measure, in the one line the consent banner shows. It must name the pages visited and the actions taken on the site. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
+        "usage": "[Legal text needed: what the usage statistics of this site measure, in the one line the consent banner shows. It must name the pages visited and the actions taken on the site. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.",
         "crash-reports": "Crash reports and page speed: errors, how fast pages load and the address of each page (never what follows a ? or #), sent to our own server.",
         "privacy-choices": "Privacy choices",
         "button-accept": "Accept",
@@ -71,7 +71,6 @@
         "label-admin-menu": "Administration",
         "section-main": "Browse",
         "section-account": "Your account",
-        "group-sales": "Sales",
         "section-admin": "Administration",
         "skip-to-content": "Skip to main content",
         "badge-items": "{n} item | {n} items"
@@ -305,12 +304,12 @@
         },
         "legal": {
             "title": "Legal notice",
-            "intro": "Who runs this shop."
+            "intro": "[Legal text needed: one line saying who runs this site. Provided by the user.] Lorem ipsum dolor sit amet."
         }
     },
     "browser-storage": {
         "title": "Cookies and storage",
-        "intro": "Everything this site leaves in your browser. Items marked strictly necessary keep you signed in, keep your cart or remember a choice you made, so they do not need your consent.",
+        "intro": "[Legal text needed: the one-line introduction of the cookies and storage table. It must say what a strictly necessary item is and that it needs no consent. Provided by the user.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
         "columns": {
             "name": "Name",
             "kind": "Kind",
@@ -320,7 +319,6 @@
             "lifetime": "Lifetime",
             "necessity": "Consent"
         },
-        "checkout-draft-suffix": "followed by your account id",
         "kind": {
             "cookie": "Cookie",
             "localStorage": "Local storage",

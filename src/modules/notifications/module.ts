@@ -8,6 +8,7 @@ import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { coreNotices } from './notices';
+import { registerNotices } from './notice-registry';
 
 /**
  * The signed-in visitor's inbox: messages the server keeps until the owner deletes them, filled
@@ -40,7 +41,8 @@ export default {
           ]
         : undefined,
     routes: [],
-    notices: coreNotices,
+    // How the core's notification codes read and link; other modules register their own.
+    setup: () => registerNotices(coreNotices),
     responseSchemas: () => import('./response-schemas').then((m) => m.notificationsResponseSchemas),
     locales: {
         en: () => import('./locales/en.json').then(dictionary),

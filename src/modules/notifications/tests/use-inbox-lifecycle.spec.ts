@@ -5,7 +5,7 @@
  * wiring: which url and events are opened, that every (re)open is followed by a read, and that a
  * person leaving takes their notifications with them.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { effectScope } from 'vue';
@@ -19,10 +19,13 @@ import { loadLocale } from '@/i18n';
 import type { SseClientCallbacks } from '@/infrastructure/create-sse-client';
 import type { Notification, SseEventName } from '@types';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
+import { wireNotices } from '../../../../tests/support/unit/wire-notices.ts';
 import { parseOrvalFixture } from '../../../../tests/support/unit/orval-fixture-schema.ts';
 import { signInForTest, signOutForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
+
+beforeAll(wireNotices);
 
 /**
  * The fake `close` every mocked stream shares, so closing can be asserted.

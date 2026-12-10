@@ -9,6 +9,30 @@ import { dictionary } from '@/kernel/registry';
 import type { AppModule, AppNavigationEntry } from '@/kernel/registry';
 import routes, { helpdeskUrl } from './routes';
 import { useTaskBadge } from './composables/use-task-badge';
+import { registerRecordRoutes } from './record-routes';
+
+/**
+ * The helpdesk's address, as a container value (`config.js`) and as a build-time one
+ * (`helpdesk.ts`). Deleting this folder takes both names with it.
+ */
+declare module '@/infrastructure/runtime-config.ts' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface RuntimeConfig {
+        ZAMMAD_URL?: string;
+    }
+}
+
+declare global {
+    /**
+     * The build-time name of the helpdesk's address (`readZammadUrl`).
+     */
+    interface ImportMetaEnv {
+        readonly VITE_ZAMMAD_URL?: string;
+    }
+}
 
 /**
  * The contact form and its admin tasks page.
@@ -46,8 +70,8 @@ export default {
           ]
         : undefined,
     loadingKeys: ['tasks'],
-    // The staff page a task linked to an account opens; `shop-tasks` declares the shop's records.
-    recordRoutes: { user: 'UserTarget' },
+    // The staff page a task linked to an account opens; `shop-tasks` registers the shop's records.
+    setup: () => registerRecordRoutes({ user: 'UserTarget' }),
     routes,
     navigation: [
         {

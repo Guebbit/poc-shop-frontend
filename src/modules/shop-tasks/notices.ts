@@ -1,14 +1,14 @@
 /**
  * @module
- * The notification codes the shop owns, declared as `AppModule.notices` entries: each code says
- * how it reads and which screen it links to, and the shell collects them. The core's bell
- * knows none of these codes; it asks the registry.
+ * The notification codes the shop owns, as `AppNotice` entries: each code says how it reads and
+ * which screen it links to, and this module's `setup` registers them. The bell knows none of these
+ * codes; it asks the registry.
  *
  * Three shapes: buyer notices (some link to the order), two staff notices that point at a record,
  * and the staff summary rows, which count a list and so link to that list. The backend names the
  * filtered list in each row's `params.work`, the one copy of that choice (the digest mail uses it too).
  */
-import type { AppNotice, NoticeContext, NoticeTarget } from '@/kernel/registry';
+import type { AppNotice, NoticeContext, NoticeTarget } from '@/modules/notifications';
 import type { Notification } from '@types';
 import {
     describeHeld,

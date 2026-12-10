@@ -35,8 +35,8 @@ import { notifyErrorMessages, rethrowUnlessAbsent } from '@/infrastructure/utils
 import { createRequestTickets } from '@/infrastructure/utils/request-ticket.ts';
 import { formatDate, formatDay } from '@/infrastructure/utils/formatters.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
-import { noticeOf } from '@/kernel/inbox-notices.ts';
-import type { NoticeTarget } from '@/kernel/registry.ts';
+import { noticeOf } from './notice-registry.ts';
+import type { NoticeTarget } from './notice-registry.ts';
 import type { InboxItem } from './types';
 
 /**
@@ -219,7 +219,7 @@ export const useNotificationsInboxStore = defineStore('notifications-inbox', () 
     const items = computed((): InboxItem[] =>
         inbox.value.map(({ message, notification }) => ({
             id: message.id,
-            text: message.message,
+            text: sentenceOf(notification),
             type: message.type,
             createdAt: notification.createdAt,
             unread: notification.readAt === undefined,

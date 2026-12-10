@@ -5,7 +5,7 @@
  * sets a helpdesk URL, the staff door out to that helpdesk.
  */
 import type { RouteRecordRaw } from 'vue-router';
-import { readZammadUrl } from '@/infrastructure/runtime-config.ts';
+import { readZammadUrl } from './helpdesk';
 
 /**
  * The helpdesk's public URL, read once when the module loads. `config.js` is in place before the

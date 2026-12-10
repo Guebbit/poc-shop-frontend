@@ -75,6 +75,9 @@
         "intro": "Questo carrello è salvato su questo dispositivo. Accedi per completare l'acquisto: il suo contenuto viene aggiunto al carrello del tuo account.",
         "button-sign-in": "Accedi per completare l'acquisto"
     },
+    "browser-storage": {
+        "checkout-draft-suffix": "seguito dall'id del tuo account"
+    },
     "navigation": {
         "label-cart": "Carrello"
     },

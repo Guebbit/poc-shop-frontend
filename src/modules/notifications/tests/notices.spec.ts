@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { registerEventTargets } from '@/kernel/record-routes.ts';
 import { coreNotices } from '../notices';
 import type { Notification } from '@types';
-import type { NoticeContext } from '@/kernel/registry';
+import type { NoticeContext } from '../notice-registry';
 import { asStub } from '../../../../tests/support/stub.ts';
 
 /**

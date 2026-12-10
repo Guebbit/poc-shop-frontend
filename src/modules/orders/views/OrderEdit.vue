@@ -24,7 +24,7 @@ import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
-import { exclusiveRunner } from '@/infrastructure/http/single-flight.ts';
+import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useLeaveGuard } from '@/ui/composables/use-leave-guard.ts';
 import { holdWhileSubmitting } from '@/ui/composables/use-hold-while-submitting.ts';
 import { useOrdersStore } from '../store.ts';
@@ -264,9 +264,9 @@ const {
 
 /**
  * The gate the three money actions share: these requests carry no `Idempotency-Key`, so a second
- * press while one runs must join it, not reach the server as a second cancel that comes back 409.
+ * press while one runs is dropped, not sent to the server as a second cancel that comes back 409.
  */
-const runExclusive = exclusiveRunner();
+const runExclusive = singleFlight((start: () => Promise<unknown>) => start());
 
 /**
  * Cancels the order, with or without returning the money. The order re-read is the store's own

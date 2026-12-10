@@ -1,17 +1,20 @@
 /**
  * @module
- * The shop's records on a task page: the `recordRoutes` this module declares name the staff page of
+ * The shop's records on a task page: the `recordRoutes` this module registers name the staff page of
  * an order and of a return, and the build's router resolves each to that record's own address.
  */
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { linkIfRouted } from '@/kernel/route-link.ts';
-import { recordRouteOf } from '@/kernel/record-routes.ts';
+import { recordRouteOf } from '@/modules/tasks';
+import shopTasksModule from '../module';
 import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 
 wireModulesIntoCore();
+// The record routes come from each module's `setup`, which the wiring helper does not run.
+shopTasksModule.setup();
 
 /**
  * The real app router, as the task page's link reads it.

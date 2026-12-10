@@ -17,6 +17,29 @@ import { formatCurrency } from '@/infrastructure/utils/formatters.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
 
 /**
+ * The settings only the cart reads: the stock-poll knob, as a container value (`config.js`) and
+ * as a build-time one. Deleting this folder takes both names with it.
+ */
+declare module '@/infrastructure/runtime-config.ts' {
+    /**
+     * The name belongs to the module being augmented, not to this one: declaration merging only
+     * works against the exact interface it declares.
+     */
+    interface RuntimeConfig {
+        CART_STOCK_POLL_SECONDS?: string;
+    }
+}
+
+declare global {
+    /**
+     * The build-time name of the stock-poll knob (`use-cart-stock-poll.ts`).
+     */
+    interface ImportMetaEnv {
+        readonly VITE_CART_STOCK_POLL_SECONDS?: string;
+    }
+}
+
+/**
  * The slot this module's signed-in cart owns. Its name lives here, not in the kernel, so deleting
  * this folder takes it with it.
  */

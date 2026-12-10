@@ -17,7 +17,7 @@
  */
 
 import type { Component, Ref } from 'vue';
-import type { RouteParamsRawGeneric, RouteRecordRaw } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
 import type { ResponseSchemaRoute } from '@/infrastructure/http/response-schema-map';
 import type { TranslationDictionaries } from '@/i18n';
 import type { LocaleOverridesSource } from '@/infrastructure/locale-overrides';
@@ -197,82 +197,6 @@ export interface AppTourDefinition {
 }
 
 /**
- * What a notice's wording needs from the reader, handed in by whoever renders it.
- */
-export interface NoticeContext {
-    /**
-     * Languages to try for a record's name, best first: the reader's, then the site's main one.
-     */
-    preferred: readonly string[];
-    /**
-     * The translate function; a notice's code is usually its own dictionary key.
-     */
-    translate: (key: string, named?: Record<string, unknown>) => string;
-    /**
-     * How a date reads in the sentence.
-     */
-    formatDate: (iso: string) => string;
-    /**
-     * How a plain `YYYY-MM-DD` site day reads in the sentence: a promised date, which no zone moves.
-     */
-    formatDay: (day: string) => string;
-}
-
-/**
- * Where a notice links, as one of two shapes. The reader resolves either only when this build
- * ships the screen and the reader may open it.
- */
-export type NoticeTarget =
-    | {
-          /**
-           * The route name a sibling or this module owns.
-           */
-          route: string;
-          /**
-           * The route's own path params, e.g. `{ id }`.
-           */
-          params?: RouteParamsRawGeneric;
-      }
-    | {
-          /**
-           * An app path the server named (`tasks/t1?tab=open`), query included, kept as a string:
-           * a `{ path }` location object drops the query on resolve.
-           */
-          path: string;
-      };
-
-/**
- * What the kernel knows of a stored notification: its code. The module that owns the code types
- * the rest (`AppNotice<TNotice>`), so the kernel carries no notification vocabulary.
- */
-export interface StoredNotice {
-    /** The notification code, which `AppModule.notices` is keyed by. */
-    code: string;
-}
-
-/**
- * How one notification code is worded and where it links. Declared with method syntax on purpose:
- * an entry narrows `notice` to its own code's variant, which method bivariance allows.
- *
- * @template TNotice - The stored row the owning module types; the kernel only needs its code.
- */
-export interface AppNotice<TNotice extends StoredNotice = StoredNotice> {
-    /**
-     * The sentence the reader sees.
-     *
-     * @param notice - The stored row, of this entry's code.
-     * @param context - Language, translate function and date spelling.
-     */
-    describe(notice: TNotice, context: NoticeContext): string;
-    /**
-     * The screen the notice is about. Omitted for a notice that points nowhere.
-     *
-     * @param notice - The stored row, of this entry's code.
-     */
-    target?(notice: TNotice): NoticeTarget | undefined;
-}
-
-/**
  * One thing a module does, as the Home page's development panel lists it.
  */
 export interface AppDevelopmentLine {
@@ -332,20 +256,6 @@ export interface AppModule {
      * (`account` contributes only Profile, for example) simply omits it.
      */
     navigation?: AppNavigationEntry[];
-
-    /**
-     * The notification codes this domain owns, by code: how each reads and where it links. A code
-     * no module declares reads as a generic notification and links nowhere.
-     */
-    notices?: Record<string, AppNotice>;
-
-    /**
-     * The staff page for each kind of record a task can link to: the task link type
-     * (`user`) and the route name of the page that shows it (`UserTarget`, taking `{ id }`).
-     * Declared by the module that owns the record, so `tasks` links it without knowing it.
-     * A type no enabled module declares shows as plain text.
-     */
-    recordRoutes?: Record<string, string>;
 
     /**
      * The staff page for each kind of record an audit row can be about: the row's `targetType`
@@ -562,23 +472,6 @@ export const collectModuleTours = (appModules: AppModule[]): AppTourStep[] =>
     appModules.flatMap((appModule) => appModule.tours ?? []);
 
 /**
- * Merge every enabled module's notices, by code.
- *
- * @param appModules - the enabled module list
- * @throws {Error} when two modules declare the same code: one would silently shadow the other.
- */
-export const collectModuleNotices = (appModules: AppModule[]): Record<string, AppNotice> => {
-    const merged: Record<string, AppNotice> = {};
-    for (const appModule of appModules)
-        for (const [code, notice] of Object.entries(appModule.notices ?? {})) {
-            if (code in merged)
-                throw new Error(`Notice code "${code}" is declared by more than one module.`);
-            merged[code] = notice;
-        }
-    return merged;
-};
-
-/**
  * Merge one per-module map of keys to route names, refusing a key two modules both declare.
  *
  * @param appModules - the enabled module list
@@ -600,15 +493,6 @@ const mergeDeclared = <TValue>(
         }
     return merged;
 };
-
-/**
- * Merge every enabled module's record routes, by task link type.
- *
- * @param appModules - the enabled module list
- * @throws {Error} when two modules declare the same link type: one would silently shadow the other.
- */
-export const collectModuleRecordRoutes = (appModules: AppModule[]): Record<string, string> =>
-    mergeDeclared(appModules, (appModule) => appModule.recordRoutes, 'Record link type');
 
 /**
  * Merge every enabled module's audit targets, by the audit row's target type.

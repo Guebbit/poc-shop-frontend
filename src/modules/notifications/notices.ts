@@ -1,12 +1,12 @@
 /**
  * @module
- * The notification codes the core owns, declared as `AppModule.notices` entries: each code
- * says how it reads and which screen it links to, and the shell collects them. Nothing outside this
- * file names these codes' wording or routes.
+ * The notification codes the core owns, as `AppNotice` entries: each code says how it reads and
+ * which screen it links to, and this module's `setup` registers them. Nothing outside this file
+ * names these codes' wording or routes.
  */
 import { eventTargetRouteOf } from '@/kernel/record-routes.ts';
 import { TaskCategory, TaskKind } from '@/modules/tasks';
-import type { AppNotice, NoticeContext, NoticeTarget } from '@/kernel/registry';
+import type { AppNotice, NoticeContext, NoticeTarget } from './notice-registry';
 import type { Notification } from '@types';
 import { shortRef } from '@/infrastructure/utils/formatters.ts';
 

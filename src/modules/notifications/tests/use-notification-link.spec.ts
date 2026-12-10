@@ -12,7 +12,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import type { RouteLocationRaw } from 'vue-router';
 import { useNotificationLink } from '../composables/use-notification-link';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import type { NoticeTarget } from '@/kernel/registry';
+import type { NoticeTarget } from '../notice-registry';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 /**

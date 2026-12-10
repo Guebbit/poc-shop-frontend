@@ -10,7 +10,7 @@ import type { RouteLocationRaw } from 'vue-router';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import type { NoticeTarget } from '@/kernel/registry';
+import type { NoticeTarget } from '../notice-registry';
 
 /**
  * Builds the link-maker for one component. Call it from `setup`.
