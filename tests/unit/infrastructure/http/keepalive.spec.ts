@@ -27,7 +27,7 @@ afterEach(() => {
 describe('sendKeepalive', () => {
     it('sends a keepalive fetch to the API base, with what the credential adds and the JSON body', () => {
         signInForTest({
-            authorizeFetch: (headers) => {
+            authorize: (headers) => {
                 headers.Authorization = 'Bearer tok-123';
             }
         });

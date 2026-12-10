@@ -8,6 +8,7 @@ import {
     isGatewayFailure,
     isOutcomeUnknown,
     isPreconditionFailed,
+    isRetryableFailure,
     isTransportFailure,
     notifyErrorMessages
 } from '@/infrastructure/utils/errors.ts';
@@ -314,6 +315,26 @@ describe('isPreconditionFailed', () => {
             expect(isPreconditionFailed(error)).toBe(false);
         }
     );
+});
+
+describe('isRetryableFailure', () => {
+    it.each([
+        ['a lost connection', { status: 0 }],
+        ['a 500', { status: 500, errors: [{ code: 'INTERNAL_SERVER_ERROR' }] }],
+        ['a 503', { status: 503 }],
+        ['no envelope at all', undefined]
+    ])('is true for %s: no server verdict was reached', (_case, error) => {
+        expect(isRetryableFailure(error)).toBe(true);
+    });
+
+    it.each([
+        ['a 400', { status: 400, errors: [{ code: 'VALIDATION_ERROR' }] }],
+        ['a 404', { status: 404 }],
+        ['a 409', { status: 409, errors: [{ code: 'IDEMPOTENCY_IN_FLIGHT' }] }],
+        ['the last status below 500', { status: 499 }]
+    ])('is false for %s: the server read the request and refused it', (_case, error) => {
+        expect(isRetryableFailure(error)).toBe(false);
+    });
 });
 
 describe('getErrorMessage', () => {

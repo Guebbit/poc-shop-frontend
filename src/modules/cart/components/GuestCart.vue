@@ -204,7 +204,7 @@ onMounted(refreshLines);
     <div id="cart-page" data-test="guest-cart">
         <CartEmptyState v-if="guestLines.length === 0" />
 
-        <div v-else class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-cart">
+        <div v-else class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-aside">
             <InlineErrorAlert
                 :message="loadError"
                 class="lg:col-span-2"

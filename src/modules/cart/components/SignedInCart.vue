@@ -544,7 +544,7 @@ onMounted(() =>
         -->
         <div
             v-if="!firstReadSettled && cart === undefined"
-            class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-cart"
+            class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-aside"
             data-test="cart-skeleton"
             aria-hidden="true"
         >
@@ -554,7 +554,7 @@ onMounted(() =>
 
         <CartEmptyState v-else-if="cartItems.length === 0" />
 
-        <div v-else class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-cart">
+        <div v-else class="mx-auto grid w-full max-w-4xl gap-4 lg:grid-cols-aside">
             <div class="flex justify-end lg:col-span-2">
                 <TourButton tour="checkout" />
             </div>

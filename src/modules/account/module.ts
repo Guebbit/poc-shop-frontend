@@ -38,14 +38,9 @@ declare module '@/kernel/slots' {
  * call, never at module scope: the manifest is read before Pinia is installed.
  */
 const session: SessionCredential = {
-    authorize: (config) => {
+    authorize: (headers) => {
         const { accessToken } = useCredentialStore();
         // `cookie` mode has no token: the HttpOnly cookie rides along on its own (`withCredentials`).
-        if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
-    },
-    authorizeFetch: (headers) => {
-        const { accessToken } = useCredentialStore();
-        // `cookie` mode has no token: `credentials: 'include'` carries the session cookie.
         if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     },
     hasSession: () => useCredentialStore().hasSession,
