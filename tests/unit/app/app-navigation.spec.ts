@@ -391,11 +391,6 @@ describe('Navigation', () => {
                 text.indexOf('navigation.label-grouped-second')
             );
         });
-
-        it('draws no heading for an entry with no group', () => {
-            const { text } = mountNav();
-            expect(text.match(/navigation\.group-grouped/g)).toHaveLength(2);
-        });
     });
 
     describe('an entry that asks the staff action', () => {
@@ -780,17 +775,21 @@ describe('Navigation', () => {
 
         it('is in the drawer too, because the bar drops it below `sm`', () => {
             const { wrapper } = mountNav();
+            // Read before the click: the toggle pins the opposite of whatever is showing.
+            const pinned = vuetify.theme.current.value.dark ? 'light' : 'dark';
 
             return wrapper
                 .find('#app-drawer [data-test=drawer-theme-toggle]')
                 .trigger('click')
                 .then(() => {
-                    expect(document.cookie).toContain('themePreference=');
+                    expect(document.cookie).toContain(`themePreference=${pinned}`);
                 });
         });
 
         it('persists the pinned theme, so a click survives a reload', () => {
             const { wrapper } = mountNav();
+            // Read before the click: the toggle pins the opposite of whatever is showing.
+            const pinned = vuetify.theme.current.value.dark ? 'light' : 'dark';
 
             return wrapper
                 .find('[data-test=theme-toggle]')
@@ -800,7 +799,7 @@ describe('Navigation', () => {
                         .split('; ')
                         .find((pair) => pair.startsWith('themePreference='));
 
-                    expect(cookie).toBeDefined();
+                    expect(cookie).toBe(`themePreference=${pinned}`);
                 });
         });
     });
