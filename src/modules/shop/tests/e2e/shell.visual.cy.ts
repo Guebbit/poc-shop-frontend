@@ -1,17 +1,13 @@
-// requires-module: shop
 /**
- * Visual regression for the screens that belong to no module — the shell.
- *
- * Every other screen's baseline lives with the module that owns it, at
- * `src/modules/<name>/tests/e2e/__snapshots__/`, so deleting a domain deletes its photographs.
- * What stays here is what has no owner: the landing page, the shop's own prose pages, and the
- * error page a bad URL lands on.
+ * Visual regression for the shop's landing page, its prose pages, and the shell screens (drawer,
+ * not-found) photographed with the shop's content. Baselines live in `__snapshots__/` beside this
+ * file, so removing the shop removes them.
  *
  * Deliberately outside `npm run complete` — see `tests/support/e2e/visual-sweep.ts` for why a
  * pixel diff is a report rather than a gate, and `docs/build/visual-regression.md` for the five
  * things that have to be frozen for it to mean anything.
  */
-import { sweepVisual } from '../../support/e2e/visual-sweep';
+import { sweepVisual } from '../../../../../tests/support/e2e/visual-sweep';
 
 sweepVisual('the shell', [
     // Hamburger bar, hero and cards stacking: the phone and tablet are the two layouts that differ.

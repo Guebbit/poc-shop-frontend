@@ -76,7 +76,25 @@
         "button-sign-in": "Sign in to check out"
     },
     "browser-storage": {
-        "checkout-draft-suffix": "followed by your account id"
+        "checkout-draft-suffix": "followed by your account id",
+        "rows": {
+            "guestCart": {
+                "purpose": "Keeps the cart you built before signing in, in this browser only.",
+                "lifetime": "30 days after the last change"
+            },
+            "guestCartMergeAttempt": {
+                "purpose": "Finishes moving your cart into your account if the page was closed halfway.",
+                "lifetime": "Until the move is confirmed"
+            },
+            "checkoutDraft": {
+                "purpose": "Keeps what you typed at checkout if the page reloads.",
+                "lifetime": "Until you close the tab"
+            },
+            "checkoutAttempt": {
+                "purpose": "Stops a checkout you retry from placing the order twice.",
+                "lifetime": "Until you close the tab"
+            }
+        }
     },
     "navigation": {
         "label-cart": "Cart"

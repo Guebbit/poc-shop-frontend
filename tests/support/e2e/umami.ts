@@ -43,6 +43,9 @@ export const POLL_INTERVAL_MS = 1000;
  * The credentials are the compose stack's seeded admin, which exists precisely so the stack comes
  * up ready to query with no manual step — see `umami-init` in the backend's development compose file.
  *
+ * Defaults match the backend's compose stack (`UMAMI_PORT`, `UMAMI_WEBSITE_ID`, `UMAMI_ADMIN_*` in
+ * its `.env-example`). Another Umami is reached with `CYPRESS_umamiUrl` and friends.
+ *
  * @returns The connection later reads are made through.
  */
 export const umamiSession = (): Cypress.Chainable<UmamiSession> =>
@@ -53,18 +56,24 @@ export const umamiSession = (): Cypress.Chainable<UmamiSession> =>
          * back `any` regardless of what the config actually holds — so the callback's own
          * parameter is typed honestly instead of carrying that `any` into the request body.
          */
-        .then(({ umamiUrl, umamiWebsiteId, umamiUser, umamiPassword }: Record<string, string>) =>
-            cy
-                .request<{ token: string }>({
-                    method: 'POST',
-                    url: `${umamiUrl}/api/auth/login`,
-                    body: { username: umamiUser, password: umamiPassword }
-                })
-                .then(({ body }) => ({
-                    url: umamiUrl,
-                    websiteId: umamiWebsiteId,
-                    token: body.token
-                }))
+        .then(
+            ({
+                umamiUrl = 'http://localhost:3080',
+                umamiWebsiteId = '00000000-0000-4000-8000-000000000001',
+                umamiUser = 'admin',
+                umamiPassword = 'umami'
+            }: Partial<Record<string, string>>) =>
+                cy
+                    .request<{ token: string }>({
+                        method: 'POST',
+                        url: `${umamiUrl}/api/auth/login`,
+                        body: { username: umamiUser, password: umamiPassword }
+                    })
+                    .then(({ body }) => ({
+                        url: umamiUrl,
+                        websiteId: umamiWebsiteId,
+                        token: body.token
+                    }))
         );
 
 /** The Umami version the reads below were written against; the stack pins it. */

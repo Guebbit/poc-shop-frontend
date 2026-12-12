@@ -209,22 +209,6 @@
                 "purpose": "Ricorda quali percorsi guidati sono già stati mostrati in questo browser.",
                 "lifetime": "6 mesi dall'ultima modifica"
             },
-            "guestCart": {
-                "purpose": "Conserva il carrello creato prima di accedere, solo in questo browser.",
-                "lifetime": "30 giorni dall'ultima modifica"
-            },
-            "guestCartMergeAttempt": {
-                "purpose": "Completa il passaggio del carrello al tuo account se la pagina è stata chiusa a metà.",
-                "lifetime": "Finché il passaggio non è confermato"
-            },
-            "checkoutDraft": {
-                "purpose": "Conserva ciò che hai scritto al checkout se la pagina si ricarica.",
-                "lifetime": "Finché non chiudi la scheda"
-            },
-            "checkoutAttempt": {
-                "purpose": "Evita che un checkout ritentato effettui l'ordine due volte.",
-                "lifetime": "Finché non chiudi la scheda"
-            },
             "staleDeployReloaded": {
                 "purpose": "Evita che la pagina si ricarichi da sola più di una volta dopo la messa online di una nuova versione.",
                 "lifetime": "Finché non chiudi la scheda"

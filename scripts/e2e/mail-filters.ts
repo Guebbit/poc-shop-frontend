@@ -45,16 +45,16 @@ export const inLocale =
     };
 
 /**
- * Matches the email about one order: its subject carries `subject` and it names the order number.
+ * Matches the email about one record: its subject carries `subject` and it names `reference`.
  *
- * Subject plus number holds on both profiles and survives a sender or template moving between
+ * Subject plus reference holds on both profiles and survives a sender or template moving between
  * modules, which a template key would not.
  *
  * @param subject - a fragment of the subject, in the language the mail was sent in
- * @param orderNumber - the order number the mail must mention
+ * @param reference - the record's number or name the mail must mention
  */
 export const mailAbout =
-    (subject: string, orderNumber: string) =>
+    (subject: string, reference: string) =>
     (email: MailedEmail): boolean =>
         email.subject.toLowerCase().includes(subject.toLowerCase()) &&
-        mailMentions(email, orderNumber);
+        mailMentions(email, reference);
