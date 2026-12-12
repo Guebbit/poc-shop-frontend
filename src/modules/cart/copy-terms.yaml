@@ -1,0 +1,8 @@
+# The cart's own words. Merged into `shared/rules/copy-terms.yaml` by `npm run regenerate`.
+terms:
+    en:
+        # The thing a shopper fills is the cart, on every screen.
+        basket: cart
+    it:
+        # The cart is "carrello" everywhere.
+        cestino: carrello

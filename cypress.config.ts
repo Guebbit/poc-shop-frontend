@@ -387,8 +387,8 @@ export default defineConfig({
          * three. `tsconfig.cypress.json` is what claims them, which
          * is how they get Cypress' ambient types instead of the app's.
          *
-         * The visual suite lives in `tests/e2e/visual/` and is run by its own script, deliberately
-         * outside the sets the npm scripts name.
+         * The visual suite is the `*.visual.cy.ts` files and is run by its own script,
+         * deliberately outside the sets the npm scripts name.
          *
          * Not because it is unimportant, but because it is the one suite whose failures are
          * sometimes environmental — font rendering differs between a developer's machine and a
@@ -420,11 +420,10 @@ export default defineConfig({
          * That takes both halves of the funnel down at once, not just the browser's: the API
          * forwards the caller's user-agent so its own events attribute to the same visitor, which
          * means a headless run makes the SERVER's events look like bot traffic too. Without this,
-         * the analytics journey can prove nothing — and it is written to fail rather than pass when it
-         * cannot see the browser's own events, so this line is what keeps that check honest.
+         * a spec that looks for Umami's rows could see neither half.
          *
          * Not settable per-spec: the user-agent is fixed when the browser launches, so it belongs
-         * here rather than beside the one spec that depends on it.
+         * here rather than beside a spec that depends on it.
          */
         userAgent:
             'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -458,25 +457,11 @@ export default defineConfig({
             // profile asks `GET /__test/scenario` directly; a deployed backend never mounts it.
             liveScenarioFile: LIVE_SCENARIO_FILE,
             /*
-             * Where the live profile reads its analytics back from. Both repos write into ONE
-             * Umami website, and the analytics journey is the only thing that can prove each event
-             * arrives once rather than twice — a claim no unit test on either side can make,
-             * because neither can see what the other wrote.
-             *
-             * Defaults match the backend's compose stack (`UMAMI_PORT`, `UMAMI_WEBSITE_ID`,
-             * `UMAMI_ADMIN_*` in its `.env-example`), so the spec needs no setup when the stack is
-             * up. Overridable for a Umami that was not started from that compose file.
-             */
-            umamiUrl: process.env.UMAMI_URL ?? 'http://localhost:3080',
-            /*
              * Only used by the live profile: the SMTP catcher the live backend mails into, read
              * over its HTTP API by `cy.emailTo()`. Empty when unset — a live run with no Mailpit
              * skips the mail-driven specs (`cy.skipUnlessMailbox()`) instead of failing them.
              */
             mailpitUrl: process.env.MAILPIT_URL ?? '',
-            umamiWebsiteId: process.env.UMAMI_WEBSITE_ID ?? '00000000-0000-4000-8000-000000000001',
-            umamiUser: process.env.UMAMI_ADMIN_USER ?? 'admin',
-            umamiPassword: process.env.UMAMI_ADMIN_PASSWORD ?? 'umami',
             /*
              * Only the DIFF directory is configured. Baselines are resolved per spec, into a
              * `__snapshots__` folder beside it, so a module owns its own — see the `compareSnapshot`

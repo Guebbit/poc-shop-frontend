@@ -57,17 +57,17 @@ Visual testing is the classic flake generator, and its failure mode is **social*
 3. that becomes the habit
 4. the suite now produces the paperwork of review without the review
 
-Screens that are genuinely looked at beat a crowd that is rubber-stamped. The rule is **one main screen per module, plus the shell's own** — a module gains a second baseline (a state that is a layout of its own: a modal, a challenge step) by a decision, not a habit, which keeps the count tied to the architecture rather than to somebody's enthusiasm.
+Screens that are genuinely looked at beat a crowd that is rubber-stamped. The rule is **one main screen per module** — a module gains a second baseline (a state that is a layout of its own: a modal, a challenge step) by a decision, not a habit, which keeps the count tied to the architecture rather than to somebody's enthusiasm.
 
 The same argument settles what has **no** photograph: reflow at 320 px (WCAG 1.4.10) and landscape overflow are invariants, and an assertion that nothing scrolls sideways beats a picture of it — those are the [layout sweep's](./layout-sweep.md) job. A phone photograph exists only where a layout family changes shape on a phone, and the table below is the list: the pull-request review keeps it, not a coverage spec.
 
 | Screen                                                                        | Owner           | Viewports                          | Layout family it stands for                        |
 | ----------------------------------------------------------------------------- | --------------- | ---------------------------------- | -------------------------------------------------- |
-| `home`                                                                        | shell           | desktop, phone, tablet; phone dark | marketing content, cards, hero; the hamburger bar  |
-| `home-signed-in`                                                              | shell           | desktop, phone                     | the pinned cart and the account menu share 390 px  |
-| `drawer`, `drawer, every section`                                             | shell           | phone                              | the drawer exists only below `lg`; the longest one |
-| `about`, `faq`                                                                | shell           | desktop                            | long-form prose, accordions                        |
-| `not-found`                                                                   | shell           | desktop                            | error state, empty state                           |
+| `home`                                                                        | shop            | desktop, phone, tablet; phone dark | marketing content, cards, hero; the hamburger bar  |
+| `home-signed-in`                                                              | `cart`          | desktop, phone                     | the pinned cart and the account menu share 390 px  |
+| `drawer`, `drawer, every section`                                             | shop            | phone                              | the drawer exists only below `lg`; the longest one |
+| `about`, `faq`                                                                | shop            | desktop                            | long-form prose, accordions                        |
+| `not-found`                                                                   | shop            | desktop                            | error state, empty state                           |
 | `login`                                                                       | `account`       | desktop, phone                     | centred narrow form at full width                  |
 | `login, 2FA challenge`                                                        | `account`       | desktop                            | second step                                        |
 | `profile, 2FA panel off`, `profile, 2FA backup codes`                         | `account`       | desktop                            | settings card, modal over a page                   |
@@ -273,7 +273,7 @@ Visual regression plugins wrap roughly this much code around `pixelmatch`. The p
 
 | Path                                               | Contents                                                                                                                                 |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/e2e/visual/visual.cy.ts`                    | The shell's screens, the readiness selectors, the determinism `beforeEach`                                                               |
+| `src/modules/shop/tests/e2e/shell.visual.cy.ts`    | The shop's shell screens, the readiness selectors, the determinism `beforeEach`                                                          |
 | `tests/support/e2e/visual-sweep.ts`                | `sweepVisual`: a case expands over viewports and theme, then drives the shot                                                             |
 | `tests/support/e2e/apply-viewport.ts`              | `applyViewport(name)`: size and touch for a `VIEWPORTS` entry                                                                            |
 | `tests/support/e2e/sweep-state.ts`                 | The route type, `resolveRoute` and `switchToDarkTheme`, shared with the other sweeps                                                     |

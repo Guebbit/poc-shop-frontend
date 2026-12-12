@@ -76,7 +76,25 @@
         "button-sign-in": "Accedi per completare l'acquisto"
     },
     "browser-storage": {
-        "checkout-draft-suffix": "seguito dall'id del tuo account"
+        "checkout-draft-suffix": "seguito dall'id del tuo account",
+        "rows": {
+            "guestCart": {
+                "purpose": "Conserva il carrello creato prima di accedere, solo in questo browser.",
+                "lifetime": "30 giorni dall'ultima modifica"
+            },
+            "guestCartMergeAttempt": {
+                "purpose": "Completa il passaggio del carrello al tuo account se la pagina è stata chiusa a metà.",
+                "lifetime": "Finché il passaggio non è confermato"
+            },
+            "checkoutDraft": {
+                "purpose": "Conserva ciò che hai scritto al checkout se la pagina si ricarica.",
+                "lifetime": "Finché non chiudi la scheda"
+            },
+            "checkoutAttempt": {
+                "purpose": "Evita che un checkout ritentato effettui l'ordine due volte.",
+                "lifetime": "Finché non chiudi la scheda"
+            }
+        }
     },
     "navigation": {
         "label-cart": "Carrello"

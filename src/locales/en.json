@@ -209,22 +209,6 @@
                 "purpose": "Remembers which guided tours were already shown in this browser.",
                 "lifetime": "6 months after the last change"
             },
-            "guestCart": {
-                "purpose": "Keeps the cart you built before signing in, in this browser only.",
-                "lifetime": "30 days after the last change"
-            },
-            "guestCartMergeAttempt": {
-                "purpose": "Finishes moving your cart into your account if the page was closed halfway.",
-                "lifetime": "Until the move is confirmed"
-            },
-            "checkoutDraft": {
-                "purpose": "Keeps what you typed at checkout if the page reloads.",
-                "lifetime": "Until you close the tab"
-            },
-            "checkoutAttempt": {
-                "purpose": "Stops a checkout you retry from placing the order twice.",
-                "lifetime": "Until you close the tab"
-            },
             "staleDeployReloaded": {
                 "purpose": "Stops the page from reloading itself more than once after a new version went online.",
                 "lifetime": "Until you close the tab"

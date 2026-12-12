@@ -17,7 +17,7 @@ reads every locale file. The rest is judged by the C items of the
 - **A button says the action**: "Save address", "Place order". Never "OK", "Submit" or "Yes" alone.
 - **An error says what happened and what to do next.** "That code is wrong. Check the app and try again."
 - **Device-agnostic verbs.** "Select", not "click" or "tap": the words name the action, not the device.
-  The list of avoided words, per language, is `shared/rules/copy-terms.yaml`.
+  The list of avoided words, per language, is `shared/rules/copy-terms.yaml`, plus each module's own `copy-terms.yaml`.
 - **One word for one thing.** The names of the [glossary](../reference/glossary.md) are the app's names
   ("cart", not "basket"; "sign in", not "log in").
 
