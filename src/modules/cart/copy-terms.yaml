@@ -1,4 +1,4 @@
-# The cart's own words. Merged into `shared/rules/copy-terms.yaml` by `npm run regenerate`.
+# The cart's own words. Merged with `shared/rules/copy-terms.yaml` into `tests/support/copy-terms.generated.ts` by `npm run regenerate`.
 terms:
     en:
         # The thing a shopper fills is the cart, on every screen.
