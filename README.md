@@ -1,7 +1,7 @@
-# boilerplate-vue-frontend
+# poc-shop-frontend
 
 > Vue 3 + TypeScript SPA. Contract-first and modular.
-> Paired with [`boilerplate-node-backend`](https://github.com/Guebbit/boilerplate-node-backend).
+> Paired with [`poc-shop-backend`](https://github.com/Guebbit/poc-shop-backend).
 
 **📚 The documentation is the real reference — this file is only the door.**
 Run `npm run docs:dev`, or read `docs/`.
@@ -10,14 +10,14 @@ Run `npm run docs:dev`, or read `docs/`.
 
 ## This repository: the shop
 
-This is the shop tier, `poc-shop-frontend` (the name stays open until the move to its own repos).
+This is the shop tier, `poc-shop-frontend`.
 It holds every frontend module, the shop included: storefront, cart, orders and the rest.
 It is a working e-commerce demo, answered by the paired backend's seeded data.
 
-The tiers become repos, not branches; their names stay open until that move. Today:
+It builds on `boilerplate-vue-frontend`: core on its `core` branch, empty on `main`.
 
-- core: the base modules, without the shop (today the `core` branch of this repository).
-- empty: the kernel and the `notes` module (planned).
+- core: the base modules, without the shop.
+- empty: the kernel and the `notes` module.
 
 ---
 
