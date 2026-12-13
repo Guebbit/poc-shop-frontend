@@ -10,7 +10,7 @@
  *
  * Demo only: the refusal is a lever on the fake payment provider, and the hour is a clock jump.
  */
-import { failRefundsOf } from '../../../support/e2e/harness';
+import { failRefundsOf } from '../../../../src/modules/payments/tests/e2e/harness';
 import { byTemplate } from '../../../../scripts/e2e/mail-filters';
 
 /** One timeline row, as far as this story reads it. */

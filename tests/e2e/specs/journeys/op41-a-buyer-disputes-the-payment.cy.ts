@@ -10,8 +10,8 @@
  * Both profiles: the dispute is a provider delivery, signed with the backend's webhook secret
  * (`E2E_PAYMENT_WEBHOOK_SECRET` live), not a lever.
  */
-import { postPaymentWebhook } from '../../../support/e2e/harness';
-import type { PaymentWebhookDispute } from '../../../support/e2e/harness';
+import { postPaymentWebhook } from '../../../../src/modules/payments/tests/e2e/harness';
+import type { PaymentWebhookDispute } from '../../../../src/modules/payments/tests/e2e/harness';
 
 /** One timeline row, as far as this story reads it. */
 interface TimelineRowLike {

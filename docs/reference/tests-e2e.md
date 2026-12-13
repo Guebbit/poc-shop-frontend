@@ -108,9 +108,12 @@ flowchart LR
   machinery (refresh rotation, access-token expiry). The mode is `E2E_SESSION_MODE`
   (`jwt` default, or `cookie`): the demo shards boot their backends with it as `NODE_SESSION_MODE`,
   and `ci.yml`'s `test-e2e` runs the whole suite once per mode.
-- **`postPaymentWebhook(event, timestamp?)`** signs a provider event with the backend's
+- **`postPaymentWebhook(event, timestamp?)`** (the payments module's door,
+  `src/modules/payments/tests/e2e/harness.ts`) signs a provider event with the backend's
   `NODE_PAYMENT_WEBHOOK_SECRET` (`E2E_PAYMENT_WEBHOOK_SECRET` on live) and posts it. An old
   `timestamp` proves a stale delivery is refused.
+- **`failRefundsOf(orderId, reason)`** makes the demo backend refuse every refund of that order's
+  payment, or lets them through again with `null` (demo only).
 - **`totpCodeFor(secret, stepsFromNow)`** is the code an authenticator app shows for a TOTP secret, computed in
   Cypress' Node process with `otplib` (the backend's own library and major). Step 0 confirms an
   enrolment; the backend takes a step once, so every later code is a step further on.

@@ -46,12 +46,12 @@ import type { TouchRecordRequest } from './tests/support/e2e/touch-task';
 import { flakyTestsIn, recordFlakyTests, resetFlakyReport } from './scripts/e2e/flaky-report';
 import { recordSpecDuration } from './scripts/e2e/spec-durations';
 import { deviceLogin, deviceRefresh, deviceRequest } from './scripts/e2e/device-session';
-import { postPaymentWebhook } from './scripts/e2e/payment-webhook';
 import { VIEWPORTS } from './scripts/e2e/viewports';
 import { windowFor, withDesktopPointer, withWindowSize } from './scripts/e2e/browser-launch';
 import { forgetLoginCodes, loginTotpCodeFor, totpCode } from './scripts/e2e/totp';
 import { declaredStatuses } from './scripts/e2e/declared-statuses';
 import { assertLiveRateLimitStore } from './scripts/e2e/live-rate-limit-guard';
+import { withModuleTasks } from './scripts/e2e/module-tasks';
 import {
     startWebhookSink,
     verifiesStandardWebhook,
@@ -162,6 +162,8 @@ export default defineConfig({
          * Node-side hooks. `compareVisualSnapshot` is the image diff behind
          * `cy.compareSnapshot()` — it has to run here because the browser cannot read the
          * committed baseline files. See `tests/support/e2e/visual-task.ts`.
+         * Each module's own Node-side tasks are added from its `src/modules/<name>/tests/e2e/tasks.ts`; see
+         * `scripts/e2e/module-tasks.ts`.
          */
         setupNodeEvents(on, config) {
             /*
@@ -212,7 +214,7 @@ export default defineConfig({
                     });
             });
 
-            on('task', {
+            const sharedTasks = {
                 /**
                  * One authenticated admin call, made from Node — see
                  * `tests/support/e2e/admin-api-task.ts`. The e2e fixtures provision their own
@@ -233,12 +235,6 @@ export default defineConfig({
                     deviceRefresh(device),
                 deviceRequest: (request: Parameters<typeof deviceRequest>[0]) =>
                     deviceRequest(request),
-                /*
-                 * Signs a payment-provider event and posts it to `/payments/webhook/fake`; answers the
-                 * status. See `scripts/e2e/payment-webhook.ts`.
-                 */
-                postPaymentWebhook: (request: Parameters<typeof postPaymentWebhook>[0]) =>
-                    postPaymentWebhook(request),
                 /*
                  * The authenticator code for a TOTP secret, at a step relative to now — see
                  * `scripts/e2e/totp.ts`. Node-side, because the browser bundle carries no crypto
@@ -363,7 +359,7 @@ export default defineConfig({
                     existsSync(LIVE_SCENARIO_FILE)
                         ? (JSON.parse(readFileSync(LIVE_SCENARIO_FILE, 'utf8')) as unknown)
                         : null
-            });
+            };
 
             /*
              * Reads `expose.grep*` (below) and, with `grepFilterSpecs`, drops specs that hold no
@@ -371,7 +367,10 @@ export default defineConfig({
              * https://github.com/cypress-io/cypress/tree/develop/npm/grep
              */
             cypressGrepPlugin(config);
-            return config;
+            return withModuleTasks(sharedTasks).then((tasks) => {
+                on('task', tasks);
+                return config;
+            });
         },
         /*
          * Two homes for the e2e specs, the same split the unit suite already makes (see
