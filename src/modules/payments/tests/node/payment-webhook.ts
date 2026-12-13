@@ -8,8 +8,8 @@
  * `<paired-backend>/src/modules/payments/providers/webhook-signature.ts`: `payment-signature: t=<unix seconds>,v1=<hex
  * HMAC-SHA256 of "<t>.<raw body>">`.
  *
- * Pure of Cypress, and outside `tests/support/e2e/`, so the unit suite can pin it. The `cy.task`
- * wiring is in `cypress.config.ts`.
+ * Pure of Cypress, and outside `tests/e2e/`, so the unit suite can pin it. The `cy.task` is
+ * registered by this module's `tests/e2e/tasks.ts`.
  */
 import { createHmac } from 'node:crypto';
 

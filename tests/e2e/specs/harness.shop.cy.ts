@@ -5,7 +5,7 @@
  * cache that `cy.restore` empties between facets reads. They live apart from `harness.cy.ts` so a
  * core build, which has no payments or products, still runs the rest of the harness.
  */
-import { postPaymentWebhook } from '../../support/e2e/harness';
+import { postPaymentWebhook } from '../../../src/modules/payments/tests/e2e/harness';
 
 /** The one slice of `GET /products/facets` the cache spec reads. */
 interface FacetsBody {

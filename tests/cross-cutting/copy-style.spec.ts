@@ -130,8 +130,6 @@ const KNOWN: Record<Rule, { why: string; hits: [string, string, string?][] }> = 
     'typographic-mark': {
         why: 'Curly apostrophes and quotes written before the straight-marks rule; the fix pass straightens them.',
         hits: [
-            ['src/locales/en.json', 'browser-storage.setter.backend'],
-            ['src/locales/en.json', 'browser-storage.setter.frontend'],
             ['src/locales/en.json', 'browser-storage.rows.session.lifetime'],
             ['src/locales/en.json', 'browser-storage.rows.session.lifetimeStaff'],
             ['src/locales/en.json', 'browser-storage.rows.rememberMe.purpose'],

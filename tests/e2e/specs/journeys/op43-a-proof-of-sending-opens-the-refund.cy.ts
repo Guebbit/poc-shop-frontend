@@ -13,7 +13,8 @@
  *
  * Demo only: the refusal is a lever on the fake payment provider, and the hour is a clock jump.
  */
-import { failRefundsOf, loginDevice } from '../../../support/e2e/harness';
+import { loginDevice } from '../../../support/e2e/harness';
+import { failRefundsOf } from '../../../../src/modules/payments/tests/e2e/harness';
 import { eventually, paymentOfOrder, refusedWith } from '../../../support/e2e/steps';
 
 /** The slice of a payment this story reads. */
