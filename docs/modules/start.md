@@ -84,6 +84,7 @@ flowchart LR
     inventory ==> products
     inventory -.-> delivery
     notifications -.-> tasks
+    observability -.-> account
     orders ==> cart
     orders -.-> delivery
     orders -.-> inventory
