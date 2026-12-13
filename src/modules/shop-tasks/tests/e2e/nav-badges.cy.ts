@@ -105,7 +105,7 @@ describe('Staff nav badges', () => {
 
                 // Only the low-stock list filters on what its row counts, so only it must agree
                 // exactly. The others open a wider list (a row counts by age, the list filters by
-                // status: `shared/rules/frontend-links.yaml`), so they must hold at least the count.
+                // status: `shared/rules/frontend-links.generated.yaml`), so they must hold at least the count.
                 const exact = code === 'shop-tasks.staff.low-stock';
                 cy.get('body').should(($body) => {
                     const { rows, pages } = listShown($body);

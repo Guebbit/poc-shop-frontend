@@ -6,7 +6,7 @@
  * translation. A product's German text, drafted while German was off, is read by an editor's
  * preview and kept from a guest, and shows on the product page once German is back on.
  *
- * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.yaml`), so this is
+ * The editor holds every `locales.any.*` key (`shared/rules/authorization-roles.generated.yaml`), so this is
  * their story, not the admin's.
  */
 
