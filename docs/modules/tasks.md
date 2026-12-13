@@ -8,21 +8,21 @@ group: generic
 
 ::: tip At a glance
 **Owns** — the public contact form, the admin inbox behind it and the page of one task, and the core's half of the `task-kind` / `task-category` / `task-link` labels.
-**Depends on** — nothing, and nothing depends on it. A leaf in both directions.
-**Breaks if you change** — nothing outside this folder.
+**Depends on** — nothing. [`notifications`](./notifications.md) depends on it, for the task kinds and categories its notices word.
+**Breaks if you change** — the `TaskKind` and `TaskCategory` exports of its barrel, which [`notifications`](./notifications.md) imports to word its notices.
 :::
 
 | Fact          | This module                                                         |
 | ------------- | ------------------------------------------------------------------- |
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
-::: info Stands alone
-No module depends on this one and it depends on none. Deleting the folder and its line in `src/modules.ts` costs nothing else.
+::: info One module depends on it
+[`notifications`](./notifications.md) depends on this one, for the `TaskKind` and `TaskCategory` labels its notices word, and this one depends on none. Deleting the folder and its line in `src/modules.ts` breaks that import.
 :::
 
 ## Its neighbourhood
 
-`tasks` sits on no edge of the context map — nothing imports it and it imports nothing.
+`tasks` sits on one edge of [the whole map](./start.md#the-whole-map): `notifications -.-> tasks`, the import above. It imports no sibling.
 
 ## The story
 
@@ -35,7 +35,7 @@ owners. The contact picker's "no category" option is `contact-page.category-none
 wording ("Not sure"), distinct from the staff label `task-category.none`.
 
 A task references no other domain's records, and every screen talks only to this module's own
-endpoints — so it depends on nothing and nothing depends on it. The one thing it gives away is a line in
+endpoints — so it depends on nothing, and only [`notifications`](./notifications.md) depends on it. The one thing it gives away is a line in
 the red box of [`site`](./site.md)'s privacy page (`components/TasksPrivacyItem.vue`, the `privacy-sections`
 slot): what the operator must write about the copies kept of contact-form messages.
 
@@ -44,9 +44,9 @@ nothing but a store: `contact` is public, the other two need `['read', 'Task']`.
 declarations, not of anything in this folder, which is why the menu entry can be contributed
 without restating a permission.
 
-::: tip A leaf in both directions
-Together with `notes` (see [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain)) and [`observability`](./observability.md), this is a module to read when you
-want the module system with none of the interesting coupling in the way. Zero edges, one store, three
+::: tip A leaf
+Together with `notes` (see [Adding & deleting a domain](../understand/modules-adding-and-deleting.md#adding-and-deleting-a-domain)), this is a module to read when you
+want the module system with almost none of the interesting coupling in the way. One edge in, none out, one store, three
 screens.
 :::
 
