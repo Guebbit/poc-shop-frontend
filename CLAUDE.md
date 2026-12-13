@@ -45,40 +45,27 @@ See: `docs/understand/shared-rules.md`
 
 ## TypeScript
 
-Every rule in this section is machine-checked: `strictTypeChecked` plus the project-local rules in
-`scripts/eslint/`. The reasoning is written out because it matters when you hit one.
+`vue-tsc` and ESLint (`strictTypeChecked` plus `scripts/eslint/`) refuse most type mistakes and say
+what to do instead. The rules below are the ones they cannot check:
 
-- MUST use `strict: true` in all TypeScript code.
-- MUST NOT use `any`. Use `unknown` plus type narrowing.
-- MUST NOT use `as unknown as X`, nor `as any as X`, tests included. A double cast launders `any`.
-  - Fix the type at its source: a typed factory, a type guard, or a parse through the generated
-    Zod schemas in `contracts/rest.generated/`.
-  - One exception, for hand-built test stubs only: `asStub<T>()` from `tests/support/stub.ts`.
 - `as X` only **narrows**: it names which type a value already can be, proven by a check the
   compiler cannot follow (`unknown` after a Zod parse, a union after a discriminant, an `Element`
   after a selector check). Say which check, in a comment.
 - `as X` never **widens or claims**: no list item cast to a full record, no partial to a whole,
-  no `{}` to `T`. Model it with a union, a separate type or a parse. (An object literal cast to a
-  type is lint-enforced: `consistent-type-assertions`.)
+  no `{}` to `T`. Model it with a union, a separate type or a parse.
 - `!` likewise: never to quiet a type error.
-- MUST NOT use `@ts-ignore`. `@ts-expect-error` only where the type error is the thing under test,
-  always with a description.
-- Every `eslint-disable`, in a script or a template, carries ` -- <why>`. An unused one fails.
+- `@ts-expect-error` only where the type error is the thing under test.
 - MUST use ESM imports only. The one exception is a tool's `.cjs` config file.
 
 ## Styling
 
 - MUST use a Tailwind scale class or a token. A repeated custom value becomes a token in
   `src/styles/main.css` `@theme`.
-- MUST NOT write a colour literal outside `src/ui/vuetify/theme.ts`. Use theme names (`primary`,
-  `on-surface`…); `local/theme-token` refuses the rest.
 - A one-off arbitrary value takes `eslint-disable-next-line better-tailwindcss/no-restricted-classes -- <why>`;
   a value used twice is a token.
 - Every `v-dialog` binds `:fullscreen` from `useFullscreenDialog()`. No hover-only cue: `hover:` refines
   a visible resting state, never replaces it.
-- Override Vuetify through a prop, `defaults` or the theme, never its classes;
-  `tests/cross-cutting/css-invasiveness.spec.ts` refuses new invasive CSS (`npm run audit:css` lists it).
-  The calls no check can make: `scripts/audit/css-invasive/SKILL.md`.
+- The CSS calls no check can make: `scripts/audit/css-invasive/SKILL.md`.
 - See `docs/understand/design-system.md`. What no lint can see — rhythm, hierarchy, a screen that
   reads wrong — is judged from screenshots: `scripts/audit/design-manual/SKILL.md`.
 
@@ -146,8 +133,12 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 - MUST NOT build guardrails for staff against their own choices: no extra confirmations, no
   two-step dialogs, no refusals for a lock-out or an odd set-up. Staff get the instrument and a
   guide entry. Guard only what would break consistency.
-- **The shop is the maintained demo:** keep shared files identical to core; differences only in
-  shop modules.
+- **A fork, kept close to core.** The shop is a fork of core and the maintained demo. It may differ,
+  but strongly prefer changing modules and keeping shared files as core has them.
+  - Before changing kernel or infrastructure here, ask whether it belongs on core: if it does,
+    build it there and merge it up.
+  - If it stays shop-only, put it in a shop-only file where you can, and write the reason in
+    `tier-parity.yaml`.
 
 ## Async and error handling
 
@@ -160,7 +151,19 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 
 ## Comments
 
-@docs/build/code-comments.md
+ESLint checks the docblocks, the blank line between declarations and the nesting depth.
+The rest, which no tool checks:
+
+- A comment says what (only if the name does not) and why, in that order. Never restate the code.
+- Prose budget: 6 lines for a `@module` header, 8 for any other declaration, 24 in all.
+  Over budget, change form (a list, labelled rows, a table); past 24, a `docs/` page and a link.
+- A page owns its topic: link it with `@see docs/<page>.md#<anchor>`, never retell it.
+- Docs describing flow, architecture or process include Mermaid diagrams.
+- No history ("used to…", "renamed from…"): git log keeps the past.
+- Never name an untracked `.md` (a `.work/` plan): it dangles for everyone else.
+- A call into code we did not write gets 1-3 lines: what it does, odd arguments, a doc link.
+
+See: `docs/build/code-comments.md`
 
 ## Tests
 
@@ -184,8 +187,6 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 
 ## UI and design
 
-- Viewport sizes come only from `scripts/e2e/viewports.ts`; `viewport-matrix.spec.ts` refuses a size
-  typed anywhere else.
 - A layout finding is fixed in the app, through Vuetify's props or config, never by overriding
   Vuetify's internals. An allowance names one element, for one check, and carries a reason.
 
