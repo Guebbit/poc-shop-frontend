@@ -1,28 +1,30 @@
 ---
 source: tests/unit/ui/use-server-sort.spec.ts
-sha256: e394e7d14916ba1f3f1f2ca747d76d6dce9c0eba2520be8d64c0c9536c994ce4
-signature: b71cc499ad0b73bcef39812e9bab536e9f406ac682ef847157b00be7a9051dc8
-generated_at: 2026-11-10T08:31:50.068626+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e394e7d14916ba1f3f1f2ca747d76d6dce9c0eba2520be8d64c0c9536c994ce4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T15:13:32.428076+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-server-sort.spec.ts
 
 ## Purpose
-
-Unit tests for the `useServerSort` composable, verifying that a single `filters.sort` CSV is correctly exposed as two reactive editors (a table-header sort model and a select value) and that each editor writes back to the shared filter and triggers a re-search exactly once.
+Vitest unit tests for the `useServerSort` composable. The composable keeps a single `filters.sort` CSV string behind two editors, a table header and a select. Each editor re-searches from page 1 when it changes the sort. The tests pin down how the stored CSV is read and written by both editors.
 
 ## Key elements
+- `setup(sort?)`: test helper. It creates a `ref` of filters (`{ text: 'oak' }`, plus `sort` if given) and a `vi.fn()` `apply` spy. It calls `useServerSort({ filters, apply })` and returns `{ filters, apply, ...composable }`.
+- Test cases in `describe('useServerSort')`:
+  - **Reading a stored sort:** `'-price'` reads as table model `[{ key: 'price', order: 'desc' }]` and select value `'-price'`.
+  - **Reading no sort:** it reads as `[]` for the table model and `null` for the select value.
+  - **Header click:** setting `sortBy` to `[{ key: 'title', order: 'asc' }]` stores `sort: 'title'`. Other filters are kept and `apply` is called once.
+  - **Clearing the table sort:** setting `sortBy` to `[]` deletes the `sort` key rather than storing an empty value. `text` is preserved and `apply` is called once.
+  - **Select choice:** setting `choice` to `'-price'` stores it. Setting `null` removes the key (the default order). `apply` is called twice in total.
 
-- **`setup(sort?)`** – Helper that creates a `filters` ref (with a fixed `text: 'oak'` and optional starting `sort`), a mocked `apply` function, and spreads the composable's return. Used by every test case.
-- **"reads the stored CSV…"** – Asserts `sortBy` decodes `'-price'` into `[{ key: 'price', order: 'desc' }]` and `choice` holds the raw string.
-- **"reads no sort as empty…"** – Asserts the zero-state: `sortBy` is `[]`, `choice` is `null`.
-- **"stores a header click…"** – Sets `sortBy` to a new array, checks `filters.sort` is written, other filter keys are preserved, and `apply` is called once.
-- **"removes the key…"** – Sets `sortBy` to `[]`; asserts the `sort` key is deleted from `filters` (not set to `''`) and `apply` fires.
-- **"stores a select choice…"** – Sets `choice` to `'-price'` then back to `null`; asserts `apply` is called twice total and the key is removed on null.
+## Relationships
+The graph lists no neighbors for this file. It imports `useServerSort` from the `@/ui/composables/use-server-sort` module and uses it through the returned `sortBy` (table model) and `choice` (select value) refs and the injected `apply` callback. It also uses Vue's `ref` and Vitest's `describe`/`it`/`expect`/`vi`.
 
 ## Notes
-
-- Clearing the sort (via either editor) **deletes** the `sort` key from `filters` rather than storing an empty string; tests assert `'sort' in filters.value` is `false`.
-- `apply` is always a `vi.fn()` mock; tests assert exact call counts to guard against double-firing.
-- Both `sortBy` and `choice` are reactive projections of the same underlying `filters.sort` CSV — mutating one updates the filter, the other reflects it on next read.
+- Descending order is encoded as a `-` prefix in the CSV (`-price`), and ascending as a bare key (`title`).
+- "No sort" is represented by the absence of the `sort` key, not by an empty string. The tests check this with `'sort' in filters.value`.
+- `apply` is the re-search hook. Each write through either editor calls it exactly once.
+- Only single-key sorts are exercised.

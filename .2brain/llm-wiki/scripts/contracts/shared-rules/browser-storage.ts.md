@@ -1,39 +1,37 @@
 ---
 source: scripts/contracts/shared-rules/browser-storage.ts
-sha256: 9e0822c4f03265ad16b19fdc7ef5b9899a7c289f37a14b9073617ce46b8761f4
-signature: 469e5d2e063e8ac47b5a03ac0467202c44aba36638b4ff088b535e08c250b80e
-generated_at: 2026-11-10T02:26:27.992448+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b5b97b51b443cb0fcca427ec19e6c01ac5fd9cf1eacc46dc7d638ef49ea91e4
+context_sha256: 5f9e36077007c26ae5cba1710bc61b6eee16f55fd777a19b92e8a7148fbba263
+generated_at: 2026-12-14T09:31:49.250031+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/shared-rules/browser-storage.ts
 
 ## Purpose
-
-Pure build-time function that merges two sources of browser-storage data—backend cookies synced as `contracts/cookies.yaml` and this repo's own `shared/rules/browser-storage.yaml`—into a single, display-ordered inventory document. The `order` array is the single source of display ordering, so the build fails if a newly added cookie is not given a place. No filesystem access, making every validation path unit-testable.
+Builds the merged browser-storage inventory (the data behind the privacy page's table) from three sources: the backend's cookies, the shell's own rows, and each module's own rows. It is pure (no filesystem access), so tests can exercise every error path directly.
 
 ## Key elements
-
-- **`InventoryRow`** (internal interface) — shape of one merged row: `id`, `name`, `setter`, `kind`, `necessity`, optional `when` guard.
-- **`BrowserStorageDocument`** (exported interface) — the output shape: `items` (rows in display order) and `names` (id → stored-name map).
-- **`repeated`** (internal helper) — returns ids that appear more than once in a list.
-- **`buildBrowserStorage`** (exported function) — takes `BrowserStorageRules` and `SyncedCookies`, returns a `BrowserStorageDocument`. Validates before returning:
-  - No id exists in both the backend cookies and the repo's own rows.
-  - `own.order` contains no duplicate ids.
-  - Every row's id appears in `own.order` (no "missing" rows).
-  - Every id in `own.order` has a corresponding row (no "unknown" entries).
-  - No two rows share the same stored `name`.
-
-  Throws a descriptive `Error` on any violation.
+- `STORAGE_GROUPS` — the ordered group names `['sign-in', 'choices', 'cart', 'consent']`, matching the order the privacy table displays them. Rows name a group, never a numeric position, so modules cannot collide on ordering.
+- `buildBrowserStorage(shell, modules, synced)` — merges all sources and returns a `BrowserStorageDocument`.
+  - Backend cookies are added first with owner `backend`, each forced into the `sign-in` group.
+  - Shell rows are added next with owner `shell`.
+  - Module rows follow, one module at a time, with the module folder name as owner.
+  - Rows are stably sorted by group index, then the internal `group` field is dropped.
+- `BrowserStorageDocument` — the result type: `items` (rows in display order) and `names` (stored name by row id).
+- `InventoryRow` (not exported) — the row shape: `id`, `name`, `setter` (`backend`/`frontend`/`library`), `kind` (`cookie`/`localStorage`/`sessionStorage`), `necessity` (`necessary`/`consent`), optional `when` (`analytics`/`faro`), and `owner`.
+- `Unplaced` (not exported) — a row before placement: everything but `id` and `owner`, plus `group`.
 
 ## Relationships
-
-- **`scripts/contracts/shared-rules/rules.ts`** — provides the `BrowserStorageRules` and `SyncedCookies` types that this module imports and uses as its input contract.
-- **`tests/unit/scripts/contracts/shared-rules.spec.ts`** — unit-tests every validation path of `buildBrowserStorage` (the module docblock explicitly notes the absence of filesystem calls so a test can "walk every refusal").
+- Imports the types `BrowserStorageRules` and `SyncedCookies` from `./rules` (`scripts/contracts/shared-rules/rules.ts`). These define the parsed shapes of the shell and module rules inputs and of the synced backend cookies.
+- `tests/unit/scripts/contracts/shared-rules.spec.ts` is the unit test for it. The "pure, no filesystem" design lets it check the refusals.
 
 ## Notes
-
-- The `order` array in the YAML is the **only** place display order lives; it is not derived from insertion order or alphabetisation.
-- Validation errors are thrown eagerly (not collected into a list), so the first violation is the one reported.
-- `setter` values are the closed union `'backend' | 'frontend' | 'library'`; `kind` is `'cookie' | 'localStorage' | 'sessionStorage'`; `necessity` is `'necessary' | 'consent'`.
-- The `when` field (optional) gates a row behind a feature flag (`'analytics'` or `'faro'`) but is carried through as-is; this module does not evaluate the gate.
+- Within a group, order is: backend cookies, then shell rows, then modules, in the order `modules` is iterated. This relies on `toSorted` being stable.
+- It throws an `Error` in three cases:
+  - An id collides with a backend cookie (`<id> is also a backend cookie`).
+  - An id is declared by two other sources (`declared by both X and Y`).
+  - Two rows share a stored `name`.
+- A cookie newly added in the backend appears as a `sign-in` row automatically, with no placement needed.
+- Backend rows copy only `name`, `setter`, `kind` and `necessity` from the synced cookie. Any `when` is not carried over.
+- The duplicate-name check runs across all rows regardless of `kind`, so a cookie and a localStorage entry with the same name are also refused.

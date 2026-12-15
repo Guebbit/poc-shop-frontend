@@ -1,34 +1,39 @@
 ---
 source: src/modules/inventory/tests/preorders-board-view.spec.ts
-sha256: f5cc5a930015b2bfbf8d5beff3f7aa3ffdbe10ad0e27210eeccbc0680773bae8
-signature: 2804ad13044ea7a7896d1c46aad3466712965d9f4f802a7e4512721bb6d1053f
-generated_at: 2026-11-10T04:35:13.216381+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8192a1fc4fb1d9ffd6b105be148a282bdec784a98b85f194f11b2e7c32c96186
+context_sha256: 986264b1996a9ad8145104a7ee4bd1072c53dcfedb2ceca5ddd2f829d19baefb
+generated_at: 2026-12-14T11:20:23.366032+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/preorders-board-view.spec.ts
 
 ## Purpose
-
-Vitest spec for the staff PreordersBoard view. It verifies three behaviors without touching the actual table internals: which tabs appear based on the viewer's abilities (stock read vs. orders read), how the active tab and product filter are read from / written to the URL query string, and the `showOrders` / `clearProduct` hand-off between the two tabs.
+Vitest spec for the staff preorder board page (`PreordersBoard.vue`). It covers which tabs a viewer sees based on abilities, how the selected tab and product filter are read from and written to the URL, and the hand-off from the products tab to the orders tab. The two tab bodies are stubbed, so only the page's own logic is tested.
 
 ## Key elements
-
-- **`mountAt(url, abilities)`** — Sets a fake session (token, viewer, abilities), pushes the URL on a real router, mounts `PreordersBoard` with stubbed children, and returns the wrapper after `flushPromises`.
-- **`STUBS`** — Replaces `PreorderProductsTable` and `PreorderFulfillmentTable` with minimal `data-test` marker divs so assertions target the board's wiring, not the tables' internals.
-- **`BOTH`** — Convenience ability list granting `read Order` + `read StockLevel`.
-- **`describe('PreordersBoard tabs')`** — Asserts tab visibility per ability set and that the `?tab=` query param both lands on the correct tab and is cleared on a tab click.
-- **`describe('PreordersBoard product filter')`** — Asserts that `?productId=` is passed to the orders body, that a `showOrders` event on the products stub navigates to `?tab=orders&productId=…`, and that a `clearProduct` event removes the product from both the DOM and the query string.
+- `router`: a memory-history router built from the real module route tree, nested under `/:locale` via `collectModuleRoutes(enabledModules)`.
+- `STUBS`: replaces `PreorderProductsTable` with a marker (`data-test=products-body`). It replaces `PreorderFulfillmentTable` with a marker (`data-test=orders-body`) that exposes its `productId` and `productLabel` props as `data-product` and `data-label`.
+- `mountAt(url, abilities)`: signs in a fake session and sets the viewer to an admin. It sets tenant abilities, pushes the URL to the router and mounts `PreordersBoard` with router, vuetify, i18n and the stubs. It then flushes promises and returns the wrapper.
+- `BOTH`: the ability set `read Order` + `read StockLevel`.
+- `describe('PreordersBoard tabs')`:
+  - A viewer who can read stock gets two tabs and opens on the products tab.
+  - A viewer with only `read Order` sees only the orders tab and its body.
+  - `?tab=orders` lands on the orders tab. Clicking the products tab leaves `query.tab` undefined.
+- `describe('PreordersBoard product filter')`:
+  - `productId` is taken from the URL and passed to the orders body.
+  - A `showOrders` event (`'p1'`, `'Desk'`) from the products table switches to the orders tab. It passes the product and label down and writes `tab=orders&productId=p1` to the URL.
+  - A `clearProduct` event from the orders table clears the product prop and removes `productId` from the query.
 
 ## Relationships
-
-- **`src/modules/inventory/views/PreordersBoard.vue`** — The component under test; mounted directly with its real route and real router.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called once at module scope so `collectModuleRoutes(enabledModules)` can build the real route tree for the test router.
-- **`tests/support/unit/mounted-vm.ts`** — Provides `emitOn`, used to dispatch `showOrders` and `clearProduct` on the stubbed child components.
+- Tests `src/modules/inventory/views/PreordersBoard.vue`, mounting it directly.
+- `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` runs at import time, before the route tree is built.
+- `emitOn` from `tests/support/unit/mounted-vm.ts` fires the stubbed child components' events (`showOrders`, `clearProduct`).
+- `signInForTest` from `tests/support/unit/fake-session.ts` authenticates the session store before abilities are set.
+- It also uses the real `useSessionStore`, `i18n`/`loadLocale('en')`, `vuetify` and the module registry.
 
 ## Notes
-
-- The router is a **real** `createRouter` with `createMemoryHistory`, not a mock; route definitions come from `collectModuleRoutes(enabledModules)`, so route shape changes in the module registry will surface here.
-- `wireModulesIntoCore()` runs at the **top of the module**, not in `beforeEach`; it is idempotent by design but should not be called again in other tests in the same worker.
-- All assertions are Promise-chained (`.then()`), not `async/await`; follow the same style when extending the file.
-- Because both tab bodies are stubbed, this spec does **not** exercise any logic inside `PreorderProductsTable` or `PreorderFulfillmentTable`; those are covered by their own specs.
+- `beforeEach` creates a fresh Pinia and loads the `en` locale. The `router` instance is shared across tests, so its current route carries over from one test to the next.
+- The tests use promise chains (returned promises) instead of `async/await`.
+- The orders tab needs only the page's own key (`read Order`). The products tab additionally needs `read StockLevel`.
+- Selecting the default products tab by click removes `tab` from the URL, so the default is not written to the query.

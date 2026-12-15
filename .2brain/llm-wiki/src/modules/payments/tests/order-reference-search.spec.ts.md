@@ -1,37 +1,33 @@
 ---
 source: src/modules/payments/tests/order-reference-search.spec.ts
-sha256: 315c344e1e7943ac3030adaf2508c0034bfbf112a49f37ab59929429281fdfec
-signature: da836b446cc4803754cab31442fc568c1daabec28e0de3d9729f0a70b2b4763d
-generated_at: 2026-11-10T05:14:34.291125+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 315c344e1e7943ac3030adaf2508c0034bfbf112a49f37ab59929429281fdfec
+context_sha256: 1114f309c9017724203567c3c0ab00602e908a28bd3141227d5f030bb6cd23ce
+generated_at: 2026-12-14T12:14:46.475584+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/order-reference-search.spec.ts
 
 ## Purpose
-
-Unit-test spec for the `OrderReferenceSearch` component. It mounts the real component (with Vuetify and i18n), spies on the payments store's `findOrderIdByReference`, and verifies the component's narrow contract: emit `found` with an order id on success, render an inline message on no-match or failure, and never navigate. Navigation to `OrderEdit` is the host's responsibility, proven separately in `orders-list-view.spec.ts`.
+Vitest unit spec for the `OrderReferenceSearch` component. It mounts the real component with the real i18n and Vuetify, and spies on the payments store's `findOrderIdByReference` read. It checks that the component only emits the found order's id (`found`) and shows inline feedback. Navigating to `OrderEdit` is left to the host, which the header comment says is covered in `orders-list-view.spec.ts`.
 
 ## Key elements
-
-- **`mountSearch`** — local helper; mounts `OrderReferenceSearch` with `vuetify` and `i18n` plugins via `@vue/test-utils`.
-- **`inlineMessage`** — local helper; `vi.waitFor` that resolves once `[data-test=order-reference-search-error]` exists in the DOM.
-- **`beforeEach`** — resets Pinia with a fresh instance and loads the `'en'` locale.
-- **Test: "emits the found order and clears the field"** — mocks `findOrderIdByReference` → `'order-1'`; asserts the store method was called with the raw input, `found` event payload is `[['order-1']]`, and the input value is reset to `''`.
-- **Test: "stays put and says so inline when nothing matches"** — mocks the method → `undefined`; asserts no `found` emission, error element present with `text-warning` class.
-- **Test: "clears the inline message once the operator starts typing again"** — triggers the no-match path, then types new text; asserts the error element is gone.
-- **Test: "blocks inline, not with a toast, on a real failure"** — mocks the method to reject with `aProblem(500, …)`; asserts no `found` emission, error element present with `text-error` class.
-- **Test: "disables the button while the field is blank"** — asserts the submit button has a `disabled` attribute on a fresh mount.
+- `mountSearch()` mounts `OrderReferenceSearch` with the `vuetify` and `i18n` plugins.
+- `inlineMessage(wrapper)` uses `vi.waitFor` to wait for `[data-test=order-reference-search-error]` to render. The refusal cases use it.
+- `beforeEach` sets a fresh Pinia and awaits `loadLocale('en')`.
+- Test cases:
+  - **Match:** the store spy resolves `'order-1'`. The component calls the store with the typed reference, emits `found` with `[['order-1']]`, and clears the input.
+  - **No match:** the spy resolves `undefined`. Nothing is emitted, and the inline message appears with the `text-warning` class.
+  - **Retyping:** the inline message disappears once the input changes again.
+  - **Real failure:** the spy rejects with `aProblem(500, ...)`. Nothing is emitted, and the inline message appears with the `text-error` class. The test title says this is inline, not a toast.
+  - **Blank field:** the submit button has a `disabled` attribute.
 
 ## Relationships
-
-- **`src/modules/payments/components/OrderReferenceSearch.vue`** — the component under test; mounted directly and interacted with via its data-test attributes.
-- **`src/modules/payments/store.ts`** — provides `usePaymentsStore`; the spec spies on `findOrderIdByReference` to control the lookup result without hitting a real API.
-- **`tests/support/unit/fixtures.ts`** — supplies `aProblem`, used to build a realistic 500-status rejection payload for the server-error test.
+- `src/modules/payments/components/OrderReferenceSearch.vue`: the component under test. The spec drives it through `data-test` selectors (`order-reference-search-input`, `-submit`, `-error`) and its `found` event.
+- `src/modules/payments/store.ts`: `usePaymentsStore().findOrderIdByReference` is replaced with spies. The store itself is real, on a fresh Pinia.
+- `tests/support/unit/fixtures.ts`: supplies `aProblem`, which builds the 500 error for the failure case.
 
 ## Notes
-
-- The component is tested in isolation from any router or host view. The `payments` module deliberately declares no `dependsOn` on `orders`; navigation is out of scope here (see `orders-list-view.spec.ts`).
-- The test pattern (spy on the store's own read method) mirrors `record-offline-payment-form.spec.ts`.
-- Selectors use `data-test` attributes (`order-reference-search-input`, `-submit`, `-error`) rather than role or text queries.
-- Error severity is signalled via Vuetify text classes: `text-warning` (no match) vs `text-error` (server failure) — both rendered inline, never as toasts.
+- The tests are written as returned promise chains, not `async/await`.
+- The file follows the same pattern as `record-offline-payment-form.spec.ts`, per the header comment.
+- The `payments` module declares no `dependsOn` reach into `orders`. That is why the component emits an id instead of navigating.

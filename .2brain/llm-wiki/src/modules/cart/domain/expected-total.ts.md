@@ -1,29 +1,23 @@
 ---
 source: src/modules/cart/domain/expected-total.ts
-sha256: dacf7c39846f500eef397e071163901b3ec2412c91b2d864e91bb66c5dbd20aa
-signature: 4a415a8bea12dfd3815f4b6d5cea955dcd3e51a7c0927580b9df2532cd8ef69d
-generated_at: 2026-11-10T03:57:13.235252+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a8bee41ff16b869736f99fad443f6617986f507c1935af1ed66c7d8327f08e62
+context_sha256: fbdd7846685adf261de7da5136d72dd722d9c56c615228a739a6b853563c050f
+generated_at: 2026-12-14T10:50:49.995979+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/expected-total.ts
 
 ## Purpose
-
-A type-only module that exports the `ExpectedTotal` shape sent in the `POST /cart/checkout` request body. It pairs a decimal-string amount (at the currency's places) with its ISO-4217 code so the server can compare the buyer's cart summary against what it would actually charge and return a `409 CART_TOTAL_CHANGED` on mismatch.
+Defines the type for the total a buyer sees just before "Place order", in the shape `POST /cart/checkout` expects. The client echoes the cart summary's `totalPrice` and `currency`. The server compares them by minor units with what it would charge, and refuses with 409 `CART_TOTAL_CHANGED` if they differ. Details are in `docs/modules/cart.md`.
 
 ## Key elements
-
-- **`ExpectedTotal`** (type export) — Defined as `CheckoutRequest['expectedTotal']` from `@types`. Represents a `{ amount: string, currency: string }` wire object (the exact property shape lives in the `@types` package, not here).
+- `ExpectedTotal` (type export): an alias for `CheckoutRequest['expectedTotal']` from `@types`. It is a money amount, a decimal string at the currency's places, paired with its ISO-4217 currency, as carried on the wire.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** — Barrel file; re-exports `ExpectedTotal` so other cart-domain consumers can import it from the module root.
-- **`src/modules/cart/domain/checkout-errors.ts`** — Defines the `CART_TOTAL_CHANGED` error (the 409 the server returns when the echoed `ExpectedTotal` doesn't match the server-computed total).
-- **`src/modules/cart/composables/use-checkout-refusals.ts`** — Consumes the 409 refusal (including `CART_TOTAL_CHANGED`) to drive UI state after a failed checkout attempt.
+- Imports `CheckoutRequest` from `@types` and derives its type from it. The file has no runtime code.
+- The neighbors `use-checkout-refusals.ts`, `checkout-errors.ts` and `index.ts` are linked in the dependency graph. The file content shows no direct interaction with them. `index.ts` is presumably where the domain module's exports are gathered, but that is not visible here.
 
 ## Notes
-
-- This file contains **no runtime code** — only a type alias. It will be erased at compile time.
-- The amount is a *decimal string* (not a number) to preserve exact minor-unit precision on the wire.
-- The source of truth for the concrete property names (`amount`, `currency`, etc.) is `CheckoutRequest['expectedTotal']` in `@types`; this file merely re-surfaces it under a domain-meaningful name.
+- The type is derived from the request type rather than declared separately, so it follows any change to `CheckoutRequest.expectedTotal`.
+- The comparison against the server's total is done server-side by minor units. The client only echoes the displayed values.

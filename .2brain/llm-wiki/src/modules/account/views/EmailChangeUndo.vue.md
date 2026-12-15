@@ -1,33 +1,28 @@
 ---
 source: src/modules/account/views/EmailChangeUndo.vue
-sha256: 086110c6ed26b96e0eb4fa4883f6941f0928c0b473aa0822395517be511d1998
-signature: d11e03eefb77b87133928a94b1e7e1d68c0692ea3aa79606bddf954bb8014358
-generated_at: 2026-11-10T03:45:49.877633+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 086110c6ed26b96e0eb4fa4883f6941f0928c0b473aa0822395517be511d1998
+context_sha256: 8da61f41d11264e0757ca4fdca26079348df3f4cc64d47216970441a82d206da
+generated_at: 2026-12-14T10:35:10.119265+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/EmailChangeUndo.vue
 
 ## Purpose
-
-Page component for the email-change undo flow. The undo link is delivered to the *old* address and carries its own token type as the credential. All form logic is delegated to `LinkTokenConfirmCard`; on success the user is routed to **Login** because the server has already terminated every active session.
+Public page for undoing an email change. The link is sent to the OLD address, and its token (its own type server-side) is the credential. The page is a thin wrapper that configures the shared `LinkTokenConfirmCard` form with this page's translation keys, test hooks, and the store action that spends the token. On success it routes to Login, because the server ended every session and nothing is left signed in.
 
 ## Key elements
-
-- **`export default { name: 'EmailChangeUndoPage' }`** — Stable component name for devtools and `<KeepAlive>`; required in a separate block because `<script setup>` cannot declare it.
-- **`copy`** — Object of i18n keys (`email-change-undo-page.*`) passed as the `copy` prop to the card.
-- **`testIds`** — `data-test` attribute values (`email-change-undo-token`, `-submit`, `-error`) passed as the `test-ids` prop.
-- **`undoEmailChange`** — Action pulled from `useAccountProfileStore`; passed as the `spend` callback so the card can invoke the API call without knowing store internals.
-- **Template** — Renders a single `<LinkTokenConfirmCard>` with `success-route="Login"`.
+- `export default { name: 'EmailChangeUndoPage' }`: a separate plain `<script>` block that gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` cannot declare a name itself.
+- `undoEmailChange`: destructured from `useAccountProfileStore()`. It spends the undo token and is passed to the card as `spend`.
+- `copy`: translation keys under `email-change-undo-page.*` for `intro`, `label` (`label-token`), `submit` (`button-submit`), `tokenRequired` and `success`.
+- `testIds`: `data-test` hooks `email-change-undo-token`, `email-change-undo-submit` and `email-change-undo-error`.
+- Template: a `<div id="email-change-undo-page">` containing a single `LinkTokenConfirmCard` with `:copy`, `:test-ids`, `:spend` and `success-route="Login"`.
 
 ## Relationships
-
-- **`src/modules/account/components/LinkTokenConfirmCard.vue`** — The only child rendered. This page supplies it with `copy`, `test-ids`, `spend` (the store action), and `success-route`. All token-validation and submission UX lives in the card.
-- **`src/modules/account/stores/profile.ts`** — Source of the `undoEmailChange` action. This page is the only view that injects it into the card's `spend` prop.
-- **`src/modules/account/tests/link-token-confirm-card.spec.ts`** — Unit tests for the card component itself; exercises the same `spend`/`copy`/`test-ids` contract this page relies on.
+- `src/modules/account/components/LinkTokenConfirmCard.vue`: renders the form and does the work. This view only supplies its props (`copy`, `test-ids`, `spend`, `success-route`).
+- `src/modules/account/stores/profile.ts`: `useAccountProfileStore` supplies `undoEmailChange`.
+- `src/modules/account/tests/link-token-confirm-card.spec.ts`: a test neighbor of the card component. The view has no logic of its own to test.
 
 ## Notes
-
-- The file uses **two `<script>` blocks** (a plain one for `name`, a `setup` one for logic). This is intentional and required—don't merge them.
-- `success-route` is the string `"Login"`, not a path object; the card is expected to resolve it to a route.
-- The token consumed here is a *different* server-side token type from the initial email-change confirmation token; don't reuse the same endpoint or parameter names.
+- `undoEmailChange` is destructured directly from the store, so it is used as a standalone function.
+- This file has no state or logic of its own. Behavior changes belong in the card component or the store.

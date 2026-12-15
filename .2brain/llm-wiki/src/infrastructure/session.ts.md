@@ -1,43 +1,44 @@
 ---
 source: src/infrastructure/session.ts
-sha256: 5600b3936100c3ab5094a35d56d7e1fc69d7eee0ea65c78ffab9bca89c4e40b9
-signature: 244f3e7ee832c1180d4096c2a0d1732abf4711a8d941c6d9dfb73749c191990d
-generated_at: 2026-11-10T03:10:00.822856+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 276237b4a0c5ddfff78a6b398a8c99353e2e24336659b18fb82c444b8ff9487a
+context_sha256: cf2d97cab00955e8f7d9fe4cb3162d244c554fd4858bebf09dc63061c5fa10dd
+generated_at: 2026-12-14T10:01:39.063540+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/session.ts
 
 ## Purpose
-
-Pinia setup store that gates the entire application: it holds the session credential (in-memory JWT in `jwt` mode, a boolean flag over an HttpOnly cookie in `cookie` mode), a minimal viewer projection, and the two CASL ability scopes every screen is gated on. It also owns idle-timeout tracking, cross-tab logout broadcast, and the "remember me" cookie lifecycle. The step-up re-proof, verification-mail resend, and language preference live in sibling files and share no state with this store.
+Pinia store for the viewer that gates the app. It holds a minimal projection of who is signed in, plus the two CASL abilities (tenant and platform) that every screen is gated on. It also defines the `SessionCredential` contract a sign-in-owning module declares to the shell. What actually proves a session (token, cookie, refresh, idle, sign-out) lives in that module, not here. With no credential registered, the app is a guest everywhere.
 
 ## Key elements
+- **`SessionCredential`** (interface): what a module declares as `AppModule.session`. It has `authorize(headers)`, `hasSession()`, `restore()`, `onUnauthorized(error, body)`, `noteActivity()` and an optional `persistLocale(locale)`. It is declared here rather than in the kernel because interceptors and step-up are infrastructure and may not import the kernel.
+- **`registerSessionCredential(credential?)`**: sets the single credential in a module-level `shallowRef`. The composition root calls it once at boot, before the interceptors are installed. Specs register their own.
+- **`sessionCredential()`**: returns the registered credential, or `undefined`.
+- **`PackedAbilities`** (interface): the structural shape of an abilities answer. It carries `tenant` and `platform` packed rules, `grantableRoles` and `secondFactorRequired`.
+- **`SessionViewer`** (interface): the minimal viewer projection. It has `id`, `email`, optional `role`, `imageUrl`, `thumbnailUrl` and `verified`.
+- **`ActionOn`, `PermissionAction`, `PermissionSubject`**: types from `@api/permission-vocabulary`. `PermissionAction` and `PermissionSubject` are re-exported.
+- **`useSessionStore`** (Pinia store, id `session`):
+  - `viewer`: a ref holding the `SessionViewer`.
+  - `hasSession`: computed from the registered credential's `hasSession()`. It is `false` when there is no credential.
+  - `isAuth`: `hasSession && Boolean(viewer)`.
+  - `expiredSignal`: bumped only when the session dies on its own, never on explicit sign-out. Per its doc comment, a layout component turns it into a toast and a redirect to login.
+  - `abilitiesSignal`: bumped when the credential lands new rules on a live session. Per its doc comment, a layout component uses it to re-check the page on screen.
+  - `tenantAbility` and `platformAbility`: `shallowRef`s of CASL `MongoAbility`, both starting empty.
+- Internal `unpackAbilityRules` unpacks CASL packed rules with a single named cast.
 
-- **`useSessionStore`** — the setup store (`defineStore('session', …)`). Exposes all state, computeds, and actions for the session/viewer pair.
-- **`SessionViewer`** (interface) — minimal projection `{ id, email, role?, imageUrl?, thumbnailUrl?, verified? }` the shell and route guards need. Deliberately not the domain `User`.
-- **`SessionAbility`** (type) — `MongoAbility<[PermissionAction, PermissionSubject]>`, narrowing CASL to the backend's closed action/subject lists.
-- **`isAuth`** (computed) — `hasSession && Boolean(viewer)`. A restored-but-unidentified session is *not* treated as authenticated.
-- **`hasSession`** (computed) — `Boolean(accessToken) || cookieSession`.
-- **`sessionEpoch`** (ref) — bumped on every `clearSession`; a refresh continuation that captured a stale epoch is dropped, preventing a late-resolving refresh from re-authenticating after logout.
-- **`expiredSignal`** (ref) — bumped only on a definitive 401/403 from the refresh endpoint (never on explicit logout); `LayoutDefault.vue` watches it to toast + redirect.
-- **`idle`** (ref) — `{ timeoutMs, lastActiveAt }` for the staff idle clock; `undefined` for shoppers.
-- **`isDefinitiveAuthFailure`** — classifies an axios rejection as a dead-session signal (401/403) vs. a transient network/5xx error. Handles both the raw AxiosError shape and the API envelope shape.
-- **`unpackAbilityRules`** — converts the packed `PackedRules` wire shape into CASL `RawRuleOf<SessionAbility>[]` via `unpackRules`, with a single named cast at the boundary.
-- **`applyRememberChoice`** — sets or deletes the `rememberMe` JS cookie based on the login's "remember me" choice; `Secure` follows `location.protocol`.
-- **`sessionChannel`** — `BroadcastChannel('session')` for cross-tab logout; `undefined` in environments without it (graceful degradation).
-- **Re-exports** — `ActionOn`, `PermissionAction`, `PermissionSubject` from `@api/permission-vocabulary`.
+The store continues beyond what this page covers: the visible part ends at the tenant-roles/grantable-roles state.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+- **`src/infrastructure/http/interceptors.ts`**: the request interceptor calls the registered credential's `authorize` for every request. Interceptors are installed after registration.
+- **`src/app/guards/authentications.ts`**: the route guard calls `restore()` on every navigation and reads `role` and `isAuth`.
+- **`src/app/forget-viewer-queries.ts`** and **`src/infrastructure/utils/use-reset-on-viewer-change.ts`**: these neighbors are listed in the graph. Their exact interaction is not visible in this part of the file.
+- **Docs**: `docs/understand/security.md` describes how a session is proven. `docs/understand/state-and-routing.md` and `docs/understand/layers-decisions.md` cover the surrounding state and layering decisions.
 
 ## Notes
-
-- **`isAuth` is conjunctive, not disjunctive.** A session with no viewer (restored but not yet identified) must *not* be read as authenticated; guards rely on this.
-- **Mode defaults to `jwt`.** Until `loadSessionMode` resolves, `mode` is `undefined` and every branch treats it as `jwt`.
-- **`verified` is optional on `SessionViewer`.** Every real projection sets it, but the field is widened to optional so other modules' test doubles don't need to fabricate a value. `!viewer.verified` reads a missing value as unverified — the fail-safe direction.
-- **`role` is a render-only hint.** Route guards read it to decide what to *show*; the server re-evaluates every request, so a client that faked `role: 'admin'` would still be refused.
-- **`manage` action is intentionally absent** from the generated permission vocabulary — no key declares it and no wildcard expands into one, so any `can('manage', …)` always returns false.
-- **Cross-tab logout is best-effort.** If `BroadcastChannel` is unavailable, sync degrades silently; there is no retry or polyfill path.
-- **The `rememberMe` cookie is the only JS-written session cookie.** The refresh token itself is HttpOnly and never touches `document.cookie`.
+- `isAuth` deliberately requires both a session and a viewer. A restored but not-yet-identified session must not read as authenticated.
+- The abilities only decide what is rendered. The server re-evaluates every request. An empty ability, before the fetch lands or after it fails, is the least-privileged answer.
+- The abilities are `shallowRef`s because CASL's frozen rule arrays throw when read through Vue's deep proxy. Each ability is replaced wholesale rather than mutated.
+- `manage` is intentionally absent from `PermissionAction`, so asking for it always answers no.
+- `SessionViewer.verified` is optional so that test doubles need not set it. A missing value is read as unverified, which is the fail-safe direction.
+- `SessionViewer` is not the domain `User`. That lives in `src/modules/account`.

@@ -1,30 +1,36 @@
 ---
 source: src/ui/organisms/CardInfo.vue
-sha256: ff0137736b4fc30745c5703fc1a40f25067f45f2cb052c1f9eaf0ba166e455d1
-signature: 8a7c5de0ec70f99cdf18cf00a23dd9327a15b4695ef052b91e84934ea90941da
-generated_at: 2026-11-10T06:29:54.082666+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 37eccb2dfc64eab35039595e1b7c156da1e0f0612a0acf0f7feff0c3b67768c4
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:30:24.125021+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/CardInfo.vue
 
 ## Purpose
-
-A presentational "organism" that renders a small info card: a gradient icon tile (colored by theme accent) beside a title and description. Exists to give the UI kit a consistent, reusable card layout without any stateful logic beyond accent resolution.
+An icon-tile info card: a gradient square keyed to a theme accent, beside a title and a description. It is a Vue single-file component (`<script setup lang="ts">`). `accentClass` is the only logic, and the rest is layout.
 
 ## Key elements
-
-- **`props`** — `title` (string), `description` (string), `accent` (optional `ThemeAccent`, defaults to `'primary'`).
-- **`ACCENT_CLASSES`** — Top-level `const` mapping each `ThemeAccent` to its Tailwind gradient + text-color utilities. Kept at module scope so the Tailwind lint can detect the class strings.
-- **`accentClass`** — Computed that looks up `ACCENT_CLASSES[props.accent ?? 'primary']`.
-- **Template** — A Vuetify `v-card` laid out with a CSS grid (`grid-cols-term`). The icon tile is a 21-unit rounded square with the accent gradient; it exposes an `icon` slot (defaults to a 28 px lucide `Info`). The tile is `aria-hidden`. Title and description are plain `<h3>` / `<p>`.
+- **Props**
+  - `title: string` is the card title.
+  - `description: string` is the body text.
+  - `accent?: ThemeAccent` is the theme accent for the icon tile. It defaults to `primary`.
+- **`ACCENT_CLASSES`** is a `const` map from `primary`, `secondary` and `tertiary` to Tailwind gradient classes. Each is `bg-linear-to-br from-<accent> to-<accent>-darken-1 text-on-<accent>`.
+- **`accentClass`** is a `computed` that returns `ACCENT_CLASSES[props.accent ?? 'primary']`.
+- **Template**
+  - A `v-card` with a grid layout (`grid-cols-term`).
+  - A square icon tile (`size-21`, `rounded-2xl`, `aria-hidden="true"`) that holds the `icon` slot. The slot falls back to the lucide `Info` icon at size 28.
+  - An `<h3>` for the title, with `wrap-anywhere`.
+  - A `<p>` for the description, at 80% opacity.
+- **Slot `icon`** replaces the default `Info` icon.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- It has no graph neighbors, so no interactions with other files in the dependency graph are recorded.
+- It uses `computed` from `vue`, the `Info` icon from `lucide-vue-next`, and Vuetify's `v-card`. It also imports the `ThemeAccent` type, but these are external or type-only dependencies, not graph neighbors.
 
 ## Notes
-
-- The `accent` prop name is a kit-wide convention shared with `CardMaterialStat` and `ItemDetailLayout` — don't rename it to `color` or `variant`.
-- `-darken-1` suffixes (e.g. `primary-darken-1`) come from Vuetify's theme `variations` config, not from standard Tailwind; they only work because the Vuetify theme is loaded.
-- `grid-cols-term` is a custom Tailwind column definition; the card depends on that token being present in the Tailwind config.
+- The `darken-1` colour variants come from the Vuetify theme `variations` config.
+- `ACCENT_CLASSES` is kept as a top-level `*_CLASSES` const so the Tailwind lint can read the class strings.
+- The prop is named `accent` to match other theme-colour props in the kit, such as `CardMaterialStat` and `ItemDetailLayout`.
+- The icon tile is `aria-hidden`, so any icon passed through the slot is hidden from assistive tech.

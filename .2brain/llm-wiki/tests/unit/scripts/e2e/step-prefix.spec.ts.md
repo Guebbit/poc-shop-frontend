@@ -1,29 +1,24 @@
 ---
 source: tests/unit/scripts/e2e/step-prefix.spec.ts
-sha256: ad66ad36bf489446393347e42f5fdca0d780636eebe0d27c409edae0a38dd6b4
-signature: ad66ad36bf489446393347e42f5fdca0d780636eebe0d27c409edae0a38dd6b4
-generated_at: 2026-11-10T08:18:29.257620+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ad66ad36bf489446393347e42f5fdca0d780636eebe0d27c409edae0a38dd6b4
+context_sha256: 316b950ea106aaa15746fd050cccecafed28019df04cc6ac3d66898729298219
+generated_at: 2026-12-14T15:01:34.893457+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/step-prefix.spec.ts
 
 ## Purpose
-
-Unit test for the `prefixWithStep` helper, verifying that e2e failure messages are annotated with the step they occurred in—without double-annotating—so that a journey's error output tells you *where* it broke.
+Vitest unit tests for `prefixWithStep`, the helper in `scripts/e2e/step-prefix.ts` that tags a journey failure message with the step it occurred in. The tests pin down the output format and the idempotency behavior.
 
 ## Key elements
-
-- **`describe('prefixWithStep', …)`** — single block containing three cases:
-  - *Prefixes with step name*: asserts `prefixWithStep(msg, step)` returns `[step: <step>]\n<msg>`.
-  - *No-op for undefined step*: asserts the original message is returned unchanged when no step has started yet.
-  - *Idempotency*: asserts that running `prefixWithStep` a second time on an already-prefixed string returns the same string (no double `[step: …]` header).
+- `describe('prefixWithStep')` contains three cases:
+  - **Prefix format:** with a step name, the result is `[step: <step>]` on the first line and the original message on the next line.
+  - **No step yet:** when the step is `undefined`, the message is returned unchanged.
+  - **No double prefix:** if the message already carries a prefix (e.g. `prefixWithStep('boom', 'a')`) and is passed in again with a different step (`'b'`), it is returned unchanged. This covers the case where the event fires more than once for the same error.
 
 ## Relationships
-
-- **`scripts/e2e/step-prefix.ts`** — the sole module under test. This spec imports `prefixWithStep` directly and asserts on its return value; no other dependencies or fixtures are used.
+- Imports `prefixWithStep` from `scripts/e2e/step-prefix.ts` and tests it directly. That is the only dependency besides `vitest`.
 
 ## Notes
-
-- The idempotency test implies `prefixWithStep` must internally detect an existing `[step: …]` prefix before appending. Any change to the prefix format (e.g., different bracket syntax) will break both the first and third tests.
-- The step label is placed *above* the original message, separated by a single `\n`—not appended after it.
+- The re-prefix test shows the first step wins: a later step never overwrites an existing prefix.

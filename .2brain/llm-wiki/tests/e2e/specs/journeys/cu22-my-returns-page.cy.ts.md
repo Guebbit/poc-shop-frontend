@@ -1,37 +1,39 @@
 ---
 source: tests/e2e/specs/journeys/cu22-my-returns-page.cy.ts
-sha256: b7b110415eca7b2003d285cf70932710d15715edbf9298239aad0d457857120f
-signature: 71f0d18d55e53b29201017e3eab2de65e68ccfe745598c7f5be268d86a1c5e5d
-generated_at: 2026-11-10T06:57:16.684535+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b7b110415eca7b2003d285cf70932710d15715edbf9298239aad0d457857120f
+context_sha256: 222352738f82baf32ab80c00ce6bcb8f7732aaa480ba1fd8d3812ec309952cbd
+generated_at: 2026-12-14T13:56:45.031443+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu22-my-returns-page.cy.ts
 
 ## Purpose
-
-Cypress end-to-end test for journey **CU22** ("My returns page tells me where each one stands"). It verifies that a customer with four returns in different states can list, filter, and open each return; see decline reasons, refund amounts, and handling deductions; confirm that return lines match the originating order; and navigate back to an order that displays the return. Three of the four returns are seeded (one declined, one pending, one closed cancellation); the fourth is opened via the UI as a customer would.
+Cypress end-to-end journey "CU22" that checks the customer's "My returns" page shows where each return stands. It covers listing, filtering by status and reason, opening each return's detail page, and linking back to the related order. The file declares `requires-module: account, orders, returns`.
 
 ## Key elements
-
-- **`DECLINE_REASON` / `DECLINE_REASON_TEXT` / `DECLINE_MESSAGE`** – Constants for the support decline payload and the human-readable text the page must show.
-- **`DEDUCTION` / `DEDUCTION_CENTS`** – Handling-fee amount in major units and in the cents unit the page renders.
-- **`SEEDED_CANCELLATIONS`** – Count of pre-seeded closed cancellations the test must account for in list-length assertions.
-- **`ReturnLike`, `OrderLike`, `PaymentLike`** – Minimal structural types for the API slices the test reads, avoiding a full client-type import.
-- **`filterReturnsBy(filter, label)`** – Picks an option in a filter `<select>` and clicks the search button.
-- **`listShows(ids, others?)`** – Asserts the returns list contains exactly the given return ids (matched by `href`), plus any unnamed seeded rows.
-- **`linesMatchTheOrder(returnId)`** – Fetches the return and its parent order via API, then asserts the rendered lines (title, quantity, unit price) agree with the order's items.
-- **`describe` / `it` block** – Single test case covering the full journey: seed → decline via API → open withdrawal via UI → list/filters → per-return detail assertions → cross-navigation back to order.
+- **Constants**: `DECLINE_REASON` / `DECLINE_REASON_TEXT` / `DECLINE_MESSAGE` describe support's decline (code, the text the customer reads, and free-text message). `DEDUCTION` (3) and `DEDUCTION_CENTS` are the handling deduction the warehouse keeps. `SEEDED_CANCELLATIONS` (1) is the closed cancellation the seed already holds, which the list counts but the story doesn't name.
+- **`ReturnLike`, `OrderLike`, `PaymentLike`**: minimal interfaces for the API response fields the test reads.
+- **`filterReturnsBy(filter, label)`**: picks an option in `filter-status` or `filter-reason` using `cy.pickOption`, then clicks `search-submit`.
+- **`listShows(ids, others)`**: asserts the number of `return-open` links, and that each expected id appears as a link whose `href` ends in `/returns/<id>`. It matches by address, not position.
+- **`linesMatchTheOrder(returnId)`**: fetches the return and its order through `cy.apiAs`. It checks the page's `return-line` count, that each line's `unitPrice` equals the order item's product price, and that the quantity is shown as `× n`.
+- **The single `it` test** runs these steps:
+  1. Support declines the seeded `return.requested` through the API, with a reason and message.
+  2. The customer withdraws from `order.deliveredRecent` through the UI. The warehouse then receives that return with a handling deduction.
+  3. The list shows all returns (3 plus the seeded cancellation).
+  4. The status filter is checked with Declined, Requested and Approved. Approved gives the empty state.
+  5. The reason filter is checked, then combined with status. `search-reset` restores the full list.
+  6. The declined return's page shows the reason and message, has no approve or receive actions, matches its order, and passes an a11y check.
+  7. The unanswered return shows no decision and no refund.
+  8. The received withdrawal shows the deduction and a refund equal to the amount paid minus the deduction.
+  9. The order link leads back to an order page that shows the return, and its return link leads back to the return.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – Direct import source. Provides `centsOf`, `cents` (used to parse and compare money cells rendered in cents), and `paymentOfOrder` (fetches the payment amount for an order). Also registers the custom Cypress commands the test relies on throughout (`cy.subjectId`, `cy.step`, `cy.apiAs`, `cy.pickOption`, `cy.restore`, `cy.checkPageA11y`, `cy.loginAs`).
-- **`scripts/e2e/cents.ts`** – Graph-adjacent; the implementation or build target behind the `cents`/`centsOf` helpers re-exported through `steps.ts`. No direct import in this file.
+- `tests/support/e2e/steps.ts`: provides `centsOf` (reads a selector's money value in cents), `cents` (parses displayed text to cents) and `paymentOfOrder` (fetches the order's payment, used to compute the expected refund).
+- `scripts/e2e/cents.ts`: not imported directly. It is a graph neighbor, presumably the money-in-cents helper behind the cents utilities.
 
 ## Notes
-
-- The test uses **nested `cy.subjectId` callbacks** (`return.requested`, `return.requestedSecond`, `order.deliveredRecent`) to obtain seed-generated ids without hard-coding them.
-- `opened` is a mutable object whose `id` and `paid` fields are filled asynchronously inside separate `cy.then`/`.then` chains; the comment in the source warns that `opened.id` is read when the queue reaches the later assertion, not at construction time.
-- The withdrawal is opened **through the UI** (button + confirm dialog) rather than via API, because that is the only customer-facing path; the warehouse receive step is then done via API to keep the test focused on the customer's view.
-- Filter assertions include an **empty-state check** (`#returns-list-page .v-empty-state`) for the combination "Declined + Withdrawal" which matches no seeded return.
-- Accessibility is spot-checked on the declined-return view via `cy.checkPageA11y`.
+- The whole-order withdrawal can only be opened through the UI, so it is created as a customer would. The two defective returns are seeded, and support and the warehouse act through the API.
+- `opened.id` and `opened.paid` are filled in asynchronously. Later steps read them inside `cy.then(...)` so they are evaluated when the command queue reaches them, not when the queue is built.
+- Seeded subjects are looked up with `cy.subjectId` (`return.requested`, `return.requestedSecond`, `order.deliveredRecent`).
+- The test visits `/en`, calls `cy.restore()`, then visits `/en` again before each run.

@@ -1,39 +1,47 @@
 ---
 source: src/modules/inventory/tests/store.spec.ts
-sha256: 0ccfce7ced8645f6682b03511379c9a95d2315aa8c16a38d7831a3354ebcb887
-signature: 19670cd3877588a0e0ef63d47fef8335ecd1660570fb1f377646f1c7a620a957
-generated_at: 2026-11-10T04:36:47.174104+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1b5543bc81042609dd9ffb4ee27993eac9fc87256b7d109bcd3711dcc4cac453
+context_sha256: 306c0579fb2c1faf939687d6ab4df583ec902f0450254c6f30f37e1ab08554cb
+generated_at: 2026-12-14T11:21:14.821320+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/store.spec.ts
 
 ## Purpose
-
-Unit spec for `useInventoryStore` (the inventory Pinia store). It verifies every read/write action against a fully mocked HTTP transport, asserting both the state the store exposes and the exact sequence of API calls (URLs, params, bodies, idempotency headers). The file pins the contract that writes reload *both* affected views before resolving, and that the reload order is movements-then-levels.
+Unit spec for the inventory Pinia store (`useInventoryStore`), with the HTTP transport mocked. It pins three behaviours: reads replace the whole list with what the API answered; writes reload the views they changed before answering; and the order of those reloads is asserted (the movements ledger reloads before the levels board).
 
 ## Key elements
-
-- **`MOVEMENT` / `LEVEL`** – Static fixture rows (one ledger row, one board row) used as canned transport responses.
-- **`responses`** – A mutable `Record<string, unknown>` keyed by `` `${METHOD} ${path}` ``, reset in `beforeEach`. The transport stub reads from it.
-- **Transport stub for `orvalMutator`** – A module-level mock that looks up `responses` and validates the result through `parseOrvalFixture` before resolving.
-- **`requestedUrls()`** – Extracts the ordered list of `url` values from `orvalMutator` mock calls; used to assert write → reload sequences.
-- **`allowancePage(productId, pageNumber)`** – Builds a single-page preorder-level fixture with `meta.totalPages: 2`, for the pagination test.
-- **`keyOfFirstCall()`** – Pulls the `Idempotency-Key` header off the first mock call's second argument.
-- **`describe` blocks** – `fetchMovements`, `fetchLevels`, `fetchPreorderLevels`, `setLimit`, `receive`, `adjust`, `sweep`, and an `Idempotency-Key` block. Each asserts state, request shape (via `contractRequest` + `@api/schemas`), and call order.
-- **`wireModulesIntoCore()`** – Called once at module top level (outside `beforeEach`) to register module graph wiring before any test runs.
+- **Transport mock**: `vi.mock('@/infrastructure/http')` replaces `orvalMutator`. It looks up a canned response in `responses` by `METHOD /path` and validates it with `parseOrvalFixture`. `responses` is rebuilt in `beforeEach` with fresh Pinia and cleared mocks.
+- **`MOVEMENT`, `LEVEL`**: fixture rows for the ledger and the stock board.
+- **`requestedUrls()`**: lists the URLs requested so far, in call order. Used to assert reload sequences.
+- **`allowancePage()`**: builds one page of preorder allowances that claims a second page exists.
+- **`keyOfFirstCall()`**: reads the `Idempotency-Key` header of the first transport call.
+- **`rejectNextWrite(status, code)`**: queues a rejection with the API error envelope, built with `aProblem`.
+- **Test groups**:
+  - `fetchMovements`:
+    - replaces the ledger;
+    - passes `productId` as a query param;
+    - takes `movementsTotal` from `meta.totalItems`, not the row count;
+    - repeats the last query when called with no arguments.
+  - `fetchLevels`: replaces the board.
+  - `fetchPreorderLevels`: replaces the allowances, and reads pages (`pageSize` 100) in order until the last.
+  - `setLimit`: PATCHes the level, then reloads `/inventory/levels`, and returns the level.
+  - `receive`: returns the level, then reloads movements and then levels. The request body is `{ quantity, note? }`.
+  - Idempotency-Key tests (`receive` and `adjust`):
+    - a key is sent, and a fresh one follows a success;
+    - the same key is reused after a retryable failure, such as a network error.
+  - A `describe.each` over receipt and adjustment, which uses `rejectNextWrite`. Its body is cut off in the visible content.
 
 ## Relationships
-
-- **`src/modules/inventory/store.ts`** – The unit under test; `useInventoryStore` is imported and exercised in every test.
-- **`src/infrastructure/http/index.ts`** – Provides `orvalMutator`, the sole export the spec stubs to control all HTTP responses and to capture outbound call arguments.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Supplies `parseOrvalFixture` (schema-validates canned responses) and `contractRequest` (validates outbound request bodies against `@api/schemas`).
-- **`tests/support/unit/wire-modules.ts`** – Supplies `wireModulesIntoCore`, called at module scope to make the Pinia + DI graph available to the store.
+- **`src/infrastructure/http/index.ts`**: `orvalMutator` is mocked here, and the spec inspects its recorded calls to assert URLs, params, bodies and headers.
+- **`tests/support/stub.ts`**: imports `asStub`.
+- **`tests/support/unit/fixtures.ts`**: provides `aProblem`.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` runs at load time to register modules with the core.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` checks canned responses against the API contract. `contractRequest` checks request bodies against the generated API request-body schemas.
+- **`src/modules/inventory/store.ts`**: the store under test (`useInventoryStore`).
 
 ## Notes
-
-- `totalPages` in `meta` is **required** by the real Orval contract alongside `totalItems`; omitting it makes `parseOrvalFixture` reject the fixture. The comment in `beforeEach` calls this out explicitly.
-- Reload order after a write is **asserted, not assumed**: movements (ledger) must be requested before levels (board). Tests like `receive` and `sweep` verify the exact URL sequence `[…/receive, /inventory/movements, /inventory/levels]`.
-- Idempotency-Key: a **fresh** key is expected after a successful write; the **same** key is expected when retrying after a retryable (network) failure. Both behaviors are tested.
-- The transport stub is a module-level mock, not a per-test `vi.spyOn`; the `responses` object is the only mutable surface, reset in `beforeEach`.
-- `wireModulesIntoCore()` runs once at import time, not per test. If it were moved into `beforeEach`, repeated calls could double-register DI bindings.
+- Canned responses are validated against the real contract schemas. A comment records that a fixture was once missing the required `totalPages`.
+- The multi-page preorder test uses `mockImplementationOnce`, so the file-wide mock applies again to later tests.
+- Idempotency-key reuse is exercised by making `responses[...]` undefined and rejecting once, then restoring the response for the retry.

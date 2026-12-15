@@ -1,34 +1,30 @@
 ---
 source: src/modules/stats/tests/e2e/stats.cy.ts
-sha256: fec8620513eb14a2b182b8707dcad04f81c6d6ed78befd4de0bf854a535f4d28
-signature: fec8620513eb14a2b182b8707dcad04f81c6d6ed78befd4de0bf854a535f4d28
-generated_at: 2026-11-10T05:51:27.092672+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fec8620513eb14a2b182b8707dcad04f81c6d6ed78befd4de0bf854a535f4d28
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:53:45.005863+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/e2e/stats.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec for the Sales Dashboard (`/en/sales/stats`). It verifies the page renders its stat blocks, that a chart can be toggled to a table and back, that an out-of-range period is rejected client-side using the server-supplied limit, and that non-admin users are redirected away. The file explicitly states that figure *correctness* is proven elsewhere (backend tests); here it only checks the page puts values on screen.
+Cypress end-to-end spec for the sales dashboard (`/en/sales/stats`), run against the real backend. It checks that the page renders its blocks, that charts can be toggled to a table view, that invalid periods are rejected client-side, and that non-admins are redirected. The figures themselves are verified in the backend, not here.
 
 ## Key elements
-
-- **`describe('Sales dashboard')`** — top-level suite; `beforeEach` visits `/en` and calls `cy.restore()` (a custom command that resets app state).
-- **`describe('as an administrator')`** — logs in as `admin`, visits the stats page, and asserts the `#stats-dashboard-page` root exists before each case.
-  - *shows the sales block, the products block and how the shop is running* — asserts four `[data-test]` blocks (sales, products, operations, time-zone) are present.
-  - *reads a chart as a table and back* — toggles the first `[data-test=chart-block]` between chart and table views via `[data-test=chart-toggle]`.
-  - *refuses an impossible period before asking the server* — intercepts `GET **/stats/sales*`, reads `limits.maxRangeDays` from the response, types a date that exceeds the limit, and asserts the `[data-test=stats-period-problem]` message and a disabled Apply button. No second network call is made.
-  - *re-reads for a preset* — clicks `[data-test=stats-preset-last-7]` and asserts the intercepted request URL includes `from=`.
-- **`describe('as a customer')`** — logs in as `user`, visits the stats page, and asserts redirect to `/en` (home page).
+- **`describe('Sales dashboard')`**: the top-level suite. Its `beforeEach` visits `/en` and calls `cy.restore()` to reset state.
+- **`as an administrator`**: logs in with `cy.loginAs('admin')`, visits `/en/sales/stats`, and waits for `#stats-dashboard-page`. It contains four tests:
+  - **Blocks render**: `stats-sales`, `stats-products`, `stats-operations` and `stats-time-zone` exist. The time-zone element gets a 10s timeout.
+  - **Chart as table**: the first `chart-block` is aliased. Clicking `chart-toggle` shows `chart-table`, and clicking it again hides the table.
+  - **Impossible period**: intercepts `GET **/stats/sales*` and clicks the `stats-preset-last-7` preset. It reads `limits.maxRangeDays` from the response, types `2020-01-01` into `stats-from`, and expects `stats-period-problem` to contain "at most N days". It also expects `stats-apply` to be disabled.
+  - **Preset re-reads**: clicking the preset triggers a sales request whose URL includes `from=`.
+- **`as a customer`**: after `cy.loginAs('user')` and a visit to the stats page, the app lands on `#home-page` at pathname `/en`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It runs against the full application under test (the stats dashboard route) and relies on custom Cypress commands (`cy.loginAs`, `cy.restore`) that are defined in the shared test-setup layer.
+The graph lists no neighbors, so this file has no tracked dependencies. It exercises the running app: the dashboard UI (its `data-test` attributes and element IDs) and the backend `stats/sales` endpoint, which it intercepts and waits on.
 
 ## Notes
-
-- The spec deliberately does **not** assert specific numbers; the module docblock states figures are proven in backend tests. This file only checks that the UI surfaces them.
-- The "impossible period" test reads `maxRangeDays` dynamically from an intercepted response so the spec stays correct if the server's ceiling changes.
-- `{ timeout: 10_000 }` is used on `stats-time-zone` and `chart-block` selectors, implying those elements load asynchronously (likely after an API call resolves).
-- The file lives under `tests/e2e/`, confirming it is a browser-level integration test, not a unit or component test.
+- The period limit is not hard-coded. It comes from the server's response (`limits.maxRangeDays`), so a changed limit won't make the spec stale.
+- The "impossible period" test clears the input and types in two separate commands.
+- Selectors use `data-test` attributes, apart from the page IDs `#stats-dashboard-page` and `#home-page`.
+- `cy.restore` and `cy.loginAs` are custom Cypress commands used here but not defined in this file.

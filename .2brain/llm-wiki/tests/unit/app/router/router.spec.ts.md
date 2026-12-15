@@ -1,35 +1,49 @@
 ---
 source: tests/unit/app/router/router.spec.ts
-sha256: 0d6dd051f6d5b426a7f4d5e27a784f3f47dbe0da276fc8fc91d58993b7485649
-signature: c83d0f1daf1cf7e316e3e3aec80d4dc2e70dd22f97697fd85fb0fc76d9bc8122
-generated_at: 2026-11-10T07:50:03.177426+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a67c108cbed6dcbcaa87407b07f84741459ff613b3ba7d7ed9f836ad99dbfc80
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:40:42.836360+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/router/router.spec.ts
 
 ## Purpose
-
-Unit tests for the app-level router (`@/app/router`). Verifies the router's own wiring—locale redirect, 404 catch-alls, document-title/announcer side-effects, robots-meta injection, and static-page route naming—while deliberately mocking out the auth enforcement so that a dropped `meta.access` declaration is caught here rather than in the guard's own spec.
+Unit tests proving the app router's enforcement is actually wired up. A separate spec, `tests/unit/kernel/route-access.spec.ts`, covers `canAccess` decisions. This spec covers the router's own behaviour (locale redirect, 404 catch-alls, global auth restore, error-to-redirect mapping) and checks that route records declare the requirements they should. A route that silently loses `meta.access` would look public. Access enforcement is mocked here.
 
 ## Key elements
-
-- **`loadRouter`** — Resets the module registry, dynamically imports `@/app/router`, pushes `/`, and awaits `isReady()`. Returns a fresh router instance per test.
-- **`enforceRouteAccess` / `tryRestoreAuth`** — `vi.fn()` stubs that replace the real guard implementations via `vi.mock('@/app/guards/authentications.ts', …)`. They let the test assert *declarations* on route records without re-implementing the access decision logic.
-- **`beforeAll` (60 s budget)** — Pre-imports `@/app/router` outside any single test's time budget. Prevents a one-off Vite transpile cost from tripping the 5 s default under `--coverage`.
-- **`describe('document title and announcer')`** — Asserts `document.title` and `routeAnnouncement.value` are set from `meta.title`, follow the route, respect `VITE_APP_NAME`, and are left untouched on aborted navigations.
-- **`describe('robots meta')`** — Asserts the `<meta name="robots">` tag is set to `noindex` on `meta.access` routes and the error page, absent on public routes, removed on return to public, and never duplicated.
-- **`describe('locale handling')`** — Confirms bare `/` redirects to a locale-prefixed `Home`.
-- **`describe('unknown routes')`** — Pins the 404 catch-all behaviour, locale-less path preservation, and the (intentional) quirk that a single unknown segment is interpreted as a locale and lands on Home.
-- **`describe('static pages')`** (truncated) — Verifies the computed route-name formula (`'Static' + …`) and per-page meta.
+- `tryRestoreAuth` / `enforceRouteAccess`: `vi.fn()` stubs. They replace the auth guard module (`src/app/guards/authentications.ts`). `enforceRouteAccess` is deliberately untyped, so tests can call it with one argument.
+- Mock of the observability store (`src/infrastructure/observability/store.ts`): `useObservabilityStore` returns a `captureException` stub.
+- `loadRouter()`: calls `vi.resetModules()`, dynamically imports the router module, pushes `/`, waits for `isReady()`, and returns a fresh router per test.
+- `beforeAll`: imports the router once with a 60s timeout. This pays the Vuetify/view-graph transpile cost outside any test's budget. The cost had pushed the first test past 5s under `--coverage` only.
+- `beforeEach`: sets up a fresh Pinia, clears mocks, and resets `history` to `/`.
+- `robotsContent()`: reads `meta[name="robots"]` content from `document.head`, or `null`.
+- `describe` blocks (the file is truncated in the source I was given, so later blocks may exist):
+  - **document title and announcer**:
+    - Title is `"<page title> — <app name>"`. The app name defaults to "Guebbit" and comes from `VITE_APP_NAME`.
+    - The title follows the route.
+    - `routeAnnouncement` (from `src/app/router/announcer.ts`) gets the untranslated title key.
+    - `Home` and `Error` declare a title.
+    - An aborted navigation leaves title and announcer untouched.
+  - **robots meta**:
+    - `noindex` appears on routes with `meta.access` and on the error page.
+    - Public routes have no tag.
+    - The tag is removed when going back to a public route.
+    - Only one tag exists across private pages.
+  - **locale handling**: the bare root redirects to the locale-prefixed `Home`.
+  - **unknown routes**:
+    - `/en/this-does-not-exist` goes to `Error` with status `404`, keeping the locale.
+    - Locale-less paths such as `/contact?tag=a` and `/notes/published/an-example` keep their path and query under the default locale.
+    - A single unknown segment such as `/nonsense` is treated as a locale and lands on `Home`.
+    - A deep path such as `/en/nope/nope/nope` is caught by the locale-scoped catch-all (`error-page.not-found`).
+  - **prose pages** (the start of this block is visible): checks the computed `'Static' + Capitalised page` route names.
 
 ## Relationships
-
-No graph neighbors are registered for this file. It imports the router under test and the announcer helper, and mocks the authentication-guard module and the observability store, but none of those files are tracked as graph neighbors in this index.
+This file has no graph neighbors. It is a standalone spec that exercises the router through the module imports and mocks listed above.
 
 ## Notes
-
-- **Coverage-timeout workaround.** The `beforeAll` warm import exists because the router pulls in every view (and Vuetify). Without it, the first test pays the full transpile cost and can exceed the 5 s limit *only* under `--coverage`. Remove it if the import graph shrinks.
-- **`enforceRouteAccess` is intentionally untyped.** The real signature takes two arguments; the suite calls it with one. The `vi.fn()` is left bare (with an eslint-disable) to avoid a type error at the mock boundary.
-- **"Unreachable" top-level catch-all.** The test that `/a/b/c` hits the *locale*-scoped 404 (not the top-level `/:catchAll(.*)`) is kept as a guard on the route table: if `/:locale` ever becomes multi-segment, that test fails and the claim is invalidated.
-- **Static-route names are computed, not literal.** An off-by-one in the naming expression silently produces wrong route names; the suite asserts the exact strings to pin the formula.
+- The header `// requires-module: account, notes, site, tasks` means the spec needs those modules present.
+- Navigations such as `/en/notes/published/an-example` hit a module route whose dictionary isn't registered. Its title therefore comes back as the raw key (`note-published-page.page-title`).
+- The top-level `/:catchAll(.*)` route is effectively unreachable while `/:locale` stays a single-segment param. The deep-unknown-path test records this and would fail if it changed.
+- `vi.resetModules()` doesn't clear Vite's transform cache, so only the first import is expensive.
+- Each module pins its own route declarations in its own `routes.spec.ts` under `src/modules/<name>/tests/`, not here.

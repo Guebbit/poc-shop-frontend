@@ -1,30 +1,27 @@
 ---
 source: src/modules/api-keys/tests/routes.spec.ts
-sha256: 9d1722f27bf49f1f71e6251dfceda39f50181f746b258a4c5d89b0f61675a369
-signature: 80ba74e07580eb1dd5344a530f266c81581b1ea72219e98615c81971bac7651d
-generated_at: 2026-11-10T03:51:15.348002+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2a9191185323eb7106a7e1c2404c3d313b013438d41f67e0b99116c19008851a
+context_sha256: 05ae96fc1c7f192e1f716d955bce836c81625352afe2a6f9bf6ed70ad2207e46
+generated_at: 2026-12-14T10:45:39.971509+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/routes.spec.ts
 
 ## Purpose
-
-Pins the `meta.access` and `meta.can` values that every api-keys route declares, so a route that silently loses its access gate becomes indistinguishable from a public one and is caught by CI. Checks against the module's raw route records (by name) rather than a resolved router, so no locale prefix or full app context is needed.
+A Vitest spec that pins the `meta.access` and `meta.can` values declared by each api-keys route. It checks the module's raw route records directly, looked up by name, so it needs neither a resolved router, the locale prefix, nor the rest of the app. It exists because a route that silently loses `meta.access` looks the same as a public one. The expected values are therefore written out by hand instead of being derived. It lives with the module because it is a fact about this domain.
 
 ## Key elements
-
-- **`byName(name)`** — local helper that finds a `RouteRecordRaw` in the imported route array by its `name` property; returns `undefined` if no match.
-- **`describe('api-keys route access')`** — the single test block; contains two `it` cases.
-- **`it.each([...])`** — data-driven assertion that named routes (`ApiKeysList`, `ApiKeyCreate`) declare the exact `meta.access` string and `meta.can` tuple.
-- **`it('declares no route this file does not know about')`** — completeness guard: asserts the full set of route names equals the two known names, catching a newly added route that has no access decision.
+- `byName(name)`: helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name`. It returns `undefined` if there is no match.
+- `describe('api-keys route access')`: the test suite.
+- Parametrised `it.each` test: for each `[name, access, action, subject]` row, asserts that the route exists, that `meta.access` equals `access`, and that `meta.can` equals `[action, subject]`. Expected rows:
+  - `ApiKeysList`: access `auth`, can `['read', 'ApiKey']`
+  - `ApiKeyCreate`: access `auth`, can `['create', 'ApiKey']`
+- Completeness test: asserts that the sorted set of route names equals exactly `ApiKeysList` and `ApiKeyCreate`. A new route added without an access decision therefore fails the test.
 
 ## Relationships
-
-- **`src/modules/api-keys/routes.ts`** — the sole import under test. This spec reads its default export (an array of `RouteRecordRaw`) and asserts on the `name` and `meta` fields of each record. No router resolution, no mounting, no side effects.
+- Imports the default export (the route record array) from `../routes` (`src/modules/api-keys/routes.ts`) and tests it directly. It has no other runtime dependencies beyond `vitest` and the `RouteRecordRaw` type from `vue-router`.
 
 ## Notes
-
-- Expected values are written out as literals in the test table rather than derived from a shared constant, so the test fails loudly if the source drifts.
-- The completeness test (`toSorted()` comparison) means adding a new route to `routes.ts` without updating this spec will break the build.
-- The file is colocated with the module (`tests/` subdirectory) rather than living in a global test tree, per the project's module-ownership convention referenced in `docs/theory/modules.md`.
+- Adding, renaming, or removing an api-keys route requires updating both the `it.each` table and the name list in the completeness test.
+- The completeness test sorts with `toSorted()`, so route order does not matter.

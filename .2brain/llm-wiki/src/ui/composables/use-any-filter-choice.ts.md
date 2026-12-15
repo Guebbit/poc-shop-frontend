@@ -1,27 +1,25 @@
 ---
 source: src/ui/composables/use-any-filter-choice.ts
-sha256: 0abcef7df5ac90c49c4823ff7333ab24086eeb8374554eeb23d5ffdbccc6e6d3
-signature: e983788587698356bce43a8733e1fe0ae6aa97083980b2422b056b0c5c047144
-generated_at: 2026-11-10T06:22:53.124121+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0abcef7df5ac90c49c4823ff7333ab24086eeb8374554eeb23d5ffdbccc6e6d3
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:24:46.381522+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-any-filter-choice.ts
 
 ## Purpose
-
-Provides a single `WritableComputedRef` that bridges the `null` ↔ `undefined` mismatch between Vuetify `v-select` "any" items and the store's filter fields, eliminating the need to repeat this sentinel-mapping logic across every admin filter component.
+Provides the mapping between a `v-select` and a store filter field for "All / Any" admin filters. The "any" item's value is `null` on screen. The store's filters object carries `undefined` for the same state. The file exists so this conversion lives in one place instead of being copied across eleven filters.
 
 ## Key elements
-
-- **`useAnyFilterChoice<T>(get, set): WritableComputedRef<T | null>`** — Accepts a getter and setter for a `T | undefined` filter field and returns a writable computed whose read side maps `undefined → null` (matching the `value: null` sentinel on "any" select items) and whose write side maps `null → undefined` (the shape the store's filters object expects). Designed to be bound directly via `v-model` on a `v-select`.
+- `useAnyFilterChoice<T>(get, set)` is the only export. It returns a `WritableComputedRef<T | null>` that a `v-select` can bind with `v-model`.
+  - `get` reads the current filter value, and `undefined` is exposed as `null`.
+  - `set` receives the chosen value, and `null` is written back as `undefined`.
 
 ## Relationships
-
-No graph neighbors recorded.
+None. The file imports only `computed` and the `WritableComputedRef` type from `vue`, and the graph shows no neighboring files.
 
 ## Notes
-
-- The `null` sentinel is deliberate: Vuetify's `getObjectValueByPath` returns `undefined`-valued fields as the item's *title* string, which would leak a translated label into the API request. `null` passes through unchanged, so "any" items must always use `value: null`.
-- The composable is intentionally the **single** place that owns the `null` ⇄ `undefined` mapping; adding another inline conversion in a component is considered a regression (the docstring references "eleven hand-copies" as the anti-pattern this eliminates).
-- Generic `<T>` means the composable is type-safe for any filter field shape (string, number, enum, etc.) without extra wrappers.
+- Vuetify uses an item's title as its value when `item-value` resolves to `undefined`. An "any" item written as `{ value: undefined, title: '…' }` would therefore send the translated label to the API. Vuetify returns `null` unchanged, so every filter's "any" item must use `value: null`.
+- The module comment cites `getObjectValueByPath` in `node_modules/vuetify/lib/util/helpers.js:20` as the source of this behavior.
+- The nullish coalescing is not selective. `get() ?? null` and `choice ?? undefined` only convert `null` and `undefined`, so other falsy values such as `0`, `''` and `false` pass through unchanged.

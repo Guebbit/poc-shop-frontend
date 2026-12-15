@@ -1,37 +1,31 @@
 ---
 source: tests/unit/scripts/audit/capture-scope.spec.ts
-sha256: 9ff8a8c5a76b40ac5d169212865b63c852c3af801c4532d9dc76b4ba38e76d4e
-signature: 9dfe8b8bb33a57e366059ea2fe524017ecd2d16111abe0ec0517ca49416c2af7
-generated_at: 2026-11-10T08:11:35.908703+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7c25abc122816df174b5fbd5181ee1e5e8e8e2b766d42f1de82e8a629e22dcd3
+context_sha256: 83e7876d39192810a33dbaa45eb5f334b9ef496a31391d3ab236e77a10e3d276
+generated_at: 2026-12-14T14:55:17.096478+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/capture-scope.spec.ts
 
 ## Purpose
-
-Unit tests for `scopeToSpecs`, verifying that a typed scope (empty string, module name, file path, `shell`, or `--diff`) resolves to the correct set of Cypress spec file paths, and that invalid inputs raise a `RangeError`.
+Vitest unit tests for `scopeToSpecs`, which turns a typed audit scope (empty, module name, `shell`, file path, or `--diff`) into the list of Cypress a11y sweep specs to run. The tests pin down how scopes resolve, when the sweep widens, and when it refuses.
 
 ## Key elements
-
-- **`describe('scopeToSpecs', …)`** — single suite covering every public behavior of `scopeToSpecs`.
-- **`modules`** — shared fixture array `['cart', 'orders']` used across all cases.
-- **`none`** / **`onlyCartActions`** — stub `exists` predicates; the latter simulates a world where only `cart` has an `actions.cy.ts` file.
-- **Test cases** (one per `it`):
-  - Empty scope → shell + every module's `a11y.cy.ts`.
-  - Named module / `shell` → single spec path.
-  - File-path scope → resolves to the owning module via path inspection.
-  - `exists` predicate → conditionally includes `actions.cy.ts`.
-  - `--diff` with `changedFiles` → scopes to touched modules; `widened: false`.
-  - `--diff` touching shared chrome (`src/ui/vuetify/…`) → `widened: true`, full spec set.
-  - `--diff` with no module match, or an unknown scope name → throws `RangeError`.
+- `modules` fixture: `['cart', 'orders']`.
+- `none` / `onlyCartActions`: stubbed `exists` predicates. `none` always returns false. `onlyCartActions` returns true only for `src/modules/cart/tests/e2e/actions.cy.ts`.
+- `describe('scopeToSpecs')` cases:
+  - **Empty scope**: returns the shell spec `tests/e2e/specs/a11y.cy.ts` followed by each module's `src/modules/<m>/tests/e2e/a11y.cy.ts`.
+  - **Module name or `shell`**: returns only that module's or the shell's a11y spec.
+  - **File path**: a path under a module's directory (e.g. one beneath `src/modules/orders/views/`) resolves to the owning module (`orders`).
+  - **`actions.cy.ts`**: appended after the module's a11y spec only when `exists` says the file exists.
+  - **`--diff`**: uses `changedFiles` to pick the touched modules. Unrelated files such as `README.md` are ignored. The result is `{ specs, widened: false }`.
+  - **Shared chrome in a diff**: a change to `src/ui/vuetify/index.ts` sets `widened: true` and returns all 3 specs.
+  - **Refusals**: throws `RangeError` for a `--diff` that touches no module, and for an unknown scope (`'nope'`).
 
 ## Relationships
-
-- **imports** `scopeToSpecs` from `scripts/audit/design-manual/scripts/capture-scope.ts` — the sole production module under test. All assertions validate that module's public contract.
+Imports `scopeToSpecs` from `scripts/audit/design-manual/scripts/capture-scope.ts`, the only module under test. The function's inputs are `{ scope, modules, exists, changedFiles? }`. Its result has `specs` and `widened`. Dependencies are injected, so the tests need no filesystem or git access.
 
 ## Notes
-
-- The `exists` callback is injected as a pure function rather than mocked via `fs`, keeping tests synchronous and I/O-free.
-- `widened` is only asserted when it is `true`; when `false` the full object shape (`{ specs, widened: false }`) is checked explicitly to guard against accidental omission.
-- The `RangeError` cases use `expect(() → …).toThrow(RangeError)` — the test suite relies on the function *throwing*, not returning an empty array, for ambiguous inputs.
+- Spec ordering matters: the shell comes first, then modules in the order given, with `actions.cy.ts` after that module's `a11y.cy.ts`.
+- With an empty scope and `exists: none`, only a11y specs are returned. In the test of `orders` with `onlyCartActions`, only one spec is returned.

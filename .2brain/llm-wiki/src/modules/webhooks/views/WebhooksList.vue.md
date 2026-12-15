@@ -1,38 +1,42 @@
 ---
 source: src/modules/webhooks/views/WebhooksList.vue
-sha256: 78bb784f5d7dc98bd3287ce209b3f85ffc26973c17c4d77feca80fa03cac0520
-signature: 78bb784f5d7dc98bd3287ce209b3f85ffc26973c17c4d77feca80fa03cac0520
-generated_at: 2026-11-10T06:18:30.984668+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 74240b808412440428f9b47f9b12849f7bf177bdb23e454dc58ba419bdb78772
+context_sha256: 1bd0e9b388f82efcfa7980f12b0218338f14c74d67a450b11f57ff19b2b5d6e4
+generated_at: 2026-12-14T13:20:53.591237+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/views/WebhooksList.vue
 
 ## Purpose
-
-List/search page for webhook subscriptions. Wires the Pinia store's paginated search to a filter form (status + page size), renders results in a `DataTable` with per-row view/edit/delete actions, and keeps filters and pagination in sync with the URL for deep-linking.
+Webhook subscriptions list/search page (`WebhooksListPage`). It connects the webhooks store's paginated search to a filter form and a `DataTable`. Each row has view, edit and delete actions.
 
 ## Key elements
-
-- **`statusOptions`** (computed) — Localized select options for the status filter: `null` (any), `'enabled'`, `'paused'`, `'auto-disabled'`. Uses `null` (not `undefined`) for the "any" value to avoid a Vuetify quirk.
-- **`statusChoice`** — `useAnyFilterChoice` binding that maps the 3-state UI select onto the two boolean server filters (`enabled`, `autoDisabled`) via `statusOfFilter` / `filterOfStatus`.
-- **`tableHeaders`** (computed) — Localized column definitions for the `DataTable`, including a synthetic `actions` column rendered via slot.
-- **`syncUrl`** — `useListUrlState` instance; writes `filters`, `pageCurrent`, and `pageSize` into the query string on apply/reset.
-- **`search` / `handleSearch` / `handleReset`** — Store-bound search with error-toast on failure; `useListSearch` resets to page 1 on apply or clear.
-- **`rowActionError` / `reportRowActionError` / `clearRowActionError`** — `useBlockingError` state for the delete flow; surfaced as an `InlineErrorAlert` above the table (the confirm dialog is already closed by the time the response arrives).
-- **`handleDelete`** — `runConfirmed` pipeline: confirm dialog → `deleteSubscription` → success toast, or `reportRowActionError` on failure.
-- **`rowActionSize`** — `useTouchFriendlySize` toggles between `small` (desktop) and Vuetify default (mobile) button sizing for WCAG touch-target compliance.
+- **Dual script blocks**: a plain `<script>` block sets `name: 'WebhooksListPage'`, because `<script setup>` can't declare a name. The name is used for devtools and `<KeepAlive>`.
+- **Store wiring**: `useWebhooksStore()` supplies `watchSubscriptionsSearch` and `deleteSubscription`. `storeToRefs` supplies the filters, page items, page current/size/total and `loadingSubscriptions`.
+- **`statusOptions`**: a computed list of status filter options (any/`null`, `enabled`, `paused`, `auto-disabled`) with i18n labels. "Any" uses `null` rather than `undefined`, because Vuetify would treat an `undefined` value as the title.
+- **`statusChoice`**: made with `useAnyFilterChoice`. It maps the two server filters `enabled` and `autoDisabled` to one `SubscriptionStatus`. It reads with `statusOfFilter` and writes with `filterOfStatus`.
+- **`tableHeaders`**: computed, localized columns (id, url, description, eventTypes, enabled, createdAt). `actions` is a `synthetic` column rendered through a slot.
+- **`useListUrlState`**: syncs filters, page and page size to the URL. The URL params are `enabled` and `autoDisabled` (boolean) and `sort` (string).
+- **`watchSubscriptionsSearch`**: returns `search` and `error`. Failures are shown as toasts via `notifyErrorMessages`. The error flag switches the table's empty text to "load failed".
+- **`useListSearch`**: provides `handleSearch` and `handleReset`. Both restart from the first page and sync the URL.
+- **Sorting**: `sortableKeys` comes from `sortFieldsOf(WebhookSubscriptionSortItem)`. `useServerSort` keeps the sort state in `filters.sort`. Only the API-sortable columns can be sorted.
+- **Row-action errors**: `useBlockingError` and `useRowActions.runConfirmed` form the confirm → delete → toast pipeline. Failures show in an `InlineErrorAlert` above the table.
+- **`handleDelete`**: confirms using the subscription URL, calls `deleteSubscription(id)`, then shows a success toast.
+- **Template**:
+  - A filter card with a status `v-select` and `PageSizeSelect`.
+  - `ListSearchActions` with a create button linking to `WebhookCreate`.
+  - A `DataTable` with custom cell slots. The slots show a description fallback (`EMPTY_VALUE`), event-type chips, `SubscriptionStatusChip`, a `formatDate` date, and the row actions.
+  - Row actions are view (`WebhookTarget`), edit (`WebhookEdit`, shown when `item.actions.update`) and delete (shown when `item.actions.delete`). Button size comes from `useTouchFriendlySize`.
 
 ## Relationships
-
-- **`src/modules/webhooks/store.ts`** — Primary data source. Destructures `watchSubscriptionsSearch`, `deleteSubscription`, and reactive refs (`subscriptionFilters`, `subscriptionPageItemList`, `subscriptionPageCurrent`, `subscriptionPageSize`, `subscriptionsPageTotal`, `loadingSubscriptions`) via `storeToRefs`.
-- **`src/modules/webhooks/domain/subscription-status.ts`** — Provides the `SubscriptionStatus` type and the `filterOfStatus` / `statusOfFilter` mapping functions that translate between the 3-state UI and the 2-field API filter.
-- **`src/modules/webhooks/components/SubscriptionStatusChip.vue`** — Rendered in the table's status column slot to display the per-row subscription status chip.
+- `src/modules/webhooks/components/SubscriptionStatusChip.vue`: renders each row's status in the `enabled` column from the `subscription` prop.
+- `src/modules/webhooks/domain/subscription-status.ts`: provides `SubscriptionStatus`, `statusOfFilter` and `filterOfStatus`, which map between the status select and the `enabled`/`autoDisabled` filters.
+- `src/modules/webhooks/enums.ts`: `WebhookSubscriptionSortItem` determines which columns are server-sortable.
+- `src/modules/webhooks/store.ts`: the source of the state and actions (search watcher, delete) used by the page.
+- `src/modules/webhooks/tests/webhooks-list-view.spec.ts`: the spec for this view.
 
 ## Notes
-
-- The file declares its component name in a separate `<script lang="ts">` block (not in `<script setup>`) so that `<KeepAlive>` and devtools can identify it.
-- Status mapping is non-trivial: "paused" means `enabled: false` **and** `autoDisabled: false`; "auto-disabled" means `enabled: false` **and** `autoDisabled: true`. The chip reads the same two fields back.
-- Delete errors are *not* toasted (unlike search errors); they surface in the `InlineErrorAlert` above the table because the confirm dialog has already closed and there is no row-level surface left. See `docs/theory/request-flow.md` for the distinction.
-- `item.actions.update` / `item.actions.delete` are booleans on the row data that gate visibility of the edit and delete buttons respectively.
-- The "Create" button navigates via `routerLinkI18n({ name: 'WebhookCreate' })`; it is not an action handled in this file.
+- Search errors are ambient and shown as toasts. Delete errors block the list in place through `rowActionError`. This follows `docs/understand/request-flow.md`.
+- Test hooks use `data-test` attributes: `filter-enabled`, `row-view`, `row-edit`, `row-delete` and `webhooks-list-row-action-error`.
+- The status select also calls `handleSearch` on `update:model-value`, so changing the status searches immediately.

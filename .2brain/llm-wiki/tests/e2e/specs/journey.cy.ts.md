@@ -1,37 +1,37 @@
 ---
 source: tests/e2e/specs/journey.cy.ts
-sha256: c4ddeb49a97592b9f381063f390107951d42e49d6787a127ff7c932b19586057
-signature: c4ddeb49a97592b9f381063f390107951d42e49d6787a127ff7c932b19586057
-generated_at: 2026-11-10T06:44:04.482906+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c58ad1856d480f4dfd5f67e9d0998052a1443102ce6d3d812629c1083d3a27d7
+context_sha256: 042d87f7c5980c211c21f8d60c06e1ac027158eed1a154a28b9a8639bc1cb45c
+generated_at: 2026-12-14T13:43:29.333026+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journey.cy.ts
 
 ## Purpose
-
-A single end-to-end Cypress test that walks the full shop lifecycle as a real user would: a guest browses products and hits the sign-in wall, then an authenticated customer filters, buys, checks out, cancels, and verifies the shelf restocks. All post-login navigation is done through in-app links and buttons (no deep `cy.visit`), so surviving state across steps proves the flow shares one session.
+A single end-to-end Cypress spec that walks through the shop as its two real users. A guest browses and meets the sign-in wall. A customer then filters, adds to cart, checks out, cancels the order, and sees stock restored. After login, every step navigates through the app UI (links and buttons, no deep `cy.visit`), so state that survives is evidence the flow shares one session. The only deliberate reload is the login. The file declares `// requires-module: cart, inventory, orders, products`.
 
 ## Key elements
-
-- **`beforeEach`** — Visits `/en`, calls `cy.restore()` to clear the server-side session, then reloads `/en` so the page genuinely boots as a guest.
-- **`stockBeforeBuying`** — Module-level variable; captured via admin API (`cy.apiAs('admin', 'GET', /products/:id)`) before purchase and asserted as restored after cancel.
-- **Guest phase** — Navigates to products, filters to `product.rich`, verifies the product card shows "In stock" text (never a numeric count), confirms add-to-cart is enabled but a "Sign in to check out" wall exists, and that no wishlist toggle is present.
-- **Login** — `cy.loginAs('user')`; the journey's only page reload.
-- **Customer purchase** — Re-filters, adds to cart, goes to cart, checks out with `standard` shipping, lands on the order page.
-- **Email assertion** — Reads the confirmation email from the seeded outbox (skipped when `liveProfile` is true) and asserts the template is `orders.order-confirm`.
-- **Cancel** — Clicks cancel on the order page, confirms via the app's own dialog, verifies the cancel button is gone and a reorder button appears.
-- **Stock recovery** — Dismisses stacked toast alerts, navigates back to products (filter still active), re-checks the product, and retries the admin API until `available` equals `stockBeforeBuying`.
+- `describe('The customer journey')` holds one `it`, covering the whole guest-to-cancel flow.
+- `stockBeforeBuying` is a module-level variable. The guest phase fills it with the product's `available` count, read as admin through `GET /inventory/levels/{id}` via `cy.apiAs`. The final assertion compares against it.
+- `beforeEach` visits `/en`, runs `cy.restore()`, then visits `/en` again. The second visit is needed because the page booted with the old session, and the reload makes the journey start as a guest.
+- Journey phases in the test:
+  1. **Guest:** navigate to products, filter by `cy.filterByNarrowestCategoryOf('product.rich')`, and open the product. Assert the stock flag reads "In stock" with no digits. Assert the add-to-cart button is enabled, the "Sign in to check out" hint is shown, and the wishlist toggle is absent.
+  2. **Sign in:** `cy.loginAs('user')`.
+  3. **Customer:** filter again, add to cart, `cy.goToCart()`, expect one `cart-item`, then `cy.checkoutWith('standard')`. Checkout lands on the order page (`#order-target`).
+  4. **Email check:** unless the `liveProfile` env is `true`, read the outbox with `cy.emailTo(seedAccount('user').email)` and assert `expectMailTemplate(email, 'orders.order-confirm')`.
+  5. **Cancel:** click `order-cancel`, then the app's own dialog confirm. Expect the "Order cancelled" toast, `order-cancel` gone, and `order-reorder` present.
+  6. **Recovery:** dismiss the `.v-alert` toasts, navigate back to products, reopen the product, and use `cy.apiAs` as admin to assert `available` equals `stockBeforeBuying`. The assertion is retried until the release lands.
 
 ## Relationships
-
-- **`tests/support/e2e/commands.ts`** — Imports `expectMailTemplate`, used to assert the confirmation email's template identifier is `orders.order-confirm`.
-- **`tests/support/e2e/scenario.ts`** — Imports `seedAccount`, used to resolve the seeded account's email address for the outbox lookup.
+- `tests/support/e2e/commands.ts`: provides `expectMailTemplate`, imported directly. It likely also defines the custom `cy.*` commands used here (`navigateTo`, `filterByNarrowestCategoryOf`, `subjectId`, `apiAs`, `loginAs`, `restore`, `goToCart`, `checkoutWith`, `emailTo`). Only the `expectMailTemplate` import is visible in this file.
+- `tests/support/e2e/scenario.ts`: provides `seedAccount`, used to get the demo `user` account's email for the outbox lookup.
 
 ## Notes
-
-- **Filter is toggle-based.** Navigating back to `/en/products` after cancel keeps the active filter. Re-clicking the category chip would *remove* the filter, causing the row assertion to fail. The test relies on the filter persisting.
-- **Toasts overlay the action column.** `.v-alert` toasts stack over the product table's buttons; they must be dismissed (`.v-alert__close button`) before clicking through the list again.
-- **Stock count is admin-only.** The shopper-facing UI renders "In stock" text and never a number. The actual count is only verifiable via the admin API.
-- **Single reload invariant.** After login, no full page load occurs. Any accidental reload would drop all client-side stores and break the "shared session" guarantee the test is designed to prove.
-- **`requires-module` header.** The leading comment (`// requires-module: cart, inventory, orders, products`) signals that the test harness must have those four feature modules enabled before running this spec.
+- The filter state persists in the store. After navigating back to products, the list is already narrowed, so clicking the category chip again would toggle the filter off. The spec waits for exactly one row instead.
+- `#product-target` exists before the product loads, so the "In stock" text is the signal that the real record has arrived.
+- Stock counts are never shown to shoppers, which is why the count is read as admin through the API.
+- The guest adds nothing to the cart, so the login has no guest cart to merge.
+- The outbox is readable only on the demo profile, so the email check is skipped when `liveProfile` is `true`.
+- Cancelling uses the app's own dialog (`app-dialog-confirm`), because Cypress auto-accepts only native browser dialogs.
+- Toasts must be closed before the next navigation, because they stack over the table's action column.

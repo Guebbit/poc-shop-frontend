@@ -1,37 +1,33 @@
 ---
 source: src/modules/cart/idempotent-calls.ts
-sha256: 0762b690e5b13497c826eb4addcfa569a969d14a748b89cd2c4389aedc37d738
-signature: d6949f21e62aaafc893f86aeecf8745d1bc386c091583e306fde4eb14fa9e9f9
-generated_at: 2026-11-10T03:58:56.759045+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 44f4f90022c1751dad8517a5cf542f8abf1cc03b756c6af984180002ae916650
+context_sha256: d0b069ff2c647f7fb4ea23587efdaa5d3700ebd5011598cbe4124dabb8278688
+generated_at: 2026-12-14T10:52:04.399561+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/idempotent-calls.ts
 
 ## Purpose
-
-Transport-layer rules for the cart's two idempotent calls: exports the `Idempotency-Key` header constant, the retry ladder used when checkout answers `IDEMPOTENCY_IN_FLIGHT`, and the predicate that decides whether a merge refusal is final. Entirely stateless — `store.ts` owns what the results do to cart state.
+Holds the transport rules for the cart's two keyed calls: the `Idempotency-Key` header on checkout, the retry ladder used while the server reports a checkout as still in flight, and which merge refusals are final. It is stateless. The store decides what each answer does to the cart.
 
 ## Key elements
-
-- **`IDEMPOTENCY_KEY_HEADER`** — String constant (`'Idempotency-Key'`) matching the header the paired backend's idempotency middleware reads on `POST /cart/checkout`.
-- **`IN_FLIGHT_RETRY_DELAYS_MS`** — `readonly number[]` (`[1000, 2000, 4000]`): wait-before-retry intervals when the server says the first attempt is still running.
-- **`isMergeRefusedForGood(error)`** — Returns `true` for answered HTTP 400 / 413 / 422 (not a transport failure). Signals the stored guest list is invalid and should not be retained for the next sign-in.
-- **`sendCheckout(checkoutData, key, delays?)`** — Calls the Orval `apiCheckout` with the key as a header. On an `in-flight` classification, waits the next delay and re-sends the **same key** (replay, not a new order). Exhausts after three retries or any non-in-flight error.
-- **`MERGE_REFUSED_FOR_GOOD`** (module-private `Set`) — The status codes checked by `isMergeRefusedForGood`.
-- **`wait(ms)`** (module-private) — `setTimeout` → `Promise<void>` helper.
+- `IDEMPOTENCY_KEY_HEADER` – the header name (`'Idempotency-Key'`) that the backend's `idempotency` middleware reads on `POST /cart/checkout`.
+- `IN_FLIGHT_RETRY_DELAYS_MS` – `[1000, 2000, 4000]`. This is the wait before each retry when the server answers `IDEMPOTENCY_IN_FLIGHT`.
+- `isMergeRefusedForGood(error)` – returns `true` when the error is an answered response with status 400, 413 or 422. These mean the stored guest list is bad and a retry cannot fix it. The check uses `isAnswered`.
+- `sendCheckout(checkoutData, key, delays?)` – calls the Orval `checkout` client with the key as a header. If the call rejects and `classifyCheckoutError(error).kind` is `'in-flight'` and a delay remains, it waits and calls itself again with the same key and the remaining delays. Any other error, or an exhausted ladder, is rethrown.
+- `wait` (private) – a `setTimeout` promise wrapper.
+- `MERGE_REFUSED_FOR_GOOD` (private) – the status set `{400, 413, 422}`.
 
 ## Relationships
-
-- **`src/modules/cart/domain/checkout-errors.ts`** (via `src/modules/cart/domain/index.ts`) — Imports `classifyCheckoutError`, used inside `sendCheckout` to distinguish an in-flight 409 from other errors.
-- **`src/infrastructure/utils/errors`** — Imports `isTransportFailure`, used by `isMergeRefusedForGood` to exclude network-level rejections.
-- **`src/modules/cart/store.ts`** — Primary consumer; the store decides what `sendCheckout` results and `isMergeRefusedForGood` outcomes mean for cart state.
-- **`src/modules/cart/tests/idempotent-calls.spec.ts`** — Unit tests for the retry ladder, header, and refusal predicate.
-- **`src/modules/cart/tests/cart-view-stale-refusal.spec.ts`** — Tests the stale-refusal path that depends on `isMergeRefusedForGood`.
-- **`src/modules/cart/tests/store-checkout-key.spec.ts`** — Verifies the store passes the correct key through to `sendCheckout`.
+- `./domain` (`checkout-errors.ts`, re-exported via `index.ts`) – supplies `classifyCheckoutError`, which identifies the `'in-flight'` case.
+- `@api` (the generated Orval client) – supplies `checkout`. `@types` supplies `CheckoutRequest`.
+- `@/infrastructure/utils/errors` – supplies `isAnswered`, used to read `status` from the error.
+- `store.ts` – the consumer. It decides what the results do to the cart.
+- The header name mirrors the contract on the backend side. `src/infrastructure/http/idempotency.ts` is a graph neighbor, but this file does not import it.
+- Tests: `src/modules/cart/tests/idempotent-calls.spec.ts` covers this file. `store-checkout-key.spec.ts` and `cart-view-stale-refusal.spec.ts` are neighbors that exercise the related behavior.
 
 ## Notes
-
-- The retry always re-sends the **same** idempotency key; a 409 here means "not yet," never "no." Do not treat it as a final rejection.
-- `sendCheckout`'s third `delays` parameter is injectable (defaults to `IN_FLIGHT_RETRY_DELAYS_MS`) so tests can shorten or remove waits without touching timers.
-- The Orval-generated `apiCheckout` accepts the key as a second-argument config object (`{ headers: { ... } }`), not as a top-level parameter.
+- A 409 in-flight answer means "not yet", never "no". The retry reuses the same key so the server replays the original order instead of creating a second one.
+- With the default delays there are at most 3 retries (4 attempts) before the last error is thrown.
+- The `delays` parameter is the recursion state. Each retry passes `delays.slice(1)`, so callers should normally omit it.

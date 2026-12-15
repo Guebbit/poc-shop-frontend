@@ -1,36 +1,45 @@
 ---
 source: src/modules/products/tests/product-card.spec.ts
-sha256: 10c734184cab8643d62f7d35ec1c20d7fe2eba3d5472e85520c9b8f43ca215e9
-signature: 27465622b2d5395dcb7c0ca3c1421c2b517f68a0a1f2563bf7e77bbe898d1a94
-generated_at: 2026-11-10T05:24:40.934936+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:24:52.181521+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-card.spec.ts
 
 ## Purpose
-
-Vitest unit-test suite for `ProductCard.vue`. Verifies the shopper-facing contracts of the catalogue tile: correct price/currency display, availability badge text and `data-shelf` attribute for every product state (in-stock, out-of-stock, off-sale, preorder, backorder), the single title link to the product page, absence of staff controls, and correct rendering of contributed `product-actions` slot components plus the guest login prompt.
+Vitest unit spec for `ProductCard.vue`, the shopper's catalogue tile. It checks what the card displays (price, availability badge), that the title is the only link to the product page, that contributed `product-actions` render without the products module knowing who supplies them, that guests are told to sign in, and that no staff controls appear.
 
 ## Key elements
-
-- **`mountCard(product, contributions?)`** – Helper that mounts `ProductCard` with the given product, the real router/Vuetify/i18n plugins, and an optional list of components provided into the `product-actions` slot via `SLOTS_KEY`.
-- **`SlotProbe`** – A minimal Vue component (a `<button>` that prints the product `id`) used as a stand-in for contributed action buttons.
-- **`router`** – A `createMemoryHistory` router whose routes come from `collectModuleRoutes(enabledModules)`, so `router-link` in the title resolves to the real product-page path.
-- **`vi.mock('@/modules/shop')`** – Spreads the real shop module exports and overrides only `backorderPromiseDays` to `ref(30)` so the "ships within 30 days" wording is deterministic.
-- **`beforeEach`** – Resets Pinia, loads the `en` locale, and navigates the router to `/en/products` before each test.
-- **`describe('ProductCard — what a shopper reads')`** – Price display, all availability states (in-stock, out-of-stock, off-sale, preorder, backorder with/without date), single title link with correct `href`, and absence of `row-edit`/`row-delete` elements.
-- **`describe('ProductCard — the contributed actions')`** – Slot contributions receive the product prop, guest sees a login prompt, signed-in user does not.
+- **`vi.mock('@/modules/shop', …)`**: keeps the real shop module but overrides `backorderPromiseDays` with `ref(30)`, so the backorder wording is deterministic.
+- **`wireModulesIntoCore()`**: called at module load to wire modules into the core before any mounting.
+- **`router`**: a memory-history router built from `collectModuleRoutes(enabledModules)` under `/:locale`. The title link therefore resolves to the app's real product route.
+- **`SlotProbe`**: a stand-in contributed component. It renders a button showing the `id` of the product it is given.
+- **`mountCard(product, contributions = [], availability = {})`**: mounts `ProductCard` with the router, Vuetify and i18n plugins. It provides `SLOTS_KEY` with `{ 'product-actions': contributions }`.
+  - Unless `availability` is `null`, it first calls `recordAvailability(...)`, defaulting to `in_stock`.
+  - Passing `null` simulates an availability read that hasn't landed.
+- **`beforeEach`**: calls `clearAvailability()`, sets a fresh Pinia, loads the `en` locale, then navigates to `/en/products`.
+- **`describe('ProductCard — what a shopper reads')`** covers:
+  - Price shown with the product's currency.
+  - Availability badge text and `data-shelf` values: "Sold out", "Not available right now" (`off-sale`), "Preorders full" (`preorders-full`), "Preorder · ships …" (`preorder`), "Backorder · ships by …" and "Backorder · ships within 30 days" (`backorder`), and "In stock".
+  - No badge when availability isn't loaded.
+  - Exactly one `<a>`, the title link to `/en/products/<id>`.
+  - No `row-edit` or `row-delete` controls.
+- **`describe('ProductCard — the contributed actions')`** covers:
+  - Each contribution is rendered and handed the product.
+  - A guest sees `product-card-login`.
+  - A signed-in customer does not see it.
 
 ## Relationships
-
-- **`src/modules/products/components/ProductCard.vue`** – The component under test; imported, mounted, and its DOM output asserted.
-- **`tests/support/unit/fixtures.ts`** – Provides the `aProduct(overrides)` factory used to build product fixtures with specific field values.
-- **`tests/support/unit/wire-modules.ts`** – Provides `wireModulesIntoCore()`, called at module scope to register enabled modules into the kernel registry so `collectModuleRoutes` and slot infrastructure work in the test environment.
+- **`src/modules/products/components/ProductCard.vue`**: the component under test.
+- **`src/modules/products/availability.ts`**: supplies `recordAvailability` and `clearAvailability`. They seed and reset the availability the card reads. The spec stands in for the list's watcher by calling them directly.
+- **`src/modules/products/tests/product-fixtures.ts`**: `aProduct(...)` builds `Product` test data.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore` sets up module wiring.
+- **`tests/support/unit/fake-session.ts`**: `signInForTest` is used in the signed-in case.
+- It also uses `@/kernel/slots`, `@/kernel/registry`, `@/modules`, `@/i18n` and `@/ui/vuetify`, and reads the session store from `@/infrastructure/session.ts`.
 
 ## Notes
-
-- The availability tests assert both the **visible text** and the **`data-shelf` attribute** (e.g. `out-of-stock`, `off-sale`, `preorder`, `backorder`). These attribute values are a DOM-level contract that other code (e.g. list views or analytics) may depend on.
-- The `it.each([[3], [undefined]])` test for in-stock explicitly documents that the `inStock` boolean—not the `available` count—determines the "In stock" badge.
-- `wireModulesIntoCore()` is called **once at module scope**, not inside `beforeEach`, because it mutates a shared registry.
-- The router is not a stub; tests that check `href` depend on the real route tree produced by `collectModuleRoutes(enabledModules)`. If a new module adds routes that change the product path pattern, these assertions will break.
+- Element lookups use `data-test` attributes. Badge state is also asserted through `data-shelf`.
+- Badge precedence cases: an off-sale product (`purchasable: false`) reads "Not available right now" even when stock is out. A product with a future `releaseDate` and `out_of_stock` reads "Preorders full" rather than "Sold out".
+- The signed-in test calls `signInForTest()` and also sets `session.viewer` to a customer, both before mounting.
+- Date assertions only match the year (`2027`) and don't check the exact formatted text.
+- In the backorder test, the case named `undated` actually passes `availabilityDate: '2027-01-20'` and no `restockDate` on the product. It expects the "within 30 days" wording.

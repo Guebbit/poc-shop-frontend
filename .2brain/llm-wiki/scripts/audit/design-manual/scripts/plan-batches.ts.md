@@ -1,39 +1,34 @@
 ---
 source: scripts/audit/design-manual/scripts/plan-batches.ts
-sha256: 38c2a2ac2c6b5e0f7264dfe489d835b0a47f845e52d095d8282f90c6021bc66f
-signature: e5af0066c27e4d5bc12533169b0db0652e7b6f15226630dbe3c27ebe9f1fe89f
-generated_at: 2026-11-10T02:23:09.779250+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bac86b3202c0cd1366d209332df3f17d92d98a388dcb8580f283baf5966ff69c
+context_sha256: 9303883886dfd82f67bb8fa2721ae52937aec51b50906486bbbd505630999183
+generated_at: 2026-12-14T09:28:22.215092+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/plan-batches.ts
 
 ## Purpose
-
-Pure planning module that splits a design-capture manifest into batches sized to fit a single reviewer's context window. It groups shots by module and spec case, then greedily packs them into batches under token and tile ceilings so each batch can be handed to one sub-agent reviewer.
+Pure planner that splits a design capture into batches small enough for a single reviewer's context. It groups shots by module and case, then packs cases into batches under an image-token ceiling and a tile-count ceiling. File reading and writing is left to the CLI in `plan.ts`.
 
 ## Key elements
-
-- **`BATCH_IMAGE_TOKENS`** (`60_000`) — maximum estimated image-tokens per batch; leaves ~140k of a 200k context for source and reasoning.
-- **`BATCH_TILES`** (`20`) — maximum tiles per batch (a reviewer opening 20 images has seen enough).
-- **`BatchBudget`** (interface) — the two ceilings (imageTokens, tiles) that bound a batch.
-- **`Batch`** (interface) — one reviewer's share: name, module, shot IDs, tile count, estimated tokens.
-- **`BatchPlan`** (interface) — the planner's answer: an array of `Batch`es, or an empty array plus a `problem` string.
-- **`planBatches(manifest, budget?)`** — exported main function. Groups shots into case-level groups (via internal `groupByCase`), then appends each group to the current open batch for its module; starts a new batch when the next case would exceed either ceiling. A single oversized case always gets its own batch.
-- **`groupByCase`** (internal) — collapses shots sharing the same `module` + `spec` + `caseName` into one `CaseGroup`, preserving run order.
+- `BATCH_IMAGE_TOKENS` (60,000): the most image tokens one batch holds. It leaves room for about 40k of source and the reviewer's reasoning in a 200k context. The comment says the first full run may retune it.
+- `BATCH_TILES` (20): the most tiles one batch holds.
+- `BatchBudget`: `{ imageTokens, tiles }`, the two ceilings. The default budget is built from the constants above.
+- `Batch`: `name`, `module`, `shotIds` (in run order), `tileCount`, `estimatedTokens`. The name is `<module>`, or `<module>-<n>` when the module needed several batches.
+- `BatchPlan`: `{ batches, problem? }`. `batches` is empty exactly when `problem` is set.
+- `groupByCase` (internal): groups shots by module, spec and case name, in run order. Each group sums its tile count and estimated tokens. All sizes and themes of one case stay together, so the reviewer sees phone and desktop side by side.
+- `planBatches(manifest, budget?)`: the main export. It takes only `manifest.shots`.
+  - For each case group, it appends to the module's most recent batch if both budgets still hold. Otherwise it opens a new batch.
+  - After packing, modules with more than one batch get numbered names (`-1`, `-2`, ...).
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/manifest.ts`** — provides the `DesignCaptureManifest` and `DesignShot` types that define the input shape and per-shot tile/token fields consumed by `planBatches`.
-- **`scripts/audit/design-manual/scripts/plan.ts`** — the CLI entry point that reads the manifest file, calls `planBatches`, and writes the resulting batches to disk. Kept separate so this module stays pure.
-- **`tests/unit/scripts/audit/plan-batches.spec.ts`** — unit tests exercising the packing logic, edge cases (empty manifest, oversized single case, multi-batch naming).
-- **`tests/unit/scripts/audit/design-stitch.spec.ts`** — integration-level tests that validate batch output in the context of the full design-stitch pipeline.
+- `manifest.ts`: supplies the types `DesignCaptureManifest` and `DesignShot` (`id`, `module`, `spec`, `caseName`, `tiles[].estimatedTokens`). This file imports only types from it.
+- `plan.ts`: the CLI entry point that reads and writes the files around this pure function.
+- `tests/unit/scripts/audit/plan-batches.spec.ts`: unit tests for the planner.
+- `tests/unit/scripts/audit/design-stitch.spec.ts`: listed as a graph neighbor. Nothing in this file shows how the two interact.
 
 ## Notes
-
-- **Pure by design:** no `fs`, no `console`, no side effects. All I/O lives in `plan.ts`.
-- **Empty manifest is an explicit error:** `planBatches` returns `{ batches: [], problem: '…' }` rather than a silent empty array, so downstream code cannot mistake "nothing captured" for "nothing to plan."
-- **Case atomicity:** shots belonging to the same spec case (phone + desktop, all themes) are never split across batches — the reviewer sees the same screen at every size together.
-- **Naming convention:** a module with a single batch keeps its bare name (`auth`); multiple batches get a numeric suffix (`auth-1`, `auth-2`, …).
-- **Budget is a default, not a constant:** callers can pass a custom `BatchBudget` (e.g. for smaller models or tighter token budgets) without touching the module.
-- **`groupByCase` uses a null-byte (`\u0000`) separator** for the composite map key, avoiding collisions from any legal module/spec/case string.
+- A single case larger than a budget still gets a batch of its own. Cases are never split.
+- An empty manifest returns `{ batches: [], problem: 'the manifest holds no shots: nothing was captured' }`, so an empty capture cannot pass quietly.
+- Batches never mix modules. Only the module's latest batch is checked for fit, so later cases are never back-filled into earlier batches.

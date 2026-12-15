@@ -1,46 +1,42 @@
 ---
 source: scripts/lighthouse/run.ts
-sha256: ba92bda1ac7e71325136db4441d61d34ea54c4c00eb0a9f5a746f3dc93655f95
-signature: a44165925832c8db2fc59911d59a702d8ac3ecf4b9e4884d42c5b3c0c2ec1f8f
-generated_at: 2026-11-10T02:43:55.183356+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f04e6baad3d5634e797c964a370508d3b705b7061d3b262f2a1171afa279f70e
+context_sha256: 601141bdce2bcba9583e0b7c4eb5a8dd720031d71c75426a6f34b2e71959ce1a
+generated_at: 2026-12-14T09:44:42.825707+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/run.ts
 
 ## Purpose
-
-Entry-point script for the Lighthouse audit pipeline (`npm run test:lighthouse`). It discovers all test cases, launches a headless Chrome, collects repeated measurements per case, evaluates the results against a stored baseline, and writes JSON/HTML/Markdown reports. Configuration is driven entirely by environment variables rather than CLI flags.
+Entry-point script (`tsx`) that runs the Lighthouse audit over every registered case, compares the results against a stored baseline, and writes reports plus a summary. It is run via `npm run test:lighthouse`, which builds the app and starts both servers (via `start-server-and-test`) before invoking it. Configuration comes from env variables rather than flags.
 
 ## Key elements
-
-- **`discoverCases()`** — Glob-style scan of `src/modules/*/tests/lighthouse.ts`; dynamically imports each file for its `lighthouseCases` export and appends the site-level `siteCases`.
-- **`readScenario()`** — Fetches `/__test/scenario` from the demo backend (`localhost:3100`) to confirm the seeded state; exits 2 if unreachable.
-- **`writeReports(name, measured)`** — Persists each run's LHR JSON and the median-run HTML under `reports/lighthouse/<name>/`.
-- **`collectAll(cases, scenario, browser)`** — Iterates cases **sequentially**, calling `collectCase` for each, writing reports inline, and returning aggregated `CaseRuns[]` + all `MeasuredRun[]`.
-- **`readdirSyncSafe(dir)`** — Wraps `readdirSync` to return `[]` instead of throwing for a missing directory.
-- **Top-level promise chain** — Orchestrates the full flow: `discoverCases` ∥ `readScenario` ∥ `startAnalyticsSink` → `launchAuditBrowser` → `collectAll` → `readBaseline` + `evaluate` → write proposed baseline, `summary.md`, `summary.json` → set `process.exitCode`.
-- **Constants / env knobs:** `REPORT_DIR`, `API_URL`, `runs` (`LIGHTHOUSE_RUNS`, default 3), `mode` (`LIGHTHOUSE_MODE`, default `"compare"`).
+- **Env knobs**: `LIGHTHOUSE_RUNS` (runs per case, default 3) and `LIGHTHOUSE_MODE` (`compare` by default, or `measure`). `.env` is loaded with `process.loadEnvFile()`, and a missing file is ignored.
+- **`REPORT_DIR`**: `reports/lighthouse` (gitignored).
+- **`discoverCases()`**: globs `src/modules/*/tests/lighthouse.ts`, dynamically imports each file's `lighthouseCases`, and appends the site's `siteCases`. Deleting a module therefore removes its cases.
+- **`readdirSyncSafe()`**: `readdirSync` that returns `[]` for a missing folder.
+- **`readScenario()`**: fetches `${backendOrigin()}/__test/scenario` to get the `ScenarioDescription` the demo backend seeded. It throws a descriptive error if the backend doesn't answer.
+- **`writeReports()`**: writes each run's JSON to `reports/lighthouse/<case>/run-N.json`. It also writes `<case with / → ->.html`, the HTML of the run nearest the median (via `closestToMedian`).
+- **`collectAll()`**: measures cases sequentially with `collectCase` and returns `CaseRuns[]` plus all `MeasuredRun`s.
+- **Main pipeline**: discovers cases, reads the scenario and starts the analytics sink in parallel. It then launches the audit browser, collects all cases and reads the baseline. Next it calls `evaluate`, writes the proposed baseline, writes a Markdown summary and a JSON copy of the evaluation into the report folder, prints the summary and sets the exit code.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `scripts/lighthouse/analytics-sink.ts` | Calls `startAnalyticsSink()` before collection; closes the sink in a `.finally()` after the browser. |
-| `scripts/lighthouse/baseline.ts` | Reads the current baseline via `readBaseline()`; writes a proposed baseline to `PROPOSED_BASELINE_PATH`; logs `LIGHTHOUSE_BASELINE_PATH` in output. |
-| `scripts/lighthouse/chrome.ts` | Calls `launchAuditBrowser()` to obtain the `AuditBrowser`; closes it in `.finally()`. |
-| `scripts/lighthouse/collect.ts` | Calls `collectCase(audit, scenario, browser, runs)` per case; consumes the returned `MeasuredRun[]`. |
-| `scripts/lighthouse/evaluate.ts` | Calls `evaluate({ runs, baseline, siteExceptions, mode })`; uses `closestToMedian` to pick the representative HTML report. |
-| `scripts/lighthouse/summary.ts` | Calls `renderSummary(evaluation, baseline)` to produce the human-readable Markdown summary. |
-| `tests/lighthouse/site.ts` | Imports `siteCases` (appended to module-discovered cases) and `SITE_EXCEPTIONS` (passed to `evaluate`). |
-| `tests/support/lighthouse/case.ts` | Imports the `LighthouseCase` type used throughout. |
-| `tests/support/scenario-description.ts` | Imports the `ScenarioDescription` type returned by `readScenario()`. |
+- `tests/lighthouse/site` supplies `siteCases` and `SITE_EXCEPTIONS` (passed to `evaluate`).
+- `tests/support/lighthouse/case` and `tests/support/scenario-description` supply the `LighthouseCase` and `ScenarioDescription` types.
+- `scripts/e2e/ports` supplies `backendOrigin()`.
+- `./analytics-sink` supplies `startAnalyticsSink()`, whose result is closed in a `finally`.
+- `./baseline` supplies `readBaseline`, `LIGHTHOUSE_BASELINE_PATH` and `PROPOSED_BASELINE_PATH`.
+- `./chrome` supplies `launchAuditBrowser` and the `AuditBrowser` type. The browser is closed in a `finally`.
+- `./collect` supplies `collectCase` and the `MeasuredRun` type.
+- `./evaluate` supplies `evaluate`, `closestToMedian` and the `CaseRuns` and `Mode` types.
+- `./summary` supplies `renderSummary`.
+- `docs/reference/package-scripts.md` is related through the `test:lighthouse` npm script. This file doesn't import it.
+- `src/infrastructure/utils/logger.ts` is listed as a neighbor but is not used here. Output is written directly to the console.
 
 ## Notes
-
-- **Env-over-flags:** `LIGHTHOUSE_RUNS` and `LIGHTHOUSE_MODE` are read from `process.env` because the npm script forwards its arguments to `start-server-and-test`, which cannot relay them as CLI flags.
-- **Exit-code contract:** `0` = pass, `1` = at least one hard failure, `2` = infrastructure error (backend down, no reports, sink port occupied).
-- **Sequential collection:** Cases are audited one at a time (not parallel) to keep resource usage predictable on a single browser instance.
-- **Proposed baseline always written:** Even in `compare` mode, a new proposed baseline (with metadata + medians) is written to `PROPOSED_BASELINE_PATH` on every run.
-- **`readdirSyncSafe` ordering:** Defined *after* `discoverCases` in source, but safe because `discoverCases` is only invoked later in the promise chain, after the binding is initialized.
-- **`process.loadEnvFile()`** (Node ≥ 20.12) is wrapped in `try/catch` so the script also works in CI where no `.env` file exists.
+- **Exit codes**: 0 means success. 1 means `evaluation.failures` is non-empty. 2 means any thrown error: no backend, no reports, or the sink port is taken. Errors are printed as `[lighthouse] <message>`.
+- **Measure mode**: per the header comment, every failure becomes a warning and the baseline is written.
+- **Proposed baseline**: `PROPOSED_BASELINE_PATH` is written on every run, not just in measure mode. It records `generatedAt`, the Lighthouse and Chrome versions and `benchmarkIndex` (taken from the first measured run), and the per-case `evaluation.medians`.
+- **Run order**: cases run one at a time, not in parallel.
+- **Cleanup**: the browser and sink are closed in nested `finally` blocks, so they are released even when evaluation throws.

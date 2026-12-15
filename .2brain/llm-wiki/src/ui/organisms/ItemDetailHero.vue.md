@@ -1,33 +1,34 @@
 ---
 source: src/ui/organisms/ItemDetailHero.vue
-sha256: 5208c9350c8db01cd40a626348bdad2b70cfc944db8b79fe966c6fe319af3633
-signature: a972ba07ec198e781f88d4d8be6d4f16fcaa67f1b53e74f5304b2f06f8e2dae8
-generated_at: 2026-11-10T06:32:07.707254+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b346f0f95268e79b4df6d4a506022ec51ced1a71e70647304d9fe77209b21a43
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:31:40.148111+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/ItemDetailHero.vue
 
 ## Purpose
-
-Renders the top section of a record detail page: a 72 px image (or an icon-tile placeholder) alongside the record's eyebrow, title, and description. It exists so that different record types (products, users, orders, …) can share one hero layout while controlling whether a picture is shown at the **type** level rather than per-instance.
+The hero block at the top of a detail page. It shows the record's picture, or a fallback icon tile if the record type has no picture. Beside that it shows the eyebrow, title and description. Whether a picture renders is controlled by `hasImage`, a property of the record's type. It is not inferred from whether `imageUrl` is present.
 
 ## Key elements
-
-- **`hasImage` (prop, optional boolean)** — Gates whether the hero renders a `LazyImage` or falls back to the icon slot. Represents whether the *record type* has an image field, not whether this particular record populated one. Absent = `false` (Vue default), so orders, which have no image field, simply omit it.
-- **`imageUrl` / `thumbnailUrl` (props, optional string|null)** — Unresolved URLs passed through to `LazyImage`. Only meaningful when `hasImage` is true. `thumbnailUrl` may be absent for remote/default images or before a digest job completes.
-- **`imageAlt` (prop, optional string)** — Accessible label for the image; falls back to `title` in the template.
-- **`eyebrow` (prop, optional string|number|null)** — Small uppercase line above the title (e.g. category, status). Hidden when `undefined` or `null`.
-- **`icon` slot (named)** — Content placed inside the 72 × 72 px placeholder tile when no image is shown. Marked `aria-hidden`.
-- **`LazyImage` usage** — Rendered with `:eager="true"`, 72 × 72 px, `rounded-xl`, `elevation-4`.
-- **`.detail-hero` scoped style** — Sets `--glow-color: var(--detail-accent)` so the shared `.surface-glow` utility (defined in `main.css`) picks up the page's accent colour.
+- **Props** (via `defineProps`; `hasImage` is destructured):
+  - `title` (required) is the main heading.
+  - `description` (required) is the body copy under the title.
+  - `eyebrow` is an optional small line above the title (`string | number | null`). It renders when it is not `undefined` or `null`, so `0` and `""` still render.
+  - `hasImage` says whether this kind of record has a picture at all. It has no explicit default, because Vue casts an absent boolean prop to `false`.
+  - `imageUrl` and `thumbnailUrl` are the record's unresolved URLs. They are only read when `hasImage` is set.
+  - `imageAlt` is the alt text. It is documented as required whenever `hasImage` is set, and falls back to `title` if omitted.
+- **Image branch** (`hasImage`): renders `LazyImage` at 72×72 with `eager`, `rounded-xl` and `elevation-4`. It receives `src` and `thumbnail-src`.
+- **Icon branch** (otherwise): a `size-18` gradient tile (`from-detail-accent`) with `aria-hidden="true"` that holds the `icon` slot.
+- **Text column**: an optional eyebrow `<p>`, an `<h2>` title and a description `<p>`. These use `wrap-anywhere` and `min-w-0` so long text wraps.
+- **Scoped style**: `.detail-hero` sets `--glow-color` to `var(--detail-accent)`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- The dependency graph lists no neighbors for this file.
+- In code, it imports `CardDetail` and `LazyImage` and uses them as the wrapper and the picture renderer. The `.surface-glow` class is defined in a global stylesheet. This file only supplies the glow colour.
 
 ## Notes
-
-- The icon tile uses `h-18 w-18` (72 px) specifically to match the image dimensions, so swapping between image and icon never shifts the text column.
-- `hasImage` is deliberately **not** inferred from `imageUrl` being truthy. A product with an empty `imageUrl` still renders the "no picture" stand-in (because the type *has* an image); an order with no image field must not show a stand-in (because the type *lacks* one). Callers control this by simply omitting the prop.
-- The component has no local state, no emits, and no lifecycle hooks — it is purely presentational.
+- `hasImage` is separate from `imageUrl` on purpose. Products and users have an image field, so an empty one shows `LazyImage`'s stand-in. Orders have no image field, so they leave `hasImage` unset and keep the icon tile. This avoids showing a "missing picture" for a record that never had one.
+- The icon tile's `size-18` matches the image's 72px box, so swapping between the two does not shift the text beside it.
+- The icon tile is `aria-hidden`, so it is decorative only.

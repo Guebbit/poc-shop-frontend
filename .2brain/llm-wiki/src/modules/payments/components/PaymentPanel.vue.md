@@ -1,47 +1,47 @@
 ---
 source: src/modules/payments/components/PaymentPanel.vue
-sha256: 84a18dd9a8d6d81ad7b36f05ebbc718d4fe5a9029a51d089937b426d471462a9
-signature: 84a18dd9a8d6d81ad7b36f05ebbc718d4fe5a9029a51d089937b426d471462a9
-generated_at: 2026-11-10T05:08:56.862404+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5ccc51cdf29a922200f9cdd24e95576342bde8bbf5415341f89d855cde0b9466
+context_sha256: 17a2e39dd6865ca11b9df600223511b5d68fa5e74801f95549cd331da020fe89
+generated_at: 2026-12-14T12:08:10.011141+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/PaymentPanel.vue
 
 ## Purpose
-
-The order-page payment panel. While the order is payable it renders the payment form (card widget or test-card picker); once a payment record exists it renders the payment's current fate (in-flight, refund-pending, settled). All intent/confirm/sync HTTP calls are delegated to the payments store — this component only orchestrates UI state, error surfacing, and the parent's `paid` event.
+The order page's payment panel. It shows a card form while the order is payable and the deployment offers `card`. Afterwards it shows what happened to the payment, and in between it shows the state a bank challenge leaves the customer in. It has no card field. A live provider's widget mounts where the test-card picker stands, so card numbers never reach the app. The panel delegates the intent, confirm and sync sequence to the payments store.
 
 ## Key elements
-
-- **`payment` (computed)** — Guards the store's shared `payment` ref against stale cross-order data; returns `undefined` if `rawPayment.orderId !== orderId`.
-- **`cardOffered` (computed)** — True only when the deployment's method list includes `card`; gates the card form.
-- **`HAS_TEST_CARDS` (const)** — Build-time flag (`import.meta.env.DEV || VITE_TEST_CARDS`). When false, the `TestCardPicker` dynamic import is proven dead and excluded from the production bundle.
-- **`TestCardPicker` (async component | undefined)** — Lazily loaded only in dev/e2e builds; stands in for a live provider's tokenising iframe.
-- **`payable` (computed)** — Prefers `payment.actions.pay` once a record exists; falls back to the `orderPayable` prop before any intent.
-- **`inFlight` (computed)** — True for `requires_action` / `processing` statuses without a `nextAction`; shows the "finish at provider" step instead of the form.
-- **`refundPending` / `cardRefundPending` / `owedAnotherWay` (computed)** — Distinguish manual-refund-pending, card-refund-pending, and "owed another way" (negotiated) refund states for display.
-- **`submitPayment`** — Calls `paymentsStore.payForOrder` with the chosen method ref and an optional anti-bot token; on `ANTIBOT_VERIFICATION_FAILED` reveals the inline `HumanCheck` widget instead of a generic error.
-- **`finishAtProvider`** — Calls `paymentsStore.finishAtProvider` to re-check a challenge or processing payment; used as the "I'm done" button when the panel is in-flight.
-- **`announceIfSettled`** — If status is `succeeded`, fires a success toast and emits `paid`.
-- **`useBlockingError`** — Single shared blocked-state instance for both the submit and finish-at-provider steps (never shown simultaneously).
-- **`watch(orderId, …, { immediate: true })`** — Fetches the payment on mount and on every order change without a remount.
-- **`onMounted`** — Fetches available methods if the store hasn't loaded them yet.
+- **Two script blocks**: a plain `<script>` sets `name: 'PaymentPanel'` (for devtools and `<KeepAlive>`), and `<script setup>` holds the logic.
+- **Props**: `orderId` (the order being paid), `orderPayable` (the order's own `actions.pay`) and `payBy` (the end of the stock hold, shown for any payable order).
+- **Emit**: `paid` fires when the payment settles, so the parent can reload the order.
+- **`payment`**: the store's shared `payment` ref, discarded unless its `orderId` matches the current prop. This stops a slow response for a previous order from rendering as this order's payment.
+- **`cardOffered`**: true if `methods` includes `card`.
+- **`HAS_TEST_CARDS` / `TestCardPicker`**: `HAS_TEST_CARDS` is true for a dev server or when `VITE_TEST_CARDS === 'true'`. `TestCardPicker` is an async component loaded only when `HAS_TEST_CARDS` is true, and is `undefined` otherwise. The dead branch keeps it out of production bundles.
+- **`paymentMethodRef`**: the chosen provider method reference, written by whichever card widget is in use.
+- **`payable`**: uses the payment's `actions.pay` once a payment exists, and falls back to `orderPayable` before that.
+- **`inFlight`**: the status is `requires_action` or `processing` and there is no `nextAction`.
+- **`refundPending` / `cardRefundPending` / `owedAnotherWay`**: flags for open refunds. `refundPending` is a `refund_pending` display status on a `manual` provider. `cardRefundPending` is the same status on any other provider. `owedAnotherWay` is true if any refund has `owedAnotherWay` set.
+- **`submitPayment`**: calls `paymentsStore.payForOrder(orderId, paymentMethodRef, withAntibotToken(...))`. On success it clears `requiresHumanCheck` and calls `announceIfSettled`. If the error is an antibot failure, it sets `requiresHumanCheck` and reports the error.
+- **`finishAtProvider`**: calls `paymentsStore.finishAtProvider(id, orderId)`, then `announceIfSettled`.
+- **`announceIfSettled`**: if the status is `succeeded`, it shows a success toast and emits `paid`.
+- **Human check**: `humanChecks` comes from `useSlot('human-check')`. `antibotToken` holds the solved token and `requiresHumanCheck` records that the human check is needed.
+- **Error handling**: `useBlockingError()` supplies `paymentError`, `reportPaymentError` and `clearPaymentError` for the blocking inline error. `useAmbientError()` toasts failures of background reads.
+- **Lifecycle**: `onMounted` fetches methods if none are loaded. An immediate `watch` on `orderId` calls `fetchPaymentForOrder`, which also covers navigation between orders without a remount.
+- **Template** (visible part): a `v-card` (`data-test="payment-panel"`) with a title and a `payment-deadline` line. The deadline shows when `payable && payBy`, formatted with `formatDateTime`. The rest of the template is not shown here.
 
 ## Relationships
-
-- **`src/modules/payments/store.ts`** — Primary data source: `usePaymentsStore` supplies `payment`, `loading`, `methods` (via `storeToRefs`) and the actions `payForOrder`, `finishAtProvider`, `fetchMethods`, `fetchPaymentForOrder`.
-- **`PaymentStatusChip.vue`** — Rendered in the template to display the payment's status when a record exists.
-- **`TestCardPicker.vue`** — Conditionally imported (dev/e2e only); its selected value is written into `paymentMethodRef` before `submitPayment` reads it.
-- **`TransferInstructionsPanel.vue`** — Rendered alongside the generic `payBy` deadline text when the payment method is bank transfer.
-- **`src/modules/payments/index.ts`** — Module barrel; re-exports this component for external consumers.
-- **`src/modules/payments/tests/payment-panel.spec.ts`** — Unit/integration tests exercising this component's rendering and store interactions.
+- **`src/modules/payments/store.ts`**: `usePaymentsStore` supplies `payment`, `loading` and `methods`, plus the actions `payForOrder`, `finishAtProvider`, `fetchPaymentForOrder` and `fetchMethods`.
+- **`PaymentStatusChip.vue`**: imported and used in the template to show the payment status.
+- **`TransferInstructionsPanel.vue`**: imported for the waiting bank-transfer state. It adds its own transfer-specific wording alongside the generic deadline line.
+- **`TestCardPicker.vue`**: lazy-loaded through `defineAsyncComponent` only in dev and e2e builds.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but the visible portion of the file does not use it.
+- **`src/modules/payments/index.ts`**: listed as a graph neighbor. The visible code does not show how it is connected.
+- **Tests**: `payment-panel.spec.ts` and `payment-panel-antibot.spec.ts` cover the panel and its antibot flow.
 
 ## Notes
-
-- **No card number ever reaches this component.** A live provider tokenises the card inside its own iframe; the app only holds an opaque method reference. This is what keeps the deployment in the lighter PCI-DSS scope.
-- **Shared store ref hazard.** The store's `payment` is a single ref reused across all orders. The `payment` computed is the sole guard preventing a late response for order A from rendering under order B.
-- **No remount on order change.** The parent (`OrderTarget.vue`) reuses the same panel instance across route-param changes; the `watch` with `immediate: true` is what keeps data in sync.
-- **Dual `<script>` blocks.** The plain `<script>` exists solely to declare `name: 'PaymentPanel'` for devtools/`<KeepAlive>`, since `<script setup>` cannot set it.
-- **`payBy` is generic.** It is shown for any payable order (card included), not only bank-transfer orders. `TransferInstructionsPanel` adds transfer-specific wording on top.
-- **Anti-bot gate is progressive.** `HumanCheck` mounts only after a prior decline on the same order; the first attempt never sees it.
+- The panel instance is reused across orders. The `payment` guard and the `orderId` watch exist because of this.
+- Once a payment record exists, its `actions.pay` decides whether the form shows. This flips the panel as soon as money lands, before the parent re-reads the order.
+- The human check appears only after the server refuses a confirm with `ANTIBOT_VERIFICATION_FAILED`. The visitor solves it, then presses pay again with the same method. The token is attached only while `requiresHumanCheck` is true.
+- The `human-check` widget is supplied through a slot, and its `solved` event fills `antibotToken`.
+- Operator-confirmed (`manual`) refunds and card refunds are told apart. A card refund is retried by a sweep, and the operator does not confirm it.

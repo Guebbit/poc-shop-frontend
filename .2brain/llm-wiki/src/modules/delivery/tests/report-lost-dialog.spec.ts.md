@@ -1,38 +1,33 @@
 ---
 source: src/modules/delivery/tests/report-lost-dialog.spec.ts
-sha256: 2f3eafab7d9c8ca20d2375a28671b970219d3e1bbdac8463bc06e1b74b3e6587
-signature: c686ef0f6978f5008e98cb0867bdc22e8ae8e7a8a09218b7dea02a0f56420203
-generated_at: 2026-11-10T04:20:00.120570+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4ffbd703ac11f5bd53cab48eb063c49bad701bd0bc89cbd34ff09d2f28683385
+context_sha256: 1f74fa07ed59d8297f15b6d0d167bf74c79237ed9fc51bd46689f98c5c156371
+generated_at: 2026-12-14T11:12:16.078255+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/report-lost-dialog.spec.ts
 
 ## Purpose
-
-Unit tests for `ReportLostDialog.vue`, the staff-facing dialog used to report a parcel as lost or damaged. Verifies submission gating, the two available reasons, field trimming, optional-field omission, and in-place error display on store rejection.
+Vitest unit spec for `ReportLostDialog.vue`, the dialog staff use to report a parcel lost or damaged. It mounts the real component with `v-dialog` stubbed inline and the store's `markLost` spied. It checks that a reason is required, which reasons are offered, how the note and buyer message are trimmed and sent, and how a refusal is handled.
 
 ## Key elements
-
-- **`openDialog()`** – Local helper that spies on `useDeliveryStore().markLost`, mounts the real dialog with `VDialog` stubbed inline (`<div><slot /></div>`), then opens it via `setProps({ modelValue: true })`. Returns the wrapper and the spy.
-- **`beforeEach`** – Resets Pinia (`setActivePinia(createPinia())`) and loads the `'en'` locale.
-- **`describe('ReportLostDialog')`** – Four test cases:
-  - *Cannot be sent until a reason is chosen* – submit button is `disabled`; form submit does not invoke `markLost`.
-  - *Offers lost and damaged* – `VSelect` items are exactly `['lost', 'damaged']`.
-  - *Sends reason, note, and buyer's message trimmed; closes on success* – Asserts `markLost` called with trimmed strings, `'reported'` emitted once, and `update:modelValue` set to `false`.
-  - *Leaves empty texts out; shows refusal in place* – Empty note/message omitted from payload; rejected promise surfaces the error in `[data-test=report-lost-error]` without emitting `'reported'`.
+- `openDialog()` — test helper. It spies on `useDeliveryStore().markLost` (resolving with `aShipment()`). It mounts the dialog closed with `modelValue: false` and a fixture shipment, using the `vuetify` and `i18n` plugins and a `VDialog` stub of `<div><slot /></div>`. It then opens the dialog via `setProps({ modelValue: true })` and resolves to `{ wrapper, markLost }`.
+- `beforeEach` — sets a fresh Pinia and loads the `en` locale.
+- Tests:
+  - **Reason required:** the submit button (`[data-test=report-lost-submit]`) is disabled, and submitting the form does not call `markLost`.
+  - **Reasons offered:** the `VSelect` items are `['lost', 'damaged']`.
+  - **Successful submit:** after choosing `damaged` and entering a note and a buyer message, `markLost` is called with `'s1', { reason: 'damaged', note: 'box crushed', message: 'Sending it again.' }`. Both texts are trimmed. The dialog emits `reported` once and `update:modelValue` with `false`.
+  - **Empty texts and refusal:** with no note or message, `markLost` is called with only `{ reason: 'lost' }`. When it rejects with `DELIVERY_NOT_LOSABLE`, the error shows in `[data-test=report-lost-error]` and `reported` is not emitted.
 
 ## Relationships
-
-- **`src/modules/delivery/components/ReportLostDialog.vue`** – The system under test; mounted directly via `@vue/test-utils`.
-- **`src/modules/delivery/store.ts`** – `useDeliveryStore` is imported so `markLost` can be spied on; no other store interaction is mocked.
-- **`tests/support/unit/fixtures.ts`** – Supplies the `aShipment()` fixture used as the dialog's `shipment` prop and as the mock resolved value.
-- **`tests/support/unit/mounted-vm.ts`** – Provides `emitOn` (to trigger VSelect `update:modelValue`) and `nextRenderTick` (to flush Vue reactivity before assertions).
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module top-level to make module registries available to the component tree under test.
+- `src/modules/delivery/components/ReportLostDialog.vue` — the component under test.
+- `src/modules/delivery/store.ts` — `useDeliveryStore().markLost` is spied and mocked.
+- `src/modules/delivery/tests/delivery-fixtures.ts` — `aShipment()` supplies the shipment prop (its id is `s1` in the assertions) and the mocked resolved value.
+- `tests/support/unit/wire-modules.ts` — `wireModulesIntoCore()` is called at module load.
+- `tests/support/unit/mounted-vm.ts` — `emitOn` sets the `VSelect` value by emitting `update:modelValue`. `nextRenderTick` waits for re-render.
 
 ## Notes
-
-- Tests use promise-chaining (`.then()`) rather than `async/await`, consistent with the surrounding test-suite style.
-- `VDialog` is stubbed inline per-test rather than via a shared Vuetify stub, keeping the dialog's slot content visible without Vuetify's overlay machinery.
-- The dialog is opened by flipping the `v-model` prop, not by simulating a user click on an open trigger.
-- `markLost` is spied on the live store instance inside `openDialog`, so each test gets a fresh spy tied to the `beforeEach` Pinia reset.
+- Tests are written as returned promise chains (`.then`) rather than `async/await`.
+- The reason is chosen by emitting on the `VSelect` component, not by interacting with its DOM.
+- The `v-dialog` stub renders its slot inline, so the dialog content is always in the wrapper's DOM.

@@ -1,30 +1,27 @@
 ---
 source: src/modules/tasks/task-kind.ts
-sha256: a33a58a97fae35aa39986a5aca3259c12aab4f929893b29a28b6af089a910a49
-signature: eaf786245d1e2ad64ff7301ecd32db5c347aca9ce639844c833aa4f1363aac06
-generated_at: 2026-11-10T05:57:19.805541+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 59b32a5c8aee50e1feee12c29805e13d80184ac030abcf697eb7894f47f98b15
+context_sha256: bf2ef6918abe2afee65759a8e0084026d3cf72e0adf56ed1a708e5e54a6ca426
+generated_at: 2026-12-14T13:00:08.407882+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/task-kind.ts
 
 ## Purpose
-
-Provides a single helper that maps a raw task-kind string from the API to a translation key. Because task kinds form an open enum (the server may introduce new kinds the client doesn't yet know), the helper falls back to a generic `task-kind.unknown` key so unknown kinds render as "Task" rather than crashing or showing a blank.
+Maps a task kind sent by the server to its translation key. The kind is an open enum, so a newer backend may send a kind this client doesn't know. Such a kind falls back to the generic "Task" label (`task-kind.unknown`), as the notification bell does.
 
 ## Key elements
-
-- **`taskKindKey(kind: string): string`** — The sole export. Checks whether `kind` is a member of the `TaskKind` enum (`@/types/enums.ts`). Returns `` `task-kind.${kind}` `` for known kinds; returns `'task-kind.unknown'` for anything else.
+- `taskKindKey(kind: string): string` is the file's only export.
+  - It returns `task-kind.<kind>` when `kind` is one of the values of the `TaskKind` enum.
+  - Otherwise it returns `task-kind.unknown`.
 
 ## Relationships
-
-- **`src/modules/tasks/views/TaskDetail.vue`** — Consumes `taskKindKey` to resolve the display label for a single task's kind.
-- **`src/modules/tasks/views/TaskInbox.vue`** — Consumes `taskKindKey` to label each task in the inbox list.
-- **`contracts/rest/index.ts`** — Defines the REST payload shape whose `kind` field is the input to `taskKindKey`.
-- **`src/modules/tasks/tests/task-kind.spec.ts`** — Unit tests for `taskKindKey` (known and unknown kind cases).
+- `src/modules/tasks/enums.ts` supplies `TaskKind`. Its values are the list of known kinds.
+- `src/modules/tasks/index.ts`, `src/modules/tasks/views/TaskDetail.vue` and `src/modules/tasks/views/TaskInbox.vue` are graph neighbors. They are presumably the consumers that turn a task's kind into a label. The file content doesn't show how they use it.
+- `src/modules/tasks/tests/task-kind.spec.ts` is the spec for this module.
 
 ## Notes
-
-- Production response validation is **report-only** (`isReportOnly` in `src/infrastructure/http/validate.ts`), so a kind not in the local enum will reach the UI untouched. The fallback in `taskKindKey` is the last line of defense, not the validation layer.
-- The enum check uses `Object.values(TaskKind)` — adding a new member to `TaskKind` automatically makes it "known" without touching this file.
-- The translation key convention is `task-kind.<lowercase-kind>`; the i18n catalog must contain an entry for every enum value plus `task-kind.unknown`.
+- The function takes a plain `string`, not `TaskKind`, because the server may send values outside the enum.
+- The doc comment says production validation is report-only (see `isReportOnly` in the HTTP validation code), so an unknown kind reaches the screens unchanged. This function is what handles that case.
+- It only builds a key. Any `task-kind.<kind>` key must exist in the translations for each enum value. Nothing in this file checks that.

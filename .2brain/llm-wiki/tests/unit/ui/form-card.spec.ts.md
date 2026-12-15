@@ -1,32 +1,33 @@
 ---
 source: tests/unit/ui/form-card.spec.ts
-sha256: 351cd77944feb47fe6d8627ad8ecc27fb76c1c11cfc9901c5d94a902f0b009e7
-signature: ca80a95f55c6a6046ddae78acdcae1e97743d22961c423cd0287e25df4f8120d
-generated_at: 2026-11-10T08:25:39.666266+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T15:09:12.741757+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/form-card.spec.ts
 
 ## Purpose
-
-Unit tests for `FormCard.vue` that pin the contract between a page component and its form element. Rather than asserting markup appearance, the suite verifies the seam created by `defineExpose`: that a parent page's `formElement` ref actually resolves to a real `<form>` element, that slotted fields live inside it (so `querySelector`-based focus management works), and that submit is emitted to the parent instead of triggering a browser navigation. A second block covers the card's UI props (size classes, back-link presence, slot ordering, submit-button attributes).
+Unit tests for `FormCard.vue` (`src/ui/organisms/FormCard.vue`), the card that `ProductCreate` and `UserCreate` submit through. The tests pin the seam between a page and the form: the `<form>` lives inside `FormCard`, and `useAppForm` reaches it through `defineExpose`. If that exposure breaks, errors still display but focus never moves, which silently fails screen-reader users.
 
 ## Key elements
-
-- **`mountCard(props, slots)`** — helper that mounts `FormCard` with Vuetify, a memory-history router, a default back-link prop, and a default `<input>` in the default slot.
-- **`exposedFormOf(wrapper)`** — reads the form `Ref` from `wrapper.vm.$.exposed` (the component's public exposure) rather than from `wrapper.vm`. Deliberately bypasses Vue Test Utils' closed-component shortcut so the assertion fails if `defineExpose` is removed.
-- **`describe("…the seam between the page and its form")`** — three tests: exposed element is the `<form>` itself; slotted fields are queryable inside it; `submit` event is emitted (not browser-submitted).
-- **`describe("…size, back link and slots")`** — four tests: `size` prop toggles width/margin classes; no back-link anchor rendered without a target; slot order (before → fields → submit → after-submit → footer) verified via `indexOf` positions; `submitColor`/`submitTest` props forwarded to the button.
-- **`router`** — a minimal memory-history router with a single stub route (`ProductsList`), supplied so the card's back-link prop has a resolvable route name at mount time.
+- `router`: memory-history Vue Router with a `ProductsList` route (`/:locale/products`), installed alongside Vuetify when mounting.
+- `BACK_LINK`: default props (`backTo` to `ProductsList`, `backLabel`).
+- `mountCard(props, slots)`: mounts `FormCard` with `submitLabel: 'Save'`, a default slot containing `<input class="field">`, and the `vuetify` and router plugins.
+- `exposedFormOf(wrapper)`: reads `formElement` from `wrapper.vm.$.exposed` instead of `wrapper.vm`. A `<script setup>` component is closed, so `wrapper.vm` reaches bindings whether or not they are exposed. A check through it would pass even with `defineExpose` removed.
+- Suite "the seam between the page and its form":
+  - The exposed `formElement` is the actual `<form>` element, not a wrapper around it.
+  - Slotted fields render inside that element.
+  - A `submit` event on the form emits `submit` once.
+- Suite "size, back link and slots":
+  - The default size is `max-w-xl`, and `size="md"` gives `max-w-md`.
+  - No back link renders without a target.
+  - Slot order is before, fields, submit, after-submit, footer. `after-submit` is inside the `<form>`, and `footer` is outside it.
+  - `submitColor` and `submitTest` reach the button (`bg-error` class, `data-test` hook).
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports `FormCard.vue` (the unit under test), the Vuetify plugin instance, and `vue-router` for the mount harness.
+No graph neighbors are listed. The file imports `FormCard.vue`, the `@/ui/vuetify` plugin, `@vue/test-utils`, `vue-router` and `vitest`. The header comment says `tests/cross-cutting/form-idiom` checks that a page passes a `formElement`. This file checks that the other end exists.
 
 ## Notes
-
-- **`wrapper.vm` vs `$.exposed`:** In a `<script setup>` SFC, `wrapper.vm` reaches *all* bindings regardless of exposure. The test reads `wrapper.vm.$.exposed` specifically so that deleting `defineExpose` from the SFC causes a test failure. The `eslint-disable` on that line is intentional and explained inline.
-- **Submit test is async:** `wrapper.find('form').trigger('submit')` returns a Promise; the test `return`s it so Vitest awaits it before asserting on `wrapper.emitted('submit')`.
-- **Slot-order test** uses `String.prototype.indexOf` on the rendered HTML and compares the resulting index array against its sorted copy — a simple "all present and in order" check without DOM-tree traversal.
-- The file does **not** assert general visual rendering (spacing, typography, Vuetify component internals). Its scope is the public contract a parent page relies on.
+- `exposedFormOf` uses `wrapper.vm.$.exposed`, an internal Vue API. This is deliberate, and an ESLint `no-unsafe-member-access` suppression covers it.
+- The back-link test passes `{}` as props to drop the default `BACK_LINK`, so the "Back" text and anchors should be absent.
+- The slot-order test relies on `Array.prototype.toSorted`.

@@ -1,31 +1,35 @@
 ---
 source: src/modules/tasks/tests/e2e/actions.cy.ts
-sha256: 5fa83f7c0f9ad4be7d05ee4166698e3735c3818c2fca41cdfabccf8297701083
-signature: 5fa83f7c0f9ad4be7d05ee4166698e3735c3818c2fca41cdfabccf8297701083
-generated_at: 2026-11-10T05:58:20.024178+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2977a870d0c1cc37838b2b429874450114a08e306524ab55a298f63575570b9d
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T13:01:14.122026+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-E2E test for the tasks page's failure and empty-state rows. It drives two scenarios through the shared `actionTable` runner: (1) a server-fault delete that must keep the row visible and surface an alert (with a working retry), and (2) an empty inbox that must render the page's empty state.
+Cypress end-to-end spec for the tasks page (the admin inbox of messages). It declares scenarios for the shared `actionTable` runner. They cover a failed row delete, which should keep the row listed and show an error alert, and the empty-inbox state.
 
 ## Key elements
-
-- **`actionTable('tasks', […])`** — the single top-level call that registers both scenario objects with the shared runner.
-- **Scenario 1 – "a failed delete keeps the message listed and shows the alert, and a retry succeeds"** — seeds a task via a direct `POST /tasks` (with a timestamp-based `Idempotency-Key`), navigates to `/en/tasks`, clicks the first `[data-test=task-delete]` button and the confirm dialog, intercepts the `DELETE` request, then asserts the alert (`task-row-action-error`) is visible and the `[data-test=task-item]` row is still listed.
-- **Scenario 2 – "an inbox with no messages shows its empty state"** — intercepts `POST **/tasks/search`, stubs a zero-item body validated against `SearchTasksResponse`, and asserts `.v-empty-state` appears while no `[data-test=task-item]` rows exist.
+- `actionTable('tasks', [...])` runs the two scenario definitions below under the `tasks` name.
+- **Failed delete scenario**
+  - Runs as persona `admin`.
+  - `route` is a function. It first POSTs to `${apiUrl}/tasks` (apiUrl comes from `cy.env`) with an `Idempotency-Key` of `actions-<timestamp>` and a sample visitor message, because the seeded inbox is empty. It then returns `/en/tasks`.
+  - `trigger` clicks the first `[data-test=task-delete]` and confirms with `[data-test=app-dialog-confirm]`.
+  - `intercept` targets `DELETE **/tasks/*` (operation `/tasks/{id}`).
+  - `kind: 'row'` with alert `task-row-action-error` and message "The delete failed". `listed: '[data-test=task-item]'` is the row selector that should remain listed.
+  - The scenario name also says a retry succeeds.
+- **Empty state scenario**
+  - Runs as `admin` on the route `/en/tasks`.
+  - `intercept` targets `POST **/tasks/search` (operation `/tasks/search`).
+  - `kind: 'empty'`. `emptyBody` is a zero-item response with page 1, pageSize 10, totalItems 0 and totalPages 0.
+  - `emptySchema` is `SearchTasksResponse`, a Zod schema imported from the generated REST contracts.
+  - `empty` gives the empty-state copy selector `.v-empty-state` and the rows selector `[data-test=task-item]`.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — exports the `actionTable` runner that this file calls. The runner interprets each scenario object (`persona`, `route`, `trigger`, `intercept`, `kind`, etc.) and drives the Playwright/Cypress steps.
-- **`contracts/rest/schemas.zod.ts`** — exports the `SearchTasksResponse` Zod schema, imported here to validate the stubbed empty-state response body in scenario 2.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner executes the scenarios, and this file only supplies data and callbacks.
 
 ## Notes
-
-- Scenario 1 deliberately seeds data through a raw `cy.request` POST *before* navigating, because the fixture inbox starts empty. The route function returns a wrapped `cy.wrap('/en/tasks')` so the runner still treats it as a navigation target.
-- The `Idempotency-Key` header uses `Date.now()` to avoid collisions across repeated runs.
-- Both scenarios use the `admin` persona; no non-admin path is covered in this file.
-- `kind: 'row'` vs `kind: 'empty'` tells the `actionTable` runner which assertion template to apply (row-persistence + alert vs. empty-state copy + absence of rows).
+- The failed-delete scenario seeds its own data through the public `POST /tasks` endpoint. The `Idempotency-Key` uses `Date.now()`, so each run sends a distinct key.
+- Selectors use `data-test` attributes, except the empty-state copy, which uses the Vuetify `.v-empty-state` class.

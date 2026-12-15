@@ -1,38 +1,43 @@
 ---
 source: src/modules/orders/components/ShippingAddressForm.vue
-sha256: eb5c1ea1f54ddfb192bd851b3e924acdb85dee4ad58395cbcd30bc889124a26e
-signature: eb5c1ea1f54ddfb192bd851b3e924acdb85dee4ad58395cbcd30bc889124a26e
-generated_at: 2026-11-10T04:58:10.707995+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 734782a693f57dca648a2d9649feb7cd2e0e50c4d3a9f1b52c2135fd3b13638b
+context_sha256: f0fbec62fc2ad875e25894d626e2e38f3a08a02653256f6071d7c1f598b4b99a
+generated_at: 2026-12-14T11:51:31.766518+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/components/ShippingAddressForm.vue
 
 ## Purpose
-
-A Vuetify form that lets staff correct the shipping address of an unshipped order whose `incorrect_address` hold-group is active. It pre-fills from the order's current address, validates client-side via a Zod schema, and delegates the write to the orders store. The owning page controls *when* the form is visible (based on `actions.correctAddress`); this component only handles the submit flow.
+A form that lets staff correct the shipping address of an unshipped order (the form a held `incorrect_address` group needs). The owning page decides when to render it, based on the order's `actions.correctAddress`. If the backend refuses the change anyway, for example because the order shipped in the meantime, the form shows the error in place.
 
 ## Key elements
-
-- **`props`** – `orderId: string` and optional `address: OrderAddress`; the form initializes its fields from `address`.
-- **`emit('corrected')`** – fires after a successful store call so the parent can re-fetch the order and its history.
-- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`) – wires `form` state, `formErrors`, `showFormErrors`, `handleSubmit`, and `applyServerErrors`. Re-validates on `locale` change and toasts on invalid submit.
-- **`countryOptions`** – computed array of `{ value, title }` derived from `ISO_COUNTRY_CODES`, sorted by localized label.
-- **`useBlockingError`** – local "blocked" state (`addressError`, `reportAddressError`, `clearAddressError`). When the server rejects the correction (e.g. order shipped meanwhile), the error is surfaced inline via `InlineErrorAlert` rather than as a toast.
-- **`submit`** – calls `handleSubmit`, strips an empty `phone` before sending, invokes `ordersStore.correctShippingAddress`, toasts success, emits `corrected`, or routes server errors through `applyServerErrors` (unmapped → `reportAddressError`).
-- **`loading`** – sourced from `storeToRefs(ordersStore)`; disables the submit button to prevent double-submits.
-- **Named `<script>` block** – exports `{ name: 'ShippingAddressForm' }` for devtools / `<KeepAlive>` compatibility (required because `<script setup>` cannot set a component name).
+- **Named script block**: a plain `<script>` that sets `name: 'ShippingAddressForm'`. This gives the component a stable name for devtools and `<KeepAlive>`.
+- **Props**: `orderId: string` and an optional `address?: OrderAddress`, the order's current address.
+- **Emit `corrected`**: fires after the address has been replaced, so the parent can re-read the order and its history.
+- **`useAddressCorrectionForm(...)`**: supplies `formElement`, `form`, `formErrors`, `showFormErrors`, `countryOptions`, `loading`, `addressError` and `submit`. It is configured with:
+  - `initial`: the six fields (`fullName`, `street`, `city`, `zip`, `country`, `phone`) copied from `props.address`, each defaulting to `''`.
+  - `schema`: `shippingAddressCorrectionSchema`.
+  - `save`: calls `ordersStore.correctShippingAddress(orderId, …)`. `phone` is only included when it is non-empty.
+  - `successKey`: `'shipping-address-form.success'`.
+  - `onCorrected`: emits `corrected`.
+- **Template**: a `novalidate` form with `data-test="shipping-address-form"` that submits through `submit`. It contains:
+  - `v-text-field` inputs for full name, street, city, zip and phone.
+  - A `v-select` for country, fed by `countryOptions`.
+  - A submit button, disabled while `loading`.
+  - An `InlineErrorAlert` showing `addressError`.
+- **Field errors**: each field binds `fieldErrorProps(...)`, which receives its errors only while `showFormErrors` is true.
+- **Labels**: all labels and the button text come from `t('shipping-address-form.*')`.
 
 ## Relationships
-
-- **`src/modules/orders/schemas.ts`** – imports `shippingAddressCorrectionSchema`, the Zod schema that drives all client-side field validation.
-- **`src/modules/orders/store.ts`** – imports `useOrdersStore`; calls `correctShippingAddress` on submit and reads the global `loading` flag to gate the button.
-- **`src/modules/orders/views/OrderEdit.vue`** – parent view that conditionally renders this form and listens for the `corrected` emit to refresh order data.
-- **`src/modules/orders/tests/shipping-address-form.spec.ts`** – unit/integration tests for this component.
+- `src/modules/orders/composables/use-address-correction-form.ts`: holds all the form state, validation, submission and country options. This component only wires it up and renders it.
+- `src/modules/orders/store.ts`: `useOrdersStore().correctShippingAddress` performs the write.
+- `src/modules/orders/schemas.ts`: provides `shippingAddressCorrectionSchema` for validation.
+- `src/modules/orders/views/OrderEdit.vue`: the owning page. It renders this form and handles `corrected`.
+- `src/modules/orders/tests/shipping-address-form.spec.ts`: the component's tests.
+- `src/modules/orders/index.ts`: the module entry point.
 
 ## Notes
-
-- `phone` is optional: it is omitted from the payload entirely when empty (`...(phone ? { phone } : {})`), so the schema must treat it as non-required.
-- The form uses `novalidate` on the `<form>` element and relies entirely on the toolkit's validation; native HTML5 constraint validation is suppressed.
-- `InlineErrorAlert` (the `addressError` slot) is the only channel for a *blocking* server-side refusal; field-level server errors are mapped onto `formErrors` via `applyServerErrors`.
-- The `data-test` attributes on every field and the submit button are the stable hooks the spec file targets.
+- `props.address` is read once to seed the form, and an ESLint disable comment marks this as intentional. Later changes to the prop do not update the fields, because the form owns its state afterwards.
+- The form does not check whether a correction is currently allowed. That check belongs to the parent.
+- The module doc block has `@module` duplicated.

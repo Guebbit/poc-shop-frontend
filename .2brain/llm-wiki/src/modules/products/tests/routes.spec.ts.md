@@ -1,30 +1,32 @@
 ---
 source: src/modules/products/tests/routes.spec.ts
-sha256: 98979d7c978fa27bc4ff4c7287bc099bf08e7fa07fda797cc22772cbb583fbea
-signature: 58cc6a6d5bd59333cead605ea8bb88b934cc03dfb9d2acbdda66b1a0711c85cb
-generated_at: 2026-11-10T05:30:31.812206+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b15b519d451bd476480709d8a88d8e881c46cc0d60550251f3ef0f2a849ccd6a
+context_sha256: d88210f3883a3b6cff58cc0d6acd37bc23bdecb7bfb3e1bff9dd0c55aebbc24b
+generated_at: 2026-12-14T12:29:49.058466+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies every route in the products module declares the expected `meta.access` and `meta.can` values, and enforces a closed-set invariant: no route may be added to `routes.ts` without an explicit access decision appearing here. It asserts against the module's raw route records directly (not a resolved router), so it runs without a locale prefix or the wider app shell.
+Vitest spec that checks each products route's declared `meta.access` and permission (`meta.can`). It also checks that the module declares no route beyond the four it knows about. It runs against the module's own route records, not a resolved router. That means it needs no locale prefix and no other part of the app. A route that loses `meta.access` looks the same as a public one, so this spec catches that.
 
 ## Key elements
-
-- **`byName(name)`** — helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name` field.
-- **`it.each` table (4 rows)** — for each of `ProductsList`, `ProductCreate`, `ProductTarget`, `ProductEdit`, asserts the route exists, that `meta.access` equals the expected value (`undefined` or `'auth'`), and that `meta.can` equals the expected `[action, subject]` tuple or `undefined`.
-- **Closed-set check** (`'declares no route this file does not know about'`) — compares the sorted list of all route names in `routes` against the sorted list of the four names hardcoded above. Adding a new route without updating this test causes a failure.
+- `byName(name)`: helper that finds a route record in the imported `routes` array by its `name`.
+- `describe('products route access')` with two tests:
+  - A table-driven `it.each` over four routes. For each one it asserts that the route exists, that `meta.access` matches, and that `meta.can` equals `[action, subject]` (or `undefined` when no action is given).
+    - `ProductsList`: no access, no permission.
+    - `ProductCreate`: `auth`, `['create', 'Product']`.
+    - `ProductTarget`: no access, no permission.
+    - `ProductEdit`: `auth`, `['update', 'Product']`.
+  - A closed-set check that the sorted route names exactly equal the four names above. Adding a route without updating this file fails the test.
 
 ## Relationships
-
-- **`src/modules/products/routes.ts`** — the sole import target. The test reads its default export (the `routes` array) and asserts against each record's `name`, `meta.access`, and `meta.can` fields. No mocking; the assertions reflect the module's own declarations.
+- Imports the default export of `../routes` (`src/modules/products/routes.ts`) and asserts against its raw `RouteRecordRaw` entries.
+- It does not touch the router. Its header comment says a separate router spec proves enforcement is attached, while this spec proves the declarations are present.
 
 ## Notes
-
-- Expected values are written out explicitly per the file's own rationale: a route that silently loses `meta.access` becomes indistinguishable from a public one, so the test never derives the expected value from the code under test.
-- The `meta.can` assertion uses `toEqual` on a two-element array `[action, subject]` (e.g. `['create', 'Product']`), not a single string. When `can` is absent, the expected value is `undefined`.
-- The file sits alongside the module (not in a shared test directory) by convention: it documents a fact about *this* domain's route declarations, complementary to a router-level spec that would prove the enforcement middleware is actually attached.
-- The closed-set test uses `.toSorted()` (ES2023) on both sides, so the comparison is order-independent but size-dependent.
+- Expected values are deliberately written out and not derived from the routes, so a silent change fails the test.
+- Public routes are expressed as `access` and `can` both `undefined`, not as a "public" value.
+- Adding a route means updating both the `it.each` table and the closed-set list.
+- The spec lives with the module because the access declarations are a fact about this domain (see `docs/understand/modules.md`).

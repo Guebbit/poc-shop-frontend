@@ -1,35 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/cu2-unverified-cannot-buy-yet.cy.ts
-sha256: 253d594bb2abbb17f65f3ed09d997d66f63b6d12632a2cad1386eee9a61e8453
-signature: 253d594bb2abbb17f65f3ed09d997d66f63b6d12632a2cad1386eee9a61e8453
-generated_at: 2026-11-10T06:56:42.274317+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f94f30a76738e440fee161487f05ec3818b364b42e91f10c36d71a79d83bfd23
+context_sha256: 9948f77ac4417fa50845b086776789aee720e65f0c2c734610b50a2c75a98f99
+generated_at: 2026-12-14T13:56:21.970617+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu2-unverified-cannot-buy-yet.cy.ts
 
 ## Purpose
-
-End-to-end journey test (CU2) that verifies an unverified account's purchase is refused with a specific, API-sourced error message rather than a generic failure, and that the same cart — unchanged in item count — completes checkout after the user follows the mailed verification link. It also asserts the resend banner honours a server-side cooldown.
+A Cypress end-to-end journey ("CU2") that checks what happens when a newly signed-up visitor tries to buy before verifying their email. The till should refuse with the API's own specific message, and the cart should survive the refusal. After the mailed verification link is used, the same cart should check out without any item being added again. It needs a mailbox (the demo outbox, or Mailpit on live). Nothing is paid.
 
 ## Key elements
-
-- **`EMAIL` / `PASSWORD`** – Fixed test credentials (`slow.reader.cu2@example.com`) used for sign-up; the password is chosen to pass the strength rule.
-- **`describe('CU2 · …')`** – Single test suite with one `it` block covering the full sign-up → shop → refused-checkout → resend → verify → successful-checkout flow.
-- **`beforeEach`** – Visits `/en`, calls `cy.restore()`, then revisits `/en` to ensure a clean page state.
-- **`cy.skipUnlessMailbox()`** – Skips the test entirely when no mailbox backend is available.
-- **`cy.emailTo(EMAIL)` / `mailedLinkUrl(email)`** – Retrieves the verification email and builds the link URL to visit.
-- **`fillAddressDialog(…)`** – Populates the billing-address form with hardcoded Modena, Italy data.
+- `EMAIL` / `PASSWORD`: constants for the test account. The password is chosen to clear the strength rule.
+- `describe('CU2 · …')` with a single `it`, preceded by a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- The single test runs these steps in order:
+  1. Skips unless a mailbox exists (`cy.skipUnlessMailbox()`). It then signs up and asserts the `verify-banner` is shown. It adds `product.barebones` to the cart.
+  2. Opens the cart, picks pickup shipping and adds a billing address through the address dialog. It then clicks checkout and expects `cart-checkout-error` to contain "confirm your email address". The path stays `/cart` and the cart still has 1 item.
+  3. Clicks `verify-resend` and expects the button to become disabled, which is the server's cooldown.
+  4. Fetches the email with `cy.emailTo`, visits the link from `mailedLinkUrl`, submits verification, and checks the banner is gone.
+  5. Returns to the cart, which still has 1 item. It selects pickup, checks out, and expects `#order-target` and exactly one `order-item-line-total`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – Supplies the imported step helpers `signUp`, `addToCartFromStorefront`, and `fillAddressDialog`, which wrap multi-step UI interactions.
-- **`tests/support/e2e/commands.ts`** – Supplies the imported `mailedLinkUrl` helper used to construct the verification link URL from the email body.
+- `tests/support/e2e/steps.ts`: provides the reusable flows `signUp`, `addToCartFromStorefront` and `fillAddressDialog`.
+- `tests/support/e2e/commands.ts`: provides `mailedLinkUrl`, which extracts the verification link from the email.
 
 ## Notes
-
-- The test is **gated on a mailbox** (Mailpit in CI, or the demo outbox locally); it will silently skip without one.
-- The checkout button is clicked with `{ force: true }` because an "address saved" toast overlaps the button; the `not.be.disabled` assertion still guards against a disabled state.
-- The billing address is added via the dialog because the new account starts with an **empty address book**; pickup shipping is selected to avoid a shipping-address requirement.
-- The `requires-module` header comment lists the backend modules this test exercises: account, cart, delivery, inventory, orders, products.
-- The test explicitly checks `cart-item` length (=== 1) both *before* and *after* the refused checkout and *after* verification, to prove no duplicate items are created.
+- The header declares `requires-module: account, cart, delivery, inventory, orders, products`.
+- The spec also calls Cypress commands (`cy.restore`, `cy.step`, `cy.goToCart`, `cy.emailTo`, `cy.skipUnlessMailbox`) without importing them, so they must be registered elsewhere in the support layer.
+- The checkout click before verification uses `{ force: true }` because the "address saved" toast covers the button. A `not.be.disabled` check still guards it.
+- Pickup is chosen because it needs no shipping address, but the invoice still needs a billing address. That leaves the unverified email as the only blocker.
+- The cart is checked by item count before and after the refusal and verification, rather than by content.

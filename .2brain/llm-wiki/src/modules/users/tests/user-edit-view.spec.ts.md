@@ -1,39 +1,47 @@
 ---
 source: src/modules/users/tests/user-edit-view.spec.ts
-sha256: 19be4a5c7a269c2fb3ed0d7a307ced108114483bd1de093b88dd06f1dad553a9
-signature: 7872d1a8bc9bc6ba318d6d44897ff10a344bdb9970bd1843a3239b1c9e99fd0b
-generated_at: 2026-11-10T06:08:45.536561+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 011d35c5c3958f1ef94d7ba41de20fdd4befd67cf217b1cd711c07fba905fd01
+context_sha256: accad2779842dff10b38e38c71723b02cda8ada0216b3c169cc9c16f4478f1e5
+generated_at: 2026-12-14T13:09:42.908575+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/user-edit-view.spec.ts
 
 ## Purpose
-
-Vitest suite that mounts the real `UserEdit.vue` page against a real memory-history router and verifies the PATCH/role-door request sequence the admin triggers when editing a user. It guards the contract shape of every outgoing mutation (via Zod `strictObject` schemas) and the confirm-gate flow that separates profile saves from role changes.
+Vitest spec that mounts the real admin `UserEdit` page against a real memory-history router and a mocked HTTP transport. It checks what the page sends when saving: the role is never part of the `PATCH` body. A role change goes through its own endpoint after a confirm dialog, and an unchanged role goes nowhere. `UserAccessDialog` is stubbed, because its picker and confirm behaviour is covered by `user-access-dialog.spec.ts`.
 
 ## Key elements
-
-- **`mockTransport()`** — Re-wires `orvalMutator` so GETs (and role-door POSTs) resolve with `loadedUser` and everything else resolves with no body. Reset per test via `beforeEach`.
-- **`lastPatchBody()`** — Inspects the `orvalMutator` call log to extract the most recent PATCH payload.
-- **`mountPage()`** — Mounts `UserEdit` with props `{ id: 'u1' }`, the real router, Vuetify, i18n, and a `UserAccessDialog` stub.
-- **`contractRequest(schema, body)`** — Validates a payload against the API's Zod schema and returns the parsed object; used in assertions to prove the body is a shape the real endpoint accepts (catches stray keys, `minLength`, pattern violations that a plain `toEqual` would miss).
-- **`emitOn(component, event, payload)`** — Helper (from `mounted-vm.ts`) that emits a Vuetify component's custom event directly, bypassing the need to click through a real menu.
-- **Test cases** cover: profile-only save (no role, no dialog); omitting unset optional fields; clearing phone/website/locale to `null`; role change gated behind `UserAccessDialog` confirm; combined profile + role save (PATCH then role door); dialog cancel (no writes); and (truncated) additional role/deactivation scenarios.
+- `wireModulesIntoCore()`: called at module load to register the enabled modules with the core.
+- `vi.mock('@/infrastructure/http')`: replaces the module with a bare `orvalMutator` mock.
+- `router`: a real `createRouter` with `createMemoryHistory`. It mounts `collectModuleRoutes(enabledModules)` under `/:locale`.
+- `LOADED_USER` / `USER_WITH_CONTACT`: user fixtures. The first is `u1`/`ada`, a `customer` with `ALL_USER_ACTIONS`. The second adds phone, website and locale.
+- `loadedUser`: a mutable variable that selects which record `GET` returns. It is reset in `beforeEach`.
+- `mockTransport()`: makes `orvalMutator` answer every call with `loadedUser` through `parseOrvalFixture`. A `DELETE` gets no body.
+- `lastPatchBody()`: returns the `data` of the first recorded `PATCH` call, or `undefined` if there was none.
+- `mountPage()`: mounts `UserEdit` with `id: 'u1'`, the router, vuetify and i18n plugins, and `UserAccessDialog` stubbed.
+- `beforeEach`: creates a fresh Pinia, clears mocks, and sets `grantableRoles` to customer, manager and admin on the session store. It then loads the `en` locale and pushes `/en/users/u1/edit`.
+- Test cases in `describe('UserEdit')`, as far as visible:
+  - A non-role edit sends only the changed field (`{ username: 'ada2' }`) and opens no dialog.
+  - A record with no phone, website or locale omits those keys from the `PATCH`.
+  - Clearing phone or website sends `null`.
+  - Clearing locale sends `null`.
+  - A role change opens the confirm dialog with `skipPicker: true` and `chosenRole`. Nothing is sent until `confirm`. After confirm, only the `/users/u1/assign-role` door is called, with no `PATCH`.
+  - A profile change combined with revoking the role sends `PATCH /users/u1` and then `POST /users/u1/revoke-role`.
+  - Canceling the confirm dialog sends nothing.
 
 ## Relationships
-
-- **`src/modules/users/views/UserEdit.vue`** — The component under test; mounted directly.
-- **`src/modules/users/components/UserAccessDialog.vue`** — Stubbed at mount time; the suite asserts on its `target`/`options` props and emits its `confirm` event to drive the role-door path.
-- **`src/infrastructure/http/index.ts`** — Imported and replaced with a mock in the test; its `orvalMutator` export is the single transport the suite inspects and asserts against.
-- **`tests/support/unit/fixtures.ts`** — Supplies `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS`, `userActionsOf`, `aProblem` for building seed records.
-- **`tests/support/unit/mounted-vm.ts`** — Supplies `emitOn` and `nextRenderTick` for driving Vuetify components and awaiting re-renders.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Supplies `contractRequest` (Zod validation in assertions) and `parseOrvalFixture` (decoding mock responses per method/URL).
-- **`tests/support/unit/wire-modules.ts`** — Calls `wireModulesIntoCore()` at module scope so `collectModuleRoutes(enabledModules)` resolves real route definitions for the memory router.
+- `src/modules/users/views/UserEdit.vue`: the component under test.
+- `src/modules/users/components/UserAccessDialog.vue`: stubbed. The test finds it with `findComponent`, checks its `target` and `options` props, and emits `confirm` on it.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, and all request assertions read its recorded calls.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `tests/support/unit/mounted-vm.ts`: provides `emitOn` and `nextRenderTick`, which drive `VSelect` updates and re-renders.
+- `tests/support/unit/fixtures-users.ts`: provides `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS` and `userActionsOf`.
+- `tests/support/unit/fixtures.ts`: provides `aProblem`.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `parseOrvalFixture`, which builds the mocked responses, and `contractRequest`. Bodies are validated against `@api/schemas` (`UpdateUserByIdBody`, `AssignUserRoleBody`).
 
 ## Notes
-
-- `UserAccessDialog` is **stubbed**, not spied on: its internal picker/confirm logic is tested separately in `user-access-dialog.spec.ts`. This suite only verifies the parent page's props and event handling.
-- The "omit unset optional fields" test is a regression guard for a real 422 bug (empty strings on `phone`/`website`/`locale` tripping `minLength`/pattern). The `contractRequest` assertion is deliberately stricter than `toMatchObject` here to catch any stray key.
-- Role changes never appear in the PATCH body; they go to a dedicated `assign-role` / `revoke-role` endpoint only after the dialog confirms. The suite asserts this separation explicitly.
-- The router is built once at module scope with `createMemoryHistory`; `beforeEach` pushes `/en/users/u1/edit` and waits for `router.isReady()` before each test.
+- `contractRequest` validates each sent body against the real API schema. `UpdateUserByIdBody` is a `strictObject`, so unexpected keys or empty-string values fail. This was introduced after an e2e-caught bug where `''` phone, website or locale caused a 422.
+- `VSelect` values are set by emitting `update:modelValue` through `emitOn`, not with `setValue()` on the hidden native `<select>`.
+- The tests use promise chains with `flushPromises` rather than `async`/`await`.
+- The tests call a `postsTo(...)` helper that is not defined in the visible portion of the file. `aProblem`, `NO_USER_ACTIONS`, `userActionsOf`, `useDialogStore` and `useSessionStore` are imported, and only `useSessionStore` is used in the visible portion.

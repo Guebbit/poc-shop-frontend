@@ -1,41 +1,42 @@
 ---
 source: src/modules/stats/components/StatsPeriodForm.vue
-sha256: efa63835cc53426b0732b98f8369734fd888c5c2fd6245750289510de6cffb49
-signature: bf8ae9a5541d72a1071286b2afb8aca60cd20eb74425d89c79fd8126a90b64d9
-generated_at: 2026-11-10T05:47:23.784193+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c0fa90c71aefb7ca6330a40f6bfc309e212d19d0323c2c26fcc0457721db0f34
+context_sha256: 96ef58e7387da9859f0dd6f4d99bf9da765d5fc3316eaf3228e624ba2e8b2490
+generated_at: 2026-12-14T12:50:32.548124+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/StatsPeriodForm.vue
 
 ## Purpose
-
-A reusable period-picker form for all stats pages. It lets the visitor choose a date range, a bucket size, or a quick preset, validates the draft against API limits *before* submitting, and emits only a period the backend will accept — surfacing human-readable problems locally instead of relying on a 422 response.
+The period picker shown at the top of the stats pages. It has two date fields, a bucket-size (interval) select and a set of preset buttons. It edits a local draft and emits `apply` only for a period that passes `periodProblem`. An impossible range is therefore explained inline instead of being rejected by the API with a 422.
 
 ## Key elements
-
-- **Props** — `modelValue: StatsPeriodChoice` (the currently applied period) and `limits?: StatsLimits` (API ceilings, e.g. max range in days).
-- **Emit `apply`** — fires a validated `StatsPeriodChoice` when the visitor clicks *Apply* or selects a preset.
-- **`draft`** — local `ref` copy of the period being edited; never mutates `props.modelValue` directly.
-- **`intervalChosen`** — flag that suppresses auto-interval once the visitor manually picks a bucket size.
-- **`problem`** (computed) — calls `periodProblem(draft, limits)` from the domain; `undefined` means the draft is valid.
-- **`chooseInterval(interval)`** — records a manual bucket-size pick.
-- **`applyPreset(preset)`** — resets to a complete preset period (`presetPeriod`) and immediately emits `apply`.
-- **`apply()`** — guard-emit: only fires if `problem` is `undefined`.
-- **Watchers** — (1) re-derives `interval` via `autoInterval` when dates change and no manual pick exists; (2) resets `draft` when `modelValue` changes externally (e.g. URL link, page reset).
-- **Template** — Vuetify `<v-card>` containing a `<form novalidate>` with two date inputs, an interval `<v-select>`, a conditional `role="alert"` problem message, an *Apply* submit button (disabled while invalid), and one button per entry in `PERIOD_PRESETS`.
-- **`export default { name: 'StatsPeriodForm' }`** — provides a stable name for devtools / `<KeepAlive>` since `<script setup>` cannot declare one.
+- **Props**: `modelValue: StatsPeriodChoice` is the currently applied period. `limits?: StatsLimits` holds the API's period ceilings.
+- **Emit**: `apply(period: StatsPeriodChoice)` fires with a valid period.
+- **`draft`**: a ref copy of `modelValue` that the fields edit. It is seeded once from props, and an ESLint disable comment marks that as intentional.
+- **`intervalChosen`**: set when the visitor picks a bucket size by hand. While it is false, the interval follows the date range.
+- **`problem`**: computed from `periodProblem(draft, limits)`. It is `undefined` when the draft is valid. The values `'invalid'` and `'reversed'` are handled specially.
+- **`intervalOptions`**: built from the `StatsInterval` enum values, with titles from the i18n key `stats-page.interval-<value>`.
+- **Watchers**:
+  - When `from` or `to` changes and no interval was chosen by hand, the interval is set with `autoInterval(from, to)`. This is skipped when `problem` is `'invalid'` or `'reversed'`.
+  - When `props.modelValue` changes, the draft is replaced with a copy of it.
+- **`chooseInterval`**: sets the interval and marks it as hand-picked.
+- **`applyPreset`**: resets `intervalChosen`, sets the draft to `presetPeriod(preset, new Date())`, and emits `apply` immediately.
+- **`apply`**: emits a copy of the draft only when `problem === undefined`. It is wired to the form submit.
+- **Template**: a `v-card` containing a `novalidate` form. The form has `v-text-field` date inputs, a `v-select` for the interval, an error paragraph (`role="alert"`) and an Apply button. The Apply button is disabled while there is a problem. One button per entry in `PERIOD_PRESETS` follows it.
+- **`data-test` hooks**: `stats-period-form`, `stats-from`, `stats-to`, `stats-interval`, `stats-period-problem`, `stats-apply` and `stats-preset-<preset>`.
+- **Named script block**: a separate plain `<script>` sets `name: 'StatsPeriodForm'`, because `<script setup>` cannot declare a name.
 
 ## Relationships
-
-- **`src/modules/stats/domain/index.ts`** (and the underlying `period.ts`) — source of `PERIOD_PRESETS`, `autoInterval`, `periodProblem`, `presetPeriod`, and the `StatsPeriodChoice` / `PeriodPreset` types. All validation and preset logic lives in the domain; this component only orchestrates UI state.
-- **`src/modules/stats/views/StatsDashboard.vue`** / **`StatsProductSales.vue`** — parent views that bind `v-model` to this form's `modelValue`/`apply` contract and pass `limits` once loaded from the API.
-- **`src/modules/stats/tests/stats-period-form.spec.ts`** — unit/integration tests for this component's behaviour (draft editing, auto-interval, preset apply, problem display).
+- `src/modules/stats/domain/enums.ts` provides the `StatsInterval` enum, used to build the interval options.
+- `src/modules/stats/domain/index.ts` provides `PERIOD_PRESETS`, `autoInterval`, `periodProblem`, `presetPeriod`, and the `PeriodPreset` and `StatsPeriodChoice` types. `src/modules/stats/domain/period.ts` is a graph neighbor and presumably defines the period logic that `index.ts` re-exports, but this file doesn't import it directly.
+- `StatsInterval` (as a type) and `StatsLimits` are imported from `@types`.
+- `src/modules/stats/tests/stats-period-form.spec.ts` is the spec for this component. It likely uses the `data-test` hooks.
+- `src/modules/stats/views/StatsDashboard.vue` and `src/modules/stats/views/StatsProductSales.vue` are neighbors in the dependency graph. They presumably host this form and handle its `apply` event, but the file itself doesn't show that.
+- `src/modules/stats/index.ts` is also a graph neighbor. This file doesn't show how it relates.
 
 ## Notes
-
-- The form uses `novalidate` and handles all validation via the domain's `periodProblem`; the browser's native date-input validation is intentionally bypassed.
-- `draft` is a shallow copy (`{ ...props.modelValue }`), not a reactive proxy into the prop — mutating it never triggers the external watcher.
-- `intervalChosen` is reset to `false` only by `applyPreset`; editing dates *after* a manual pick does **not** re-enable auto-interval.
-- The component is translation-driven: every visible string goes through `t()` with keys under the `stats-page.*` namespace.
-- `data-test` attributes are present on every interactive element for E2E test selectors.
+- The draft owns its state after the first render. Later changes to `modelValue` overwrite it, which discards any unapplied edits.
+- Presets apply immediately, without a separate click on Apply. The interval is reset to auto-follow mode.
+- The error message uses the i18n key `stats-page.problem-<problem>` and passes `limits?.maxRangeDays` as `days`.

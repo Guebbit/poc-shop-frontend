@@ -1,36 +1,36 @@
 ---
 source: src/modules/account/tests/auth-login-mfa.spec.ts
-sha256: ddc4c853d47b97b07c9c9404da46dce6a3b522f5b8a211e13bd48f4eda050dbc
-signature: 48bf47cd04ed5c2a35239f13dc3c261c77b8997234c0983b9c2d7bdeb03b8c8f
-generated_at: 2026-11-10T03:30:01.989484+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:18:48.248206+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/auth-login-mfa.spec.ts
 
 ## Purpose
-
-Unit tests for the **`mfa` branch** of `useAccountAuthStore().login()`. They verify that when the login endpoint returns an MFA challenge, the store resolves with the challenge payload **without** storing a token, fetching the profile, or mutating the session store — the exact regression (storing `undefined` as a token → 401 on profile fetch → 2FA accounts locked out) this narrowing was introduced to fix. A single contrast test for the `session` branch is included for completeness.
+Unit tests for the union narrowing in `useAccountAuthStore().login()`. They check that an MFA challenge response resolves with the challenge and leaves the session and credential stores untouched. The bug being guarded against stored `undefined` as a token, then 401'd when fetching the profile with it, which locked out every 2FA account. The plain `session` branch is also covered by a single test here. Fuller coverage of that branch lives in `auth-session.spec.ts`.
 
 ## Key elements
-
-- **`MFA_CHALLENGE`** – Canned `POST /account/login` response representing a two-factor challenge (email method, claim-check token, expiry).
-- **`responses`** – Per-test `Record<string, unknown>` of canned HTTP bodies keyed by `"METHOD /url"`, reset in `beforeEach` with a default token + `GET /account` profile.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a fake that looks up `responses[key]` and pipes it through `parseOrvalFixture`.
-- **`requestedUrls()`** – Helper that reads the mock's call history to assert *which* endpoints were hit.
-- **`describe('login — the mfa branch')`** – Three tests: (1) resolves `{ kind: 'mfa', challenge, … }`; (2) only `/account/login` is requested (no profile fetch); (3) session store remains untouched (`accessToken`, `viewer`, `isAuth` all falsy).
-- **`describe('login — the session branch')`** – One test confirming the plain-login path still resolves `{ kind: 'session' }` and sets `isAuth`.
+- `wireModulesIntoCore()`: called at module load to set up module wiring for the tests.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock. It looks up a canned response in `responses` by the key `"METHOD /url"` and passes it through `parseOrvalFixture`.
+- `responses`: a per-test map of canned responses. `beforeEach` creates a fresh Pinia, clears mocks, and defaults `POST /account/login` to `{ token: 'jwt-token' }` and `GET /account` to an `accountView(...)` fixture.
+- `requestedUrls()`: returns the URLs the mocked transport received, in call order.
+- `MFA_CHALLENGE`: a fixture with `mfaRequired: true`, a `challenge` token, `expiresAt`, an email `methods` entry and `defaultMethod: 'email'`.
+- `describe('login — the mfa branch')`, with three tests:
+  - `login` resolves with `{ kind: 'mfa', challenge, expiresAt, methods, defaultMethod }`.
+  - The only request made is `/account/login`, so the profile is never fetched.
+  - `useCredentialStore().accessToken` is `undefined`, `session.viewer` is `undefined` and `session.isAuth` is `false`.
+- `describe('login — the session branch')`: a plain account resolves with `{ kind: 'session' }` and `useSessionStore().isAuth` is `true`.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** – Imports `useAccountAuthStore`; the class under test.
-- **`src/infrastructure/http/index.ts`** – Mocks `orvalMutator` so no real HTTP occurs; the mock delegates to `parseOrvalFixture`.
-- **`tests/support/unit/wire-modules.ts`** – Calls `wireModulesIntoCore()` at module scope to register DI bindings before any test runs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture` normalizes raw canned responses into the shapes the store expects.
-- **`tests/support/unit/account-view.ts`** – `accountView()` builds the default `GET /account` profile body used in `beforeEach`.
+- `src/modules/account/stores/auth.ts`: the system under test, via `useAccountAuthStore().login()`.
+- `src/modules/account/stores/credential.ts`: `useCredentialStore().accessToken` is checked to confirm no token was stored.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, so no real HTTP happens, and the mock's recorded calls are used to inspect the requested URLs.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `parseOrvalFixture`, which validates the canned responses.
+- `tests/support/unit/account-view.ts`: provides `accountView`, the fixture for `GET /account`.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs **once** at module top-level, not per test; mutating it in `beforeEach` would be redundant.
-- The `beforeEach` default `responses` map includes a valid token for `POST /account/login`. MFA tests **overwrite** that key with `MFA_CHALLENGE`; the session-branch test relies on the default.
-- The file deliberately includes a minimal session-branch test even though `auth-session.spec.ts` is the primary home for that path — it acts as a guard that the union discriminant hasn't been accidentally widened or renamed.
+- `wireModulesIntoCore()` runs at module top level, outside any hook.
+- The `responses` map is keyed on the uppercased method plus the URL, for example `POST /account/login`.
+- The tests return promises instead of using `async`/`await`.
+- The session store (`useSessionStore`, imported from `@/infrastructure/session.ts`) is asserted on for `viewer` and `isAuth`.

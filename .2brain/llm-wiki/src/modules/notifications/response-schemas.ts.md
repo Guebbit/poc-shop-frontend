@@ -1,30 +1,25 @@
 ---
 source: src/modules/notifications/response-schemas.ts
-sha256: a810cc16fc49aa1c0d9640afdefcb10f7e31f592e7b05180d4b0f7270b2991db
-signature: ce9245fa3b4367c79aca6b3ed755f1d113a11ea1d5a6ce90e708177d4e331c3c
-generated_at: 2026-11-10T04:48:34.951045+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5e46e4f71b150048fe9782f14ac0f41b1eb7d6f5d00c976283a8a8b0a001ac97
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:41:17.821478+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/response-schemas.ts
 
 ## Purpose
-
-Defines and exports the response-envelope schema rows for every endpoint the `notifications` module calls. It plugs the module into the global contract-validation pipeline by registering a `ResponseSchemaRoute[]` under the `'notifications'` key, so that enabling the module activates validation and removing the folder disables it.
+Declares the response-schema rows for the `notifications` backend module. These are the operations that the generated route table (built from `openapi.yaml`'s `x-module` stamps) attributes to `notifications`. They are used for contract validation of the module's HTTP responses.
 
 ## Key elements
-
-- **`notificationsResponseSchemas`** (exported const, type `ResponseSchemaRoute[]`) — The sole export. Built by calling `routesForModules(schemas, ['notifications'])`, which selects the subset of schemas in `@api/schemas` stamped to the `notifications` module (via `x-module` annotations in `openapi.yaml`).
-- **`routesForModules`** (imported from `@/infrastructure/http/response-schema-map`) — Helper that filters the full schema registry down to the routes belonging to the given module name(s).
-- **`schemas`** (imported from `@api/schemas`) — The centralized, generated schema registry that `routesForModules` filters against.
-- **`ResponseSchemaRoute`** (type import) — The row shape each entry in the array conforms to; its own docblock specifies the two invariants every row must satisfy.
+- `notificationsResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['notifications'])`. That call selects the routes stamped for `notifications` and pairs them with the matching schemas from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. Its only runtime coupling is the import of `routesForModules` and `ResponseSchemaRoute` from `@/infrastructure/http/response-schema-map` and the `@api/schemas` package.
+- `@api/schemas`: supplies the schema collection passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map`: provides the `routesForModules` helper and the `ResponseSchemaRoute` type. The type's docblock states the two rules every row obeys.
+- The module manifest registers the exported array (per the file's docblock). The manifest isn't in the provided graph neighbors, so its exact location isn't shown here.
 
 ## Notes
-
-- The file is intentionally tiny and declarative: adding or removing an endpoint's schema row happens by changing the `x-module` stamp in `openapi.yaml` and regenerating, not by editing this file.
-- Because registration is manifest-driven, the file acts as a switch — it exists to opt the notifications module into contract validation, not to define any logic itself.
-- The two rules every `ResponseSchemaRoute` row obeys are documented in the `ResponseSchemaRoute` type's own docblock, not here; see `@/infrastructure/http/response-schema-map` for the authoritative statement.
+- Validation is tied to the module's presence. Enabling the domain through the manifest turns its contract validation on, and deleting the module folder turns it off.
+- The rows are derived, not hand-written. Which routes appear depends on the `x-module` stamps in `openapi.yaml` and the generated route table. Change those, not this file, to change coverage.
+- The module name string `'notifications'` must match the `x-module` stamp value.

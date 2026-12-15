@@ -1,35 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/cu13-my-order-history.cy.ts
-sha256: 06bab14b514499255d4165fdef2b44dc707c2f7a3b72eb70e89c93c0b82d7154
-signature: 530ae0a81adcc860aa8e522b62db26b998f65ab8d3d477a1e23c28c4a4a5346b
-generated_at: 2026-11-10T06:54:48.711296+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:55:03.065714+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu13-my-order-history.cy.ts
 
 ## Purpose
-
-Cypress E2E journey test (CU13) that verifies a customer's order-history list is personal, numbered (not DB-id'd), filterable by status, paginable, and that a delivered order's detail page renders its number, statuses, payment/shipping info, and invoice link. It cross-checks every UI claim against the API for the same account.
+A Cypress end-to-end journey ("CU13 · My order history") for the customer-facing orders list and order detail page. The customer opens their orders from the account menu, filters by status, pages through the list, and opens a delivered order. Each claim is checked against the API for the same account. The story is that the list is the customer's own and that orders are identified by order number, never the database id. The journey does not pay, so card budgets are untouched. It requires the `delivery`, `orders` and `payments` modules (`// requires-module`).
 
 ## Key elements
-
-- **`LARGEST_PAGE` / `SMALLEST_PAGE`** — page-size option values (`'50'` / `'10'`) used to force all rows onto one page or spill onto a second.
-- **`ListedOrder`** — minimal shape (`id`, `orderNumber?`, `status`) read from the `/orders` API response.
-- **`rowIds()`** — helper that extracts the trailing id segment from every `[data-test=row-view]` href in the current list, returning a `Cypress.Chainable<string[]>`.
-- **`describe('CU13 · My order history')`** — single `it` block broken into labelled `cy.step` sections:
-  - *List is mine & numbered* — row count, id set, and `orderNumber` text all match the API; foreign orders (`order.softDeleted`, `order.otherPending`) are absent.
-  - *Status filter* — selecting "Delivered" yields exactly the API's delivered set.
-  - *Pagination* — page 2 of a 10-row page contains no foreign ids.
-  - *Order detail* — number, payment/fulfillment status, shipping method (pickup: no address), shipment status, and invoice opens via the `windowOpen` stub to a `blob:` URL in `_blank`.
+- `LARGEST_PAGE` (`'50'`) and `SMALLEST_PAGE` (`'10'`): page-size options. The largest shows the most rows. The smallest makes the history spill onto a second page.
+- `ListedOrder`: the subset of an API order the journey reads (`id`, optional `orderNumber`, `status`).
+- `rowIds()`: reads the order ids from each `[data-test=list-row] [data-test=row-view]` link by taking the last segment of its `href`.
+- A single `it` inside `describe('CU13 · My order history')`. `beforeEach` visits `/en`, restores state, then visits `/en` again. The `it` runs these steps:
+  1. Log in as `user` and open `/en/orders` via the account menu. Set the page size to 50 and submit the form.
+  2. Compare the rows to `GET /orders?pageSize=50`. The ids must match in order, and each `row-order-number` cell must equal `orderNumber`. The seeded `order.softDeleted` and `order.otherPending` must not be in the list. The customer must have more than 2 orders.
+  3. Filter by "Delivered" and compare the rows to `GET /orders?status=delivered`. Every row must contain "Delivered".
+  4. Call `resetSearch()`, set the page size to 10, and go to page 2. Check that the page has rows and that none of them are outside the customer's own order set.
+  5. Open `order.delivered`. Check that the order number matches the API. Check the payment status ("Paid"), the fulfillment status ("Delivered"), the payment method, the shipping block and the shipment status ("Delivered"). The shipping address must not exist, because the seeded order is a pickup. The address read-out belongs to CU15.
+  6. Stub the window-open call, click the invoice button, and assert the `windowOpen` stub was called once with a `blob:` URL and `_blank` (timeout 40 s).
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports `resetSearch`, which clears the current filter/search form before re-selecting page size to isolate pagination from prior filter state.
+- Imports `resetSearch` from `tests/support/e2e/steps.ts` and uses it to clear the list's search and filter state before the pagination step.
+- The file also calls other Cypress commands that it does not define or import (for example `cy.step`, `cy.loginAs`, `cy.apiAs` and `cy.stubWindowOpen`). This page doesn't show where they come from.
 
 ## Notes
-
-- The file header declares `requires-module: delivery, orders, payments`; running it without those fixtures will fail.
-- The seeded "delivered" order is intentionally a **pickup** (no shipping address), so `order-shipping-address` is asserted to *not* exist. Address read-out is covered by CU15.
-- The `windowOpen` alias (set up via `cy.stubWindowOpen()`) intercepts the invoice link click to verify it opens as a `blob:` URL in `_blank` without actually navigating.
-- The test never performs a payment; card/budget state is left untouched.
+- Selectors use `data-test` attributes throughout.
+- Each step compares the UI to the API response for the same account rather than to hard-coded values. The only literal UI text checked is the status labels ("Delivered", "Paid").
+- The delivered order is a pickup, so the test asserts that `order-shipping-address` does not exist.

@@ -1,40 +1,36 @@
 ---
 source: src/modules/cart/composables/use-cart-stock-poll.ts
-sha256: 5e76c3135ec4da6a2c64d7d1e8bae0cb05452ab119ae54c180f2e89e1df2e2f1
-signature: 4b0c0e89edc64582550c2484ee884f4530c674879909ee2d96c0132359db5f0c
-generated_at: 2026-11-10T03:55:00.720688+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:49:11.816895+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/composables/use-cart-stock-poll.ts
 
 ## Purpose
-
-Opt-in composable that re-reads `GET /cart` on a fixed interval while the signed-in cart page is open, keeping each line's `availability` flag in sync with the shelf. It is a no-op unless `CART_STOCK_POLL_SECONDS` resolves to a valid positive number, and it permanently stops once the signed-in identity that opened the page is gone.
+A Vue composable that re-reads `GET /cart` on a timer while the cart page is open, so each line's `availability` flag tracks the shelf. It is opt-in: if `VITE_CART_STOCK_POLL_SECONDS` (or the runtime `CART_STOCK_POLL_SECONDS`) is unset, `0` or invalid, it registers no timer and no listener. It is called from the page's setup, so the poll lives as long as the page (the checkout is the same page).
 
 ## Key elements
-
-- **`useCartStockPoll()`** (default export) — Registers the poll for the lifetime of the caller's Vue scope. Resolves the interval from `runtimeValue` → `import.meta.env.VITE_CART_STOCK_POLL_SECONDS` via `stockPollIntervalMs`; returns early if the value is undefined.
-- **`isTabVisible()`** (local) — Returns `document.visibilityState !== 'hidden'`.
-- **`stillOwner`** (computed) — True while the current session viewer matches the `owner` captured at setup time.
-- **`ended`** (ref, latched via `watch`) — Set to `true` the first time `stillOwner` goes false; never resets.
-- **`visible`** (ref) — Mirrors the browser's `visibilitychange` events.
-- **`tick()`** (local) — Calls the cart store's poll method; logs failures at `debug('http', …)` and relies on the next interval for retry.
-- **`stop()`** (local) — Clears the `setInterval` handle.
-- **Main `watch`** — Re-evaluates `stillOwner && !ended && visible` (immediate). Starts the interval when the combined condition becomes true; calls `tick()` once immediately on a transition from not-running to running. Stops the interval when the condition goes false.
-- **`onScopeDispose`** cleanup — Clears the timer and removes the `visibilitychange` listener.
+- `useCartStockPoll(): void` is the only export. It must be called inside a scope such as a component's setup.
+  - It reads the interval with `stockPollIntervalMs(runtimeValue('CART_STOCK_POLL_SECONDS') ?? import.meta.env.VITE_CART_STOCK_POLL_SECONDS)`. The runtime `config.js` value takes precedence over the build `.env`. If the result is `undefined`, it returns immediately.
+  - `owner` is the viewer id captured when the page opened. It is `undefined` for a guest.
+  - `stillOwner` is a computed that is true while the owner is defined, the session is authenticated and the viewer id is unchanged.
+  - `ended` is a latch set the first time `stillOwner` turns false. A later switch back does not resume polling.
+  - `visible` tracks `document.visibilityState` through a `visibilitychange` listener.
+  - `tick` calls `cartStore.pollCart()`. A failure is logged with `debug('http', ...)` and the next tick retries.
+  - The main `watch` runs `stop()`, then starts `setInterval(tick, intervalMs)` whenever `stillOwner && !ended && visible` holds. It uses `immediate: true`.
+  - `onScopeDispose` clears the interval and removes the listener.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** — Barrel that re-exports `stockPollIntervalMs` (implemented in `src/modules/cart/domain/stock-poll.ts`), which parses the raw seconds value into milliseconds or returns `undefined` for "off".
-- **`src/modules/cart/store.ts`** — The composable calls the store's poll action on each tick; the store handles in-flight-write yielding and stale-response dropping.
-- **`src/modules/cart/components/SignedInCart.vue`** — Expected caller; invokes `useCartStockPoll()` in its `setup` so the composable's lifetime matches the page's.
-- **`src/infrastructure/utils/logger.ts`** — Imports `debug` to log tick failures without surfacing them to the user.
-- **`src/modules/cart/tests/use-cart-stock-poll.spec.ts`** — Unit tests for the composable's start/stop/latch behavior.
+- `src/modules/cart/domain/index.ts` exports `stockPollIntervalMs`, which parses the raw knob value into a millisecond interval or `undefined`. The parser is presumably implemented in `src/modules/cart/domain/stock-poll.ts`, a graph neighbor; the file itself only imports it from `../domain`.
+- `src/modules/cart/store.ts` (`useCartStore`) supplies `pollCart`, which owns the rules for a tick. It yields to any write in flight and drops an answer that a fresher call has overtaken.
+- `src/infrastructure/utils/logger.ts` supplies `debug`, used for poll failures.
+- `src/modules/cart/components/SignedInCart.vue` is a neighbor in the graph. The file says only that the cart page's setup calls this composable, not which component does.
+- `src/modules/cart/index.ts` is a neighbor in the graph. The file shows nothing about how it uses this composable.
+- `src/modules/cart/tests/use-cart-stock-poll.spec.ts` is the spec for this composable.
 
 ## Notes
-
-- The composable is a one-way latch: once `ended` flips to `true` (owner signs out or a different account takes the tab), no subsequent sign-in of the original user restarts polling. This is intentional.
-- The first `tick()` fired by the `immediate` watch (page just loaded) effectively reads nothing new because the page already performed a fresh cart fetch; the first *meaningful* extra read happens on the interval tick or when the tab becomes visible again.
-- `runtimeValue` is consulted before `import.meta.env`, so a deployment's `config.js` can override the build-time `.env` value without a rebuild.
-- Failures are logged at `debug` level only; there is no user-facing error and no exponential backoff—the next interval simply retries.
+- The poll runs only for a signed-in person, in a visible tab, who is still the one who opened the page. Guests are never polled because a guest cart has no server copy.
+- When the page opens ready, the immediate start reads nothing, because the page has just read the cart. Only a return from hidden (`wasRunning === false`) triggers an immediate `tick`, since the tab may have missed changes.
+- The interval is stopped and recreated on every condition change.
+- The file also imports `runtimeValue` (`@/infrastructure/runtime-config`) and `useSessionStore` (`@/infrastructure/session.ts`) for the knob and the viewer identity.
+- Further background is in `docs/modules/cart-guest.md`.

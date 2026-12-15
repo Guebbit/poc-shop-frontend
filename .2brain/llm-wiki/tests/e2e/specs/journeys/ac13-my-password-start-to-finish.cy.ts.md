@@ -1,40 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/ac13-my-password-start-to-finish.cy.ts
-sha256: fe7635dfcaafdfa7c186ee8e18fe5894665448f9090dd65de44426c6f207d242
-signature: b02c58f35ffd6a8faf38c27b2422a2a174f94e94a66839e55d3fb847ca331aa6
-generated_at: 2026-11-10T06:45:13.278696+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 46dd64812df00d58a2782731d7a88758c788b82400a0e2388b720fa5259eb427
+context_sha256: 5ceeecef796d73aa81a5a6bfd2bbcedc074940c7d8003c50c1d6a9a81ee30d56
+generated_at: 2026-12-14T13:44:20.543764+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac13-my-password-start-to-finish.cy.ts
 
 ## Purpose
-
-End-to-end journey test for the full password lifecycle (AC13): changing a password from the profile page, recovering it via a mailed reset link, and verifying the failure modes along the way (breached-password warnings on all three forms, wrong-current-password rejection, single-use reset links, device sign-out on change and reset, and indistinguishable acknowledgement for unknown addresses).
+Cypress journey spec for AC13, "My password, start to finish". It covers changing a password from the profile page and recovering it through the mailed reset link, including the failure paths: breached-password warnings, a wrong current password, a wrong login, other devices being signed out, single-use reset links, and a non-revealing response for unknown addresses. The spec is tagged `// requires-module: account` and needs a mailbox, either the demo outbox or live Mailpit.
 
 ## Key elements
-
-- **`BREACHED` / `CHANGED` / `RESET`** – Constant passwords used throughout the journey. `BREACHED` (`Password1!`) is on the backend's bundled breach list yet passes composition rules; the others are unique to the test.
-- **`submitPasswordChange(current, next)`** – Fills the three profile password fields (`[data-test=current-password]`, `new-password`, `new-password-confirm`) and clicks submit.
-- **`expectResetNoticeMailed(address)`** – Asserts the `account.reset-confirm` template was sent. Skipped when `liveProfile` is `true` (live Mailpit inbox has no template metadata).
-- **`firstResetLink`** – Module-level mutable holding the URL of the first reset mail so a second request in the same inbox can be filtered apart via `carriesAnotherLink`.
-- **Test: "a change and a reset each replace the password and sign the other devices out"** – The main journey. Gated by `cy.skipUnlessMailbox()`. Exercises: breach warning on change form → refused submit → wrong current password → valid change + device 401 → old login rejected / new login accepted → reset request → reset page breach warning → reset submit + notice mail + device 401 → link reuse rejected → old password dead / reset password works → reset while still signed in signs out → unknown address gets same acknowledgement.
-- **Test: "the signup form warns about a breached password as it is typed"** – Standalone check that the signup password field shows `[data-test=password-breach-warning]` while typing `BREACHED`.
+- `BREACHED` (`Password1!`): a password on the backend's bundled breach list that still passes the composition rules.
+- `CHANGED` and `RESET`: the fresh passwords used for the profile change and for the reset.
+- `submitPasswordChange(current, next)`: clears and fills the profile's current, new and confirm password fields, then clicks `submit-password-change`.
+- `expectResetNoticeMailed(address)`: asserts the `account.reset-confirm` notice was mailed. It returns early when the `liveProfile` env value is `true`, because an SMTP inbox doesn't record templates.
+- `firstResetLink`: module-level variable holding the first reset link. The later reset mail is told apart from the first by this link.
+- Test 1, "a change and a reset each replace the password and sign the other devices out", is one long flow in `cy.step` stages:
+  - Sign in on this tab and on a second device (`loginDevice`).
+  - Breached new password: a warning appears, then the submit is refused under the new-password field with a "data breach" message.
+  - Wrong current password: refused with "The current password is incorrect."
+  - Valid change: the "password changed" mail arrives, the other device's refresh returns 401, and this tab stays signed in.
+  - Old password fails to log in and the new one works.
+  - Reset request: the link is mailed, the reset page warns about a breached password, and submitting one is refused without burning the link. A good password then replaces it, the notice is mailed, and the tablet is signed out (401).
+  - Reusing the same link changes nothing.
+  - A reset link opened in a tab that is still signed in works and signs that tab out.
+  - A reset request for an unknown address gets the same acknowledgement.
+- Test 2: the signup form shows `password-breach-warning` for a breached password as it is typed.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `tests/support/e2e/harness.ts` | Imports `loginDevice` (signs in a second device, returns its phone id) and `refreshDevice` (issues a refresh-token request whose 401 status is the "signed out" signal). |
-| `tests/support/e2e/steps.ts` | Imports `carriesAnotherLink` – a mail-filter predicate that matches a reset mail whose link differs from a previously seen one. |
-| `tests/support/e2e/security-steps.ts` | Imports `loginDeviceWith`, `requestReset`, `submitLoginForm`, `submitReset` – reusable login/reset form interactions. |
-| `tests/support/e2e/commands.ts` | Imports `byTemplate` (mail template matcher), `expectMailTemplate` (asserts template name), `mailedLinkUrl` (extracts the URL from a mail body). |
-| `scripts/e2e/mail-filters.ts` | Likely origin of the filter predicates (`byTemplate`, `carriesAnotherLink`) surfaced through the above modules; used to disambiguate reset mails in a shared inbox. |
+- `tests/support/e2e/harness.ts`: provides `loginDevice` (the second device) and `refreshDevice` (its refresh status, where 401 means signed out).
+- `tests/support/e2e/security-steps.ts`: provides `loginDeviceWith`, `requestReset`, `submitLoginForm` and `submitReset`, the reusable login and reset form steps.
+- `tests/support/e2e/steps.ts`: provides `carriesAnotherLink`, used to pick the second reset mail out of the same inbox.
+- `tests/support/e2e/commands.ts`: provides `byTemplate`, `expectMailTemplate` and `mailedLinkUrl` for finding and reading mails.
+- `scripts/e2e/mail-filters.ts`: not imported here, so nothing visible shows how this spec uses it.
 
 ## Notes
-
-- The file header declares `requires-module: account`; without the account module the spec cannot run.
-- `firstResetLink` is **module-scoped mutable state**. It is written once (first reset mail) and read later (second reset mail filter). If the main test is restructured or a second `it` block requests a reset, this variable's assumption breaks.
-- `expectResetNoticeMailed` silently no-ops in live mode (`liveProfile === true`) because a real SMTP inbox carries only rendered HTML, not a `template` field.
-- The breached-password assertion deliberately checks for the human-readable API phrase (`"data breach"`) and asserts the raw HTTP status word (`"Unprocessable Entity"`) is **not** shown – a UI-presentation invariant.
-- The "signed in, still" reset scenario (final step of the main test) issues a raw `cy.request` POST to `/account/password/reset` rather than using `requestReset`, because the UI flow would log the user out first.
+- The password-changed notice is checked before any reset is requested. `reset-confirm` has the same subject, and the live inbox starts empty, so the order keeps the two mails distinguishable.
+- Template-based assertions only run against the demo outbox. Live runs skip the `account.reset-confirm` check.
+- The spec calls `POST {apiUrl}/account/password/reset` directly to request a reset while the tab is signed in.

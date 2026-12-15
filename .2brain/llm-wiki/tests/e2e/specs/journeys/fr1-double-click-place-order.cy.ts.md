@@ -1,37 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/fr1-double-click-place-order.cy.ts
-sha256: f5031535af76bbea4de4688686c14b1ad7e7e656e6890787f8ca5c022a42155c
-signature: e9b96ab59ffe7fc6ca69fd46cf9251c3d548de09e8288f75adf1b52646c25790
-generated_at: 2026-11-10T07:03:28.419041+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f5031535af76bbea4de4688686c14b1ad7e7e656e6890787f8ca5c022a42155c
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:02:38.254122+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr1-double-click-place-order.cy.ts
 
 ## Purpose
-
-End-to-end test for FR1 (double-click "Place order"): verifies that rapidly pressing the checkout button twice on a slow connection results in exactly **one** order. It confirms the button is disabled while the request is in flight and that any duplicate request carries the same `Idempotency-Key`, so the API returns the first result rather than creating a second order.
+A Cypress end-to-end journey (FR1) covering a customer who double-clicks "Place order" on a slow connection. It checks that only one order is created. The button is disabled while the first request is in flight, and every checkout request carries the same non-empty `Idempotency-Key`. Nothing is paid, so no card budget is spent. The file declares `// requires-module: account, cart, inventory, orders, products`.
 
 ## Key elements
-
-- **`CHECKOUT_DELAY_MS`** (const) — 1500 ms; injected as a response delay via `cy.intercept` so the in-flight window is long enough to assert the disabled button state.
-- **`OrdersPage`** (interface) — shape of the `/orders` list response (`items` array + `meta.totalItems`).
-- **`orderCount()`** — helper that issues `cy.apiAs('user', 'GET', '/orders?pageSize=1')` and returns `meta.totalItems` as a `Cypress.Chainable<number>`.
-- **`describe('FR1 · Double-click "Place order"')`** — single test case that:
-  1. Adds a product to the cart, selects *pickup* shipping (no address needed), and snapshots the order count.
-  2. Intercepts `POST **/cart/checkout` to collect `idempotency-key` headers and apply the 1.5 s delay.
-  3. Fires `dblclick()` on `[data-test=cart-checkout]`.
-  4. Asserts the button is disabled while in flight, that the redirect target `#order-target` appears, that all captured keys are non-empty and identical, and that the order count increased by exactly 1.
+- `CHECKOUT_DELAY_MS` (1500): how long the checkout response is delayed, so the "in flight" state can be observed.
+- `OrdersPage`: the shape of the orders list response (`items`, `meta.totalItems`).
+- `orderCount()`: calls `GET /orders?pageSize=1` as `user` and yields `meta.totalItems`, or 0 if the page is missing.
+- The `describe` block's `beforeEach` visits `/en`, restores state, then visits `/en` again.
+- The single `it` runs these steps:
+  1. Log in as `user`, add `product.rich` to the cart from the storefront, open the cart, and choose the `pickup` shipping method, which needs no address. Then record the starting order count.
+  2. Intercept `POST **/cart/checkout`. The intercept records each request's `idempotency-key` header and delays the response by 1.5 s. Then `dblclick()` the checkout button.
+  3. Assert that the button is disabled while the request is in flight.
+  4. Wait for `#order-target`. Assert that at least one request was sent, that every key is non-empty, and that all keys are identical. Assert that the order count is `before + 1` and that no `cart-item` remains.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports `addToCartFromStorefront` to add a product to the cart from the storefront before navigating to the cart page.
-- Declares a runtime dependency (via `requires-module` comment) on the **account**, **cart**, **inventory**, **orders**, and **products** services/modules.
+- Imports `addToCartFromStorefront` from `tests/support/e2e/steps.ts` to put the product in the basket.
 
 ## Notes
-
-- The test relies on `cy.apiAs` and `cy.restore` as **custom Cypress commands**; they are not standard Cypress API.
-- The mutable `orders` object (`{ before: 0 }`) is used as a closure to pass the pre-click order count into the later `.should()` assertion, avoiding an extra `cy.then` nesting.
-- `pickup` shipping is chosen deliberately because it skips the address form, making the checkout button enabled without extra UI steps.
-- The intercept pushes the delay onto the **response** (not the request), so both clicks fire immediately; only the server reply is held back.
-- No payment is performed — the test exercises the idempotency/disabling guard, not the card-budget or billing flow.
+- The test passes if the page sends only one request or sends several with a shared key. It asserts "at least one request, one distinct key" and does not require a duplicate to be sent.
+- The "before" count is stored in a mutable object (`orders.before`) and filled in asynchronously from the Cypress chain. It is read later inside `orderCount().should(...)`.
+- The test selects elements by `data-test` attributes (`shipping-method-pickup`, `cart-checkout`, `cart-item`) and by the `#order-target` id.

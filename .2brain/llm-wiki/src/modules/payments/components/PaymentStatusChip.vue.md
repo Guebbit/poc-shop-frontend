@@ -1,30 +1,36 @@
 ---
 source: src/modules/payments/components/PaymentStatusChip.vue
-sha256: 9ee365ae8c5f2833aa169a029c90effb6ae40071eedde34b1fbc02f9f0b9e81f
-signature: cd5092beeeeb77aec2d0b7515fcc68e2b2558b1aef4529c4a52d150292b296e9
-generated_at: 2026-11-10T05:09:11.787955+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b3ff8328db75181e5e7092fdf85809c607d96a898a93946de906e2e9b75fe5e3
+context_sha256: c20a505d07efa85330c3df7dbc15257caf4b243db3e2f362582cbd3debdfd566
+generated_at: 2026-12-14T12:08:23.009390+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/PaymentStatusChip.vue
 
 ## Purpose
-A small, purely presentational chip that renders a payment's `displayStatus` as a coloured, translatable label. It exists to give the larger payment views (drawer, panel, table) a single consistent visual affordance for status without each re-implementing the colour/label mapping.
+Renders a payment's `displayStatus` as a small, tonal, coloured Vuetify chip. The label is the server-derived status and is deliberately not recomputed from `status` or `amountRefunded`, because a pending refund would look finished if inferred from the amounts alone.
 
 ## Key elements
-- **`status` prop** – accepts a single `PaymentDisplayStatus` value (sourced from `Payment.displayStatus` on the server). The component never derives or recomputes status from `status` + `amountRefunded`; it trusts the server's derived value.
-- **`COLORS` map** – maps every `PaymentDisplayStatus` to a `ThemeColor` (or `undefined` for `canceled`). Uses TypeScript `satisfies Record<…>` so a future status added to the union type causes a compile error rather than silently rendering uncoloured.
-- **Template** – a single Vuetify `<v-chip size="small" variant="tonal">` whose label comes from `t('payments-list-page.display-status-${status}')` (vue-i18n). Carries `data-test="payment-status"` for E2E selectors.
-- **Named block** (`export default { name: 'PaymentStatusChip' }`) – provides a stable component name for devtools / `<KeepAlive>` since `<script setup>` cannot declare one.
+- **Named script block** (`export default { name: 'PaymentStatusChip' }`): gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` cannot declare a name itself.
+- **`status` prop** (`PaymentDisplayStatus`, required): the value of `Payment.displayStatus`.
+- **`COLORS`**: maps each `PaymentDisplayStatus` to a theme colour.
+  - `incomplete` and `refund_pending` map to `warning`.
+  - `pending` maps to `info`.
+  - `succeeded` maps to `success`.
+  - `partially_refunded` and `refunded` map to `secondary`.
+  - `failed` maps to `error`.
+  - `canceled` maps to `undefined`, so the chip keeps its default colour.
+  - `satisfies Record<PaymentDisplayStatus, ThemeColor | undefined>` makes a status added to the contract fail the type check instead of rendering grey.
+- **`label`** (computed): looks up the i18n key `payments-list-page.display-status-${status}`. If `i18n.te` finds the key, it returns the translation. Otherwise it returns the raw status string.
+- **Template**: a `<v-chip>` with `size="small"`, `variant="tonal"`, `class="shrink-0"` and `data-test="payment-status"`.
 
 ## Relationships
-- **PaymentsTable.vue** – renders `PaymentStatusChip` per row to show status at a glance in the list view.
-- **PaymentPanel.vue** – embeds the chip in the expanded payment detail panel for a quick status indicator.
-- **PaymentDrawer.vue** – uses the chip inside the drawer header/body so the status is visible without scrolling.
-
-In all three cases the parent passes the `status` prop; the chip is stateless and communicates no events back.
+- Imports `PaymentDisplayStatus` from `@types` and `useI18n` from `vue-i18n`, and also imports the `ThemeColor` type from the UI types module.
+- `src/modules/payments/components/PaymentDrawer.vue`, `src/modules/payments/components/PaymentPanel.vue` and `src/modules/payments/components/PaymentsTable.vue` are neighbors in the same module's component folder. They are the likely consumers that show a payment's status, but their code isn't visible here.
+- `src/modules/payments/index.ts` is the module's entry point, and `src/modules/payments/tests/payment-status-chip.spec.ts` is the spec for this component. Neither is shown here, so the exact export or test coverage is unconfirmed. The `data-test="payment-status"` attribute is the obvious hook for tests.
 
 ## Notes
-- `canceled` intentionally maps to `undefined` (no colour), so the chip renders as a plain tonal chip. If this feels wrong, it is by design — update the map and the i18n key together.
-- Adding a new `PaymentDisplayStatus` variant requires **both** a new entry in `COLORS` (the `satisfies` guard enforces this at compile time) **and** a matching `payments-list-page.display-status-<value>` i18n key.
-- Do not attempt to compute status from raw `status`/`amountRefunded` fields here; the component contract is "render what the server says."
+- The fallback to the raw status is intentional. A newer backend may send a status that this build's contract and translations don't list yet.
+- Even in that case `COLORS[status]` is `undefined`, so the chip falls back to the default colour.
+- The i18n keys live under the `payments-list-page` namespace, even though the chip is also usable outside the list page.

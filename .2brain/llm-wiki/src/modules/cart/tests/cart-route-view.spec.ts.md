@@ -1,30 +1,29 @@
 ---
 source: src/modules/cart/tests/cart-route-view.spec.ts
-sha256: 130e8ef7bd38a8dee7420df76369de2a5caaef9113de254b62f34006fc997291
-signature: c2bb5996f57858f64c84ae0027f78e5ce8115d7b15b6ee5ab8d06135ad9f89cc
-generated_at: 2026-11-10T04:01:59.137446+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:54:52.322347+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-route-view.spec.ts
 
 ## Purpose
-
-Verifies the single routing decision made by `Cart.vue`: render `GuestCart` for anonymous visitors and `SignedInCart` for authenticated ones. Both child components are stubbed out so the spec tests only *which* branch is chosen, not what each branch renders.
+Vitest spec for the cart route view (`Cart.vue`). It verifies the route's single decision: a guest sees the guest cart, a signed-in visitor sees the real cart. Both child screens are stubbed because each has its own spec, so only the choice of screen is tested.
 
 ## Key elements
-
-- **`vi.mock('../components/SignedInCart.vue')` / `vi.mock('../components/GuestCart.vue')`** — Replace the real components with minimal `<div data-test="…">` stubs, keeping the test isolated from their internal behavior.
-- **`signIn()`** — Helper that populates the Pinia session store with an `accessToken` and a `viewer` object, simulating an authenticated user.
-- **`beforeEach`** — Creates a fresh Pinia instance per test to prevent state leakage.
-- **`describe('the cart route')`** — Three cases: guest sees `guest-cart-stub`, signed-in sees `signed-in-cart`, and a live swap from guest → signed-in after a sign-in call followed by `nextTick`.
+- **`vi.mock('../components/SignedInCart.vue')`**: replaces the signed-in cart with a stub rendering `<div data-test="signed-in-cart" />`.
+- **`vi.mock('../components/GuestCart.vue')`**: replaces the guest cart with a stub rendering `<div data-test="guest-cart-stub" />`.
+- **`signIn()`**: local helper. It calls `signInForTest()` (sets the token) and then sets `session.viewer` to `{ id: 'u1', email: 'u1@example.com', role: 'customer' }`. Its comment says `isAuth` needs both the token and the identity.
+- **`beforeEach`**: installs a fresh Pinia with `setActivePinia(createPinia())`.
+- **Tests** (`describe('the cart route')`):
+  - A guest sees the guest-cart stub and not the signed-in stub.
+  - A signed-in visitor sees the signed-in stub and not the guest stub.
+  - After mounting as a guest, calling `signIn()` and awaiting `nextTick()` swaps to the signed-in cart (reactivity check).
 
 ## Relationships
-
-- **`src/modules/cart/views/Cart.vue`** — The component under test; mounted directly via `mount(Cart)`. The spec asserts which child branch `Cart.vue` renders based on the session store's auth state.
+- **`src/modules/cart/views/Cart.vue`**: the component under test, mounted with `@vue/test-utils`.
+- **`tests/support/unit/fake-session.ts`**: provides `signInForTest()`, used inside `signIn()` to simulate an authenticated session.
 
 ## Notes
-
-- The `signIn()` helper comments that `isAuth` requires **both** `accessToken` and `viewer` — setting only one will not flip the branch.
-- The "swaps the screen" test relies on the store mutation being reactive through Vue's render cycle; the explicit `await nextTick()` is required because the assertion runs synchronously after `signIn()`.
-- Both stubs use `data-test` attributes rather than class or tag selectors, so the real components' markup is irrelevant to these assertions.
+- Signing in needs both steps in `signIn()`, the token via `signInForTest()` and the `viewer` on the store. Using only one leaves the visitor treated as a guest, according to the helper's comment.
+- The stubs are matched by their `data-test` attributes, so the selectors must stay in sync with the mock templates.
+- `signIn()` gets the session store via `useSessionStore()` (imported from `@/infrastructure/session.ts`), so it must run after the `beforeEach` Pinia setup.

@@ -1,50 +1,42 @@
 ---
 source: src/modules/cart/store.ts
-sha256: eb7fdaa67eec2fd35286a517bcba2dd7c40017cda63c6d91117008eaeefd0c59
-signature: f6d03cb4ca6857b2c1849ebe498eca4c4bdb5e9fcfa362aa5d54d225099d0188
-generated_at: 2026-11-10T04:00:14.862063+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9d8726854c4a26fff826397d9b4b9f1e1a5d539e5129d5301b58b954132fce86
+context_sha256: 05f857e9d63156a5a98aeabdad5991839116ff2059ca41d53d9b94e30c482663
+generated_at: 2026-12-14T10:53:03.820374+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/store.ts
 
 ## Purpose
-
-Pinia store that owns the entire shopping-cart lifecycle for both signed-in users and guest visitors. Every mutating action replaces the local `cart` ref wholesale with the API's authoritative response rather than patching fields locally. It also houses checkout (because `POST /cart/checkout` empties the cart this store is responsible for) and coordinates guest-cart merging on sign-in.
+Pinia store (`useCartStore`) that owns the shopping cart for the cart module. For a signed-in user, every mutating action replaces the local `cart` ref wholesale with the payload the API returns, and all getters derive from that one ref. For a signed-out visitor, it exposes a browser-local guest cart that is later merged into the real cart on sign-in. Checkout also lives here (not in the orders store) because `POST /cart/checkout` is filed under `Cart` and empties this cart.
 
 ## Key elements
-
-- **`useCartStore`** – the Pinia store (`defineStore('cart', …)`). Exposes state, getters, and all cart/checkout actions.
-- **`CheckoutBody`** (exported type) – `Omit<CheckoutRequest, 'expectedTotal'>`; callers supply the checkout request without the total, which the store reads from the cart it holds.
-- **`cart` / `cartItems` / `cartSummary` / `cartShipping`** – core state (`ref<CartResponse>`) and derived computeds. All getters derive from this single ref.
-- **`summarySeed` / `liveSummary`** – lightweight `GET /cart/summary` cache used for the header badge before a full cart load; `liveSummary` prefers the full cart's summary when available.
-- **`badgeQuantity` / `badgeMoney`** – header-badge computeds (total unit count and money total + currency as one object to avoid partial reads).
-- **`mergeReport` / `dismissMergeReport`** – in-memory list of lines affected by the last guest→signed-in merge (quantity shortfalls, out-of-stock, refused). Cleared on dismissal, viewer change, or a newer merge.
-- **`fetchSummary`** – fetches the badge summary; treats 401 as "no cart" (not an error).
-- **`replaceCartFrom`** – internal helper that wraps a generated API call, tracks it via `fetchTracked` + ticket slot, stores the server's cart, and optionally invalidates the products cache.
-- **`fetchTracked` / `takeCartSlot` / `cartTickets` / `summaryTickets` / `cartEpoch` / `writesInFlight`** – concurrency-control machinery (request tickets + epoch counter) ensuring a slow stale response never overwrites a fresher one, and that background polls discard their answer if a write or viewer change intervened.
-- **`useGuestCart()`** destructuring – guest-cart state and actions (`guestLines`, `addGuestItem`, `mergeKeyFor`, etc.) lifted into the store's surface.
-- **`useResetOnViewerChange(…)`** – resets cart, summary seed, merge report, checkout attempt, guest cart, and merge-attempt storage when the viewer signs out or switches account.
-- **`seeding` / `signInRead`** – shared in-flight promises so concurrent sign-in reads (merge or summary) coalesce and the first full cart read waits for them.
+- `useCartStore`: the Pinia setup store, which is the file's main export.
+- `CheckoutBody`: type, `CheckoutRequest` minus `expectedTotal`. The store reads the total off the cart it holds.
+- `cart`: ref holding the full `CartResponse` (items and summary).
+- `cartItems`, `cartSummary`, `cartShipping`: computed values derived from `cart`. Shipping weight and free-above threshold come from the server and are never computed locally.
+- `summarySeed` / `liveSummary`: `summarySeed` holds the result of the lightweight `GET /cart/summary`, used to seed the header badge. `liveSummary` prefers the loaded cart's summary and falls back to the seed.
+- `badgeQuantity`: the server's `totalQuantity` when available, otherwise the guest list's quantity, otherwise `undefined`. It counts units, not distinct lines.
+- `badgeMoney`: `{ total, currency }` built from `liveSummary`, or `undefined` before any summary is loaded.
+- `fetchTracked`: wraps `fetchAny` (from `useStructureRestApi`, which toggles `loading`). It also bumps `cartEpoch` and `writesInFlight` around calls that replace `cart`.
+- `takeCartSlot`: takes a ticket from `cartTickets` and returns a setter that writes `cart` only if no fresher answer landed first.
+- `cartTickets` / `summaryTickets`: separate `createRequestTickets()` instances, so a summary read never makes a cart write stale.
+- `lineWarnings` / `noteWarnings`: per-product stock warnings (`CartWarning`), kept apart from `cart` so a background refresh doesn't wipe them. Writing a product clears its old warning.
+- Guest cart: `addGuestItem` and `updateGuestItem` clamp quantities to stock using `availabilityOf` from the products module, and record the same warnings. They wrap the lower-level actions from `useGuestCart`. `addGuestItem` returns `false` when a new product would exceed the distinct-product limit.
+- `mergeReport` / `dismissMergeReport`: what the last guest-cart merge changed, shown in an alert and kept in memory only.
+- The file also imports API calls for get, add, update, delete, clear, merge, shipping method and reorder, plus checkout and merge-attempt helpers. Their store actions are beyond the visible portion of the file.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** – imports `changedMergeLines`, `classifyCheckoutError`, `emptyCart`, `subtractGuestLines` and the `GuestCartLine` / `MergeReportLine` types used by merge and checkout logic.
-- **`src/modules/cart/checkout-attempt-storage.ts`** – imports `checkoutKeyFor` and `endCheckoutAttempt` to track and clear the in-flight checkout attempt across reloads.
-- **`src/modules/cart/guest-cart-storage.ts`** – imports `linesOfMergeAttempt`, `readMergeAttempt`, `writeMergeAttempt` to persist the pending merge attempt on the client.
-- **`src/modules/cart/composables/use-guest-cart.ts`** – destructures the full guest-cart composable into the store, making its state and actions available to consuming components.
-- **`src/modules/cart/domain/checkout-errors.ts`** – provides `classifyCheckoutError` used by the checkout action to categorise API failures.
-- **`src/modules/cart/domain/empty-cart.ts`** – provides `emptyCart` used to reset local state after a successful checkout or clear.
-- **`src/modules/cart/domain/guest-cart.ts`** – provides guest-cart line types and helpers consumed by the merge flow.
-- **`src/modules/cart/domain/merge-report.ts`** – provides `MergeReportLine` type and `changedMergeLines` for building the post-merge alert data.
-- **Consuming components** (`src/modules/cart/components/AddToCartButton.vue`, `src/modules/cart/components/GuestCart.vue`, `src/modules/cart/components/SignedInCart.vue`, `src/modules/cart/components/MergeReportAlert.vue`) read store state and call store actions; the store is the single source they observe.
-- **Consuming composables** (`src/modules/cart/composables/use-cart-focus-refresh.ts`, `src/modules/cart/composables/use-cart-stock-poll.ts`, `src/modules/cart/composables/use-checkout-refusals.ts`) call store actions and read store state to drive focus-based refresh, stock polling, and checkout refusal handling.
+- `src/modules/cart/composables/use-guest-cart.ts`: supplies the guest lines, quantity, add/update/remove/clear actions and `mergeKeyFor`, destructured into the store.
+- `domain/` (`index.ts`, `empty-cart.ts`, `guest-cart.ts`, `merge-report.ts`, `checkout-errors.ts`): the store imports pure helpers (`clampToAvailable`, `changedMergeLines`, `classifyCheckoutError`, `emptyCart`, `subtractGuestLines`) and types (`GuestCartLine`, `MergeReportLine`) from this barrel.
+- `checkout-attempt-storage.ts`: provides `checkoutKeyFor` and `endCheckoutAttempt` for tracking checkout attempts.
+- `@/modules/products`: `availabilityOf` for stock clamping and `invalidateProductsCache`.
+- `@/infrastructure/*`: the session store, query client, idempotency helpers, error classifiers, request tickets and viewer-change reset.
+- Components (`AddToCartButton.vue`, `GuestCart.vue`, `SignedInCart.vue`, `MergeReportAlert.vue`) and composables (`use-cart-focus-refresh`, `use-cart-stock-poll`, `use-checkout-refusals`, `use-line-warning-text`) are graph neighbors of the store. The visible portion of the file doesn't show how each interacts with it, though the code comments mention a background read, `pollCart`.
 
 ## Notes
-
-- **Whole-replace, never patch.** Any code that assumed it could mutate `cart.value.items` in place will silently lose its changes on the next API round-trip.
-- **Ticket/epoch concurrency.** The ticket system (`createRequestTickets`) and `cartEpoch` counter exist because `pollCart`, user-initiated writes, and the sign-in merge can all be in flight simultaneously. Bypassing `replaceCartFrom` / `fetchTracked` for a cart write will break ordering guarantees.
-- **`summarySeed` is a seed, not a source of truth.** Once `cart` is loaded, `liveSummary` always prefers `cart.value.summary`. Never treat `summarySeed` as current after a mutation.
-- **Guest cart survives page reload** (persisted via `src/modules/cart/guest-cart-storage.ts`) but is **cleared on viewer change** so a shared browser never leaks one account's unmerged lines to the next.
-- **`mergeReport` is memory-only.** A page reload discards it; the server keeps no copy of what the guest originally asked for.
-- **Checkout lives here, not in the orders store.** The rationale is documented in the file: it is `POST /cart/checkout`, it empties the cart, and owning it elsewhere would leave stale items in the header after a completed order.
+- Race handling uses two mechanisms. `cartEpoch` lets a background read (`pollCart`) discard its answer if anything fresher happened. Request tickets order the answers that write `cart`, and a viewer change kills every earlier ticket. Details are in `docs/modules/cart.md`.
+- `summarySeed` is only a seed: once `cart` is loaded, its summary takes over.
+- `mergeReport` and `lineWarnings` are memory only. A reload drops them, and a later `GET /cart` never sets `mergeReport`.
+- Guest clamping is skipped for products whose availability isn't loaded. Checkout after sign-in is the gate.

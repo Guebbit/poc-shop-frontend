@@ -1,34 +1,38 @@
 ---
 source: src/modules/cart/components/CartLineCard.vue
-sha256: acd8b8238cc13f85b5f62c00cc15fac5aa2bd81f504043ef7120d94b48002500
-signature: 50e0dd00673a6be357c96582fa8efcbc9bbb7a8a78e95ef90b63fa05ba75312b
-generated_at: 2026-11-10T03:53:13.905376+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ed4ee765e1b835bfea745365488d910e926d161b9efddb5a7130796eb543dc2c
+context_sha256: a8d6390ba3fcd92502cdc8130c9517506fd3ec9f203b65a86464ed8e2859be59
+generated_at: 2026-12-14T10:47:42.972606+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/components/CartLineCard.vue
 
 ## Purpose
-
-A presentational card that renders a single cart line (title, quantity, optional price breakdown, quantity steppers, and a Remove button). It is intentionally dumb: all business rules (whether a step is allowed, what the line is worth) arrive as props, and every user action is forwarded as an emit. This lets `GuestCart` and `SignedInCart` share one component and differ only in the rules they pass down.
+A presentational card for one cart line, shared by the signed-in and guest carts. It shows the product image, title, priced line, quantity (announced as a status), optional badges, and the decrease/increase/Remove controls. It holds no cart rules: what can be stepped and what a line costs arrive as props, and every action leaves as an event. The two carts differ only in the rules they pass in.
 
 ## Key elements
-
-- **Props** — `title`, `quantity`, `unitPrice?`, `currency`, `canDecrease`, `canIncrease`, `removeDisabled?`, `testPrefix` (`'cart' | 'guest-cart'`). The component never computes or mutates any of these.
-- **Slot `badges`** — an optional named slot for availability/legal chips rendered inside the `role="status"` paragraph next to the quantity.
-- **Emits** — `step` (payload: `-1 | 1`) and `remove` (no payload). The parent owns the actual mutation.
-- **Price line** — conditionally rendered only when `unitPrice` is defined; uses `formatCurrency` and `multiplyDecimal` from `@/infrastructure/utils`.
-- **Test hooks** — `data-test` attributes follow the pattern `${testPrefix}-item | -decrease | -increase | -remove | -line-price`, so both carts get distinct selectors without extra props.
-- **Accessibility** — quantity lives in a `role="status"` paragraph (announced on change by screen readers); stepper and Remove buttons carry `aria-label`s that include the product title via i18n.
+- **Props**
+  - `title`, `quantity`, `currency` and `testPrefix` are required.
+  - `imageUrl` and `unitPrice` are optional.
+  - `canDecrease` and `canIncrease` are required booleans that enable the steppers.
+  - `removeDisabled` is optional and disables Remove while a write is in flight.
+  - `testPrefix` is `'cart' | 'guest-cart'`.
+- **Slot `badges`**: availability or legal chips rendered right after the quantity, inside the status paragraph.
+- **Emits**
+  - `step(delta: -1 | 1)` fires when a stepper is pressed.
+  - `remove()` fires when Remove is pressed.
+- **Line price**: shown only when `unitPrice` is defined. It renders `unit × quantity = total`, using `formatCurrency` and `multiplyDecimal`. When `unitPrice` is absent, no price is guessed.
+- **Image**: rendered with `LazyImage` at 72×72 with empty `alt`, since the title already names the product. A missing `imageUrl` shows the placeholder.
+- **Test hooks**: `<testPrefix>-item`, `-decrease`, `-increase`, `-remove` and `-line-price`.
 
 ## Relationships
-
-- **`GuestCart.vue` / `SignedInCart.vue`** — Both render `CartLineCard` per line, passing their respective rules for `canDecrease`/`canIncrease`/`removeDisabled` and handling the `step`/`remove` events. `testPrefix` distinguishes the two contexts in tests.
-- **`cart-line-card.spec.ts`** — Unit tests target the test hooks (`data-test` selectors), prop-driven disabled states, and the emitted payloads.
+- `GuestCart.vue` and `SignedInCart.vue` are the owners. Each supplies its own step and remove rules through the props, handles the emitted events, and slots in badges. The `testPrefix` values `'guest-cart'` and `'cart'` match the two carts.
+- `cart-line-card.spec.ts` tests the card, using the test hooks above.
+- `src/modules/cart/index.ts` is a graph neighbor. The file content shows no direct interaction with it.
+- Outside the cart module, it uses `formatCurrency`, `multiplyDecimal`, `LazyImage`, `vue-i18n` and `lucide-vue-next` icons. It renders Vuetify `v-card` and `v-btn`.
 
 ## Notes
-
-- `unitPrice` is typed `string | undefined` (not `number`); the component does no arithmetic beyond the single `multiplyDecimal` call for display. A `null`/absent price means "product read hasn't answered yet," and the price line is simply hidden.
-- The `role="status"` wrapper around quantity + badges is deliberate: it gives every row a live region for screen-reader announcements of quantity changes without needing a per-row `aria-live` attribute elsewhere.
-- The component imports `useI18n` but exposes no i18n-related props; all translation keys are internal (`cart-page.*`).
-- `testPrefix` is a union of exactly two literals, not a free string, to keep the selector namespace closed.
+- The quantity paragraph has `role="status"`, so stepper changes are announced. The badges are inside it, so a line turning short is announced without a live region per row.
+- Button `aria-label`s use the `cart-page.*-named` i18n keys with the product `title` as `id`. The visible Remove text and the quantity label come from `cart-page.button-remove` and `cart-page.label-quantity`.
+- The stepper icons are `aria-hidden`.

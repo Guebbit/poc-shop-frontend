@@ -1,35 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/op34-staff-buy-like-anyone.cy.ts
-sha256: cba5f397b4635ca367d2a240518d11440ecc859cfd93075074a88331f0c42e29
-signature: 4b12a1de777e63f4352704c9427fef8bfb1d863c8da06d6e2e87643db818f5cb
-generated_at: 2026-11-10T07:17:02.411448+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8b535b7fb4e5df3098629695ebd3dc63e59aa76f1ff832e7255ef9b511bf52e5
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:16:02.392081+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op34-staff-buy-like-anyone.cy.ts
 
 ## Purpose
-
-Cypress E2E journey test for **OP34**: staff members (warehouse worker, moderator) purchase from the storefront and pay by card like any customer, and a moderator can refund their *own* order. Verifies that the refund permission is role-based (not owner-based) and that the resulting audit row is tagged with `metadata.ownOrder: true`.
+Cypress end-to-end journey "OP34" showing that staff accounts are ordinary customers of the shop. A warehouse worker and a moderator each shop from the storefront, check out, and pay by card. The warehouse worker then reads their own order. The moderator refunds their own order, and the audit log marks that refund as an own-order action. The file declares `requires-module: account, cart, orders, payments`.
 
 ## Key elements
-
-- **`buyByCard(product: string): Cypress.Chainable<string>`** — shared helper. Adds the named product to the cart, selects standard shipping, fills a new address ("Work", Modena, Italy), checks out, pays with the `Card that pays` test card, asserts payment success, and returns the order ID extracted from the final URL path segment.
-- **`AuditRowLike`** — minimal structural type (`metadata?: { ownOrder?: boolean }`) used only to shape the audit-log API response.
-- **`describe('OP34 · Staff buy like anyone')`** — suite with a `beforeEach` that visits `/en`, calls `cy.restore()`, and re-visits to reset app state.
-- **Test 1** — logs in as `warehouse`, calls `buyByCard('product.rich')`, then asserts the order appears in `/en/orders` and opens on its detail page.
-- **Test 2** — logs in as `moderator`, calls `buyByCard('product.rich')`, clicks *Refund only* on the order edit page (asserts no re-auth dialog appears), then uses `eventually` to poll the admin audit API until a row with `metadata.ownOrder === true` is present.
+- `AuditRowLike`: minimal interface for an audit row, reading only `metadata.ownOrder`.
+- `buyByCard()`: shared helper that runs the whole purchase and returns a chain yielding the new order id.
+  - Adds `product.rich` to the cart from the storefront and opens the cart (expecting one item).
+  - Picks standard shipping and adds a new "Work" address through the address dialog (Modena, Italy).
+  - Clicks checkout, pays by card, and asserts the payment status contains "Succeeded".
+  - Takes the order id from the last segment of the current URL pathname.
+- `describe('OP34 · Staff buy like anyone')`: the test suite. `beforeEach` visits `/en`, restores state, then visits `/en` again.
+  - Test 1: logs in as `warehouse`, buys, checks the order's row link appears in `/en/orders`, opens `/en/orders/:id`, and checks that the order number contains a digit.
+  - Test 2: logs in as `moderator`, buys, opens `/en/orders/:id/edit`, and presses `button-refund-only`. It asserts the button is enabled and that no reauth dialog appears, because the session is fresh. It then polls the audit API as `admin` until some row has `metadata.ownOrder === true`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports three step helpers used directly in this file:
-  - `addToCartFromStorefront` — adds a product (by guarantee name) to the cart from the storefront UI.
-  - `fillAddressDialog` — fills the address form fields in the add-address dialog.
-  - `eventually` — polls a function repeatedly until a predicate passes (used here to wait for the audit row to appear).
+Imports `addToCartFromStorefront`, `eventually`, and `fillAddressDialog` from `tests/support/e2e/steps.ts`:
+- `addToCartFromStorefront` and `fillAddressDialog` drive the purchase flow in `buyByCard`.
+- `eventually` retries the audit query in the moderator test until its predicate holds.
 
 ## Notes
-
-- The `// requires-module: account, cart, orders, payments` comment at the top declares which backend modules this journey exercises; the test infrastructure likely uses it to skip or gate the spec.
-- `cy.restore()` is called in `beforeEach` to roll back any data mutations between tests; re-visiting `/en` after restore ensures a clean client session.
-- The order ID is derived by splitting the URL pathname on `/` and taking the last segment — this assumes the order-confirmation route ends with the numeric ID.
-- The refund test does **not** re-authenticate (`reauth-dialog` must be absent); the audit check is performed by a separate `admin` session via `cy.apiAs`, not the moderator's browser.
+- The refund is allowed because the refund rule checks the permission, not who owns the order.
+- The audit lookup is `GET /audit?target=<orderId>&pageSize=100`, made as `admin`. It tolerates a missing `items` array by falling back to `[]`.
+- Beyond the imported helpers, the spec calls custom Cypress commands (`cy.goToCart`, `cy.payWith`, `cy.loginAs`, `cy.restore`, `cy.step`, `cy.apiAs`) that are not defined or imported in this file.

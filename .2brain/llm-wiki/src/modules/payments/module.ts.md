@@ -1,32 +1,34 @@
 ---
 source: src/modules/payments/module.ts
-sha256: 258e69f8e36e58aa81fc340eb3ed7a948759e89e125c71767a4e3f7a784beb3b
-signature: 258e69f8e36e58aa81fc340eb3ed7a948759e89e125c71767a4e3f7a784beb3b
-generated_at: 2026-11-10T05:12:16.330606+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f570238db7363caf42b79db4522dc09c71b30e16bbd3974363ff6c12477ed95
+context_sha256: 298c25e3dec5d680de959347a77337964061de81c980daf7e31dd1b7c257785e
+generated_at: 2026-12-14T12:11:41.063831+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/module.ts
 
 ## Purpose
-
-Module manifest for the payments subdomain. It registers the staff payments page with the app registry, supplying the navigation entry, route table, response schemas, and locale loaders that the kernel needs to wire the panel into the admin UI.
+Declares the `payments` module manifest (an `AppModule`) for the app registry. It contributes the staff payments page, the response schemas, the locale loaders and a terms-page section. The payment panel shown on an order is contributed through the module's barrel, and the orders module mounts it. Removing the module removes the panel, the pay flow and the page, plus one registry line.
 
 ## Key elements
-
-- **Default export (`AppModule`)** – The manifest object satisfying the `AppModule` contract from `@/kernel/registry`. Declares `name: 'payments'`, `loadingKeys: ['payments']`, and the `satisfies AppModule` type assertion.
-- **`routes`** – Imported from `./routes` and attached to the manifest so the kernel can register the page's URL paths.
-- **`navigation`** – A single entry (`PaymentsList`) that places a link under the admin → Sales group (order 56, `Landmark` icon). Its `badge` callback calls `useWorkCount('salesPayments')` to surface a pending-payments count.
-- **`responseSchemas`** – Lazy import of `./response-schemas`, returning `paymentsResponseSchemas` for runtime API validation.
-- **`locales`** – Lazy imports of `en.json` and `it.json`, each piped through `dictionary` from `@/kernel/registry` before being handed to the i18n layer.
+- **Default export** (`satisfies AppModule`): the manifest. Its fields are:
+  - `name: 'payments'` and `loadingKeys: ['payments']`.
+  - `routes`: imported from `./routes`.
+  - `navigation`: one entry, `PaymentsList`. It uses the label `navigation.label-payments`, `plural: 1`, `order: 56`, the `admin` section, the group `navigation.group-sales` and the `Landmark` icon. Its `badge` calls `useWorkCount('salesPayments')`, the shop-tasks summary from `@/kernel/work-counts`.
+  - `responseSchemas`: lazy import of `paymentsResponseSchemas` from `./response-schemas`.
+  - `locales`: lazy `en` and `it` JSON dictionaries, wrapped with `dictionary` from the registry.
+  - `slots['terms-sections']`: an async component, `src/modules/payments/components/PaymentsTermsItem.vue`.
+  - `devBlocks`: development-only docs and navigation hints. They are `undefined` outside `import.meta.env.DEV`. They point to `PaymentsList`, `OrdersList` (orders module) and `Cart` (cart module).
+- **`declare global` `ImportMetaEnv.VITE_TEST_CARDS`**: an optional build-time flag. It shows the test-card picker outside dev, in `PaymentPanel.vue`. `build:e2e` sets it.
 
 ## Relationships
-
-- **→ `src/modules/payments/routes.ts`** – Static import; the route definitions are forwarded directly into the manifest's `routes` field. This is the only file-level dependency the kernel resolves for this module's URL registration.
+- `src/modules/payments/routes.ts`: supplies the module's route definitions. The nav entry `PaymentsList` and the dev block's `route: 'PaymentsList'` refer to a route by that name.
+- `src/modules/orders/module.ts`: orders mounts `PaymentPanel`, so the dependency is orders → payments. Payments imports nothing from `orders`. The dev block links to `OrdersList` through `routeOf: 'orders'`.
+- `src/modules/cart/module.ts`: the dev block links to the `Cart` route (`routeOf: 'cart'`) to say that checkout offers the payment methods.
+- `src/modules/returns/module.ts`: the file content shows no direct interaction.
+- `scripts/audit/spec-gaps/SKILL.md`: the file content shows no direct interaction.
 
 ## Notes
-
-- The module deliberately imports **nothing** from the orders module. The dependency arrow is orders → payments (orders mounts the `PaymentPanel`), keeping this module deletable as a unit (`rm -rf` the folder + remove the registry line).
-- Classified as a **supporting** subdomain: no business-logic differentiator; it only provides the panel and the staff list page.
-- Context map lives in `docs/modules/payments.md` § "The map".
-- The `badge` function is not a static value; it's a thunks-style callback the navigation renderer calls to resolve the work-count badge at render time.
+- The doc comment says the payment provider is the API's business. The module keeps only the panel that belongs to an order.
+- Its context map is in `docs/modules/payments.md` under "Its neighbourhood". The module's subdomain is `supporting`.

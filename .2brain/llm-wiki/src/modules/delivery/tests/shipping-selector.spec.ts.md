@@ -1,35 +1,32 @@
 ---
 source: src/modules/delivery/tests/shipping-selector.spec.ts
-sha256: 3820aa20b500a7aeb1935e2e28423d7da0d541634c92ce89b726877f73c518f4
-signature: 26db174434220ac8389b906d48f477e7f2ebf270722ba8ae36e0a8aefb0d1b10
-generated_at: 2026-11-10T04:21:10.040851+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3820aa20b500a7aeb1935e2e28423d7da0d541634c92ce89b726877f73c518f4
+context_sha256: 8e6dc31f18331f6602e85693d8fa094a45c6822d1415178332a5891ac93dc618
+generated_at: 2026-12-14T11:13:22.276830+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/shipping-selector.spec.ts
 
 ## Purpose
-
-Unit tests for `ShippingSelector.vue`, scoped to the component's own responsibilities: rendering one radio per caller-provided `options` entry (already priced, never re-derived) and fetching the shared unfiltered methods list exactly once on mount. Fetch-internal logic is deliberately out of scope (lives in `delivery/tests/store.spec.ts`).
+Vitest spec for the `ShippingSelector.vue` component, the cart's shipping-method picker. It covers only the component's own logic. That means it renders one radio per already-priced `options` entry, and it still fetches the shared methods list once on mount. The fetch itself is tested in `src/modules/delivery/tests/store.spec.ts`.
 
 ## Key elements
-
-- **`OPTIONS`** — fixture of two already-priced shipping options (`standard`, `pickup`) matching the shape of `shipping.options` the cart passes down.
-- **`mountSelector(options?)`** — helper that creates a fresh Pinia, mocks `store.fetchMethods`, and mounts the component with Vuetify + i18n plugins. Returns `{ store, wrapper }`.
-- **`describe('ShippingSelector')`** — five tests:
-  - Fetches `store.fetchMethods` exactly once on mount.
-  - Still fetches on mount even when the shared methods list is already non-empty (stale-cache regression guard).
-  - Renders one `[data-test=shipping-method-*]` radio per option, displaying `formatCurrency` of the given price.
-  - Renders *only* the options passed as props; the store's wider catalogue never leaks in.
-  - Shows the "free-earned" hint on a method only when its unfiltered catalogue entry has a `freeAbove` threshold that was actually crossed — an always-free method (`pickup`) never gets the hint.
+- `OPTIONS`: two priced fixtures, `standard` (5.00, requires address) and `pickup` (0.00, no address). They match the shape of the cart's `shipping.options`.
+- `mountSelector(options?)`: sets up the delivery store and mocks `fetchMethods` to resolve `[]`. It mounts the component with `options` and `currency: 'EUR'`, using the Vuetify and i18n plugins, and returns `{ store, wrapper }`. It never passes `itemsTotal`.
+- `beforeEach`: creates and activates a fresh Pinia and loads the `en` locale.
+- Tests:
+  - Calls `fetchMethods()` exactly once on mount.
+  - Still fetches on mount when the store's methods list is already populated, so the component doesn't trust a list another page fetched.
+  - Renders a `[data-test=shipping-method-<id>]` radio for each option, with the price formatted by `formatCurrency`.
+  - Renders only the options passed in, not the store's wider catalogue.
+  - Shows the `shipping-selector.free-earned` hint only for a method whose store entry has a `freeAbove` threshold and whose price is now `0.00`. An always-free method like `pickup` doesn't get the hint.
 
 ## Relationships
-
-- **`src/modules/delivery/components/ShippingSelector.vue`** — the component under test; mounted via `@vue/test-utils` and queried for radio inputs and hint text.
-- **`src/modules/delivery/store.ts`** — provides `useDeliveryStore`; its `fetchMethods` action is spied/mocked in every test, and the `methods` array is populated manually to drive the free-above hint assertions.
+- `src/modules/delivery/components/ShippingSelector.vue`: the component under test. It's mounted with `options` and `currency` props.
+- `src/modules/delivery/store.ts`: `useDeliveryStore` supplies the `methods` list and `fetchMethods`. The tests spy on `fetchMethods` and set the store's `methods` directly.
+- Other imports (not graph neighbors): `i18n`/`loadLocale` from `@/i18n`, `formatCurrency` from the shared formatters utility, and the `@/ui/vuetify` plugin.
 
 ## Notes
-
-- `itemsTotal` is never passed as a prop; pricing is always the caller's pre-computed value. This is a contract the tests enforce.
-- The "fetch even when already populated" test exists specifically to prevent a guard that skips the fetch when the shared methods list is non-empty, which would let the cart trust a list fetched by another page in a different context.
-- The free-earned hint test cross-references the **unfiltered** catalogue in the delivery store (where `freeAbove` lives) against the **filtered** `options` prop (which carries only the computed price), because the component has no access to threshold data on the option itself.
+- Prices in `options` are rendered as given and never re-derived in the component.
+- The free-earned hint can't come from `options` alone, because they carry no `freeAbove`. The component has to cross-reference the store's unfiltered `methods` list to tell a crossed threshold from a method that is always free.

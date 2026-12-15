@@ -1,33 +1,30 @@
 ---
 source: src/modules/products/tests/e2e/product-write.cy.ts
-sha256: 8d14f65666ce13df2d3da1ee5ef7bbc653fa555f7a603fc6e29a601adba6167e
-signature: a2be4b20443deef2522d1711b336cf123e6407e307071bc294a0f161a1034f07
-generated_at: 2026-11-10T05:23:25.474715+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2a6849a04a1b31d2a1ecabbf0e454ea37f515d74bc1d0a9284926d48899dc3c9
+context_sha256: 69d719a4084c9d96dae574ec0da73f3d5e619960f4af08226b5b62f4594273fc
+generated_at: 2026-12-14T12:23:20.862464+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/product-write.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec covering the multilingual product write surface: creating a product in two languages in a single submit, removing one language while editing another in the same save, surfacing a validation badge on an unselected tab, and verifying that a horizontal swipe inside a title field does not accidentally switch the active language tab on a phone viewport.
+Cypress end-to-end spec for the multilingual product write surface (create and edit forms). It covers creating a product in two languages in one submit, removing one language while editing another in the same save, surfacing a validation error on an unselected language tab, and keeping the selected language when a swipe starts inside a title field on a touch screen.
 
 ## Key elements
-
-- **`unique()`** — local helper generating a `timestamp-random` string so concurrent spec runs targeting the same backend don't collide on product titles.
-- **`describe('create — two languages in one submit')`** — fills English and Italian title fields, submits the form once, then asserts both titles render on their respective storefront URLs.
-- **`describe('edit — remove a language and edit another in one save')`** — seeds a three-language product, edits the Spanish title, removes the Italian tab, saves, reloads, and asserts Italian is gone while Spanish retains its new title.
-- **`describe('validation — an error on an unselected tab')`** — blanks the Italian title, switches to the English tab, submits, and asserts an error badge appears on the Italian tab element.
-- **`describe('on a touch screen')`** — two swipe tests (edit and create) using `cy.realSwipe('toLeft')` to confirm the active `aria-selected` tab and the field's value survive a gesture that starts inside the title input. Must remain the last `describe` block (see Notes).
+- `unique()`: returns a timestamp-plus-random suffix so titles from concurrent specs don't collide.
+- `describe('Product write surface')`: top-level suite. Its `beforeEach` visits `/en`, then calls `cy.restore()` and `cy.loginAs('admin')`.
+- **create — two languages in one submit**: types an English title and a price, adds Italian through the `translation-tab-add` picker, and types an Italian title. It submits, then checks that `/en/products/{id}` and `/it/products/{id}` show the matching titles.
+- **edit — remove a language and edit another in one save**: seeds a product with `cy.createProduct` in en, it and es. It edits the Spanish title and removes the Italian tab with `translation-tab-remove`, then saves. After `cy.reload()` it asserts that Italian is gone and the Spanish edit persisted.
+- **validation — an error on an unselected tab**: blanks the Italian title, switches to English and submits. It then expects `translation-tab-error-badge` inside the Italian tab.
+- **on a touch screen**: two tests (edit and create) call `applyViewport('phone')` and use `realSwipe('toLeft', { length: 120 })` starting in the English title input. They assert that the English tab keeps `aria-selected=true` and the title value is unchanged.
 
 ## Relationships
-
-- **`tests/support/e2e/apply-viewport.ts`** — imported as `applyViewport`; called in the touch-screen specs to switch the browser to a phone-sized viewport before interacting with the product page. No other file in this spec imports from it.
+- Imports `applyViewport` from `tests/support/e2e/apply-viewport.ts`. It is used only in the touch-screen tests to switch to the `'phone'` viewport.
 
 ## Notes
-
-- **Selector scoping is deliberate.** Every title-field interaction targets `#translation-panel-<locale> [data-test=translation-title-field]` rather than relying on `:visible`. The in-file comments explain that `v-tabs-window`'s slide transition leaves both panels reporting nonzero size momentarily, so `:visible` alone races the animation.
-- **Wrapper vs. `<input>` distinction.** `data-test=translation-title-field` lands on the Vuetify `<v-text-field>` wrapper (`<div>`), not the inner `<input>`. `.type()` / `.clear()` work because Vuetify delegates focus, but `should('have.value', …)` must target the ` input` suffix or it reads the wrapper's nonexistent value.
-- **Focus hand-back after language picker.** After selecting a language from the `v-select` menu, Vuetify returns focus to the picker's activator a beat late. The spec waits for `[data-test=translation-tab-add] input` to `be.focused` before clicking the Italian title field to avoid the rest of the typed string being swallowed by the picker's filter.
-- **Touch-emulation ordering.** The `describe('on a touch screen')` block is appended last and must stay last: `applyViewport('phone')` leaks touch emulation into subsequent tests in live Chromium (the desktop pointer is lost).
-- **Custom commands assumed.** The spec relies on `cy.loginAs`, `cy.createProduct`, `cy.restore`, and `cy.realSwipe` — all defined elsewhere in the project's support layer and not visible in this file.
+- Type into `[data-test=translation-title-field] input`, not the `data-test` element. Vuetify puts `data-test` on the field wrapper, so typing at the wrapper can open the neighbouring language picker. `have.value` also needs the inner `input`.
+- Panels are scoped by id (`#translation-panel-<lang>`) instead of `:visible`, because the `v-tabs-window` slide transition briefly leaves both panels looking visible.
+- In the create test, the spec waits for `[data-test=translation-tab-add] input` to be focused before typing the Italian title. Vuetify returns focus to the select after its menu closes, and typing before that loses characters.
+- The edit test uses three languages because English is the default and has no remove action. Italian is removed and Spanish is edited. The remove button acts on the active tab, so Italian is selected first.
+- The touch-screen block must stay last. Touch emulation leaks into later tests in live Chromium and the desktop pointer is lost.

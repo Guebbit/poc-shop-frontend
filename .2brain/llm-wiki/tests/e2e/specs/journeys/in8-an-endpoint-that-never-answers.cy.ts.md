@@ -1,39 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/in8-an-endpoint-that-never-answers.cy.ts
-sha256: 4a7389176c451c3535135f710aece875143fa41666b87dde1188ed4983d96034
-signature: 253b1006e034088890591ac690fa57d81c80be9bc4d674e8b12434e470a364a1
-generated_at: 2026-11-10T07:10:10.615921+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f4286a1ac26abb72876470eb396fad50d879cbf2d76b0dbe12dd43e817d0a7ff
+context_sha256: eb4193125ecc8f7a9eddc7b6908dfe483594759a4a89290306d7f50ab6a2fc13
+generated_at: 2026-12-14T14:09:12.260467+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/in8-an-endpoint-that-never-answers.cy.ts
 
 ## Purpose
-
-E2E test (demo-only) for the full webhook retry-and-auto-disable lifecycle when a subscribed endpoint consistently returns 503. Verifies that deliveries climb the six-attempt retry ladder to `exhausted`, the subscription auto-disables only after ≥ 5 consecutive failed chains with the oldest ≥ 3 days old, a staff notification and audit row are written, no delivery rows are created while disabled, and re-enabling with a working URL clears the failure count and allows replay.
+Cypress end-to-end journey "IN8" for the webhooks module (requires modules `account`, `notes`, `webhooks`). It verifies that a subscription pointed at a dead address has its deliveries retried down the ladder and ending `exhausted`. The subscription then auto-disables only after five consecutive failed chains with the first at least three days old. A manager can fix the URL, re-enable it, and replay an exhausted delivery successfully. It is demo-only, because it moves the backend clock and triggers the retry sweep.
 
 ## Key elements
-
-- **`LADDER_MS`** – the five backoff waits (5 s → 10 h) matching `webhooks/domain/backoff.ts`; the 6th attempt is the final failure.
-- **`THREE_DAYS_MS`** – minimum age of the oldest failure before auto-disable fires (`WEBHOOK_MIN_FAILING_MS`).
-- **`SubscriptionState`** – interface for the fields the test reads from the admin list endpoint (id, url, enabled, consecutiveFailures, disabledAt).
-- **`stateOf(subscriptionId)`** – fetches the subscription's current state via the admin list endpoint (no read-by-id route exists).
-- **`placeAndCancelOneOrder(subscriptionId)`** – places one customer order then cancels it, yielding exactly two new delivery rows for the subscription; waits until both appear in the log.
-- **`walkTheLadder()`** – runs `cy.runJob('sweep-webhook-retries')` and `cy.travel(wait)` for each rung, advancing the clock past every backoff so a row reaches its 6th (exhausted) attempt.
-- **`expectExhausted(subscriptionId, rowIds)`** – asserts each named row has `status: 'exhausted'` and `attempt === 6`.
-- **Main `describe` / `it` block** – single test walking the full scenario: subscribe dead URL → first order exhausts → streak < 5 stays enabled → 3-day travel + second order triggers auto-disable → inbox/audit/UI assertions → disabled subscription gets no rows → switch URL to alive + re-enable → count resets → replay of an exhausted row succeeds.
+- **Single `describe` / one `it`**: a sequential scenario narrated with `cy.step(...)`. It starts with `cy.skipUnlessDemo()`.
+- **`beforeEach`**: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Scenario flow**:
+  1. Subscribe a dead URL (`sinkEndpoint('/in8-dead')`, whose path contains `dead` so the sink answers 503) through `POST /webhooks/subscriptions` as manager, for `note.published`.
+  2. Publish 2 notes, walk the ladder, and assert both deliveries are `exhausted`. The subscription is still enabled with `consecutiveFailures === 2`.
+  3. `cy.travel(THREE_DAYS_MS)`, publish 3 more notes, and walk the ladder. The subscription is now disabled, with `disabledAt` set and at least 5 failures.
+  4. UI check on the detail page for "Auto-disabled" / "Auto-disabled at". Admin audit query for `system.webhook_subscription.auto_disabled`.
+  5. Publish another note: the seeded healthy subscription gets a new row, the disabled one gets none.
+  6. Edit the URL to `/in8-alive` through the form, then re-enable with `setEnabledOnTheDetailPage`. Assert `enabled`, `consecutiveFailures === 0` and no `disabledAt`.
+  7. Replay the first exhausted row as admin. It should reach `succeeded`, and the alive address should have received at least one request.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** – provides `forgetWebhooks()` used in `beforeEach` to clear webhook state between runs.
-- **`tests/support/e2e/integrator.ts`** – source of all domain-specific helpers: `sinkEndpoint` (builds a URL on the receiver origin that returns 503/200), `placeOrderAsCustomer`, `deliveriesOf`, `deliveryNow`, `receivedAtLeast`, `seededSubscription` (healthy subscription for comparison), `setEnabledOnTheDetailPage` (toggles the enable switch in the UI).
-- **`tests/support/e2e/steps.ts`** – provides `eventually()`, the retry-until-predicate polling wrapper used to wait for async side effects (inbox notifications, delivery rows appearing).
+- `tests/support/e2e/harness.ts`: provides `forgetWebhooks()`, called at the start so the receiver is up and a dead path answers 503 instead of refusing the connection.
+- `tests/support/e2e/integrator.ts`: supplies most of the helpers: `sinkEndpoint`, `publishNote(s)`, `walkTheLadder`, `expectExhausted`, `stateOf`, `deliveriesOf`, `deliveryNow`, `seededSubscription`, `setEnabledOnTheDetailPage`, `receivedAtLeast`, `THREE_DAYS_MS` and the `SubscriptionState` type.
+- `tests/support/e2e/steps.ts`: provides `eventually`, which polls until the seeded subscription gets a new delivery row.
 
 ## Notes
-
-- Gated behind `cy.skipUnlessDemo()`; relies on `cy.travel` (demo clock) and `cy.runJob` (manual job trigger) which are unavailable in production-like environments.
-- Requires the modules `account, cart, orders, products, webhooks` (declared in the `requires-module` comment).
-- The dead endpoint is **not** a refused connection—it is a path on the sink's own origin containing the word `dead`, which the sink answers with 503. This distinction matters for the retry semantics being tested.
-- The consecutive-failure count after the first order can be 2 **or** 3 (not exactly 2) because the seed leaves an unpaid order whose cancellation adds a third row. The assertion uses `at.least(2).and.below(5)` to tolerate both.
-- There is no `GET /webhooks/subscriptions/:id` route; `stateOf` must page through the list and filter by id.
-- Re-enabling requires two separate UI actions: submitting the edit form with the new URL, **then** toggling the switch on the detail page. A single API call does not clear the failure count.
+- Custom Cypress commands used here (`cy.restore`, `cy.travel`, `cy.runJob`, `cy.apiAs`, `cy.loginAs`, `cy.step`, `cy.skipUnlessDemo`) are defined elsewhere. `cy.runJob` is only mentioned in the header comment, and the retry sweep is pulled through `walkTheLadder`.
+- The retry ladder is 5 s, 5 min, 30 min, 2 h and 10 h, giving six attempts per delivery.
+- Values captured in `.then` callbacks (`subscriptionId`, `deadUrl`, `aliveUrl`, `firstRows`) are read inside later `cy.then` blocks so they are resolved at run time.
+- Re-enabling is a separate action on the detail page, not part of the edit form submit.

@@ -1,40 +1,35 @@
 ---
 source: tests/e2e/specs/harness.cy.ts
-sha256: d2f4278e336be5dc2e7e64d219fe977aff9ab04f568ee8f4dddae14c30183540
-signature: eae40f48d0d4595f2d1f22094cc6bfdb54f31974ad82dd186cf941638e830f26
-generated_at: 2026-11-10T06:43:41.912040+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bcc9cc7d83896b809b864a2aa6d6b0d9caf8fd9d2b5c98d08d4cda679438277e
+context_sha256: 8962b51e2f00a5513a690aa856a94325c399e1e75638f9b8eabc05b559409f7c
+generated_at: 2026-12-14T13:43:06.636598+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/harness.cy.ts
 
 ## Purpose
-
-A single E2E spec that proves the journey-harness utilities work before any journey spec relies on them. It exercises `cy.travel`, session-mode reporting, persona and staff login flows, a second-device session, signed payment webhooks, the webhook sink, the job lever, browser helpers (clipboard, `window.open` stub), and `cy.restore`'s cache-clearing. Because the harness is shared infrastructure, it is validated here once rather than incidentally by whichever journey lands first.
+A Cypress spec that tests the journey harness itself: `cy.travel`, the session mode, persona and staff accounts, a second device, the webhook sink, the job lever, and browser helpers. Journey specs depend on these, so they are verified once here instead of by whichever journey is written first. The shop-only levers are covered in `harness.shop.cy.ts`.
 
 ## Key elements
-
-- **`clockOffset()`** — local helper that fetches `GET /__test/clock` and returns the backend's `offsetMs` as a `Cypress.Chainable<number>`.
-- **`FacetsBody`** — minimal interface for the `GET /products/facets` response used in the cache test.
-- **`HOUR_MS` / `DRIFT_MS`** — constants: one hour in ms, and the 5 s tolerance for clock comparisons.
-- **`describe('cy.travel')`** — asserts the demo clock advances by one hour and `cy.restore` resets it.
-- **`describe('the session mode')`** — confirms the backend's `/config` reports the same `sessionMode` the suite was configured with.
-- **`describe('the persona accounts')`** — verifies all five persona roles (`unverified`, `twoFactor`, `pendingEmail`, `banned`, `secondShopper`) are returned by `cy.accountOf`; checks two-factor backup codes (length 5); signs in as unverified/pendingEmail; confirms twoFactor stops at the challenge page; confirms banned is refused.
-- **`describe('the staff accounts')`** — verifies the four staff roles (`manager`, `warehouse`, `support`, `operator`) have expected emails and each can sign in via the real form.
-- **`describe('a second device')`** — uses `loginDevice` / `requestAsDevice` / `refreshDevice` to confirm a second device holds an independent session, can refresh, and is refused after a global sign-out.
-- **`describe('a payment-provider webhook')`** — posts a signed webhook (204) and a stale-signature webhook (400) via `postPaymentWebhook`.
-- **`describe('the webhook sink')`** — replays a seeded delivery through the admin API and asserts `webhookSink` received one request with a valid signature.
-- **`describe('the job lever')`** — runs `cy.runJob('reap-orders')` (expecting `{ job, result: 0 }`) and confirms an unknown job name returns 404.
-- **`describe('the browser helpers')`** — round-trips clipboard text after `cy.grantClipboard`; asserts `cy.stubWindowOpen` captures a `window.open` call.
-- **`describe('cy.restore and the browser cache')`** — live-profile only: creates a product in a new category, reads facets through the page's own `fetch` (hitting the browser cache), runs `cy.restore` to delete it, then asserts a re-read does not replay the cached chips.
+- `clockOffset()`: reads the backend's `offsetMs` from `GET {apiUrl}/__test/clock`.
+- `HOUR_MS` and `DRIFT_MS`: constants (one hour, and a 5000 ms tolerance for real time passing between clock reads).
+- `DeliveriesBody`: the slice of `GET /webhooks/deliveries` the sink case reads.
+- Test groups under `describe('The journey harness')`:
+  - **cy.travel**: jumps the clock forward an hour, and `cy.restore()` puts it back.
+  - **session mode**: `GET /config` `session.mode` must equal the `sessionMode` env value, so mode-specific skips work.
+  - **persona accounts**: `unverified`, `twoFactor`, `pendingEmail`, `banned` and `secondUser` are described by `cy.accountOf`. The two-factor account has 5 backup codes. The unverified and pending-email accounts can sign in. The two-factor account stops at `#two-factor-challenge-page`. The banned account gets no session.
+  - **staff accounts**: `manager`, `support` and `operator` are described as `<role>@example.com`, and each signs in through the real form.
+  - **second device**: `loginDevice`, `requestAsDevice` and `refreshDevice` cover a bearer-token request, a cookie refresh, and sign-out everywhere. After sign-out the next refresh returns 401.
+  - **webhook sink**: publishes a note, waits for a `note.published` delivery, runs `sweep-webhook-retries`, replays the delivery, then checks that exactly one request reached the sink with a valid signature and a JSON body that has a `type`.
+  - **job lever**: `cy.runJob('reap-account-exports')` returns `{rows: 0, files: 0}`, and an unknown job returns 404.
+  - **browser helpers**: `cy.grantClipboard` allows a clipboard write and read-back. `cy.stubWindowOpen` makes `window.open` assertable through the `@windowOpen` alias.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — sole import source. Provides `loginDevice`, `refreshDevice`, `requestAsDevice` (second-device session management), `postPaymentWebhook` (signed webhook POST), and `webhookSink` (in-process listener that records incoming webhook deliveries). This spec is the acceptance test for all five exports.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, `requestAsDevice`, `refreshDevice` and `webhookSink`, which this spec imports directly. The `cy.*` commands used here (`travel`, `restore`, `accountOf`, `loginAs`, `logout`, `runJob`, `apiAs`, `createNote`, `skipUnlessDemo`, `grantClipboard`, `stubWindowOpen`, `step`) are custom commands this spec uses without importing. Their definitions are not in this file.
+- `tests/support/e2e/steps.ts`: provides `eventually`, which polls for the delivery and the sink request.
 
 ## Notes
-
-- Tests tagged with `cy.skipUnlessDemo()` (clock travel, webhook sink, job lever) depend on the backend's `/__test/*` endpoints or a locally hosted sink listener; they are skipped on the live profile.
-- The browser-cache test uses `cy.skipUnlessLive()` because the demo profile has its response cache disabled, so `Cache-Control: max-age` would not be honoured.
-- `cy.step` failure-prefix formatting is tested separately in `tests/unit/scripts/e2e/step-prefix.spec.ts`; this spec only *uses* `cy.step` for narrative readability.
-- The spec assumes a shop build has already seeded webhook deliveries and staff/persona accounts; it does not create them.
+- The clock, webhook sink and job lever cases call `cy.skipUnlessDemo()`, because they rely on the backend's demo-only `/__test/*` endpoints and a listener hosted by this process. The other cases run on both profiles.
+- `beforeEach` visits `/en` and calls `cy.restore()`, so each case starts from a restored state.
+- In the sink test, the demo has no broker. The delivery stays `pending` until `sweep-webhook-retries` sends it. The sink is then cleared before the replay, so the final assertion sees only the replayed request.

@@ -1,30 +1,24 @@
 ---
 source: src/ui/molecules/InlineErrorAlert.vue
-sha256: 9aa1e06422c6ee30dd2811c81f85a169cdc4d72a2da54a066df6ef9797a6d58f
-signature: 9aa1e06422c6ee30dd2811c81f85a169cdc4d72a2da54a066df6ef9797a6d58f
-generated_at: 2026-11-10T06:27:17.802119+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3eedf94e69bfcf100e5e31c57b03a095b7f51f80218193a31dc3ca5b02e17344
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:28:12.053209+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/InlineErrorAlert.vue
 
 ## Purpose
-
-Single-root Vuetify alert for displaying blocking-workflow errors or warnings inline within a form. It exists as a dedicated component (rather than a toast) because `role="alert"` triggers an immediate screen-reader announcement at the point of focus, which a toast queue cannot provide after the user's attention has moved. It is the rendering half of the `useBlockingError` composable pairing.
+A small molecule that renders a blocked workflow's error inline as a Vuetify `<v-alert>` with `role="alert"`, so assistive tech announces it as soon as it appears. It exists instead of a toast because a screen reader has usually moved past the toast queue by the time someone returns to the form. It pairs with `useBlockingError`. The file's docs say which failures belong inline and which belong in a toast, and they point to a request-flow doc for that.
 
 ## Key elements
-
-- **`message` prop** (optional `string`) — the alert text. When `undefined` the component renders nothing (controlled by `v-if="message"` on `<v-alert>`); callers bind it directly to `useBlockingError().message` without adding their own conditional.
-- **`type` prop** (`'error' | 'warning'`, default `'error'`) — maps to Vuetify's alert variant. `'warning'` signals an expected absence (e.g. a lookup that matched nothing); `'error'` signals an actual failure. Intended to be bound to `useBlockingError().type`.
-- **`<v-alert>` root** — the sole element in the template, with `density="compact"` and `role="alert"`. All extra attributes (including `data-test`) fall through to this element.
+- **`message?: string`** prop: the text to show. While it is `undefined` (or otherwise falsy), nothing renders, because the template uses `v-if="message"`. Callers bind it directly to `useBlockingError().message` and don't add their own `v-if`.
+- **`type?: 'error' | 'warning'`** prop: defaults to `'error'`. Use `'warning'` for an expected absence, such as a lookup that matched nothing. Use `'error'` for an actual failure. Callers bind it directly to `useBlockingError().type`.
+- **Template**: a single `<v-alert>` with `density="compact"`, `role="alert"`, and `:text="message"`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. Its logical counterpart is the `useBlockingError` composable (referenced in the JSDoc), which supplies the `message` and `type` values this component renders.
+No graph neighbors, and the file has no imports. Its docs refer to the `useBlockingError` composable, whose `message` and `type` values are meant to be bound to its props.
 
 ## Notes
-
-- **No `testId` prop.** Because the component has exactly one root element, `data-test="…"` is passed through as a regular attribute to `<v-alert>`, matching the convention used by every other single-root molecule in this UI kit.
-- **Caller responsibility:** the caller is expected to bind `message` and `type` straight from `useBlockingError()`; the component itself contains no logic beyond the `v-if` guard.
-- **Vuetify dependency:** the component assumes `v-alert` is globally registered (or resolved via the project's Vuetify setup); it is not imported locally.
-- **Inline vs. toast guidance:** see `docs/theory/request-flow.md` for which failures belong here versus in a toast.
+- There is deliberately no `testId` prop. The component has one root element, so a caller's `data-test` attribute falls through to `<v-alert>`. Use `<InlineErrorAlert data-test="…" />` directly, as with other single-root molecules in this kit.
+- Because the alert is hidden when `message` is empty, it is only inserted into the DOM when an error exists. The `role="alert"` announcement depends on this.

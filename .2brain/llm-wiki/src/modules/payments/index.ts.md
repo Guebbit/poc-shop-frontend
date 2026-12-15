@@ -1,37 +1,33 @@
 ---
 source: src/modules/payments/index.ts
-sha256: 00a3d061dd3d54d4092afbaa5acb37210b472d8b5bcfb87ef602630bb6efc7d5
-signature: 00a3d061dd3d54d4092afbaa5acb37210b472d8b5bcfb87ef602630bb6efc7d5
-generated_at: 2026-11-10T05:12:08.286724+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a6c29ab3792d2527487567160b28b11f1f3b6bdaa4e924f0ab41377a1b6750d9
+context_sha256: c4a158a8a5add2c41f6e88c8b1945548f411b603c9d9bed52d10e3b479c74979
+generated_at: 2026-12-14T12:11:26.993296+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/index.ts
 
 ## Purpose
-
-Public barrel for the payments module. It defines the module's external API by re-exporting six UI elements (five Vue components and one composable) that other modules mount or call. The module's internal store and the `useRecordOfflinePayment` helper are deliberately kept private.
+Public barrel for the payments module. It re-exports everything a sibling module is allowed to import, so other modules depend on this one entry point and don't copy payment logic.
 
 ## Key elements
-
-- **`PaymentPanel`** — the main payment panel mounted on the order page.
-- **`PaymentMethodSelector`** — the payment-method choice widget mounted on the cart's checkout.
-- **`RecordOfflinePaymentForm`** — the form the operator's order-edit page uses to record an offline payment (consumes the internal `useRecordOfflinePayment` helper).
-- **`OrderReferenceSearch`** — the RF-reference lookup mounted on the orders list; its store reads stay on the module side.
-- **`OrderDisputes`** — the dispute banner shown above the offline-payment form on the order-edit page.
-- **`useOrderRefund`** — composable exported as the sole non-component exception; called directly by the `orders` module's edit page to answer one question and perform one refund action.
+- **Re-exported modules** (`export *`): `./enums`, `./refund-notice`, `./store`.
+- **Re-exported composables** (`export *`): `use-order-refund`, `use-paged-table`, `use-record-offline-payment`, `use-row-select`.
+- **Re-exported components** (default exports renamed to named exports):
+  - Lists and tables: `AttentionList`, `AwaitingTransfersTable`, `PaymentsTable`, `RefundsTable`.
+  - Disputes: `DisputeBanner`, `OrderDisputes`.
+  - Payment entry and selection: `PaidOutsideFields`, `OrderReferenceSearch`, `PaymentMethodSelector`, `RecordOfflinePaymentForm`, `TestCardPicker`.
+  - Payment and refund views: `PaymentDrawer`, `PaymentPanel`, `PaymentStatusChip`, `RefundCancelForm`.
+  - Transfers: `TransferInstructionsPanel`.
 
 ## Relationships
-
-This file is the only bridge between the `payments` module and external callers. Each graph neighbor is reached exclusively through a re-export here:
-
-- `src/modules/payments/components/PaymentPanel.vue`, `src/modules/payments/components/PaymentMethodSelector.vue`, `src/modules/payments/components/RecordOfflinePaymentForm.vue`, `src/modules/payments/components/OrderReferenceSearch.vue`, `src/modules/payments/components/OrderDisputes.vue` — re-exported as named/default component bindings for other modules to import.
-- `src/modules/payments/composables/use-order-refund.ts` — re-exported as a named composable; the only internal helper that crosses the barrel because the `orders` module invokes it directly.
-
-The module's internal store and `useRecordOfflinePayment` have **no** export here; sibling modules never see them.
+- Re-exports the `.vue` components in `./components/`. This covers all the listed neighbors: `AttentionList`, `AwaitingTransfersTable`, `DisputeBanner`, `OrderDisputes`, `OrderReferenceSearch`, `PaidOutsideFields`, `PaymentDrawer`, `PaymentMethodSelector`, `PaymentPanel`, `PaymentStatusChip`, `PaymentsTable`, `RecordOfflinePaymentForm`, `RefundCancelForm`, `RefundsTable` and `TestCardPicker`.
+- It contains no logic of its own.
 
 ## Notes
-
-- **Barrel asymmetry by design.** `useOrderRefund` is exported while `useRecordOfflinePayment` is not. The rationale (documented in the file header) is that `useOrderRefund` answers a single question / performs a single action, so publishing it does not reopen the store. `useRecordOfflinePayment` is single-consumer (the form in the same module), so there is no sibling to publish it to.
-- **Components, not composables, carry internal state outward.** `OrderReferenceSearch` needs store data but crosses as a component, keeping reads on the module side rather than exporting a composable.
-- Import path for external consumers is this file's directory (`src/modules/payments`), not the individual component/composable paths.
+- Unused exports are allowed on purpose. An export nobody imports costs nothing, while a missing one makes the next author copy the logic.
+- These are deliberately **not** published:
+  - views, routes, the manifest, `response-schemas.ts` and locales;
+  - `schemas.ts`, unless a sibling imports it. It pulls the generated Zod contract into the entry chunk, which `tests/cross-cutting/entry-chunk-budget.spec.ts` budgets.
+- The publishing rule is documented in `docs/understand/strategic-ddd.md` §5.

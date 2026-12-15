@@ -1,32 +1,34 @@
 ---
 source: src/modules/shop-tasks/module.ts
-sha256: d4791de3a6ef6b016cd663f96412a6fd67856378f93fc0f2114f6db270acba6d
-signature: d4791de3a6ef6b016cd663f96412a6fd67856378f93fc0f2114f6db270acba6d
-generated_at: 2026-11-10T05:42:35.754861+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1e735217883c88465763a2c1b042515381166755ad964e4d7244130266f381a8
+context_sha256: 1bdca672fbe8b4de2e254def10ff09edb982bfd5e917db62a6a45a2cb23a8ea9
+generated_at: 2026-12-14T12:41:21.308039+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop-tasks/module.ts
 
 ## Purpose
-
-Module manifest for the `shop-tasks` subdomain. It declares **no routes and no menu entry**; instead it wires up the shop's notice wording, task-label locales (EN/IT), response schemas, and the data feed that drives staff-nav badge counts. It exists so the foundation's bell, the tasks screens, and the shell can consume shop-specific copy and counts without the shop owning any navigation surface.
+Manifest for the `shop-tasks` client module. It declares no routes and no menu entry. It supplies the shop's wording and links for notifications shown in the core's bell, the shop's half of the task labels (`task-kind`, `task-category`, `task-link`) that the tasks screens read, and a feed for the staff nav badge counts (`GET /shop-tasks/summary`, read through `@/kernel/work-counts`).
 
 ## Key elements
-
-- **Default export** (`AppModule`): the manifest object, name `"shop-tasks"`, `routes: []`.
-- **`notices`**: re-exports `shopNotices` from `./notices.ts` — the mapping of `shop-tasks.*` notification codes to human-readable text and link targets.
-- **`responseSchemas`**: lazy-imports `./response-schemas` → `shopTasksResponseSchemas` (used by `GET /shop-tasks/summary`).
-- **`locales`**: lazy-loads `./locales/en.json` and `./locales/it.json`, each wrapped through `dictionary` from `@/kernel/registry`. Provides `task-kind`, `task-category`, and `task-link` labels.
-- **`slots['app-bar']`**: mounts `components/ShopWorkFeed.vue` (async) into the shell's app-bar. The component renders nothing visible; it is the feed that populates staff-nav badge counts.
+- **Default export** is an `AppModule` object (`satisfies AppModule`) with `name: 'shop-tasks'`. Its subdomain is `supporting`.
+- **`routes: []`** means the module adds no routes.
+- **`setup()`** does two things:
+  - It calls `registerRecordRoutes({ order: 'OrderTarget', return: 'ReturnTarget' })`. This maps task record links to the staff order and return pages.
+  - It lazily imports `@/modules/notifications` and calls `registerNotices(shopNotices)`. A failure is logged with `logger.error` and not thrown.
+- **`responseSchemas`** lazily loads `shopTasksResponseSchemas` from `./response-schemas`.
+- **`locales`** lazily loads the `en` and `it` JSON dictionaries.
+- **`slots['app-bar']`** mounts the async component `src/modules/shop-tasks/components/ShopWorkFeed.vue`. It renders nothing and acts as the feed behind the nav badges.
+- **`devBlocks`** is development-only (gated on `import.meta.env.DEV`, so it is `undefined` in production builds). It holds a doc-panel entry pointing to `docs/modules/shop-tasks.md`.
 
 ## Relationships
-
-- **`src/modules/shop-tasks/notices.ts`** — imported as `shopNotices` and assigned to the manifest's `notices` field. This is the sole runtime dependency between the two files.
+- **`src/modules/notifications/module.ts`**: `setup` registers `shopNotices` into the notifications registry through `registerNotices`. The bell and its store belong to that module.
+- **`src/modules/shop-tasks/notices.ts`**: provides `shopNotices`, the wording and links for the `shop-tasks.*` notification codes.
+- **`src/modules/tasks/module.ts`**: `registerRecordRoutes` is imported from `@/modules/tasks`. It fills the tasks registry with the order and return targets.
+- **`src/modules/shop-tasks/tests/record-link.spec.ts`**: a test in the same module, listed as a graph neighbor.
 
 ## Notes
-
-- **No routes.** The module is purely a data/wording provider plus one UI slot. Removing it strips custom notice wording (they fall back to generic) but does not affect the bell, the tasks inbox, or any route.
-- **Link safety by design.** Notice links reference a sibling's route by name; the bell binds a link only if the current build actually ships that route. Removing a sibling module silently removes its link with no dangling reference.
-- **`ShopWorkFeed.vue` is invisible.** It is mounted with the shell but renders no DOM content — it exists solely to drive badge-count data via `@/kernel/work-counts`.
-- **Subdomain tag:** `supporting`.
+- The notifications import is deliberately lazy. The notifications barrel carries the bell's store, which the first-paint budget (`tests/cross-cutting/entry-chunk-budget.spec.ts`) keeps out of the entry chunk. The registry is reactive, so rows rendered before registration are worded once it completes.
+- A link names a sibling module's route, and the bell binds it only when that route exists in the build. Removing the sibling removes the link and nothing else.
+- Removing this module only leaves the shop's notices with generic wording. It does not break the bell or the tasks inbox.

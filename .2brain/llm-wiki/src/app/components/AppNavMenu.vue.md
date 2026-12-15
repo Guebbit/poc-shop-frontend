@@ -1,32 +1,48 @@
 ---
 source: src/app/components/AppNavMenu.vue
-sha256: 4a74b4b438c8739337a226a1f1439d8a62a21e5e3405ed5a63888950377239de
-signature: 0da9b6c15ed267c95caaa2e89fe49194b49b6b33ba0d6f91d8c7bd02392c3894
-generated_at: 2026-11-10T02:50:12.101833+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 79e1a3a726b85c4e7e88520755c64bebd5c852a639a4129fbaf84944ed6d267a
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:50:18.388280+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppNavMenu.vue
 
 ## Purpose
-
-A generic dropdown-menu shell that wraps `AppNavIconButton` and renders an array of `AppNavItem`s inside a Vuetify `v-menu` with `role="menu"` semantics. It serves both the account menu and the admin menu, giving them a shared keyboard contract (ArrowDown opens, arrows navigate, Escape closes) and an ARIA-correct menu/menuitem structure.
+A generic dropdown-menu shell built around `AppNavIconButton`. It renders a list of `AppNavItem`s as an accessible `role="menu"` behind a single icon-button activator. It is used for both the account menu and the admin menu, so they share one keyboard and ARIA contract.
 
 ## Key elements
-
-- **Props** (`defineProps`): `items`, `label`, `icon`, `description`, `badge`, `avatar`, `avatarUrl`, `avatarThumbnailUrl`, `dataTest`, `tour`. The avatar trio is used only by the account menu; `dataTest` and `tour` are forwarded to the activator for e2e and guided-tour targeting.
-- **`menuOpen`** (`ref<boolean>`): Two-way-bound to `v-menu`; read by `focusFirstItemOnOpen` to guard against a stale `afterEnter` after a very fast Escape-close.
-- **`listElement`** (`ref<ComponentPublicInstance | null>`): Template ref on the inner `v-list`; used to query for the first `[role="menuitem"]` for focus.
-- **`focusFirstItemOnOpen`**: Fallback for the WAI-ARIA APG menu-button pattern. Fires on `v-menu`'s `@after-enter`; if focus isn't already inside the menu, moves it to the first menuitem. Protects against Vuetify's own `focusChild()` call landing while the content is still `visibility: hidden` (a silent no-op under load).
-- **Template structure**: `v-menu` → activator slot renders `AppNavIconButton`; content is a `v-list[role="menu"]` containing an optional `v-list-subheader` (description), repeated `v-list-item[role="menuitem"]` entries with optional group headings, per-item badges, and a `#after` slot for non-navigation actions (e.g. logout).
+- **Props**
+  - `items` (`AppNavItem[]`) and `label` are required. `items` are rendered as `menuitem`s in order. `label` is the translated name, used as tooltip, accessible name and the list's `aria-label`.
+  - `icon` is a required `Component`, shown on the activator unless `avatar` is set.
+  - `description` is optional. It is folded into the activator's accessible name and shown as a heading inside the menu.
+  - `badge` is an optional count shown on the activator. Its label comes from `t('navigation.badge-items', badge)`.
+  - `avatar`, `avatarUrl` and `avatarThumbnailUrl` show the visitor's picture instead of `icon`. They are meant for the account menu only, and the URLs are only read when `avatar` is set.
+  - `dataTest` is forwarded to the activator as `data-test`.
+  - `tour` is forwarded to the activator as `data-tour`.
+- **`#after` slot**: placed at the end of the list, for non-page actions such as logout.
+- **`menuOpen`** (ref): bound to `v-menu` with `v-model`.
+- **`listElement`** (ref): the rendered `v-list`.
+- **`focusFirstItemOnOpen`**: runs on `v-menu`'s `after-enter` event. It implements the WAI-ARIA menu-button pattern.
+  - It does nothing if the menu is no longer open, or if focus is already inside the list.
+  - Otherwise it focuses the first `[role="menuitem"]`.
+  - It is a fallback for when `v-menu`'s own `focusChild()` ran while the content was still `visibility: hidden`.
+- **Template**
+  - `v-menu` is placed at `bottom end`. Its activator slot renders `AppNavIconButton` with the props above.
+  - The list is a `v-list` with `role="menu"`.
+  - Each item is a `v-list-item` with `role="menuitem"`. It uses `item.to`, an optional `item.icon` in the prepend slot, a capitalized `item.title`, and an inline `v-badge` when `item.badge` is set.
+  - A `v-list-subheader` is shown for `description`.
+  - Another `v-list-subheader` is shown for `item.group`, once above the first item of each consecutive run that shares a group.
 
 ## Relationships
-
-No graph neighbors are tracked in the dependency graph for this file.
+- The dependency graph lists no neighbors for this file.
+- Renders `AppNavIconButton` as the activator, spreading the `v-menu` activator props onto it with `v-bind`.
+- Uses the `AppNavItem` type for `items`.
+- Uses `vue-i18n`'s `useI18n` for badge labels.
+- Relies on Vuetify components (`v-menu`, `v-list`, `v-list-item`, `v-list-subheader`, `v-badge`).
 
 ## Notes
-
-- Group subheaders are rendered only when `item.group` differs from the previous item's group, producing one heading per contiguous run.
-- Both the description subheader and group subheaders carry `aria-hidden="true"` because a heading is not a permitted child of a `menu` role per ARIA; the information is redundant for screen readers (activator name / item titles already convey it).
-- `focusFirstItemOnOpen` guards on `content.contains(document.activeElement)` rather than checking whether focus is specifically on the activator — by `afterEnter`, Vuetify's own `focusChild()` has usually already succeeded.
-- The `#after` slot is intentionally open-ended: it is the escape hatch for actions that belong in the menu but are not navigation links (e.g. a logout button).
+- Both subheaders (the description and the group headings) are `aria-hidden="true"`, because a heading is not a permitted child of `role="menu"`. The description is already part of the activator's name.
+- Group headings key off `items[index - 1]?.group`, so items with the same group must be adjacent. Otherwise the heading repeats.
+- Items are keyed by `item.name`, so names must be unique.
+- Arrow-key navigation, opening on ArrowDown, and Escape-to-close with focus returned to the activator come from Vuetify's `v-menu`. They are not implemented here.

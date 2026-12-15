@@ -1,37 +1,35 @@
 ---
 source: src/modules/stats/tests/mermaid-chart.spec.ts
-sha256: 7f1426d31005b10872148f6a5c3a1e8d66c9cb42d3d19a60d665e5a738e1d819
-signature: 1702f9365b4e048b8f13c8176cb1cf9828181d3796d64e8baf289c9981794bcf
-generated_at: 2026-11-10T05:51:38.768670+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f64d4c085d9a5f2ad775be2b8223a161042e60226db9be091e5cfbc30f492a13
+context_sha256: f0575905f156157215f24739d3d0152c131d0deb76e118a51363e8024d5e0612
+generated_at: 2026-12-14T12:54:01.727375+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/mermaid-chart.spec.ts
 
 ## Purpose
-
-Unit tests for the `MermaidChart` component with the Mermaid library fully mocked. Pins the component's contract with Mermaid (strict security level, errors surfaced not drawn), verifies the rendered SVG lands as a DOM node, confirms a newer definition beats a slower older render, and checks the failure-state element.
+Vitest unit spec for the `MermaidChart` component, run with the `mermaid` library mocked. It pins the contract with Mermaid (strict security level, errors thrown instead of drawn), how the returned SVG is placed in the DOM, how stale renders are handled, and how failures are shown.
 
 ## Key elements
-
-- **`mermaidMock`** — `vi.hoisted` object exposing `initialize` and `render` as `vi.fn()`s; injected via `vi.mock('mermaid', …)`.
-- **`svgOf(text)`** — returns a minimal `{ svg: '<svg>…<text>…</text></svg>' }` object used as the mock render result.
-- **`mountChart(definition)`** — mounts `MermaidChart` with `props: { definition, label: 'Sales per day' }` and the real `vuetify` + `i18n` plugins.
-- **`beforeEach`** — clears all mocks and loads the `'en'` locale via `loadLocale`.
-- **Test: "strict security level"** — asserts `initialize` receives `securityLevel: 'strict'`, `suppressErrorRendering: true`, `startOnLoad: false`; asserts `render` is called with the raw definition string; asserts the SVG `<text>` content appears in the DOM.
-- **Test: "names the picture"** — asserts the `[role=img]` element carries `aria-label="Sales per day"`.
-- **Test: "redraws when definition changes"** — `setProps` with a new definition triggers a re-render; DOM reflects the new value.
-- **Test: "keeps the newest render"** — first render is held open via a manually-resolved promise; second resolves immediately. Releasing the first *after* the second still shows "newer".
-- **Test: "says so when the library throws"** — `render` rejects; asserts `[data-test=stats-chart-failed]` exists.
+- `mermaidMock` (via `vi.hoisted`): fake `initialize` and `render`. It replaces the `mermaid` default export through `vi.mock`.
+- `svgOf(text)`: builds a minimal `{ svg }` answer containing a `<text>` node.
+- `mountChart(definition)`: mounts `MermaidChart` with `label: 'Sales per day'`, the real `vuetify` and the real `i18n`.
+- `beforeEach`: clears mocks and awaits `loadLocale('en')`.
+- Test cases:
+  - **Init and render:** `initialize` is called with `securityLevel: 'strict'`, `suppressErrorRendering: true` and `startOnLoad: false`. `render` receives an id string and the definition, and the SVG text appears.
+  - **Accessibility:** the `[role=img]` element has `aria-label` equal to the label prop.
+  - **Redraw:** the chart redraws when the `definition` prop changes.
+  - **Stale render:** when an older render resolves after a newer one, the newer SVG is kept.
+  - **Failure:** a rejected `render` shows `[data-test=stats-chart-failed]`.
+  - **Unique ids:** two mounted charts call `render` with distinct element ids.
+  - **Non-XML labels:** an SVG with non-well-formed HTML in `foreignObject` (`<br>`) still renders, and no `parsererror` appears.
 
 ## Relationships
-
-- **`src/modules/stats/components/MermaidChart.vue`** — the component under test; all assertions target its rendered DOM and the props it forwards to Mermaid.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level (before any test) to register custom module-resolution aliases so that `@/i18n`, `@/ui/vuetify`, and other `@/` imports resolve in the unit-test environment.
+- Tests `src/modules/stats/components/MermaidChart.vue`, and only through its props (`definition`, `label`) and rendered DOM.
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at module load, before the mocks and tests are set up.
+- Imports `i18n` and `loadLocale` from `@/i18n`, and `vuetify` from `@/ui/vuetify`.
 
 ## Notes
-
-- The file uses `vi.hoisted` for the Mermaid mock because `vi.mock` calls are hoisted above imports; a plain `const` would not be visible inside the mock factory.
-- Async tests use `.then()` chains with `flushPromises()` rather than `async/await`; keep that convention when adding cases.
-- The race-condition test deliberately creates an unresolved promise and stores its resolver in a closure variable (`releaseFirst`); the component is expected to discard that stale result silently.
-- The failure-state assertion relies on the `data-test=stats-chart-failed` attribute — if the component changes that attribute, this test breaks without changing its intent.
+- The tests use promise chains with `flushPromises()` and return the promise, not `async`/`await`.
+- The stale-render test holds the first `render` promise open with `releaseFirst`, then resolves it last to simulate a slow older render.

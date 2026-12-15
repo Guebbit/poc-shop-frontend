@@ -1,36 +1,39 @@
 ---
 source: src/modules/payments/tests/use-record-offline-payment.spec.ts
-sha256: 42484c59438bbb68c7ff385ba374fc2df6bed2b4a865349770e97f04629822ab
-signature: ced1094a15dadd2e80ca2e0a0e1eecbc12a0acc9fb10ce71c67d699bb9f6f5a2
-generated_at: 2026-11-10T05:18:19.228174+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6c930bf79f3d95d2be5f961c793f9f9b758714191c5b66d550a507f4f3109eb8
+context_sha256: e12a49a14638afadf0ec43b995c8bc9114449b6301e155a8295cff9abacb7630
+generated_at: 2026-12-14T12:18:24.218996+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/use-record-offline-payment.spec.ts
 
 ## Purpose
-
-Unit test for the `useRecordOfflinePayment` composable. It pins two behavioural contracts: (1) the composable is a thin pass-through that calls the API and mirrors the result into the payments store, and (2) any server-side refusal (e.g. 409 "payment in flight") propagates as a rejection so the *caller* can render a toast. A third case guards that no HTTP call is made when the order id is absent.
+Vitest spec for `useRecordOfflinePayment`, the composable behind the operator's "record it by hand" control. It is internal to the payments module: only `RecordOfflinePaymentForm` calls it, and the barrel doesn't export it. The spec pins that the composable decides nothing about when recording is allowed. It makes the call and mirrors the API's answer, as `useOrderRefund` does for refunds. Rejections such as a 409 for a non-pending order or an in-flight card charge are left for the caller to show as a toast.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** — called at module scope to inject test doubles into the DI container before any test runs.
-- **`PAYMENT`** — canned success body (cash, `succeeded`, `manual` provider) returned for `POST /orders/o1/payments`.
-- **`responses`** — mutable `Record<string, unknown>` keyed by `` `${METHOD} ${url}` ``; the single source of truth for what the mocked API answers.
-- **`rejectWith(status, message, code)`** — builds the Problem+ rejection envelope that `onResponseReject` inside the composable produces.
-- **`Declined` / `isDeclined`** — a type-guard pair that distinguishes a stubbed *refusal* entry (has both `status` and `code`) from a success body.
-- **`vi.mock('@/infrastructure/http')`** — replaces `orvalMutator` with a router that looks up `responses[key]`; unknown keys reject with 404, `Declined` entries reject with their status, everything else resolves through `parseOrvalFixture`.
-- **`describe('useRecordOfflinePayment')`** — three `it` blocks: success mirroring, 409 pass-through, and the no-order-id short-circuit.
+- **`PAYMENT`**: a cash payment built with `aPayment` (`id: 'p1'`, `userId: 'u1'`, `provider: 'manual'`, `method: 'cash'`, `reference: 'till-1'`). It is the canned success body.
+- **`responses`**: a mutable map keyed by `"METHOD /url"`. `beforeEach` resets it to `{ 'POST /orders/o1/payments': PAYMENT }`.
+- **`Declined` / `isDeclined`**: the shape (`status`, `code`, `message`) and type guard for a stubbed API refusal. A response with `code` and `status` keys makes the mocked call reject.
+- **`rejectWith(status, message, code)`**: returns `Promise.reject(aProblem(...))`, the error envelope the client rejects with. The spec's comment calls it the only shape the composable catches.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator`.
+  - It looks up the response by `METHOD url`.
+  - A missing key rejects with a 404 `NOT_FOUND`.
+  - A `Declined` entry rejects with its own status, code and message.
+  - Anything else resolves through `parseOrvalFixture`.
+- **Tests** (`describe('useRecordOfflinePayment')`):
+  - Records the payment. It calls `recordOfflinePayment({ method: 'cash', reference: 'till-1' })` with order id `'o1'`.
+  - Lets a refusal through. A 409 `PAYMENT_IN_FLIGHT` rejects with `status: 409` and `errors: [{ code: 'PAYMENT_IN_FLIGHT' }]`.
+  - Does nothing without an order id. With `ref(undefined)` it resolves to `undefined`, so it never calls a broken URL.
 
 ## Relationships
-
-- **`src/modules/payments/composables/use-record-offline-payment.ts`** — the system under test; imported as `useRecordOfflinePayment`.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore`, which registers module-level test doubles in the DI container.
-- **`tests/support/unit/orval-fixture-schema.ts`** — provides `parseOrvalFixture`, used to validate and reshape canned success responses against the OpenAPI-generated schema.
-- **`tests/support/unit/fixtures.ts`** — provides `aProblem`, the factory that builds the Problem+ error envelope used by the mock's rejection path.
+- Tests `useRecordOfflinePayment` from `src/modules/payments/composables/use-record-offline-payment.ts`.
+- `src/modules/payments/tests/payment-fixtures.ts` supplies `aPayment`.
+- `tests/support/unit/wire-modules.ts` supplies `wireModulesIntoCore()`, which is called at module load, before the mock and the tests.
+- `tests/support/unit/orval-fixture-schema.ts` supplies `parseOrvalFixture`, which validates the success body against the endpoint's schema for the method and URL.
+- `tests/support/unit/fixtures.ts` supplies `aProblem`, which builds the rejection envelope.
 
 ## Notes
-
-- The `eslint-disable` on `rejectWith` is intentional: the API's rejection contract is a Problem+ *envelope*, not a JS `Error`. Tests assert against that shape directly.
-- The composable is deliberately "dumb" — it never inspects order status or in-flight charges. Those are the server's 409s. The tests pin that the composable does *not* add client-side gating.
-- The no-order-id test passes `ref(undefined)` and asserts the result is `undefined` (not a rejected promise), confirming the composable short-circuits before constructing a URL.
+- The first test's assertion only checks that the `responses` entry is defined. Despite its title, it doesn't check the payments store or the call's result.
+- A fresh Pinia is installed and mocks are cleared before each test.
+- Any request without a stub rejects with a 404, so an unexpected URL fails visibly.

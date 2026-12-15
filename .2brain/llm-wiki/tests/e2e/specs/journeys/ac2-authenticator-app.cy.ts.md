@@ -1,33 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/ac2-authenticator-app.cy.ts
-sha256: 56f3c21a9baaf58a43d30db767426326f48b932e9d7b3f845dd28512eba790e7
-signature: 9a93591b26409e61866b8aa7a5fa4cacc81bf4743185cd8d93781594325d06f3
-generated_at: 2026-11-10T06:46:39.923892+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1410a79175a6613d02efaed8910efe96c7b15b0bd9e2d2472fa9ef2ec241ca41
+context_sha256: 72c3f663b8ee6e2b7c39ecad0d51d5c2a1f5c94ec1db0f0c1036d19597b847f0
+generated_at: 2026-12-14T13:45:47.360795+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac2-authenticator-app.cy.ts
 
 ## Purpose
-
-End-to-end journey test for the TOTP authenticator app (AC2). Verifies the full lifecycle in a single test: enrol from a secret, reject a wrong code / accept a right one, sign in with a generated code, replace the authenticator via a backup code (lost-phone path), confirm the old secret no longer works, disable 2FA with a code from the new secret, and confirm login no longer prompts for a code.
+Cypress end-to-end journey "AC2 · An authenticator app" for TOTP two-factor authentication. It covers the full customer lifecycle: enrol from the on-screen secret, sign in with a code, replace the authenticator using a backup code (the lost-phone route), and turn 2FA off. The file is tagged `// requires-module: account` and runs on both profiles. Only the mail case needs a mailbox.
 
 ## Key elements
-
-- **`ONE_STEP_MS`** (31 000 ms) — the single real-time wait used to guarantee the final TOTP code is in a newer step than the one just consumed.
-- **`signInWithCode(account, code)`** — helper that navigates to the challenge page, types a code into the `two-factor-challenge-code` input, and submits.
-- **`describe('AC2 · An authenticator app')`** — the test suite. One `it` block containing the entire journey; `beforeEach` visits `/en` and restores fixtures.
-- **TOTP code generation** — every code is computed in-process via `totpCodeFor(secret, step)`, mimicking what a real authenticator app would display. The step argument increments as the journey progresses because the backend accepts each step exactly once (± 1 drift).
+- `ONE_STEP_MS` (31,000 ms): a wait longer than one TOTP step, so the next code is genuinely newer than the last one used.
+- `signInWithCode(account, code)`: local helper. It calls `loginToChallenge`, types the code into the challenge input and submits.
+- Test 1, the full journey:
+  - Enrols with a wrong code, which is refused, then with the right code.
+  - Checks that the backup codes are visible, copyable and downloadable.
+  - Checks that arming 2FA ends the other device's session (401) and keeps the current tab.
+  - Checks that login refuses a wrong code and accepts a right one.
+  - Replaces the authenticator with a backup code, gets a fresh secret, and confirms the old secret's code is refused while the new one works.
+  - Waits one real TOTP step, disables 2FA with a code from the new authenticator, and confirms the next login asks for no code.
+- Test 2: starts a replace, proves it with a backup code, then cancels. It confirms the old authenticator still signs in, because nothing was disarmed.
+- Test 3: signs in with a backup code, then asserts the owner is mailed `account.two-factor-backup-code-used` mentioning "Backup codes left: 9." It starts with `cy.skipUnlessMailbox()`.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — provides `loginDevice` (creates a second-device login for cross-device assertions), `refreshDevice` (re-fetches a device to verify its status, as in the 401 check after arming), and `totpCodeFor` (computes a TOTP code for a given secret and step using the same `otplib` the backend uses).
-- **`tests/support/e2e/security-steps.ts`** — provides the reusable page-interaction steps: `loginToChallenge`, `confirmEnrolment`, `dismissBackupCodes`, `revealedBackupCodes`, `secretOnScreen`, and `submitLoginForm`. The test composes these rather than duplicating selector logic.
+- `tests/support/e2e/security-steps.ts`: supplies the UI steps `confirmEnrolment`, `dismissBackupCodes`, `loginToChallenge`, `revealedBackupCodes`, `secretOnScreen`, `submitBackupCode` and `submitLoginForm`.
+- `tests/support/e2e/harness.ts`: supplies `loginDevice` and `refreshDevice`, which model the second device, and `totpCodeFor(secret, stepOffset)`, which computes the code an app would show.
+- `tests/support/e2e/commands.ts`: supplies `byTemplate`, a mail matcher.
+- `scripts/e2e/mail-message.ts`: supplies `mailMentions`, which matches text in the mail body.
+- `scripts/e2e/mail-filters.ts`: not imported directly. It is a graph neighbour, and no interaction is visible in this file.
 
 ## Notes
-
-- The `// requires-module: account` comment at the top gates this spec; it will not run unless the `account` feature flag/module is enabled.
-- The only `cy.wait` in the file (31 s) is the **sole real-time dependency** — it exists because TOTP is time-based and the backend will not accept the same step twice. An `eslint-disable` comment suppresses `cypress/no-unnecessary-waiting` for that line.
-- TOTP codes are minted one step *ahead* of the previously used code to stay within the backend's ± 1 drift window without needing a real wait between most steps.
-- The test asserts the other device is revoked (401 on refresh) after arming, confirming the "session rotation" side-effect.
-- Runs on both site profiles; requires no mailbox (unlike SMS/OTP journeys).
+- Codes are computed in Cypress' Node process with the same `otplib` the backend verifies with.
+- The backend accepts each TOTP step only once, with one step of drift either way. Later codes are therefore minted a step ahead (offsets 0, 1 and 2). One real `cy.wait(ONE_STEP_MS)` makes the last code fresh, and it carries an eslint-disable for `no-unnecessary-waiting`.
+- The mail assertion matches on body text rather than `lines`, because an inbox's `lines` holds only the code and the link.
+- Each test starts with `cy.visit('/en')` and `cy.restore()`.

@@ -1,32 +1,28 @@
 ---
 source: src/modules/products/tests/e2e/locale.cy.ts
-sha256: 37df46bade003dff2f073b62a42c635a7049f04be83135b484c493d077cfac81
-signature: 37df46bade003dff2f073b62a42c635a7049f04be83135b484c493d077cfac81
-generated_at: 2026-11-10T05:23:14.095429+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 690fda9bb502bc676d18cdc51a548c07b0eb81a81f17c1cd107ddd1592a40611
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:23:06.532818+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/locale.cy.ts
 
 ## Purpose
-
-E2E specs that live in the products module rather than the central `tests/e2e/specs/locale.cy.ts` because both scenarios are product-specific at the **data** level: they exercise `useProductsStore`'s locale-keyed cache and a backend-seeded Spanish override that only the products list page renders. Moving them to a foundation page would require reseeding demo data that belongs to this module.
+Cypress end-to-end tests that cover the products module's part of the locale (language switching) layer. They live with the module rather than in the central locale spec because both cases depend on product-specific data, not just on a choice of page.
 
 ## Key elements
-
-- **`describe('switching language drops and refetches locale-sensitive stores')`** — Verifies that an in-place language switch (EN → IT → EN) on the `products/:id` route invalidates and refetches the product record so the visible title matches the active locale, and the old-language title is absent. Guards against an implementation that only clears the cache on navigation, not on the switch itself.
-- **`describe('a locale only the API has')`** — Two cases for the `es` locale, which has no `.env` entry and no `src/locales/es.json`:
-  - *Per-key fallback rendering*: asserts that the heading and "Restablecer" button appear in Spanish (supplied by the API overlay) while the adjacent "Search" button falls back to English, all on one rendered page.
-  - *Runtime dictionary download*: uses the browser's `performance.getEntriesByType('resource')` to prove the switcher triggered a `GET /locales/es/messages` request and that no such request existed before the user chose Spanish.
-- **`cy.createProduct({ translations: … })`** — helper (from the test support layer) that seeds a product with per-locale titles so the test controls the exact strings it asserts on.
+- **`describe('switching language drops and refetches locale-sensitive stores')`**: has one test. It creates a product with English and Italian titles through `cy.createProduct`. It visits `/en/products/:id` and switches to Italian through `[data-test=language-switcher]` and `language-option-it`. It asserts the Italian title shows and the English one is gone. It then switches back to English and asserts the reverse. This guards the `useProductsStore` cache, which is keyed by product id only and scoped by locale through `dependsOn`. The cache must be dropped and refetched on the switch itself, not only on navigation.
+- **`describe('a locale only the API has')`**: covers `es`, a language that is in no `.env` list and has no bundled `es` locale file. It has two tests:
+  - *Activates, with per-key fallback*: visits `/es/products`. It expects `#products-list-page` to exist and `<html lang="es">`. The `h1` should contain "Catálogo de productos" and a "Restablecer" button should exist. The search button should still read "Search" in English.
+  - *Runtime download*: starts on `/en` and asserts that no `/locales/es/messages` resource has been loaded. It raises the resource timing buffer size to 10,000 entries. It picks Spanish in the switcher, then asserts `lang="es"`, a URL containing `/es`, and at least one `/locales/es/messages` entry in `performance.getEntriesByType('resource')`.
+- Each `describe` has a `beforeEach` that runs `cy.visit('/en')` and then `cy.restore()`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It has no recorded imports or dependents in the dependency graph.
+No graph neighbors are listed, and the file has no imports. It runs against the live app and a paired backend. The Spanish test depends on Spanish overrides seeded by that backend.
 
 ## Notes
-
-- **Why it can't move:** `useProductsStore` keys its dictionary by product id alone; the locale binding is implicit via `dependsOn`. No foundation module holds server text in that shape, so there is no alternate home.
-- **Resource-timing buffer:** the download test calls `performance.setResourceTimingBufferSize(10_000)` first; the default 250-entry buffer is normally flooded by the dev server's module loads and would silently drop the entry under test.
-- **Download assertion strategy:** the test reads the browser's own resource-timing entries rather than using `cy.intercept`, so the assertion is true only if the page actually performed the request (an interception the app never made cannot pass).
-- **`es` is not "deployed":** no locale file exists in `src/locales/`; the language reaches the switcher solely because the API manifest announces it at boot, and its strings arrive via a runtime `GET /locales/es/messages` merge.
+- The Spanish test depends on the backend's seeded demo data. Moving it to a core page would also require reseeding that data.
+- The download is checked through browser resource timing rather than `cy.intercept`. This means the check cannot pass on an interception the app never performed.
+- The resource timing buffer is enlarged because the dev server's module loads would otherwise fill the default 250-entry buffer and drop the entry the test looks for.
+- Titles use `Date.now()` so the data is unique per run.

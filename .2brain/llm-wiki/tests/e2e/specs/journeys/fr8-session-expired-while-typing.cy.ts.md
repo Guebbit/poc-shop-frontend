@@ -1,32 +1,32 @@
 ---
 source: tests/e2e/specs/journeys/fr8-session-expired-while-typing.cy.ts
-sha256: e094c3a8d93c6df2c83a8bb98fbc6f6afcf0853a5914d0e2d1288358013d7f51
-signature: e094c3a8d93c6df2c83a8bb98fbc6f6afcf0853a5914d0e2d1288358013d7f51
-generated_at: 2026-11-10T07:08:01.217308+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c68fe7f3e40f174e4430fc8c5cdec644ce0efdf9455e0b1efd682148feea41b1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:07:13.850448+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr8-session-expired-while-typing.cy.ts
 
 ## Purpose
-
-Cypress e2e journey test verifying that a customer who is mid-way through filling the address form does **not** lose their input when the access token expires. In JWT mode the client must transparently refresh the token and replay the save (401 → refresh → 201); in cookie mode the save simply succeeds (201) with no refresh call. The test confirms no login redirect and no "session expired" message appear.
+A Cypress end-to-end journey ("FR8") checking that a customer who leaves the address form open until the access token expires can still save. In `jwt` mode the client silently refreshes the session and replays the same request, so no input is lost and no login screen appears. In `cookie` mode there is no access token to lapse, so the save succeeds immediately. The test is demo-only and is tagged `// requires-module: account, addresses`.
 
 ## Key elements
-
-- **`PAST_ACCESS_TOKEN_MS`** (`610_000`) — milliseconds to time-travel past the 600 s access-token TTL but within the 7-day refresh-token TTL. Passed to `cy.travel()`.
-- **`STREET`** (`'Via Lenta 12'`) — the street value typed into the form and later asserted as saved.
-- **`describe('FR8 · …')`** — top-level suite; `beforeEach` visits `/en` and calls `cy.restore()` to reset demo state.
-- **`it('a form left open … still saves …')`** — the single scenario. Skipped unless running in demo (`cy.skipUnlessDemo()`). Drives the UI to fill all address fields, time-travels, intercepts the two relevant endpoints, clicks save, and asserts the correct status-code sequence based on `cy.env('sessionMode')`.
+- `PAST_ACCESS_TOKEN_MS` (610,000): how far to move the demo backend's clock. This is past the 600 s access-token life but well inside the refresh token's 7 days.
+- `STREET` (`'Via Lenta 12'`): the street typed before expiry, and looked for in the list afterwards.
+- `describe('FR8 · …')` with a `beforeEach` that runs `cy.visit('/en')` and then `cy.restore()`.
+- The single `it` runs in this order:
+  1. `cy.skipUnlessDemo()`, then `cy.loginAs('user')`, then open `/en/profile`.
+  2. Click `address-add` and fill the five inputs in `address-dialog`. It waits for each to be enabled, clears it, then types the value. Then it picks "Italy" from the country selector.
+  3. `cy.travel(PAST_ACCESS_TOKEN_MS)` lapses the token.
+  4. Stub-free intercepts alias `POST **/account/addresses` as `save` and `POST **/account/refresh` as `refresh`. Clicks `address-save`.
+  5. Reads `sessionMode` with `cy.env`. In `cookie` mode it expects `save` → 201 and zero `refresh` calls. Otherwise it expects `save` 401, then `refresh` 200, then `save` 201.
+  6. Final assertions: the dialog is gone, an `address-item` containing `STREET` exists, "Your session has expired" is absent, and the URL still includes `/profile`.
 
 ## Relationships
-
-No external file dependencies are recorded in the dependency graph. The test exercises the `account` module's HTTP endpoints (`POST …/account/addresses`, `POST …/account/refresh`) purely through network interception, so it couples to the backend API contract rather than to local source files.
+No graph neighbors. The file relies on custom Cypress commands and on the `sessionMode` env value, but none of these are defined in this file, so their implementations are not described here.
 
 ## Notes
-
-- **Demo-only:** `cy.skipUnlessDemo()` gates the whole test; it relies on the demo backend's clock being controllable via `cy.travel()`.
-- **Session-mode branching:** assertions differ at runtime based on the `sessionMode` environment variable (`jwt` vs `cookie`). There is no separate test per mode — both paths live in one `it` block.
-- **Interception order (JWT):** the test expects the *first* `@save` to be a 401, a single `@refresh` to return 200, and the *second* `@save` to return 201. In cookie mode `@refresh.all` must be empty.
-- **UI selectors** are `data-test` attributes throughout; the country picker uses a Vuetify overlay (`.v-overlay-container` / `.v-list-item`).
-- The file header comment `// requires-module: account` signals that the test is only meaningful when the account feature module is present.
+- It only runs against the demo backend, because the clock move works only there. `cy.skipUnlessDemo()` skips it elsewhere.
+- The 401 → refresh → 201 sequence is asserted in order, so a request that quietly succeeds without a refresh in `jwt` mode would fail the test.
+- Selectors use `data-test` attributes. The country item is picked from the Vuetify `.v-overlay-container`.

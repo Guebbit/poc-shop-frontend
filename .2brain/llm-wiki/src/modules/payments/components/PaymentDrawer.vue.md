@@ -1,44 +1,44 @@
 ---
 source: src/modules/payments/components/PaymentDrawer.vue
-sha256: 5713e706e4c460a6a78bf6fbaac4464b12752d2aa8d287798a0d902544936e88
-signature: 5713e706e4c460a6a78bf6fbaac4464b12752d2aa8d287798a0d902544936e88
-generated_at: 2026-11-10T05:08:27.555440+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d024748e0b74b3c70a8e3a946110a1968d540117625be59fb62e39ce3410b4d0
+context_sha256: f34e0a17a953a4f8ce464d1659176464af5546f6e2cd57278680f78307aa92b6
+generated_at: 2026-12-14T12:07:32.918162+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/PaymentDrawer.vue
 
 ## Purpose
-
-A temporary Vuetify side-drawer that surfaces the detail a list row cannot fit—refunds with their provider references, card digits, failure reasons—and renders the action buttons the server has authorised via the payment's `actions` object (refund, mark-returned, cancel-refund). It is a pure renderer of permissions: it never decides *who* may act, only *whether* to show a button.
+A side drawer for a single payment. It shows what the list row has no room for: the payment's refunds, provider references, and the card's last digits. It also offers the actions the server allows: refund, mark a hand-paid refund as returned, cancel a refund with a note, and re-sync refunds from the provider. The component renders whatever the server returns (including provider ids and refund failure reasons) and never checks who is viewing.
 
 ## Key elements
-
-- **`handleRefund`** — `singleFlight`-wrapped handler; shows a confirm dialog, then calls `store.refundPayment`. On success, dispatches a toast (built by `refundNotice`), emits `changed`, and closes the drawer *unless* the refund was refused (failed refunds stay open so "Mark returned" is visible).
-- **`handleMarkReturned`** — `singleFlight`-wrapped; confirms and calls `store.settleRefundByHand` for a hand-paid refund waiting on the operator. No network mail is sent; the operator's click is the record.
-- **`handleCancelRefund`** — `singleFlight`-wrapped; no confirm dialog (the note field in `RefundCancelForm` is the deliberate step). Calls `store.cancelRefund` with the staff note.
-- **`canRefund` / `canSettle(refundId)` / `canCancel(refundId)`** — Read `payment.actions.refund`, `.settleByHand`, and `.cancelRefund` to gate visibility of each button per refund.
-- **`useBlockingError`** (`refundError` / `reportRefundError` / `clearRefundError`)** — Renders refund/settle/cancel failures as an inline alert in the drawer rather than a transient toast, since the confirm dialog is already gone.
-- **`cancelling`** — Ref tracking which refund's `RefundCancelForm` is open; only one at a time.
-- **`orderEditLink`** — Computed; resolves a `routerLinkI18n` to the `OrderEdit` route if the orders module is shipped, otherwise `undefined`.
-- **`drawerWidth`** — `Math.min(440, screenWidth)` to prevent the drawer from overflowing a narrow viewport.
-- **`useReturnFocus`** — Returns focus to the row that opened the drawer on close (WAI-ARIA APG dialog pattern).
-- **`singleFlight`** wrapper — Prevents a second invocation while the confirm dialog or the in-flight request is still active.
+- **Dual `<script>` blocks**: a plain block sets `name: 'PaymentDrawer'` for devtools and `<KeepAlive>`, and `<script setup>` holds the logic.
+- **`payment` prop** (optional `Payment`) and **`v-model`** (`open`, default `false`).
+- **`changed` emit**: fired after a refund call settles. It carries the re-read `Payment`, which is absent if the read was superseded, so the list reloads and an open drawer shows the new state.
+- **`DRAWER_WIDTH` / `drawerWidth`**: 440 px, capped at the screen width from Vuetify's `useDisplay`, because Vuetify doesn't cap drawer width.
+- **Permission computeds and helpers**: `canRefund` (`actions.refund`), `canSyncRefunds` (`actions.syncRefunds`), and `canSettle(id)` and `canCancel(id)`, which check whether the id is in `actions.settleRefundByHand` or `actions.cancelRefund`.
+- **`hintOf(refund)`**: uses `disputeHintFor` to suggest `lost` (Mark returned) or `won` (Cancel refund) for a refund refused as disputed. A hint appears only if the server offers the button it points to.
+- **`cancelling`**: the id of the refund whose cancel form is open. Only one can be open at a time.
+- **`orderEditLink`**: a link to the `OrderEdit` route, built with `linkIfRouted` and `routerLinkI18n`. It is `undefined` when the build has no `orders` module.
+- **Handlers**, all wrapped in `singleFlight` so repeated presses are ignored while one is in flight:
+  - `handleRefund`: confirms through `useDialogStore`, calls `store.refundPayment`, and shows a toast built by `refundNotice`. It emits `changed` and closes the drawer unless the refund came back `failed`.
+  - `handleMarkReturned`: confirms (the message differs if the refund has a `failureReason`), calls `store.settleRefundByHand`, then toasts, emits and closes.
+  - `handleCancelRefund`: has no confirm dialog, because writing the note is the deliberate step. It calls `store.cancelRefund` with the note, then toasts, clears `cancelling`, emits and closes.
+  - `handleSyncRefunds`: has no confirm dialog. It calls `store.syncRefunds`, toasts and emits, and the drawer stays open.
+- **`refunding`**: a ref that is true while a request is out.
+- **`useBlockingError`** (`refundError`, `reportRefundError`, `clearRefundError`): failures render in the drawer instead of as a fading toast. Each handler clears the error before it starts.
+- **`useReturnFocus`**: returns focus to the opening row when the drawer closes.
 
 ## Relationships
-
-- **`store.ts`** (`usePaymentsStore`) — Provides `refundPayment`, `settleRefundByHand`, and `cancelRefund`; the sole API surface the drawer calls for mutations.
-- **`refund-notice.ts`** (`refundNotice`) — Builds the toast text and severity after a successful refund, taking into account whether the refund was refused and whether `settleByHand` is available.
-- **`PaymentStatusChip.vue`** — Rendered in the drawer header next to the amount to show the payment's `displayStatus`.
-- **`DisputeBanner.vue`** — Imported for display when the payment has an active dispute.
-- **`RefundCancelForm.vue`** — Renders the note-input form for the cancel-refund action; emits the validated note back to `handleCancelRefund`.
-- **`PaymentsList.vue`** — Parent view; owns the `payment` prop and the `open` model, and listens for the `changed` emit to reload the list row.
-- **`payment-drawer.spec.ts`** — Unit / component tests for this drawer.
+- **`src/modules/payments/store.ts`** (`usePaymentsStore`): supplies `refundPayment`, `settleRefundByHand`, `cancelRefund` and `syncRefunds`.
+- **`src/modules/payments/refund-notice.ts`** (`refundNotice`): builds the toast text and type after a refund.
+- **`src/modules/payments/dispute-hint.ts`** (`disputeHintFor`): feeds `hintOf`.
+- **`PaymentStatusChip.vue`, `RefundCancelForm.vue`, `DisputeBanner.vue`**: imported and used as child components. `RefundCancelForm` is the note form behind `cancelling`, and its note feeds `handleCancelRefund`.
+- **`payment-drawer.spec.ts`**: the component's test.
+- **`PaymentsList.vue`**: presumably the host that handles `changed` and reloads. This is inferred, not visible in the content shown.
+- **`AttentionList.vue` and `index.ts`**: no interaction is visible in the shown portion.
 
 ## Notes
-
-- The component `name` is declared in a separate `<script>` block because `<script setup>` cannot set `name` itself; it is required for devtools and `<KeepAlive>`.
-- A **failed** refund (status `'failed'`) keeps the drawer open so the operator can immediately use "Mark returned"; a successful refund closes it.
-- All three mutation handlers share the same `refunding` ref and the same `useBlockingError` instance—only one mutation can be in flight at a time, and errors from any of the three render in the same inline slot.
-- `canSettle` and `canCancel` are plain functions (not computed) because they take a per-refund `refundId` argument; they read from the reactive `props.payment.actions` arrays.
-- The drawer is `temporary` and located at `end` (right side); it has no activator element, hence the manual `useReturnFocus` rather than Vuetify's built-in focus management.
+- The server decides which actions are offered through `payment.actions`. The component only renders them.
+- Provider ids and refund failure reasons are shown whenever they are present, with no permission check in the client.
+- A refused (`failed`) refund keeps the drawer open so its "Mark returned" button stays within reach.

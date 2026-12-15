@@ -1,36 +1,34 @@
 ---
 source: src/modules/wishlist/module.ts
-sha256: 6f96eec089c4287adf87e6dd218586de05468d5d9d4700fe61e5c64497112e26
-signature: 6f96eec089c4287adf87e6dd218586de05468d5d9d4700fe61e5c64497112e26
-generated_at: 2026-11-10T06:18:50.005057+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4f4e3e52ad936d30c6ac68cf889f513eda304fd802dafcbaff27b981c354bc90
+context_sha256: 5d3db52546385acdf6dd8ae37bb9944cae4c6018a0817a57b52cd519b1debf77
+generated_at: 2026-12-14T13:21:23.675514+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/module.ts
 
 ## Purpose
-
-Module manifest for the **wishlist** feature. It registers the module's routes, navigation entry, response schemas, locale loaders, and UI slots into the app registry (`AppModule`), making the wishlist discoverable to the framework without any other module importing it directly.
+Module manifest for the wishlist feature. It declares everything the app registry needs from the module (routes, navigation entry, response schemas, locale loaders, loading keys and slot contributions) as an `AppModule` default export. The wishlist holds the visitor's saved products and has one exit into the cart. Its subdomain is `supporting`.
 
 ## Key elements
-
-- **`export default { … } satisfies AppModule`** — The module descriptor consumed by the app registry. Declares:
-  - `name: 'wishlist'` — unique module identifier.
-  - `loadingKeys: ['wishlist']` — keys the loader awaits before hydration.
-  - `routes` — imported from `./routes`.
-  - `navigation` — single entry (`Wishlist`) in the `account` section, order `75`, icon `Heart` from `lucide-vue-next`.
-  - `responseSchemas` — lazy loader returning `wishlistResponseSchemas` from `./response-schemas`.
-  - `locales` — lazy loaders for `en` and `it` JSON files, piped through the `dictionary` helper from `@/kernel/registry`.
-  - `slots['product-actions']` — a single `defineAsyncComponent` entry that lazy-mounts `./components/WishlistToggle.vue` (the product-page heart).
-- **`dictionary`** (imported from `@/kernel/registry`) — helper applied to raw locale JSON to integrate with the app's i18n pipeline.
+- **Default export** (`satisfies AppModule`): the manifest object, with `name: 'wishlist'`.
+- **`routes`**: imported from `./routes` and passed through unchanged.
+- **`navigation`**: one entry named `Wishlist`.
+  - Label key `navigation.label-wishlist`, `plural: 1`, `order: 75`, `section: 'account'`.
+  - Icon is `Heart` from `lucide-vue-next`.
+- **`loadingKeys`**: `['wishlist']`.
+- **`responseSchemas`**: lazy import of `./response-schemas`, returning `wishlistResponseSchemas`.
+- **`locales`**: lazy loaders for `en` and `it`. Each imports its JSON file and wraps it with `dictionary` from `@/kernel/registry`.
+- **`slots['product-actions']`**: contributes `WishlistToggle.vue` (the product page's heart) through `defineAsyncComponent`.
+- **`devBlocks`**: a "Saved products" block with two lines, both pointing at the `Wishlist` route. Its docs path is `docs/modules/wishlist.md`. It is only set when `import.meta.env.DEV` is true and is `undefined` otherwise.
 
 ## Relationships
-
-- **`src/modules/wishlist/routes.ts`** — imported as the `routes` field of the manifest; provides the route definitions this module contributes to the router.
+- **`./routes`** (`src/modules/wishlist/routes.ts`): supplies the `routes` field. Navigation and the dev block refer to the route name `Wishlist`.
+- **`src/modules/products/module.ts`**: the products module does not import the wishlist. This manifest adds the heart to the `product-actions` slot instead.
+- **`src/modules/cart/module.ts`**: the doc comment describes the wishlist as having "one exit into the cart", and the dev block has a "Move one to the cart" line. This file contains no import of the cart module.
 
 ## Notes
-
-- **Inverted dependency for the product page:** the wishlist contributes its toggle to the `product-actions` slot *from here*, so the `products` module never imports wishlist code. This is an intentional decoupling — do not add a direct import between the two modules.
-- **All heavy assets are lazy:** `responseSchemas`, both locale files, and the `WishlistToggle` component use dynamic `import()` / `defineAsyncComponent` so they stay out of the eager entry chunk.
-- **`satisfies AppModule`** is used (not `: AppModule` annotation) to get compile-time shape checking while preserving the inferred literal types on the exported object.
-- The doc comment references `docs/modules/wishlist.md § "The map"` as the authoritative context map for this module.
+- `WishlistToggle` is loaded lazily so it stays out of the eager entry chunk.
+- Vite folds `import.meta.env.DEV` to false in a build, so the dev-block text does not reach production.
+- The doc comment says deleting the module "costs a convenience, not a capability". It points to `docs/modules/wishlist.md` § "Its neighbourhood" for the context map.

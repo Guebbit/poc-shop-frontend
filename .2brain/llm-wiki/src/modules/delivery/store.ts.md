@@ -1,47 +1,48 @@
 ---
 source: src/modules/delivery/store.ts
-sha256: 254660df3b7bc3b7ae32f5d0c6cbfc0de818f4fcc7d8630714ce4cf4a483b599
-signature: 4e2336ce5a55c9f6c5ed9c791643e8be0318cff05921fb4f54c335db0350b3f2
-generated_at: 2026-11-10T04:18:38.439692+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 36a1619df5c339c70ab3c2cd27ccc44d102a5d7f06e91364138e42bda98d0aec
+context_sha256: 912d4f86e1bf87e80094199fa1ef0d9bb678f43df7cfab57ca19def1e757d0b5
+generated_at: 2026-12-14T11:11:14.748983+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/store.ts
 
 ## Purpose
-
-Pinia setup store that owns all delivery-side state (shipping methods, fulfillment orders, shipments, preorder board) and every write action the admin UI can perform against a paid order (ship, fulfill, hold, release, report-lost, deliver, update). It centralises idempotency-key management for the two destructive writes (ship, fulfill) and always re-reads the order's fulfillment lists after a successful mutation so components render current data.
+Defines `useDeliveryStore`, the Pinia setup store for the delivery module. It holds shipping methods, the fulfillment orders and shipments of an order, and the preorder board data. Each action wraps one API call in `fetchAny` from the toolkit's `useStructureRestApi` so loading is tracked in one place.
 
 ## Key elements
-
-- **`useDeliveryStore`** – the single exported store (`defineStore('delivery', …)`). All state and actions live inside its setup function.
-- **`loading` / `fetchAny`** – provided by `useStructureRestApi`; every action is wrapped in `fetchAny` so the store exposes one shared `loading` flag.
-- **State refs** – `methods`, `shipToCountries`, `fulfillmentOrders`, `shipments`, `preorderBoard`, `preorderBoardTotal`, `preorderSummaries`.
-- **`shipIdempotencyKeys` / `fulfillIdempotencyKeys`** – per-fulfillment-order `Idempotency-Key` keepers; a retry after a network failure replays the same key so the API returns the original response instead of double-charging stock.
-- **`fetchPreorderBoard(query?)`** – loads one filtered/paginated page of preorder fulfillment orders into `preorderBoard` + `preorderBoardTotal`.
-- **`fetchPreorderSummaries()`** – paginates `summarizePreorderFulfillmentOrders` (using `MAX_PAGE_SIZE` from the generated schema) until all pages are collected into `preorderSummaries`.
-- **`fetchMethods()`** – loads shipping methods *and* the shop's `shipToCountries` in one call; methods are informational only (server re-prices at checkout).
-- **`readFulfillment(orderId)`** – internal helper: parallel `listOrderFulfillmentOrders` + `listOrderShipments`, replaces both refs atomically. No loading flag of its own.
-- **`fetchFulfillmentForOrder(orderId)`** – public wrapper around `readFulfillment` that adds the `fetchAny` loading flag.
-- **`process(orderId)`** – transitions `paid → processing`; does not store the order here (caller re-reads).
-- **`ship(fulfillmentOrderId, input?)`** – cuts a physical shipment; idempotent; re-reads fulfillment on success; calls `failKeyedWrite` on error.
-- **`fulfill(fulfillmentOrderId)`** – fulfils a digital order; same idempotency + re-read pattern.
-- **`hold(fulfillmentOrderId, input)`** – places a staff hold; re-reads on success.
-- **`release(fulfillmentOrderId)`** – lifts a staff hold (server rejects `awaiting_stock`).
-- **`failKeyedWrite(keeper, fulfillmentOrderId, error)`** – settles the key, attempts a best-effort re-read (skipped when the error is a kept key / lost connection), then rethrows.
-- **`MAX_PAGE_SIZE`** – imported from `@api/schemas` (generated constant); used to fetch the full preorder summary list.
+- **`useDeliveryStore`** (export): `defineStore('delivery', …)` setup store.
+- **State refs**:
+  - `methods` – shipping methods the shop offers.
+  - `shipToCountries` – countries the deployment ships to, copied from the shop module. It only narrows the address form's choices.
+  - `fulfillmentOrders` and `shipments` – the lists for the order last read.
+  - `preorderBoard` and `preorderBoardTotal` – one page of preorder fulfillment orders, plus the total row count.
+  - `preorderSummaries` – per-product preorder unit counts by state.
+- **`loading`**: comes from `useStructureRestApi`, keyed `'delivery'`.
+- **`fetchPreorderBoard(query)`**: loads a page of preorder fulfillment orders. `cause` defaults to `'any'`.
+- **`fetchPreorderSummaries()`**: pages through `summarizePreorderFulfillmentOrders` at the contract's maximum page size until the last page.
+- **`fetchMethods()`**: calls `listShippingMethods` and `loadShop()` together, then fills `methods` and `shipToCountries`.
+- **`readFulfillment(orderId)`** (internal): reads fulfillment orders and shipments together and replaces both lists. It has no loading wrapper of its own.
+- **`rereadAfterWrite`**: re-reads fulfillment, then returns the write's response unchanged.
+- **`fetchFulfillmentForOrder(orderId)`**: the public, `fetchAny`-wrapped form of `readFulfillment`.
+- **`process(orderId)`**: admin action that calls `processOrder` (`paid → processing`). It stores nothing, so the caller re-reads the order.
+- **`failKeyedWrite`**: error handler for keyed writes. It settles the idempotency key, does a best-effort re-read when appropriate, and always rethrows the original error.
+- **`ship(fulfillmentOrderId, input)`**: admin action that cuts a shipment with a per-fulfillment-order `Idempotency-Key`. It re-reads the lists on success.
+- **`fulfill(fulfillmentOrderId)`**: admin action for digital fulfillment orders, using its own idempotency-key keeper.
+- The imports also cover `holdFulfillmentOrder`, `releaseFulfillmentOrder`, `updateShipment`, `deliverShipment` and `markShipmentLost`, plus the `HoldFulfillmentOrderRequest` and `MarkShipmentLostRequest` types. Their wrapper actions fall beyond the visible part of the file.
 
 ## Relationships
-
-- **Consumed by** every delivery Vue component (`FulfillmentOrderCard`, `HoldDialog`, `PreorderFulfillmentTable`, `ReportLostDialog`, `ShipItemsDialog`, `ShipmentPanel`, `ShipmentRow`, `ShippingSelector`) and the `use-preorder-summaries` composable, which read the store's refs and call its actions.
-- **Depends on** `@api` (REST endpoint functions), `@guebbit/vue-toolkit` (`useStructureRestApi`), `@/infrastructure/query-client` (TanStack Query cache), `@/infrastructure/http/idempotency` (key generation), `@/infrastructure/utils/errors` (`keepsIdempotencyKey`), and `@/modules/shop` (`loadShop`, `shipToCountries`).
-- **Tested by** the spec files under `src/modules/delivery/tests/` which mock the `@api` layer and assert store state transitions.
+- **Components** (`FulfillmentOrderCard`, `HoldDialog`, `PreorderFulfillmentTable`, `ReportLostDialog`, `ShipItemsDialog`, `ShipmentPanel`, `ShipmentRow`, `ShippingSelector`) are graph neighbors, so they are the store's UI consumers. The ship, hold, report-lost and shipment dialogs and rows presumably drive the write actions, and `ShippingSelector` presumably the methods. `PreorderFulfillmentTable` presumably reads the board state.
+- **`src/modules/delivery/composables/use-preorder-summaries.ts`** relates to the preorder summaries state and `fetchPreorderSummaries`.
+- **`src/modules/delivery/index.ts`** is the module entry point and presumably re-exports the store.
+- **Specs** (`fulfillment-order-card`, `hold-dialog`, `preorder-fulfillment-table`, `report-lost-dialog`, `ship-items-dialog`) are the tests for those components, which exercise the store.
+- **External collaborators**: the store also calls `@api` (the endpoint functions) and `@/modules/shop` (`loadShop` and `shipToCountries`).
 
 ## Notes
-
-- Shipping methods in this store are **quoted, not authoritative**: the checkout endpoint re-prices the chosen method server-side against the actual basket. UI numbers here inform the choice but never commit it.
-- `shipToCountries` is read from the shop module (`NODE_SHIP_TO_COUNTRIES` env) purely to narrow the address-form country picker; the real enforcement is server-side at checkout.
-- `readFulfillment` deliberately has **no** loading flag of its own; it is always called inside another action's `fetchAny` wrapper or as a fire-and-forget re-read after a write.
-- `failKeyedWrite` skips the re-read when `keepsIdempotencyKey(error)` is true (lost connection / in-flight 409) because nothing new arrived on the server. The re-read is also best-effort: its own rejection is swallowed so the original error always propagates.
-- `MAX_PAGE_SIZE` is imported from the generated OpenAPI schema (`summarizePreorderFulfillmentOrdersQueryPageSizeMax`) rather than hardcoded, keeping it in sync with the API contract.
-- The store name is `'delivery'`; components should use `useDeliveryStore()` rather than accessing a global instance.
+- **Stale-response guard**: `tickets.take()` marks an era before each read. Results are written to state only if `claim.isSameEra()` still holds. The comments say a viewer change invalidates in-flight answers for the previous person.
+- **Idempotency**: `ship` and `fulfill` keep one key per fulfillment order. A retry after a lost connection resends the same key, so the API replays the first answer instead of creating a second shipment. Any other outcome spends the key.
+- **Re-read after refusal**: `failKeyedWrite` re-reads the order's fulfillment so the next click starts from server state. It skips the re-read when `keepsIdempotencyKey(error)` is true, since that is the same attempt. The re-read's own failure is swallowed so the original error is the one reported.
+- **Quoted methods only**: the methods list is informational. The checkout re-prices the chosen method server-side, so this store never commits the shop to a price.
+- **Empty until paid**: an order's fulfillment lists come back empty until the order is paid, not as a 404.
+- **Preorder summaries** are fetched across pages and replaced whole.

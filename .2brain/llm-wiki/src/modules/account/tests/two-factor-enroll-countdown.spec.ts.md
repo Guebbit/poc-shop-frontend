@@ -1,34 +1,36 @@
 ---
 source: src/modules/account/tests/two-factor-enroll-countdown.spec.ts
-sha256: 9c2184e7d2ad0c9579101bc87bf60f08229340ed3e8920f8d92d8b31707ad36f
-signature: ea50f906ff6d5461df23f1784cd8697c8c374929bbd56b725d2e5b104d58c597
-generated_at: 2026-11-10T03:42:58.294937+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 83b25aabee43d037f9771be874cd06ee1cbe02bebda2002e0ddb431c757dbf02
+context_sha256: b5fd41e332140bd5c3ef467b145e52ba92c351e6a0ee52aceb5e6f05560f2d86
+generated_at: 2026-12-14T10:32:22.916099+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/two-factor-enroll-countdown.spec.ts
 
 ## Purpose
-
-Verifies the accessibility fix on `TwoFactorEnroll.vue` for the delivered-method setup code: the visible countdown text must live outside any ARIA live region, with a separate `role="status"` element available for screen-reader announcements. Complements `two-factor-challenge-view.spec.ts` (same fix on the challenge view) and `use-countdown.spec.ts` (the shared announcement logic itself).
+A Vitest spec that checks an accessibility fix in `TwoFactorEnroll.vue`: for a delivered 2FA method's setup code, the visible ticking countdown text must sit outside any live region, with a separate `role=status` element provided for announcements. It mirrors the same live-region split proven for the login challenge in `two-factor-challenge-view.spec.ts`. The shared announcement logic itself is covered by `use-countdown.spec.ts`.
 
 ## Key elements
-
-- **`mountEnroll()`** – Sets canned `POST /account/2fa/methods/email/setup` response, creates a fresh Pinia, and mounts `TwoFactorEnroll` with `method: "email"` plus Vuetify/i18n plugins.
-- **`responses`** – Module-level `Record<string, unknown>` keyed by `"METHOD /url"`; each test overwrites it before acting.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a stub that resolves `parseOrvalFixture(method, url, responses[key])`, so no real HTTP is made.
-- **`describe("TwoFactorEnroll — the delivered code countdown")`** – Single `it` asserting:
-  - `p.opacity-muted:not([role])` exists and contains the text "expires in".
-  - A `[role=status]` element also exists (the dedicated live region).
+- `wireModulesIntoCore()` — called at module load to wire modules into core before anything mounts.
+- `responses` — a per-test record of canned HTTP responses, keyed by `METHOD /url`.
+- `vi.mock('@/infrastructure/http')` — replaces `orvalMutator` with a mock that looks up `responses[key]` and passes it through `parseOrvalFixture(method, url, body)`.
+- `mountEnroll()` — sets `responses`, creates a fresh Pinia, and mounts `TwoFactorEnroll` with `method: 'email'`, attached to `document.body`, with the Vuetify and i18n plugins. It canns two responses:
+  - `GET /account`, built with `accountView(...)`, for the profile re-read after setup.
+  - `POST /account/2fa/methods/email/setup`, returning `delivers: true`, a masked `sentTo`, `resendAfter: 30`, and `expiresAt` 300 seconds from now.
+- `beforeEach` / `afterEach` — `beforeEach` clears `document.body` and loads the `en` locale; `afterEach` reloads `en`.
+- The single test, "keeps the visible ticking text out of any live region, offering a separate one" — flushes promises, mounts, flushes again, then asserts that:
+  - `p.opacity-muted:not([role])` exists and its text contains "expires in".
+  - a `[role=status]` element exists.
 
 ## Relationships
-
-- **`src/modules/account/components/TwoFactorEnroll.vue`** – The component under test; mounted directly with `method: "email"`.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module load to register module wiring before any test runs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture` validates/normalises the canned JSON against the Orval-generated schema so test fixtures match the real API contract.
+- `src/modules/account/components/TwoFactorEnroll.vue` — the component under test.
+- `tests/support/unit/wire-modules.ts` — supplies `wireModulesIntoCore`.
+- `tests/support/unit/account-view.ts` — supplies `accountView`, which builds the canned `GET /account` payload.
+- `tests/support/unit/orval-fixture-schema.ts` — supplies `parseOrvalFixture`, which the mocked mutator uses to validate or shape each canned response.
+- Also imports `i18n` and `loadLocale` from `@/i18n` and `vuetify` from `@/ui/vuetify`.
 
 ## Notes
-
-- The selector `p.opacity-muted:not([role])` is intentional: it pins the test to the *visible* ticking paragraph specifically, not the `role="status"` sibling. If a developer accidentally adds `role` to the ticking `<p>`, this assertion fails.
-- `resendAfter: 30` in the canned response drives the countdown duration; `expiresAt` is set to ~5 min ahead of `Date.now()` to avoid expiry edge cases during the test.
-- `loadLocale('en')` is called in both `beforeEach` and `afterEach` to guarantee a known locale and to reset i18n state between tests.
+- `vi.mock` is declared after `wireModulesIntoCore()` in the source, but Vitest hoists it, so the mock applies to the component's imports.
+- The test checks only the DOM structure (a non-`role` ticking paragraph plus a `role=status` element). It does not check what the status element announces.
+- The test uses promise chains rather than `async`/`await`.

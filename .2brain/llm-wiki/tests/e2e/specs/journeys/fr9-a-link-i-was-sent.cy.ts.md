@@ -1,30 +1,34 @@
 ---
 source: tests/e2e/specs/journeys/fr9-a-link-i-was-sent.cy.ts
-sha256: 2acb6abf0d4f477a411ccaa3d44ae5a59356bca58e50899368bd62c9494b1dcf
-signature: 68cf8b599716859f6e1dedf2f55d771a5352dec60490fffee0d54f5a81f15e7d
-generated_at: 2026-11-10T07:08:11.522075+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2acb6abf0d4f477a411ccaa3d44ae5a59356bca58e50899368bd62c9494b1dcf
+context_sha256: f9127fb138172b88ea77ad7667a7dfc1b89a116dfc4369350cf74fe55b8a9a69
+generated_at: 2026-12-14T14:07:26.121063+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr9-a-link-i-was-sent.cy.ts
 
 ## Purpose
-
-End-to-end journey test for FR9 ("I was sent a link, but I'm not logged in"). It verifies that an unauthenticated visitor who opens an order or return link is prompted to log in on that same page, that signing in lands them on the *linked* record (not home), that another customer's order or return surfaces a 404 error page (never a loading spinner or crash), and that a staff-only link bounces a customer to home with a notice while a manager signs in and lands on the edit page.
+Cypress end-to-end journey for FR9: a customer who is not logged in opens a link from a mail. The spec checks that they are sent to the login page with the target remembered, that logging in lands them on the linked order and not on Home, and that another customer's order or return gives a not-found page instead of a hang or a crash. It also covers staff-only links opened by a customer and by staff. The file is tagged `requires-module: account, orders, returns`.
 
 ## Key elements
-
-- **`signIn(role)`** — Internal helper that fills the email/password form on the current page and submits it. If the persona has a `totpSecret`, it calls `answerChallengePage` to complete the staff authenticator step.
-- **`describe › "logging in lands on the order…"`** — Verifies the `continue=` query param preserves the target URL, that post-login `pathname` equals the linked order, that the order view renders, and that a stranger's order/return resolves to `/en/error/404/error-page.not-found` with no order/return target in the DOM.
-- **`describe › "a staff link sent to a customer turns back…"`** — Opens a `/edit` staff link as a guest, signs in as a customer (lands on `/en` with a `.v-alert`), then restores state, re-opens the same link, and signs in as a manager (lands on the edit path).
+- `signIn(role)`: helper that fills the login form (`[type=email]`, `[type=password]`) with the seeded persona for `role` and submits it. If the account has a `totpSecret` (staff), it calls `answerChallengePage(totpSecret)` for the authenticator step.
+- Test 1, "logging in lands on the order that was linked…":
+  - A guest visits `/en/orders/<order.paid>`, sees `#login-page`, and the `continue=` query param contains the order path.
+  - After logging in as `user`, the path equals the order URL, `#order-target` and `[data-test=order-number]` exist, and `#home-page` does not.
+  - The stranger's order (`order.otherPending`) shows `#error-page` at `/en/error/404/error-page.not-found`, with no `#order-target`.
+  - After switching to the `editor` user, the stranger's return (`return.requested`) shows `#error-page` and no `#return-target`.
+- Test 2, "a staff link sent to a customer turns back with a notice…":
+  - A guest opens `/en/orders/<id>/edit` and gets the login page with `continue=`.
+  - A customer signing in ends on `/en` (`#home-page`) with a `.v-alert` notice and no loop.
+  - After a restore, the same link opened by a guest who signs in as `manager` lands on the edit path.
 
 ## Relationships
-
-- **`tests/support/e2e/login-challenge.ts`** — Provides `answerChallengePage(totpSecret)`, used inside `signIn` to solve the TOTP challenge that appears after a manager submits credentials.
+- Imports `answerChallengePage` from `tests/support/e2e/login-challenge.ts`. `signIn` uses it to answer the authenticator-code page after a staff login.
+- Test 1's inline login does not go through `signIn` or `answerChallengePage`. It signs in as `user`, which has no TOTP step.
 
 ## Notes
-
-- The test relies on several custom Cypress commands (`cy.accountOf`, `cy.subjectId`, `cy.switchUser`, `cy.restore`) that are defined elsewhere in the support layer; their absence here is intentional.
-- Security contract under test: the API returns **404**, not 403, for records owned by another customer, so the UI asserts the 404 error page and the absence of any record-specific elements.
-- The `continue=` redirect target is URL-encoded in the query string; the test decodes it with `decodeURIComponent` before asserting.
-- The `signIn` helper is defined at module scope but is only called in the second `it` block; the first block inlines the same form-filling steps (slightly duplicated) to keep the "guest" path free of TOTP branching.
+- `beforeEach` visits `/en` and then calls `cy.restore()`, so each test starts from restored seeded data.
+- The spec also relies on custom Cypress commands (`cy.accountOf`, `cy.subjectId`, `cy.restore`, `cy.switchUser`, `cy.step`) that are not defined in this file.
+- The API answers 404 rather than 403 for records another customer owns, so the visitor can't tell whether the record exists. The page shows this through the shell's Error page.
+- Test 1 repeats the login steps inline instead of calling `signIn`.

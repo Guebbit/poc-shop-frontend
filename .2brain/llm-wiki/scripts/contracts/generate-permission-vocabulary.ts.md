@@ -1,35 +1,30 @@
 ---
 source: scripts/contracts/generate-permission-vocabulary.ts
-sha256: 2990e4ceef86b8e97d16f7eb430e68a7e01c0c871676715a90b49258d401079a
-signature: f429cbd5fe8d154c65f72aad8de29512d6ac87aab45906d09f92fa050eebe428
-generated_at: 2026-11-10T02:24:59.835756+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f82c26f2888760b05951b7e71ecfe566cea8f7216632f526e938492226f5604
+context_sha256: 10a64cd4e9049030df76ce3cb7406fa335f633448441cb75b55968c13bab4437
+generated_at: 2026-12-14T09:30:36.805094+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-permission-vocabulary.ts
 
 ## Purpose
-
-CLI generator that reads an authorization-keys YAML document and emits a TypeScript `permission-vocabulary` module containing runtime arrays and union types for actions, subjects, rule IDs, set names, scopes, step-up tiers, and the subject-to-actions pair map. It exists so the permission vocabulary is derived from a single YAML source rather than hand-maintained in each repo.
+A small CLI script (run with `tsx`) that generates the permission vocabulary module from `authorization-keys.generated.yaml`. The output contains actions, subjects, rule ids, set names, scopes, step-up tiers and the subject-to-actions pair map. Each is emitted as a runtime array plus its union type. It exists so the backend and frontend share one generated vocabulary derived from the same YAML document.
 
 ## Key elements
+- `ROOT`: the repo root, resolved from `import.meta.url` (the script runs as ESM, so `__dirname` is not used).
+- `INPUT`: the YAML path, taken from the `--in` argument via `requiredPath('in', ROOT)`.
+- `OUTPUT`: the destination file path, taken from the `--out` argument via `requiredPath('out', ROOT)`.
+- Main flow (top-level, no exported functions): reads the YAML as UTF-8, passes it through `readPermissionVocabulary` and then `renderPermissionVocabulary`, writes the resulting text to `OUTPUT`, and logs `✓ Generated <path>`.
 
-- **`requiredPath(flag)`** — Parses a required `--flag <value>` pair from `process.argv`, resolves it to an absolute path under the repo root, and exits with an error message if the flag or its value is missing.
-- **`INPUT` / `OUTPUT`** — Module-level constants holding the resolved `--in` (YAML) and `--out` (generated `.ts`) paths.
-- **`output`** (const) — The full generated file text, produced by piping `readPermissionVocabulary(readFileSync(INPUT))` through `renderPermissionVocabulary`.
-- **`writeOrCheck(OUTPUT, output, INPUT)`** — Final call that either writes the file or, under `--check`, compares against the on-disk version and exits 1 on mismatch.
-- **`ROOT`** — Repo root derived from `import.meta.url` (ESM context); used as the base for resolving CLI path arguments.
+Usage: `tsx scripts/contracts/generate-permission-vocabulary.ts --in <yaml> --out <path>`
 
 ## Relationships
-
-- **`scripts/contracts/permission-vocabulary-render.ts`** — Supplies the two functions this script orchestrates: `readPermissionVocabulary` (YAML → intermediate structure) and `renderPermissionVocabulary` (structure → TypeScript source text). The render module is duplicated by hand in the frontend repo and is not auto-synced.
-- **`scripts/contracts/generated-file.ts`** — Provides the `writeOrCheck` helper that implements the write-or-verify contract shared by all generators in this directory.
-- **`contracts/permission-vocabulary.ts`** — The artifact this script produces (the `--out` target in the backend repo).
-- **`github/workflows/ci.yml`** — Invokes this script (typically with `--check`) to fail the build if the checked-in generated file is stale relative to the YAML source.
+- `scripts/cli.ts`: provides `requiredPath`, which resolves the `--in` and `--out` arguments relative to `ROOT`.
+- `scripts/contracts/permission-vocabulary-render.ts`: provides `readPermissionVocabulary` (parses the YAML text) and `renderPermissionVocabulary` (produces the output text). All parsing and rendering logic lives there.
 
 ## Notes
-
-- The script is ESM (`#!/usr/bin/env tsx`, `import.meta.url`); `__dirname` is unavailable.
-- The render module is intentionally **not** shared via a package or sync script — both repos keep an identical copy by hand. Keep them in lockstep when editing.
-- The input YAML is the same *logical* document in both repos but lives at different paths: backend uses `shared/authorization-keys.generated.yaml`; frontend uses `contracts/authorization-keys.yaml` (populated by a `sync:frontend` step).
-- `--check` mode performs no writes; a mismatch sets the process exit code to 1. This is the same contract every generator under `scripts/contracts/` follows.
+- The render module is the same text in both the backend and frontend repos. It is kept identical by hand, not synced automatically.
+- Both repos write a `permission-vocabulary` module beside their other generated contract types.
+- The input YAML is the same document in both repos. In this repo it is the copy at `contracts/authorization-keys.generated.yaml`, which `sync:frontend` hands over. The backend reads its own copy of the document.
+- The script runs on import, with no `main` function or exports, so it is only meant to be invoked directly.

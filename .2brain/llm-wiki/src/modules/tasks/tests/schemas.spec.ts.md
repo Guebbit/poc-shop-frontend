@@ -1,33 +1,28 @@
 ---
 source: src/modules/tasks/tests/schemas.spec.ts
-sha256: be390b7314a2f6370224bf28e2f33edb3c4236e3159d105acea3c4724027d593
-signature: 84b8cce2ac6e7258cad70d100a245f98511deb07264b5da00ec4eb2b19ec0879
-generated_at: 2026-11-10T06:00:11.561895+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1841a1d93ecc582dc43fc3e2a8a3230e760f8a93629d0ab997e95bf9edafe4c0
+context_sha256: 4fa758ae3d722c4376feab95363bd8c3268c7de81c81d662fd0599fd4267b0f3
+generated_at: 2026-12-14T13:02:43.178995+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/schemas.spec.ts
 
 ## Purpose
-
-Tests that `contactSchema` (from `../schemas`) enforces the same field-length caps defined in the shared API contract (`@api/schemas`). The caps are imported rather than hardcoded, so a contract change automatically moves the boundary assertions with it: exactly the cap passes, one past fails.
+Vitest spec for `contactSchema`, the validation schema behind the public contact form in `src/modules/tasks/schemas.ts`. It checks the form's field limits against the API contract, so a contract change moves the tests along with the form.
 
 ## Key elements
-
-- **`validMessage`** — a minimal fixture (`email`, `subject`, `message`) used as the base payload for every test case.
-- **`describe('contactSchema')`** — the single test suite.
-  - *accepts a minimal valid message* — sanity check that `safeParse` succeeds on the fixture.
-  - *caps %s at the contract maximum* (`it.each`) — parameterized over `name`, `subject`, `message`, `orderNumber`; asserts `'a'.repeat(max)` passes and `'a'.repeat(max + 1)` fails.
-  - *accepts a one-character message* — confirms the schema does not impose an additional lower bound beyond the contract (a single `?` is valid).
-  - *rejects an empty message with the required-message key* — asserts `safeParse` fails **and** that the first issue's message equals the i18n key `'contact-page.message-required'`.
+- `validMessage`: a baseline valid payload (`email`, `subject`, `message`). Tests spread it and change one field.
+- `accepts a minimal valid message`: `safeParse` on `validMessage` succeeds.
+- `caps %s at the contract maximum` (`it.each` over `name`, `subject`, `message`, `reference`): for each field, a string of exactly the max length passes and one character more fails. The maxima are `createContactTaskBodyNameMax`, `createContactTaskBodySubjectMax`, `createContactTaskBodyMessageMax` and `createContactTaskBodyReferenceMax`, imported from `@api/schemas`.
+- `accepts a one-character message, as the contract does`: a message of `'?'` passes.
+- `rejects an empty message with the required-message key`: an empty `message` fails. The first issue's message is `'contact-page.message-required'`, which looks like an i18n key.
 
 ## Relationships
-
-- **`src/modules/tasks/schemas.ts`** — the SUT. Exports `contactSchema`, the Zod (or similar) schema under test.
-- **`@api/schemas`** (external contract package) — source of the four `createContactTaskBody*Max` constants. The test does not redeclare cap values; it reads them at runtime so it tracks contract drift.
+- Imports `contactSchema` from `../schemas` (`src/modules/tasks/schemas.ts`), the only schema under test.
+- Imports the `create*Max` constants from `@api/schemas`, the API contract, instead of hard-coding limits.
 
 ## Notes
-
-- Boundary tests use the "one-past" pattern (`max` vs `max + 1`) rather than a range loop, keeping failure output to a single character of difference.
-- The empty-message test asserts the **i18n key** (`contact-page.message-required`), not a human-readable string. If the error message text changes, this test breaks; the key is the stable contract.
-- `validMessage` has no `name` or `orderNumber` field, yet the parameterized cap test injects them via spread. Those fields must be **optional** in `contactSchema` for the base case to parse successfully.
+- The tests assume the form's caps match the contract. A mismatch in either direction fails the boundary tests.
+- The minimum-length test (one character passes) mirrors the contract. The form has no stricter minimum than the API.
+- The empty-message test asserts an i18n key rather than display text, so the schema returns a translation key.

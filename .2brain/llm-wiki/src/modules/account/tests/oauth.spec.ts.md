@@ -1,34 +1,37 @@
 ---
 source: src/modules/account/tests/oauth.spec.ts
-sha256: f36810ba8ef6648e590f7f0bc7948a0f241d6cb951b645a2318f58ddc36ae459
-signature: f36810ba8ef6648e590f7f0bc7948a0f241d6cb951b645a2318f58ddc36ae459
-generated_at: 2026-11-10T03:36:11.014086+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f36810ba8ef6648e590f7f0bc7948a0f241d6cb951b645a2318f58ddc36ae459
+context_sha256: 3133f76521bd52693ba1eb305d7eb32b8c4d8c5a816cf625df2c1be3f7efa12d
+generated_at: 2026-12-14T10:25:05.634133+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/oauth.spec.ts
 
 ## Purpose
-
-Unit tests for the OAuth provider store (`useAccountOAuthProvidersStore`) and its two pure helpers (`oauthStartUrl`, `providerLabel`). The transport layer (`orvalMutator`) is fully mocked, with canned responses keyed by `METHOD URL` — the same pattern used in `sessions.spec.ts`. No real network calls are made.
+Unit tests for the account OAuth provider store (`useAccountOAuthProvidersStore`) and its two pure helpers, `providerLabel` and `oauthStartUrl`. Only the HTTP transport is mocked, and answers are keyed by request, following the same pattern as `sessions.spec.ts`.
 
 ## Key elements
-
-- **`providerLabel` describe block** — Verifies that well-known providers get a display-name override (e.g. `github` → `GitHub`) and that unknown providers fall back to simple capitalization.
-- **`oauthStartUrl` describe block** — Verifies URL construction: base-URL prefix, `/account/oauth/<provider>` path, optional `?continue=` query (encoded), optional `?locale=` query, and the ordering of both params when present.
-- **`useAccountOAuthProvidersStore` describe block** — Verifies that `fetchProviders` populates the store, that a second call is a no-op (single HTTP request), and that a rejected request resolves to `[]` without caching the failure (a subsequent call re-fetches).
-- **`orvalMutator` mock** — Intercepts all HTTP calls; looks up `responses` by `` `${method} ${url}` `` and either rejects (if the stored value is an `Error`) or resolves through `parseOrvalFixture`.
-- **`beforeEach` setup** — Resets Pinia, config, mocks, and seeds `responses` with a `GET /config` answer listing `['google', 'github']`.
+- **`responses`**: per-test map of `"METHOD url"` to a response or an `Error`. It is reset in the top-level `beforeEach`, which seeds `GET /config` with `configAnswer({ oauthProviders: ['google', 'github'] })`.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a mock that looks up `responses`. An `Error` value rejects. Any other value is passed through `parseOrvalFixture(method, url, response)` and resolved.
+- **`providerLabel` tests**: `github` becomes `GitHub` through an override. Other names are capitalized (`google` becomes `Google`, `fake` becomes `Fake`).
+- **`oauthStartUrl` tests**:
+  - The URL is `<baseURL>/account/oauth/<provider>`.
+  - It falls back to a same-origin path when the HTTP client instance has no base URL.
+  - `continueTo` is added as `?continue=` (URL-encoded) and is omitted when undefined.
+  - `locale` is added as `?locale=`, placed after `continue` when both are present.
+- **`useAccountOAuthProvidersStore` tests**:
+  - `fetchProviders` loads the enabled providers and exposes them as `providers`.
+  - A second call is a no-op, so `orvalMutator` is called once.
+  - A failed request resolves to `[]` and is not cached, so a retry succeeds (two calls in total).
 
 ## Relationships
-
-- **`src/modules/account/stores/oauth-providers.ts`** — The module under test. Provides `useAccountOAuthProvidersStore`, `oauthStartUrl`, and `providerLabel`.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called once at module top-level to bootstrap the DI/module graph before any test runs.
-- **`tests/support/unit/config-answer.ts`** — `configAnswer()` builds the fixture payload for the `GET /config` endpoint, including the `oauthProviders` array.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture()` normalizes/validates the raw response object before it is returned from the mock, ensuring the store receives a shape consistent with the real Orval client.
+- `src/modules/account/stores/oauth-providers.ts`: the unit under test. It provides `useAccountOAuthProvidersStore`, `oauthStartUrl` and `providerLabel`.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before the mock and tests.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` is used inside the mocked transport to validate and parse each canned response.
+- `tests/support/unit/config-answer.ts`: `configAnswer` builds the `/config` payload, including `oauthProviders`.
 
 ## Notes
-
-- `instance.defaults.baseURL` is pinned to the literal string `'https://api.example.test'` rather than reading `VITE_API_URL`, because a CI runner may have no `.env` file. It is restored in `afterEach` to avoid leaking the pinned value into other suites.
-- A failed `fetchProviders` deliberately does **not** cache the empty list; the test asserts a second call re-issues the HTTP request (i.e. the store treats failure as "not yet loaded," not as a permanent empty state).
-- `wireModulesIntoCore()` is invoked at the top of the module (outside any `beforeEach`), so it executes exactly once when the file is imported by Vitest.
+- The base URL is pinned to `https://api.example.test` in the `oauthStartUrl` tests rather than read from `VITE_API_URL`, because a runner with no `.env` has no value to read. The original is restored in `afterEach`.
+- Each test gets a fresh Pinia (`setActivePinia(createPinia())`), and mocks are cleared in `beforeEach`.
+- The store tests use promise chains and return the promise instead of using `async`/`await`.

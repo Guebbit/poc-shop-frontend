@@ -1,29 +1,24 @@
 ---
 source: src/modules/shop-tasks/response-schemas.ts
-sha256: 0a8f8b3c6e491b53f1b946e02ae2c32cc8018c4595c13c686de9f42f125b644f
-signature: 883e36d3c4b062245dcb27e4cc77a0227d6188fda3e5d340a0ead619d9215e4b
-generated_at: 2026-11-10T05:43:11.115828+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 791b4353e86bea8182857f3449175c173602fd70e12b56c30a1cb542548a75fe
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:41:43.719549+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop-tasks/response-schemas.ts
 
 ## Purpose
-
-Exports the complete list of response-envelope schema routes for every `shop-tasks` backend endpoint. It is a thin, generated-consumption wrapper: the actual rows are produced by `routesForModules` filtering the shared `@api/schemas` catalog by the `x-module` stamp, so this file only selects the subset that belongs to the `shop-tasks` module.
+Declares the response-schema rows for the `shop-tasks` backend module. These rows cover every operation that a generated route table, built from `openapi.yaml`'s `x-module` stamps, attributes to `shop-tasks`. The file selects those rows from the shared schemas and exports them for the HTTP infrastructure to use.
 
 ## Key elements
-
-- **`shopTasksResponseSchemas`** (exported, `ResponseSchemaRoute[]`) — The sole export. Built by calling `routesForModules(schemas, ['shop-tasks'])`; contains one row per endpoint attributed to the `shop-tasks` module.
+- `shopTasksResponseSchemas: ResponseSchemaRoute[]` is the module's only export. It is built by calling `routesForModules(schemas, ['shop-tasks'])`, which returns the response-envelope schemas for the shop-tasks endpoints.
 
 ## Relationships
-
-No graph neighbors are tracked for this file. Its direct imports are:
-
-- `@api/schemas` — the shared schema catalog passed into `routesForModules`.
-- `@/infrastructure/http/response-schema-map` — provides the `routesForModules` filtering helper and the `ResponseSchemaRoute` row type.
+The graph lists no neighbors, but the file's imports show these dependencies:
+- `@api/schemas` is imported as a namespace (`schemas`) and passed to `routesForModules` as the schema source.
+- `@/infrastructure/http/response-schema-map` provides `routesForModules` and the `ResponseSchemaRoute` type.
 
 ## Notes
-
-- The module docblock points to `ResponseSchemaRoute`'s own docblock as the authority for "the two rules every row obeys" — check that type before assuming row shape.
-- This file is intentionally inert: no business logic lives here. If a `shop-tasks` endpoint is missing from `shopTasksResponseSchemas`, the gap is upstream in the schema catalog or the generation step, not in this file.
+- The module docblock points to `ResponseSchemaRoute`'s own docblock for the two rules every row follows. Those rules are not repeated in this file.
+- To change which operations are included, change the `x-module` stamps in `openapi.yaml`. The module name `'shop-tasks'` is the only filter here.

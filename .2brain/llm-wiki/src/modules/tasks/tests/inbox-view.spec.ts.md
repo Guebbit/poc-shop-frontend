@@ -1,39 +1,41 @@
 ---
 source: src/modules/tasks/tests/inbox-view.spec.ts
-sha256: 1460ba794867e5380a71b8b699b4b675c990308cc2907abfca1ee071f1724bb3
-signature: ebeb12679974b08fadf8244aa64eec61bd04e7b6d08f2eca12cfa5c6748106e7
-generated_at: 2026-11-10T05:59:39.797072+00:00
-model: ollama:qwen3.8:27b
+source_sha256: beea3e8789090d08c349685956f4c3a5b999a9fd284d72facc863942645900b6
+context_sha256: 8b0f089773285dfc163d490d22c198d889abe406aebd227519cddc58166dba47
+generated_at: 2026-12-14T13:02:20.304009+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/inbox-view.spec.ts
 
 ## Purpose
-
-Vitest spec that mounts the real `TaskInbox` component over the shared MSW server and verifies four behaviors: URL query parameters reach the `POST /tasks/search` body, a typed text filter is sent on form submit, the short task reference renders correctly per row, and the "take" action assigns the task to the signed-in viewer. All app layers (store, generated client, interceptors, router) are real; only the network wire is faked.
+Vitest spec that mounts the real `TaskInbox` view against the shared MSW server. It checks that address filters reach the search request body, that a typed filter is sent on submit, and that "take" assigns the task to the signed-in viewer. The store, generated client and interceptors are real, and only the network is faked.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** — called at module scope (before any test runs) to register the tasks module's routes and handlers into the kernel registry.
-- **`router`** — a real app router built with `createMemoryHistory` and `collectModuleRoutes(enabledModules)`; the inbox reads filters off this address.
-- **`searchBodies` / `assignBodies`** — mutable accumulators that capture the JSON body of every `POST /tasks/search` and `POST /tasks/t1/assign` request intercepted by MSW.
-- **`openInbox(address)`** — helper that navigates the router to `address`, awaits `isReady`, mounts `TaskInbox` with `router`, `vuetify`, and `i18n` plugins, then flushes promises.
-- **`beforeEach`** — resets Pinia, clears body accumulators, registers per-test MSW handlers for the two endpoints (search returns a single assignable task; assign returns the task with the new assignee), and loads the `'en'` locale.
-- **`describe('TaskInbox filters')`** — two tests asserting that address query params (`status`, `assignee`, `overdue`, `kind`) appear in the first search body, and that a form-submitted text input produces `{ text: 'parcel', page: 1 }`.
-- **`describe('TaskInbox reference')`** — asserts the `data-test=task-ref` element shows `#702aaaaa` for a given task id.
-- **`describe('TaskInbox unknown kind')`** — stubs `PROD` + clears `VITE_CONTRACT_THROW` to run in report-only validation mode; feeds an unknown `kind` value and asserts the row shows the generic word "Task" rather than a raw `task-kind.` i18n key.
-- **`describe('TaskInbox take')`** — sets the session viewer, clicks the `data-test=task-take` button, and asserts the assign body is exactly `{ userId: 'staff-1' }`.
+- **`router`**: a memory-history router built from `collectModuleRoutes(enabledModules)` under `/:locale`, so the page reads filters from the address it was opened on.
+- **Second app (`createApp({}).use(router)`)**: never unmounted. The router resets its current route when the last app using it unmounts, and a task row's link inherits `locale` from that route. Without this app, the unmounting page threw "Missing required param".
+- **`searchBodies` / `assignBodies`**: capture the JSON bodies of `POST /tasks/search` and `POST /tasks/t1/assign`. They are reset in `beforeEach`.
+- **`openInbox(address)`**: pushes the route, mounts `TaskInbox` with router, vuetify and i18n, and flushes promises so the first search settles.
+- **`beforeEach`**: installs a fresh Pinia, registers default search and assign handlers, and loads the `en` locale.
+- **`failSearch()`**: makes every search return a 500 and records each body.
+- **Test groups**:
+  - *filters*: `status`, `assignee`, `overdue` and `kind` from the query reach the first search body. A typed `text` filter is sent with `page: 1` on form submit.
+  - *reference*: a row shows a short `#702aaaaa` reference, described as the same one used in the mail subject.
+  - *message*: a row shows `messagePreview`, and the open link points to `/tasks/t1`.
+  - *unknown kind*: a row with an unrecognised `kind` shows the generic word "Task" instead of a raw `task-kind.` key.
+  - *take*: clicking `task-take` posts `{ userId: 'staff-1' }`.
+  - *failed load*: covers the load-failed panel, Retry, and keeping old rows on a later failure.
 
 ## Relationships
-
-- **`src/modules/tasks/views/TaskInbox.vue`** — the component under test; mounted directly via `@vue/test-utils`.
-- **`tests/support/unit/fixtures.ts`** — provides the `aTask()` factory used to build MSW response bodies (search results, assign response, unknown-kind task).
-- **`tests/support/unit/msw-server.ts`** — provides the shared `server` instance that this file imports and calls `.use()` on to register per-test endpoint handlers.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore()`, called once at module top-level so the kernel registry knows about the tasks module before the router is built.
+- **`src/modules/tasks/views/TaskInbox.vue`**: the component under test. The spec reaches it through `data-test` hooks such as `filter-text`, `task-item`, `task-ref`, `task-take` and `tasks-load-failed`.
+- **`tests/support/unit/msw-server.ts`**: supplies the shared MSW `server`, whose handlers for the task endpoints this spec overrides in each test.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` runs at import time to wire the modules into the core.
+- **`tests/support/unit/fixtures-tasks.ts`**: `aTask` and `aTaskListItem` build the response payloads.
+- It also uses the real `useSessionStore` (to set the viewer), `collectModuleRoutes`, `enabledModules`, `i18n`/`loadLocale` and the vuetify plugin.
 
 ## Notes
-
-- `wireModulesIntoCore()` is a side-effect at import time, not inside a test. If module registration state leaks between test files in the same worker, this can cause route duplicates.
-- The "unknown kind" test deliberately spreads `aTask(...)` and then overwrites `kind` with an invalid value *after* the fixture's own contract check has already passed, so the fixture's guard does not reject the payload.
-- The "unknown kind" test depends on `isReportOnly` behavior in `src/infrastructure/http/validate.ts`; if that mode changes to throw, the test will need updating.
-- The router uses `createMemoryHistory`, so tests are independent of browser history state, but the inbox must be reachable under the `/:locale` parent route for query-param filtering to work.
+- The "unknown kind" tests stub `PROD=true` and `VITE_CONTRACT_THROW=''` so response validation is report-only, so the unknown kind passes through. `vi.unstubAllEnvs()` restores the values in `afterEach`.
+- The unknown-kind item is spread after the fixture, because the fixture's own contract check would refuse the unknown kind.
+- The retry test overrides the search handler after the first failed load. It expects exactly two search bodies: the failed one and the retry.
+- The "later search fails" test uses the `search-reset` button rather than a plain submit, because a plain submit skips an unchanged query. It expects the old rows to stay and no failure panel to show, since the toast reports the error.
+- The viewer is set directly on the session store (`staff-1`, `sam@example.com`) in the take test.

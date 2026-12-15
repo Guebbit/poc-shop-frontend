@@ -1,35 +1,34 @@
 ---
 source: tests/e2e/specs/journeys/fr19-a-double-press-on-money.cy.ts
-sha256: cd9d0af83573facd83991dc931719539fd5e6e3896c2d85ecdd52a3aea2031fb
-signature: d44c2b9478a5ddf47217522efdbbc00b6af3b85326dee351566c65371f87fed8
-generated_at: 2026-11-10T07:06:01.729301+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 61496728943e6e00ab1aa192cfeac879f201d51f2d67d8ae5008fb5d3379b28b
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:04:38.699320+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr19-a-double-press-on-money.cy.ts
 
 ## Purpose
-
-E2E spec for FR19: verifies that a rapid double-press (`.dblclick()`) on a money-moving or destructive control (cancel order, withdraw, ship) produces exactly one effect. Each write is artificially delayed 1.5 s so the in-flight/disabled state is observable, then the spec confirms the dialog never doubles, the API sees a single state change, and no error is rendered.
+A Cypress end-to-end journey spec for requirement FR19: double-pressing a destructive or money-moving control on a slow connection must produce exactly one effect (one cancellation, one withdrawal, one shipment). Every write's response is delayed 1.5 s so the "in flight" state is observable, then the control (and its confirmation dialog) is `.dblclick()`ed. No card is used, so no payment-provider budget is spent. The file header declares `requires-module: account, delivery, orders, returns`.
 
 ## Key elements
-
-- **`WRITE_DELAY_MS`** (1500) — how long intercepted write responses are held back to expose the in-flight window.
-- **`TRACKING_CODE`** (`'FR19-TRACK-001'`) — the tracking string typed into the warehouse ship form.
-- **`OrderState`** — minimal interface (`id`, `status`) describing what the API returns for an order.
-- **`orderNow(role, orderId)`** — fetches an order via `cy.apiAs` as `user` or `warehouse`; throws if the order is missing.
-- **`holdAndRecordWrites()`** — installs a `cy.intercept` on all `POST|PUT|PATCH|DELETE` requests (excluding `/search`), adds a 1.5 s response delay, and returns a mutable array of recorded write strings so each test can assert exactly one was sent.
-- **`pressTwiceAndConfirmTwice(trigger)`** — double-clicks the trigger, asserts at most one visible confirmation dialog, double-clicks the confirm button, then asserts the dialog is gone.
-- **Three `it` blocks** — customer cancels a paid order, customer withdraws a paid order, warehouse ships a paid-express order. Each calls `holdAndRecordWrites`, drives the UI, then asserts single-effect via `eventually(orderNow …)` and `writes.length === 1`.
+- `WRITE_DELAY_MS` (1500): how long each write's response is held back.
+- `TRACKING_CODE` (`FR19-TRACK-001`): the code the warehouse persona types when shipping.
+- `OrderState`: the `{ id, status }` shape the specs read from an order.
+- `orderNow(orderId)`: fetches `GET /orders/:id` via `cy.apiAs('user', ...)` and throws if no order is returned.
+- `holdAndRecordWrites()`: uses `cy.intercept` on POST/PUT/PATCH/DELETE under `apiUrl`. It delays each response and pushes `METHOD url` into a returned array. `/search` POSTs are treated as reads and not counted.
+- `pressTwiceAndConfirmTwice(trigger)`: double-clicks the trigger, then asserts that at most one `[data-test=app-dialog]` is visible. It then double-clicks `[data-test=app-dialog-confirm]` and asserts the dialog closes with no replacement.
+- The `describe` block runs three cases:
+  1. A customer double-presses cancel (`order-cancel`) on `order.paid`. The order ends `canceled`, `order-cancel-error` is absent, and exactly one write was sent.
+  2. A customer double-presses withdraw (`withdraw-button`) on `order.paid`. The assertions are the same, using `withdraw-error`.
+  3. A warehouse member double-presses ship (`ship-submit`) on `order.paidExpress`, after `mark-started`, `open-ship` and typing the tracking code. The dialog disappears, exactly one `shipment-tracking` element shows the code, and one write was sent.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the `eventually` retry-until-true helper used in all three cases to poll the API until the expected order status appears.
+- Imports `eventually` from `tests/support/e2e/steps.ts` and uses it to poll `orderNow` until the status is `canceled`.
 
 ## Notes
-
-- The file header lists `requires-module: account, delivery, orders, returns` — the test runner must provision those modules before this spec executes.
-- `holdAndRecordWrites` deliberately excludes URLs matching `/search(\?|$)` from the write count, treating search POSTs as reads.
-- The double-click is synthetic and synchronous (Cypress `dblclick()`), chosen as the "strictest form" per the module doc-comment.
-- No real payment card is involved; money moves are simulated server-side, so no provider budget is consumed.
-- The warehouse test does **not** use `pressTwiceAndConfirmTwice` (no confirmation dialog); it calls `.dblclick()` on the ship submit directly and asserts the form is replaced by a single shipment entry.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again, so each case starts from restored state.
+- `holdAndRecordWrites` returns its array synchronously, but it is filled later as requests happen. Assertions therefore read it inside `cy.then(...)`.
+- `.dblclick()` is synthetic and synchronous, the strictest form (as in FR1). The "one write" check relies on the control being disabled while its request is in flight.
+- The ship case asserts the write count and the single tracking element, but does not read the order back through the API.
+- The file also relies on custom Cypress commands (`cy.apiAs`, `cy.loginAs`, `cy.subjectId`, `cy.restore`, `cy.step`) that are not defined here.

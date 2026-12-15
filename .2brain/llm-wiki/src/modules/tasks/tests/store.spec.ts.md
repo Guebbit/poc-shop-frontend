@@ -1,40 +1,49 @@
 ---
 source: src/modules/tasks/tests/store.spec.ts
-sha256: ef60361dc2a1875ceabe8dd8f958b0ca9f31e6ecd393855f0436094932bb8759
-signature: 93596b1a31097ea469da4725b6281b7c9eae07698e0f303c5ef677a16a4686e1
-generated_at: 2026-11-10T06:00:39.087002+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 80ed8ad7dfa4693d41965496627de3f788eb4f0f46d0b9ce5c95ae054b63e5c8
+context_sha256: 240b74ba19da5376c4db0c81a9f18e57c5f897ffeb6352582881e56500862d6b
+generated_at: 2026-12-14T13:03:01.617408+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/store.spec.ts
 
 ## Purpose
-
-Unit test for `useTasksStore`. It intercepts `orvalMutator` (the generated HTTP client) so the store and the orval-generated request shapes stay real while only the network is faked. It pins three behaviors: the inbox reads pages via `POST /tasks/search` (never the browser-cached `GET /tasks`), `pageTotal` comes from the server's `meta` rather than the local row count, and a write (resolve / assign / note / delete) patches or evicts the cached row—verified by the toolkit's automatic refetch.
+Vitest spec for the tasks Pinia store (`useTasksStore`). The transport is mocked like the wishlist's spec: `orvalMutator` is replaced by a router keyed on `METHOD /url`, so the generated API client and the real store both run. It pins three behaviours: the inbox reads pages through `POST /tasks/search` (never the browser-cached `GET`), `pageTotal` comes from the server's own count, and a write patches or evicts the cached row.
 
 ## Key elements
-
-- **`TASK`** – Fixture task object that also satisfies the API contract (includes `createdAt`). Seeded into `currentTask` before every test.
-- **`currentTask`** – Mutable variable acting as the mocked server's single-row state. Mutated by `taskStateEnvelope` on resolve/delete, read back by the search route.
-- **`responses`** – Per-test static response table keyed by `"METHOD /url"`, reset in `beforeEach`. Used for routes that don't depend on `currentTask` (assign, notes, submit).
-- **`taskStateEnvelope(method, url)`** – Computes the envelope for the three stateful routes (`POST /tasks/search`, `POST /tasks/f1/resolve`, `DELETE /tasks/f1`) so a post-write search reflects the mutation.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a router that dispatches to `taskStateEnvelope` first, then falls back to the static `responses` table. All responses pass through `parseOrvalFixture` so schema violations still fail the test.
-- **`requestedUrls()` / `lastBody()`** – Small helpers that inspect `orvalMutator`'s call log.
-- **`describe('submitContact')`** – Verifies the form is POSTed to `/tasks` and that the honeypot `website` field is forwarded untouched.
-- **`describe('the inbox search')`** – Asserts POST (not GET) with a `SearchTasksBody`-conformant payload, no query-string params, explicit page/size pass-through, contract-named sort filtering, full filter forwarding, server-derived `pageTotal`, and the `onError` callback.
-- **`describe('the status doors')`** – Verifies resolve (no body, store updated), assign (`AssignTaskBody`), and addNote (`CreateTaskNoteBody`).
-- **`describe('deleteRequest')`** – Confirms the three-request sequence (`search → delete → search`) driven by `watchSearchRequests` auto-refetch, and that the page list empties.
+- **`TASK`**: fixture task, including `createdAt`, which the real contract requires. `parseOrvalFixture` exposed that it was missing.
+- **`currentTask`**: mutable mock-API state. `POST /tasks/f1/resolve` sets it to `resolved`, `DELETE /tasks/f1` clears it, and `POST /tasks/search` reads it. This keeps the search refetch that follows a write (vue-toolkit 5's `watchSearchRequests`) from overwriting the written or deleted row with stale data.
+- **`responses`**: per-test static table keyed by `METHOD /url`, reset in `beforeEach`. It starts as `{ 'POST /tasks': undefined }`.
+- **`taskStateEnvelope(method, url)`**: computes fresh responses for the three state-dependent routes: search, resolve and delete. Search returns one `aTaskListItem` row. Its meta is `totalItems: 31, totalPages: 4` when a task exists, and 0/0 when none does.
+- **`vi.mock('@/infrastructure/http')`**: `orvalMutator` resolves `stateEnvelope ?? responses[key]`, passed through `parseOrvalFixture`.
+- **`requestedUrls()` / `lastBody()`**: helpers that read the URLs and the most recent JSON body from the mock's calls.
+- **`describe('submitContact')`**:
+  - It posts to `/tasks`.
+  - It passes the honeypot `website` field through untouched.
+  - It runs the shared `keyedWriteCases`.
+- **`describe('the inbox search')`**:
+  - It reads via `POST /tasks/search` with `{page: 1, pageSize: 10}`, no query params, and a body validated against `schemas.SearchTasksBody`.
+  - It passes explicit page and size through.
+  - It sends a sort the contract names (`status,-createdAt` becomes an array) and drops one it doesn't (`message`).
+  - It posts every supported filter: `text`, `status`, `category`, `email`.
+  - `pageTotal` is 4, from the server meta, while `pageItemList` holds only `['f1']`.
+  - A failed search is reported to the `onError` handler.
+- **`describe('the status doors')`**:
+  - `resolve('f1')` posts with no body and `store.task.status` becomes `resolved`.
+  - `assign('f1','u1')` posts `{userId}`, checked against `schemas.AssignTaskBody`.
+  - `addNote` posts a body checked against `schemas.CreateTaskNoteBody`.
 
 ## Relationships
-
-- **`src/modules/tasks/store.ts`** – The system under test; `useTasksStore` is instantiated against a fresh Pinia per test.
-- **`src/infrastructure/http/index.ts`** – Provides `orvalMutator`, the single HTTP entry point this file replaces with a mock router so no real network I/O occurs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Supplies `parseOrvalFixture` (validates mocked responses against the orval schema before the store sees them) and `contractRequest` (validates outgoing request bodies against the request schema).
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module load so the orval-generated client and its dependencies resolve in the test runtime without a full app bootstrap.
+- **`src/modules/tasks/store.ts`**: the store under test (`useTasksStore`), left real.
+- **`src/infrastructure/http/index.ts`**: `orvalMutator` is mocked here and its calls are inspected to assert URLs, methods and bodies.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at load time.
+- **`tests/support/unit/keyed-write-cases.ts`**: supplies the shared write cases for `submitContact`.
+- **`tests/support/unit/fixtures-tasks.ts`**: `aTaskListItem` builds the search rows.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates mocked responses against the contract. `contractRequest` validates request bodies against `@api/schemas`.
+- **`tests/support/stub.ts`**: `asStub` is imported but not used in the visible part of the file.
 
 ## Notes
-
-- The file deliberately avoids `GET /tasks` in assertions: the contract declares no cache-busting param, and the API answers an undeclared one with 422. The inbox must always use `POST /tasks/search`.
-- `pageTotal` is asserted as `4` (from `meta.totalPages`), not `1` (the local `pageItemList` length), to guard against a regression to client-side counting.
-- The delete test expects **three** `orvalMutator` calls, not two. The third is vue-toolkit 5's `watchSearchRequests` auto-refetch after the store marks the list stale; the fixture's mutable `currentTask` (now `undefined`) is what makes that refetch return an empty page.
-- `TASK.createdAt` exists only because `parseOrvalFixture` enforces the schema; the original fixture omitted it, which is the class of bug this file's own wiring catches.
+- Search, resolve and delete responses are computed per call. Responses for other routes come from the static `responses` table.
+- Every mocked response goes through `parseOrvalFixture`, so a fixture that breaks the schema fails the test.
+- A fresh Pinia is created and mocks are cleared before each test.

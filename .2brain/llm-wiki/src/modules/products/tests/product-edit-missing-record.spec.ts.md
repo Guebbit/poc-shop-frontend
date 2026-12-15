@@ -1,34 +1,36 @@
 ---
 source: src/modules/products/tests/product-edit-missing-record.spec.ts
-sha256: 8dfa5ae0f3b2821c21ee193cb53770e60cc03d31d84f1d23bd20c7ef2296954f
-signature: 4e473d1911216769c7ca45a6faf38be061132f84589ca29d3e9a462ff93c2f5f
-generated_at: 2026-11-10T05:26:28.954995+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8dfa5ae0f3b2821c21ee193cb53770e60cc03d31d84f1d23bd20c7ef2296954f
+context_sha256: b99536f4ef3a2edadc8d44a67a929baf400221e03462bea74410c1785c24a203
+generated_at: 2026-12-14T12:26:22.081340+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-edit-missing-record.spec.ts
 
 ## Purpose
-
-Verifies that `ProductEdit.vue` handles a failed admin-record read (bypassing the toolkit cache) correctly: a 404/403 response redirects to the Error page, while any other failure shows a toast and keeps the visitor on the page. The test exists because the component reads the record without the toolkit's cache, so no `watch*` `onError` handler fires—failure handling is entirely in the component's own logic.
+Vitest spec covering how `ProductEdit.vue` handles a failed admin record read. The view reads the record without the toolkit's cache, so there is no `watch*` `onError` to catch the failure. The spec checks that a 404 sends the visitor to the Error page instead of leaving an empty form, and that any other failure shows a toast and does not redirect.
 
 ## Key elements
-
-- **`apiRefusal(status, message)`** — Constructs an `Error` enriched with a `status` field and an `errors` array, mimicking the rejection shape the real API mutator produces.
-- **`mountWithAdminRead(rejection)`** — Configures `orvalMutator` to reject only the `GET /products/p1` call, pushes the router to the edit route, mounts `ProductEdit` with full plugins, and flushes promises.
-- **`replace`** — Module-level `MockInstance` spying on `router.replace`; re-created in `beforeEach` because the config's `restoreMocks` undoes spies between tests.
-- **`addMessageMock`** — Stub function standing in for the toolkit's `useNotificationsStore().addMessage`, injected via a partial `vi.mock` of `@guebbit/vue-toolkit`.
-- **`router`** — A memory-history router populated with all enabled module routes via `collectModuleRoutes(enabledModules)`.
-- **`describe('ProductEdit — the admin record is not there')`** — Two cases: 404 → `router.replace({ name: 'Error', … })`; 500 → `addMessage` called, `replace` **not** called.
+- `wireModulesIntoCore()`: called at import time to wire the modules into the core before the test setup runs.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a `vi.fn()`.
+- `vi.mock('@guebbit/vue-toolkit')`: keeps the real exports but overrides `useNotificationsStore` to return `{ addMessage: addMessageMock }`.
+- `addMessageMock`: stub for the toast dispatcher.
+- `router`: a memory-history router with a `/:locale` parent (`RouterView`) whose children come from `collectModuleRoutes(enabledModules)`.
+- `apiRefusal(status, message)`: builds an `Error` carrying `status` and `errors: [{ message }]`, which matches the shape of a failed API call.
+- `replace`: a `MockInstance` spy on `router.replace`. It resolves to `undefined`, so nothing navigates.
+- `mountWithAdminRead(rejection)`: makes `orvalMutator` reject for `GET /products/p1` and resolve `undefined` for everything else. It then pushes `/en/products/p1/edit`, mounts `ProductEdit` with `id: 'p1'` and the router, vuetify and i18n plugins, and awaits `flushPromises()`.
+- `beforeEach`: sets up a fresh Pinia, resets both mocks, re-creates the `replace` spy, and awaits `loadLocale('en')`.
+- Tests:
+  - A 404 calls `replace` with `{ name: 'Error', params: { locale: 'en', status: 404, message: 'error-page.not-found' } }`.
+  - A 500 does not call `replace`, and `addMessageMock` is called with `'boom'`.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — The module under test's HTTP layer. `orvalMutator` is fully replaced with a mock at setup time, so the real fetch/orval pipeline never runs during these tests.
-- **`src/modules/products/views/ProductEdit.vue`** — The SUT. Mounted directly with `id: 'p1'`; the test asserts on its navigation and toast side-effects.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module load to register modules with the kernel registry so `collectModuleRoutes` can resolve them.
+- `src/modules/products/views/ProductEdit.vue`: the component under test. It is mounted with `id: 'p1'`.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked so the test can control what the `/products/p1` GET returns.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`, which is imported by relative path.
 
 ## Notes
-
-- The `replace` spy must be re-created inside `beforeEach` (not once at module scope) because the Vitest config sets `restoreMocks: true`, which tears down spies before each test.
-- The `orvalMutator` mock discriminates on `config.url === '/products/p1' && config.method === 'GET'`; all other calls resolve `undefined`. If the component issues additional requests, they silently succeed.
-- The `@guebbit/vue-toolkit` mock uses `importOriginal` to preserve the real module surface while overriding only `useNotificationsStore`—other toolkit exports (composables, directives) remain functional during mount.
+- The `replace` spy is created in `beforeEach` because the config's `restoreMocks` undoes spies before each test.
+- Only the 404 case and the generic failure case (500) are tested. The module doc says 403 should also redirect, but the spec has no test for it.
+- The tests return promises instead of using `async`/`await`.

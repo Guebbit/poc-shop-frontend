@@ -1,34 +1,31 @@
 ---
 source: src/modules/stats/domain/calendar.ts
-sha256: 24f43c31c91786759a18fe838130376c422073b4c0bd70640340410654dbc151
-signature: f319234a44a5a3edf7e034a713889d4a239e035e82fe4a7f64d69d536c2f6802
-generated_at: 2026-11-10T05:47:40.670153+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0a83f2c44c74db5c4609e8d3af8be8946593e22ff8e563f4f9ebcd3657566427
+context_sha256: a5fef68ce3f3b9d3177319ba7ac75d8d522cd8384cbc69efa0373c6e5c1d9d71
+generated_at: 2026-12-14T12:50:43.044645+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/domain/calendar.ts
 
 ## Purpose
-
-Pure-function module that treats a calendar day as a plain `YYYY-MM-DD` string (the shape of a `<input type="date">` value and the stats API's `from`/`to` params) and provides arithmetic over it. All operations run in the browser's local timezone; the shop's server-side zone is a server concern carried out-of-band via `timeZone` on the response.
+Represents calendar days as plain `YYYY-MM-DD` strings. This is the shape a date input holds and the stats API's `from`/`to` parameters take. The file also provides arithmetic on those days. All functions are pure and work in the browser's own time zone. The shop's zone is left to the server. Where the two differ, the server's reading of a day wins, and the stats answer carries it as `timeZone`.
 
 ## Key elements
-
-- **`isCalendarDay(value)`** – Type-guard: returns `true` only for syntactically valid `YYYY-MM-DD` strings that also name a real calendar date (rejects e.g. `2026-02-30`).
-- **`toCalendarDay(date)`** – Formats any `Date` instant as its local calendar-day string.
-- **`addCalendarDays(day, days)`** – Shifts a day forward or back by a whole number of days, rolling over month/year boundaries.
-- **`daysInRange(from, to)`** – Inclusive day count between two days (`1` for the same day; ≤ 0 if `to` precedes `from`).
-- **`midnightOf(day)`** *(internal)* – Parses a `YYYY-MM-DD` string into a `Date` at local 00:00.
-- **`MILLISECONDS_PER_DAY`**, **`DAY_PATTERN`** – Module-private constants used by the above.
+- `isCalendarDay(value)` is a type guard (`value is string`). It checks the `YYYY-MM-DD` pattern, then round-trips through `Date` to reject days that don't exist, such as `2026-02-30`. It accepts `undefined` and returns `false` for it.
+- `toCalendarDay(date)` formats any `Date` as its local `YYYY-MM-DD`.
+- `addCalendarDays(day, days)` moves a day forward or back by whole days, and negative values go back. It uses `setDate`, so month and year ends roll over correctly and local midnight is kept through DST changes.
+- `daysInRange(from, to)` returns the number of days between two days, with `to` counted inclusive. The same day gives `1`, and a `to` before `from` gives `0` or less.
+- `midnightOf(day)` is a private helper that builds the local-midnight `Date` for a day.
+- `MILLISECONDS_PER_DAY` and `DAY_PATTERN` are private constants.
 
 ## Relationships
-
-- **`src/modules/stats/domain/index.ts`** – Barrel file that re-exports the public functions from this module for the rest of the stats domain.
-- **`src/modules/stats/domain/period.ts`** – Sibling in the stats domain; depends on this module's calendar helpers for date-range operations.
-- **`src/modules/stats/tests/calendar.spec.ts`** – Unit tests covering the exported functions.
+- `src/modules/stats/domain/index.ts` is a neighbor in the dependency graph, so it presumably re-exports or exposes this module.
+- `src/modules/stats/domain/period.ts` is a neighbor in the same folder. The file content doesn't show how the two interact.
+- `src/modules/stats/tests/calendar.spec.ts` is the test file for this module.
 
 ## Notes
-
-- All arithmetic intentionally avoids raw millisecond addition; `setDate` is used instead so that 23-hour or 25-hour DST days are handled correctly. `daysInRange` wraps the result in `Math.round` for the same reason.
-- `midnightOf` is **not** exported; importers should use the public helpers only.
-- The module assumes the browser's timezone. If the browser zone differs from the server's shop zone, the server's day boundary is authoritative (surfaced as `timeZone` on the API response).
+- Inputs to `addCalendarDays` and `daysInRange` must already be valid days. Neither function validates, so use `isCalendarDay` first.
+- `daysInRange` applies `Math.round` to the quotient because a DST change makes a day 23 or 25 hours long.
+- Adding 24 hours' worth of milliseconds would break across DST changes, which is why `addCalendarDays` uses `setDate`.
+- Everything depends on the browser's zone, so results can differ from the server's idea of a day.

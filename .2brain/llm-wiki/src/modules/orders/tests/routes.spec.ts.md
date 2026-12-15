@@ -1,31 +1,34 @@
 ---
 source: src/modules/orders/tests/routes.spec.ts
-sha256: 2890bdcfce4cd2cb39b12bb73149e6150629a635f8772ec1ccd2578d8ea3e6db
-signature: 80ba74e07580eb1dd5344a530f266c81581b1ea72219e98615c81971bac7651d
-generated_at: 2026-11-10T05:04:31.028905+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 51d1ea4bdcd3b2f246c2a6594ab6a82e679201ecd674adddb32ae145fb5771af
+context_sha256: bfcce0b1b689682aae88b0c1de926c93fc951007438c0e47d1a3445fdc9e649c
+generated_at: 2026-12-14T12:01:51.689412+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest spec that asserts every orders route record's `meta.access` and `meta.can` permission against a hard-coded table, keyed by route name. It guards against a route silently losing its access declaration (which would make it indistinguishable from a public route) and against new routes being added without an explicit access decision.
+A Vitest spec that checks the `meta.access` and `meta.can` declarations on each route record in the orders module against a hard-coded table. A route that quietly loses its `meta.access` looks the same as a public one, and nothing else in the suite would catch that. The spec sits inside the module because the facts belong to this domain. It checks that the declarations exist. The router spec checks that enforcement is attached. It reads the module's raw route records, so it needs no resolved router, locale prefix, or rest of the app.
 
 ## Key elements
-
-- **`byName(name)`** — local helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name` property.
-- **`it.each` table** — four-tuple `(name, access, action, subject)` driving per-route assertions on `meta.access` and `meta.can`.
-- **Staff-permission guard** — asserts `SalesOrders` uses `['display', 'Order']` (not `read:Order`, which a customer also holds) and that `OrdersList` has no `can` at all.
-- **Scope props** — asserts `OrdersList` carries `props: { scope: 'mine' }` and `SalesOrders` carries `props: { scope: 'all' }`.
-- **Completeness check** — verifies the set of route names in the module exactly matches the four known names, so a new route added without an entry in the table fails the suite.
+- `byName(name)` is a helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name`. It returns `undefined` if none matches.
+- `orders route access` is the single `describe` block. It holds four tests:
+  - A parameterized `it.each` table asserts each route exists, has `meta.access` of `'auth'`, and has the expected `meta.can`:
+    - `OrdersList`: no `can`.
+    - `SalesOrders`: `['display', 'Order']`.
+    - `OrderCreate`: `['create', 'Order']`.
+    - `OrderTarget`: no `can`.
+    - `OrderEdit`: `['update', 'Order']`.
+    - `HeldAccounts`: `['read', 'PurchaseHold']`.
+  - A staff-page test checks that `SalesOrders` requires `can: ['display', 'Order']` and that `OrdersList` has no `can`. A comment explains that `read:Order` would admit customers, who hold it for their own orders.
+  - A scope test checks the `props` of the two list routes: `OrdersList` has `{ scope: 'mine' }` and `SalesOrders` has `{ scope: 'all' }`.
+  - A completeness test compares the sorted route names with the six expected names. It fails if a route is added or removed without updating the table.
 
 ## Relationships
-
-- **`src/modules/orders/routes.ts`** — imported as default; the spec reads its exported `RouteRecordRaw[]` directly. No router instance, locale prefix, or app context is required.
+- It imports the default `routes` export from `../routes` (`src/modules/orders/routes.ts`). That is the only module under test, and the spec checks its records directly.
 
 ## Notes
-
-- Tests against the raw route array, not a resolved `createRouter` instance, so it runs without mounting the app or configuring a locale prefix.
-- The completeness test (`declares no route this file does not know about`) is the mechanism that forces a new route to carry an explicit access decision; without it, a missing entry would simply be untested.
-- Lives inside the orders module (not a cross-cutting/platform spec) so that deleting the module doesn't break an unrelated spec, per the module-ownership principle in `docs/theory/modules.md`.
+- Adding or renaming an orders route requires updating both the `it.each` table and the name list in the completeness test. This forces an explicit access decision for each new route.
+- The `can` check uses `toEqual(undefined)` for routes with no permission, so those routes must not declare `meta.can`.
+- It uses `toSorted()`, which needs a runtime that supports ES2023.

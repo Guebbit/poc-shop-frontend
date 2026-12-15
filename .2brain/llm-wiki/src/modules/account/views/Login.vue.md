@@ -1,42 +1,49 @@
 ---
 source: src/modules/account/views/Login.vue
-sha256: 985e8296513abfa4299fb8d9c828edeb53e228b3abcb47018ce22f06e6f164ba
-signature: 985e8296513abfa4299fb8d9c828edeb53e228b3abcb47018ce22f06e6f164ba
-generated_at: 2026-11-10T03:46:20.867463+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b16789c5aa83e51d9e68910e95ec08e010eb50bc42983987ba84d6b4da317f49
+context_sha256: 2c400b34fd3d415289e1d9ce0fef75b9e1839848603b1aa63668474d67f06441
+generated_at: 2026-12-14T10:35:29.072721+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/Login.vue
 
 ## Purpose
-
-The login form page. Collects email and password, validates them client-side, and submits to the auth store. Depending on the server's `LoginOutcome` it either redirects the user onward (plain login), pushes `TwoFactorChallenge` (MFA armed), or pushes `AccountRestoreChallenge` (deletion-pending grace period). Also surfaces an inline antibot human-check widget when the per-identity failure budget is nearly exhausted.
+The login page (component name `LoginPage`). It renders an email/password form with a "remember me" checkbox, validates it against a schema derived from the shared `usersSchema`, and authenticates through the account auth store. Depending on the login outcome, it redirects, starts a two-factor challenge, or starts an account-deletion restore flow.
 
 ## Key elements
-
-- **`submitForm`** — Validates the form via `useStructureFormValidation`, then calls `useAccountAuthStore().login(email, password, remember, antibotToken)`. Branches on `outcome.kind` (`'deletion-pending'`, `'mfa'`, or default) to set the relevant store and `router.push`. Catches `ANTIBOT_VERIFICATION_FAILED` to reveal the inline `HumanCheck`; other errors are mapped to fields via `applyServerErrors` or blocked in place via `useBlockingError`.
-- **`loginSchema`** — Built once from `usersSchema.pick({ email: true }).extend({ password: loginPasswordSchema })`. Messages are thunks so they resolve in the active locale; `revalidateOn: locale` re-translates errors already rendered.
-- **`requiresHumanCheck` / `humanCheck`** — Reactive flag + template ref to the `HumanCheck` organism. Rendered only after an antibot rejection; its solved token is read on the next submit via `withAntibotToken(humanCheck.value?.token)`.
-- **`loginError` / `reportLoginError`** — `useBlockingError` state for un-mapped 401s; rendered as an `InlineErrorAlert` beneath the submit button rather than a toast.
-- **`showPassword`** — Toggles the password field between `password` and `text`; toggle button size adapts via `useTouchFriendlySize` (44 px on touch, compact on `sm`+).
-- **`OAuthButtons`** (slot `#footer`) — Renders third-party sign-in buttons below the form.
-- **Component name `'LoginPage'`** — Declared in a separate `<script>` block so devtools and `<KeepAlive>` can key it (not possible from `<script setup>` alone).
+- **`loginSchema`**: `usersSchema.pick({ email: true })` extended with `password: loginPasswordSchema`.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): supplies `form`, `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit` and `applyServerErrors`. It receives the `FormCard`'s `<form>` element via `card.value?.formElement`. `revalidateOn: locale` re-translates errors already on screen, and `onInvalid` adds a "fix errors" toast.
+- **`submitForm`**: clears the blocking error, then calls `useAccountAuthStore().login(email, password, remember, withAntibotToken(...))`. It branches on `outcome.kind`:
+  - `'deletion-pending'`: calls `useAccountDeletionRestoreStore().begin(...)` and pushes the `AccountRestoreChallenge` route.
+  - `'mfa'`: calls `useAccountTwoFactorStore().beginLoginChallenge(...)` and pushes the `TwoFactorChallenge` route.
+  - Otherwise: calls `redirectAfterLogin()`.
+  
+  The two pushes keep the current `route.query`.
+- **Error handling**:
+  - An antibot refusal (`isAntibotVerificationFailed`) sets `requiresHumanCheck` and reports the error through `useBlockingError`.
+  - Any other error goes to `applyServerErrors`, which attaches it to the field the server named. If the server named no field, the error is reported as the blocking `loginError`.
+- **Human check**: `useSlot('human-check')` supplies the widgets. They render only while `requiresHumanCheck` is true. Their `solved` event fills `antibotToken`, which is sent on the next submit.
+- **`showPassword` / `toggleSize`**: the password visibility toggle (Eye/EyeOff icons). Its button size comes from `useTouchFriendlySize`.
+- **Template**:
+  - `FormCard` wraps the form.
+  - A `RouterLink` points to `PasswordResetRequest`.
+  - `InlineErrorAlert` (`data-test="login-error"`) sits in the `after-submit` slot.
+  - `OAuthButtons` sits in the `footer` slot.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — `useAccountAuthStore().login()` is the sole authentication call; the returned `LoginOutcome` drives all post-submit routing.
-- **`src/modules/account/stores/two-factor.ts`** — On an MFA-armed outcome, `beginLoginChallenge(outcome, remember)` is called before navigating to the two-factor challenge route.
-- **`src/modules/account/stores/deletion-restore.ts`** — On a deletion-pending outcome, `begin(outcome, remember)` is called before navigating to the account-restore route.
-- **`src/modules/account/composables/use-post-login-redirect.ts`** — `redirectAfterLogin()` handles the plain-session path (sends the user to wherever they were headed before the login wall).
-- **`src/modules/account/schemas.ts`** — Supplies `loginPasswordSchema` (password length/complexity bounds for the login operation specifically).
-- **`src/modules/account/components/OAuthButtons.vue`** — Rendered in the `FormCard` footer slot for third-party sign-in.
-- **`src/modules/account/views/TwoFactorChallenge.vue`** — Destination route after an MFA-armed login; this page passes state via the two-factor store and preserves the current route's query.
-- **`src/modules/account/tests/login-view-i18n.spec.ts`** — Asserts i18n key coverage on this view.
-- **`src/modules/account/tests/oauth-continue.spec.ts`** — Exercises the OAuth-continue flow in the context of this page's layout.
+- `src/modules/account/stores/auth.ts`: `useAccountAuthStore().login` performs authentication and returns the outcome this view branches on.
+- `src/modules/account/stores/two-factor.ts`: `beginLoginChallenge` receives the MFA outcome. The view then pushes `src/modules/account/views/TwoFactorChallenge.vue`.
+- `src/modules/account/stores/deletion-restore.ts`: `begin` receives the deletion-pending outcome. The view then pushes the `AccountRestoreChallenge` route.
+- `src/modules/account/composables/use-post-login-redirect.ts`: `redirectAfterLogin` handles the plain-session redirect.
+- `src/modules/account/schemas.ts`: provides `loginPasswordSchema`.
+- `src/modules/account/components/OAuthButtons.vue`: rendered in the form footer.
+- `src/infrastructure/utils/logger.ts`: a graph neighbor, but the file's visible content does not use it.
+- `src/modules/account/tests/login-antibot.spec.ts`, `src/modules/account/tests/login-view-i18n.spec.ts`, `src/modules/account/tests/oauth-continue.spec.ts`: specs covering this view.
 
 ## Notes
-
-- **`remember` type mismatch** — The form holds a plain `boolean` checkbox; the API contract expects a tier. The auth store performs the mapping. The type is declared as `Omit<LoginRequest, 'remember'> & { remember?: boolean }`.
-- **Antibot is opt-in by failure count** — `HumanCheck` is *never* shown on a first attempt; the backend only mounts it once the per-identity budget is nearly spent. The widget reads its solved token via a template ref (`humanCheck.value?.token`).
-- **ESLint suppressions** on `card.value?.formElement` and `humanCheck.value?.token` are present because TypeScript-ESLint cannot fully resolve `InstanceType<typeof SFC>` from a template ref, even when the SFC explicitly `defineExpose`s the property.
-- **`router.push` return is discarded** — The trailing `.then(() => undefined)` swallows `NavigationFailure` so it doesn't reject the submit promise; `handleSubmit` expects a void-resolving handler.
+- The file has two `<script>` blocks. The plain one only sets `name: 'LoginPage'`, because `<script setup>` cannot declare a name.
+- The form's `remember` is a boolean checkbox. The login contract's `remember` is a tier, and the store maps the boolean to it. That is why the form type is `Omit<LoginRequest, 'remember'> & { remember?: boolean }`.
+- The human check is hidden on the first attempt and shown only after the server refuses for a missing or invalid challenge token. The form stays filled in, and the visitor solves the check and submits again.
+- The schema is built once. Its messages are thunks that resolve at parse time, and `revalidateOn: locale` handles language changes for errors already displayed.
+- The `.then(() => undefined)` after the redirect discards the `NavigationFailure` so the `handleSubmit` handler resolves with nothing.

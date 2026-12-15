@@ -1,40 +1,46 @@
 ---
 source: src/modules/cart/components/GuestCart.vue
-sha256: a006754a31bbdcea5fbda39bb85f567a9823f71b4c984ee75e1ac730025f67d4
-signature: 904bf01ec25019c75e6f27471feecbc80bbf26c3bf5429e70e04b7288676eb84
-generated_at: 2026-11-10T03:53:35.825286+00:00
-model: ollama:qwen3.8:27b
+source_sha256: de1dab6732191812548f5f52ee704c4607418581ccd1d8606a4bd49d4e8c1cce
+context_sha256: fb1c9324e6f66f8fbc7a71f609fb9a93e898b4a3e213de8e1bbc87881dd61ecb
+generated_at: 2026-12-14T10:48:11.777979+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/components/GuestCart.vue
 
 ## Purpose
 
-The cart view rendered for signed-out visitors. It displays the lines the shopper has added (persisted in the browser), prices them via one batched product read, and presents sign-in as the path to checkout. It deliberately omits shipping, address, and payment fields because those require an account.
+The cart a signed-out visitor sees. It lists the lines kept in the browser and prices them with one batched product read. It has no shipping, address or payment, since checkout needs an account. It offers a sign-in link that returns the visitor to this page, where the same lines are waiting in the real cart. A product the read no longer returns stays in the cart, marked "No longer available" with a Remove button. Only the shopper drops a line.
 
 ## Key elements
 
-- **`refreshLines()`** – Loads products for all guest lines, resets the `readAnswered` flag, and records the locale at start so a mid-flight locale switch is detectable.
-- **`readAnswered` (ref)** – Gates the "product is gone" logic. A read that was canceled (e.g. by a locale change) does **not** mark products as removed.
-- **`isGone(productId)`** – Returns `true` only when a full, same-locale read has completed without the product.
-- **`isOffSale(productId)`** – Returns `true` when the product exists but `purchasable` is `false`.
-- **`stepLine(line, step)`** / **`removeLine(productId)`** – Delegate to the cart store for quantity updates and line removal.
-- **`handleClearCart()`** – Wrapped in `singleFlight`; asks for confirmation via `useDialogStore` before calling `cartStore.clearGuestCart()`.
-- **`signInTo` (computed)** – Builds a router-link to the `Login` route with `continue: route.fullPath`, or `undefined` if no account module is present (button is then hidden).
-- **`itemsTotal` / `allPriced` / `currency` (computed)** – Derive the pre-shipping total, whether it can be shown, and the display currency.
+- **`guestLines` / `guestQuantity`**: reactive guest lines and unit count, taken from the cart store via `storeToRefs`.
+- **`useProductLines()`**: supplies `loadProducts`, `productOf`, `titleOf`, `lineLabel` and `isRemoved`, which join lines to products and prices.
+- **`refreshLines`**: runs on `onMounted`. It clears any load error, resets `readAnswered`, reads the products behind the lines, and sets `readAnswered` only if the locale is unchanged. Failures go to `reportLoadError`.
+- **`readAnswered`**: true only after a full read in the language still on screen. It gates `isGone`, so a failed or language-canceled read is never taken as "product gone".
+- **`isGone` / `isOffSale`**: `isGone` is `readAnswered && isRemoved(id)`. `isOffSale` is `purchasable === false`. They drive the two warning chips in the `badges` slot of each line card (`guest-cart-line-removed`, `guest-cart-line-unavailable`).
+- **`allPriced`, `currency`, `itemsTotal`**: `allPriced` is true when every line has a product. `currency` is the first price currency found, falling back to `shopCurrency`. `itemsTotal` sums `multiplyDecimal(price, quantity)` with `sumDecimals`, before shipping. The summary shows the total only when `allPriced` is true.
+- **`signInTo`**: a link to the `Login` route with `continue: route.fullPath`, built with `linkIfRouted`. It is `undefined` when there is no account module, which hides the button.
+- **`stepLine` / `removeLine`**: call `cartStore.updateGuestItem` and `cartStore.removeGuestItems`.
+- **`handleClearCart`**: a `singleFlight` wrapper that asks `useDialogStore().confirm` and then calls `cartStore.clearGuestCart()` if accepted.
+- **`availabilityWatchers`**: components from the `availability-watch` slot. They are rendered with `guestProductIds` and a 30 s `stale-time`.
+- **`quantityAvailableOf`**: reads `quantityAvailable` from `availabilityOf`. `undefined` means no limit or not yet loaded.
+- **Template**: shows `CartEmptyState` when there are no lines. Otherwise it shows an `InlineErrorAlert`, a `CartLineCard` per line with an optional per-line warning `v-alert`, and a summary card with item count, total quantity and the total.
 
 ## Relationships
 
-- **src/modules/cart/components/CartEmptyState.vue** – Rendered in place of the cart grid when `guestLines` is empty.
-- **src/modules/cart/components/CartLineCard.vue** – Renders each line (title, price, quantity stepper, remove button, availability badges).
-- **src/modules/cart/domain/guest-cart.ts** / **src/modules/cart/domain/index.ts** – Supplies the `GuestCartLine` type and the `MAX_GUEST_LINE_QUANTITY` constant.
-- **src/modules/cart/store.ts** – Source of `guestLines`, `guestQuantity`, and the mutation actions (`updateGuestItem`, `removeGuestItems`, `clearGuestCart`).
-- **src/modules/cart/views/Cart.vue** – Parent view that switches between this guest cart and the signed-in cart.
-- **src/modules/cart/tests/guest-cart-view.spec.ts** – Unit tests for this component's behavior.
+- **`src/modules/cart/components/CartEmptyState.vue`**: rendered when `guestLines` is empty.
+- **`src/modules/cart/components/CartLineCard.vue`**: renders each line. It receives title, image, quantity, unit price, currency and `can-decrease`/`can-increase`. It emits `step` and `remove`, and takes a `#badges` slot.
+- **`src/modules/cart/composables/use-line-warning-text.ts`**: `useLineWarningText(titleOf)` gives the per-line stock warning text.
+- **`src/modules/cart/domain/index.ts` / `src/modules/cart/domain/guest-cart.ts`**: supply `MAX_GUEST_LINE_QUANTITY` and the `GuestCartLine` type, imported from `../domain`.
+- **`src/modules/cart/store.ts`**: `useCartStore` provides the guest state and the write actions.
+- **`src/modules/cart/views/Cart.vue`**, **`src/modules/cart/index.ts`**: the surrounding cart module. The visible content does not show how they use this component.
+- **`src/modules/cart/tests/guest-cart-view.spec.ts`**: the related test spec, with the component marked by `data-test` hooks such as `guest-cart`.
+- Outside the cart module, it uses `@/modules/products` (`useProductLines`, `availabilityOf`), `@/modules/shop` (`shopCurrency`), and the `availability-watch` slot (via `useSlot`).
 
 ## Notes
 
-- **Locale-race guard:** `refreshLines` captures `locale.value` before the read and compares it after. If the locale changed mid-flight, `readAnswered` stays `false`, so a product missing from a stale read is never incorrectly labelled "No longer available."
-- **Removed products are never auto-purged.** A product that disappears from the read gets a "No longer available" badge and its Remove button; it stays in the guest cart until the shopper deletes it. A product that later reappears is still there.
-- **`signInTo` is defensive:** `linkIfRouted` returns `undefined` on builds without an account module, and the template simply hides the button rather than throwing on an unknown route.
-- **`singleFlight` on clear:** Prevents a double-click from issuing two confirmation dialogs or two clear calls.
+- `can-increase` requires the quantity to be below `MAX_GUEST_LINE_QUANTITY` and below the known available stock. When availability is unknown, only the max applies.
+- `availability-watch` is a slot because `inventory` owns the availability read and the cart module cannot depend on it.
+- The signed-in cart marks off-sale lines "Not available right now", and this view mirrors that with the `isOffSale` chip.
+- Lines whose product is gone or off sale are never removed automatically.

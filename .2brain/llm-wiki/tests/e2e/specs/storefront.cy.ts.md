@@ -1,32 +1,33 @@
 ---
 source: tests/e2e/specs/storefront.cy.ts
-sha256: 8d07096b0f309b5318fdfa0339f0ade908144f50a90fbd615fef9f2061c72664
-signature: 8d07096b0f309b5318fdfa0339f0ade908144f50a90fbd615fef9f2061c72664
-generated_at: 2026-11-10T07:24:44.643401+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 458256e1de315e476304e1ba79f7b543cb9d84cbda1b2dd2067933a336bce9fe
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:23:27.931548+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/storefront.cy.ts
 
 ## Purpose
-
-E2E spec for the storefront surface shipped in the customer release: facet chips on the product listing, stock display and add-to-cart gating on the product page, and the order page's cancel and buy-again actions. It verifies the UI honours invariants the API already enforces (public-scope facet counts, the stock gate, the single order write path).
+Cypress end-to-end spec for the customer-facing storefront added by the customer release: facet chips on the product listing, stock display and add-to-cart on the product page, and cancel / buy-again on the order page. The API enforces its own invariants (public-scope facets, the stock gate, the single order write). These tests check that the pages honour them. The file is tagged `// requires-module: cart, orders, products`.
 
 ## Key elements
-
-- **`describe('Storefront')`** — top-level suite; `beforeEach` visits `/en` and calls `cy.restore()`.
-- **`describe('catalogue facets')`** — single test that derives expected category counts from `cy.publicProducts()` at runtime (not hardcoded), asserts a chip shows the correct label, clicks it, and verifies the visible product-card count matches.
-- **`describe('product page')`** — logs in as a seeded user, navigates to the `product.outOfStock` subject, asserts the add-to-cart button is disabled and an "Out of stock" message is present.
-- **`describe('order actions')`** — logs in as the buyer, empties the cart via `cy.apiAs('user', 'DELETE', '/cart/items')`, navigates to the `order.awaitingTransfer` subject, clicks cancel (confirming via `data-test=app-dialog-confirm`), asserts the cancel button disappears, then clicks reorder and asserts the previously-emptied cart now contains the product.
+- `describe('Storefront')`: the top-level suite. Its `beforeEach` visits `/en` and then calls `cy.restore()`.
+- **catalogue facets**: calls `cy.publicProducts()` and derives per-category counts from the public list. It picks the category with the lowest count, visits `/en/products`, and calls `cy.showEveryFacet('categories')`. It then checks that the `[data-test=category-chip]` reads `<category> (<count>)`, clicks it, and expects exactly `count` `[data-test=product-card]` elements.
+- **product page**: logs in as `user`, resolves `cy.subjectId('product.outOfStock')`, and opens `/en/products/{id}`. It expects a "Sold out" chip and no `[data-test=add-to-cart]` button.
+- **order actions**: logs in as `user`, clears the cart with `cy.apiAs('user', 'DELETE', '/cart/items')`, and loads `cy.subjectOrder('order.awaitingTransfer')`. It then runs the following steps on the order page:
+  - Cancel via `[data-test=order-cancel]`, then confirm in the app dialog `[data-test=app-dialog-confirm]`.
+  - Expect "Order cancelled" and expect the cancel button to be gone.
+  - Click `[data-test=order-reorder]`, expect `#cart-page`, and expect a `[data-test=cart-item]` containing the first item's product title.
 
 ## Relationships
-
-No graph neighbors are registered for this file. The spec depends at runtime on custom Cypress commands (`cy.publicProducts`, `cy.loginAs`, `cy.subjectId`, `cy.apiAs`, `cy.subjectOrder`, `cy.restore`) and on the `cart`, `orders`, and `products` modules (per the `requires-module` comment), but none of those appear as dependency-graph edges.
+No graph neighbors. The spec relies on custom Cypress commands and seeded subjects defined elsewhere: `restore`, `publicProducts`, `showEveryFacet`, `loginAs`, `subjectId`, `subjectOrder` and `apiAs`.
 
 ## Notes
-
-- **`productTitle` capture pattern.** The variable is declared with `let` outside a `.then()`, assigned inside it, and read inside a *later* `.then()`. This works because Cypress queues commands; the second `.then()` executes after the first resolves. Reading it synchronously in the outer scope would always yield the initial empty string.
-- **App dialog vs. browser dialog.** The cancel flow confirms via `[data-test=app-dialog-confirm]`. Cypress auto-accepts `window.confirm` (the browser dialog) but *not* in-app modal dialogs, so the test must click the app-level button explicitly.
-- **Cart emptied via API before reorder.** The seeded cart already contains other line items; `DELETE /cart/items` ensures the only item present after "buy again" is the one the reorder action placed there, making the assertion unambiguous.
-- **Facet counts are derived, not pinned.** The test computes expected counts from the live public product list rather than hardcoding a number, so it stays correct across datasets and fails on scope leaks (e.g., a chip showing a count that includes products the guest cannot see).
-- **Wishlist tests live elsewhere.** By explicit comment, wishlist E2E coverage is in `src/modules/wishlist/tests/e2e/wishlist.cy.ts` rather than here.
+- The wishlist tests are not in this file. A header comment says they live in a separate module test, `src/modules/wishlist/tests/e2e/wishlist.cy.ts`.
+- The chip counts are derived from the public product list instead of being hard-coded. A count that includes products a guest cannot see would therefore fail the test as a scope leak, and the expectation follows the dataset.
+- The "Sold out" check comes before the "no button" check. It proves availability has loaded, so a still-loading page cannot pass the negative assertion.
+- Cancel and buy-again belong to the buyer, so the test uses the shopper's own unpaid order.
+- The cart is emptied through the API first. That way the reordered line can only have come from reorder.
+- The cancel confirmation is the app's own dialog, not a browser one, because Cypress only auto-accepts browser dialogs.
+- `productTitle` is assigned inside a `.then()` and is read later in `cy.then(...)`. Cypress queues commands, so a direct read would see the initial empty string.

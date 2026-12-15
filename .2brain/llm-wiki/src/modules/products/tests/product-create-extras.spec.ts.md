@@ -1,31 +1,42 @@
 ---
 source: src/modules/products/tests/product-create-extras.spec.ts
-sha256: 983337387102d500cb31e917a479be06d1d08071d9ea1b9fbaa9b578da272ee6
-signature: cfeb24f46794dd904473432c2891d2253466a6cbd7bc6dfd096f0a684553a21e
-generated_at: 2026-11-10T05:25:16.071028+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:25:25.614627+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-create-extras.spec.ts
 
 ## Purpose
-Verifies the `product-create-extras` slot contract on the ProductCreate form: a foreign module's component can register an after-create step that receives the new product's ID, and the create request body stays free of that module's fields (e.g. no `onHand`).
+A Vitest spec verifying the contract of the `product-create-extras` slot on the `ProductCreate` view. Other modules (for example `inventory`'s opening stock) contribute components through this slot. Each component receives a `registerAfterCreate` function, and the form runs every registered step with the new product's id once the product exists. The create request body must carry nothing from those contributions.
 
 ## Key elements
-- **`wireModulesIntoCore()`** (module-level call) — registers test modules into the core registry so `enabledModules` and `collectModuleRoutes` resolve real routes.
-- **`vi.mock('@/infrastructure/http', …)`** — replaces `orvalMutator` with a controllable mock; the real HTTP layer is never hit.
-- **`router`** — a `createMemoryHistory` router whose children are the actual module routes, giving the mounted form a real navigation target (`/en/products/new`).
-- **`LOCALES_RESPONSE`** — a static fixture matching the `GET /locales` response shape; fed through `parseOrvalFixture` to keep the mock schema-valid.
-- **`beforeEach`** — resets Pinia, configures the `orvalMutator` mock to answer `/locales` and `POST /products` (returning `id: 'p2'`), loads the `en` locale, and navigates the router.
-- **`renderExtra`** — minimal render function (`<span data-test="extra">`) used by the fake extra component so the test can assert it mounted.
-- **`describe('ProductCreate — the product-create-extras slot')`** — single test that mounts `ProductCreate` with a synthetic `Extra` component injected via `SLOTS_KEY`, submits the form, then asserts (1) the extra rendered, (2) the registered step received `'p2'`, and (3) the `POST /products` body has no `onHand` key.
+- `wireModulesIntoCore()`: called at import time to wire the modules into the core before anything else runs.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock function.
+- `router`: a memory-history router with a `/:locale` parent route (`RouterView`) whose children come from `collectModuleRoutes(enabledModules)`, so it uses the real module routes.
+- `LOCALES_RESPONSE`: a canned `GET /locales` answer with one language, `en`, which is both the default and the fallback.
+- `beforeEach`: does the following.
+  - Sets up a fresh Pinia.
+  - Resets the `orvalMutator` mock.
+  - Makes the mock answer `/locales` with a parsed fixture.
+  - Makes the mock answer any `POST` with a parsed `/products` fixture (`aProduct({ id: 'p2', title: 'New', price: '1.00' })`).
+  - Makes the mock return `undefined` for anything else.
+  - Loads the `en` locale and navigates to `/en/products/new`.
+- `renderExtra`: a render function that outputs `<span data-test="extra">`, so the test can tell the contribution mounted.
+- The single test, "runs every registered step with the new product id, after the create, and sends no stock":
+  - Defines an `Extra` component that calls its `registerAfterCreate` prop once in `setup`, registering a step that records the product id.
+  - Mounts `ProductCreate` with the router, Vuetify and i18n plugins. It provides `SLOTS_KEY` as `{ 'product-create-extras': [Extra] }`.
+  - Fills `translation-title-field` with `New` and submits the form.
+  - Asserts that the extra rendered, that `steps` equals `['p2']`, and that the last `POST` payload has no `onHand` property.
 
 ## Relationships
-- **`src/modules/products/views/ProductCreate.vue`** — the component under test; exposes the `product-create-extras` slot and the `registerAfterCreate` prop handed to each injected extra.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore` populates the module registry that `enabledModules` / `collectModuleRoutes` read, enabling the router to resolve the `/products/new` route.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` validates and normalises the mock HTTP payloads against the generated orval schemas before they are returned by the `orvalMutator` mock.
+- `src/modules/products/views/ProductCreate.vue`: the component under test.
+- `src/modules/products/tests/product-fixtures.ts`: supplies `aProduct` for the mocked create response.
+- `tests/support/unit/fixtures-locales.ts`: supplies `aLanguage` for the locales response.
+- `tests/support/unit/orval-fixture-schema.ts`: supplies `parseOrvalFixture`, which parses the mocked `GET /locales` and `POST /products` responses against the API schema by method and path.
+- `tests/support/unit/wire-modules.ts`: supplies `wireModulesIntoCore`.
+- Outside the neighbor list, it also uses `SLOTS_KEY` from `@/kernel/slots.ts`, plus `@/kernel/registry`, `@/modules` (`enabledModules`), `@/i18n` and `@/ui/vuetify`.
 
 ## Notes
-- The extra component is injected through `provide: { [SLOTS_KEY]: { 'product-create-extras': [Extra] } }` rather than a real Vue slot, so the test exercises the provide/inject contract in isolation.
-- The assertion that the POST body lacks `onHand` enforces a design rule: the create endpoint carries only core product fields; inventory-related data is handled exclusively by the after-create step.
-- `findLast` is used to locate the `POST` call, assuming it is the last `orvalMutator` invocation; if a future mock adds trailing calls the assertion could silently pick the wrong one.
+- The slot contributions are injected by providing `SLOTS_KEY`. The test does not load the real `inventory` module component.
+- The `vue/no-setup-props-reactivity-loss` ESLint rule is disabled on one line in the stand-in component, because it registers its step only once, at setup.
+- The test calls `flushPromises` several times in a row to let the async locale and router work settle before and after the submit.

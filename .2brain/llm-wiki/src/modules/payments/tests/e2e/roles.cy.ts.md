@@ -1,33 +1,28 @@
 ---
 source: src/modules/payments/tests/e2e/roles.cy.ts
-sha256: 22af50b8690983f56dd5e6eb7c9c9354fa21a387484ce143ad23a72eeb868b9b
-signature: 22af50b8690983f56dd5e6eb7c9c9354fa21a387484ce143ad23a72eeb868b9b
-generated_at: 2026-11-10T05:14:21.667470+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 22af50b8690983f56dd5e6eb7c9c9354fa21a387484ce143ad23a72eeb868b9b
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T12:14:09.816244+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-Declares the role-sweep case list for the payments module. It tells the shared `sweepRoles` helper which routes, page landmarks, and buttons each persona must be able to reach, and which permission keys gate each. Co-located under the payments module so that deleting the module automatically removes its sweep.
+Cypress e2e spec that checks who may open the payments page. Each persona walks the listed pages and buttons, and the browser's behavior must match what that persona's own rules say. It sits inside the payments module, so deleting the module also deletes its sweep. This file is only the case list. The logic lives in a shared helper.
 
 ## Key elements
-
-- **`sweepRoles('payments', [ … ])`** — single call that registers one case for the payments page. The first argument is a module tag; the array is the list of cases to sweep.
-- **Case `payments`** — the sole entry:
-  - `route` — the URL under test (`/en/sales/payments`).
-  - `can` — permission keys the persona must hold to see the page at all (`display`, `Payment`).
-  - `menuHref` — expected navigation target for the menu entry.
-  - `pageRoot` — selector (`#payments-list-page`) identifying the rendered page.
-  - `buttons` — list of interactive elements the persona must be able to act on; here a single `[data-test=order-reference-search]` button gated by `create` + `Payment`.
+- `sweepRoles('payments', [...])`: the only call. It is imported from `tests/support/e2e/role-sweep` and given the module name plus an array of case definitions.
+- The single case, named `payments`, has these fields:
+  - `route`: `/en/sales/payments`.
+  - `can`: `['display', 'Payment']`, the permission needed to view the page.
+  - `menuHref`: `/en/sales/payments`, the menu link target.
+  - `pageRoot`: `#payments-list-page`, the element that marks the page as rendered.
+  - `buttons`: one entry with selector `[data-test=order-reference-search]` and `can: ['create', 'Payment']`.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — provides the `sweepRoles` helper. This file imports it and passes a static case array; all persona iteration, permission-checking, and browser assertions live in the helper. This file contributes only the data (selectors, permission keys, routes).
+- Depends on `tests/support/e2e/role-sweep.ts` for `sweepRoles`. The module header names it as the helper, and this file supplies the data for it. This file does not define how the checks run.
 
 ## Notes
-
-- The file exports nothing. It is a side-effect module: running it under Cypress triggers the sweep via the top-level `sweepRoles` call.
-- To add a new page or button to the payments sweep, append to (or extend) the existing case array—do not create a second `sweepRoles` call.
-- Permission keys in `can` / `buttons[].can` are matched against whatever persona/role fixture the sweep helper loads; typos here will silently skip or fail the check.
+- The `can` pairs read as `[action, subject]`, for example `['create', 'Payment']`. The file doesn't say how the helper evaluates them.
+- To cover another page or button, add an entry to the array. No test logic needs to change in this file.

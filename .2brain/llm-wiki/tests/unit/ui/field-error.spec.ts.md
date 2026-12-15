@@ -1,29 +1,23 @@
 ---
 source: tests/unit/ui/field-error.spec.ts
-sha256: e0ce69cde3602bb10de773ac176fc6bde758fc3e5d94fb49d9c9259700760a33
-signature: e0ce69cde3602bb10de773ac176fc6bde758fc3e5d94fb49d9c9259700760a33
-generated_at: 2026-11-10T08:25:11.421353+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T15:08:55.653706+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/field-error.spec.ts
 
 ## Purpose
-
-Unit tests for the `fieldErrorProps` binding helper, verifying that a Vuetify field's `error-messages` and `aria-invalid` attributes stay in lockstep with the current message list. The `aria-invalid` contract is critical because screen readers announce it and the toolkit's `revealErrors()` uses it as a focus target.
+Vitest unit tests for `fieldErrorProps`, the helper in `src/ui/vuetify/field-error.ts` that builds a single binding for a form field's error state. The tests guard the invariant that `aria-invalid` tracks the error messages exactly. A screen reader announces it, and the toolkit's `revealErrors()` focuses on it.
 
 ## Key elements
-
-- **`describe('fieldErrorProps')`** — the sole test block. Two `it` cases cover the two states:
-  - *Invalid state* — passing `['Required']` or a bare string `'Required'` must yield `aria-invalid: 'true'` and the messages forwarded.
-  - *Valid / empty state* — passing `[]` or `undefined` must yield `aria-invalid: undefined` and `error-messages: []`.
+- `describe('fieldErrorProps')` contains two cases:
+  - **Marks the field invalid while there is a message:** `fieldErrorProps(['Required'])` equals `{ 'error-messages': ['Required'], 'aria-invalid': 'true' }`. A bare string (`'Required'`) also yields `aria-invalid === 'true'`.
+  - **Leaves the field unmarked when the list is empty or absent:** `fieldErrorProps([])` has `aria-invalid` undefined. `fieldErrorProps(undefined)` equals `{ 'error-messages': [], 'aria-invalid': undefined }`.
 
 ## Relationships
-
-- No graph neighbors.
+- Imports `fieldErrorProps` from the module aliased as `@/ui/vuetify/field-error.ts`, the only unit under test.
+- The graph lists no neighbors for this file.
 
 ## Notes
-
-- `aria-invalid` is expected to be the **string** `'true'`, not a boolean, and to be **absent** (`undefined`) rather than `'false'`. Any refactor that flips this to a boolean or emits `'false'` will break screen-reader announcements and `revealErrors()` focus logic.
-- The function accepts both an array and a single string; the spec asserts both forms produce the same `aria-invalid` result, but only the array form is checked for the full object shape.
-- The `undefined` input case asserts the full return object equals `{ 'error-messages': [], 'aria-invalid': undefined }`, locking in the normalization behavior.
+- The `aria-invalid` value is the string `'true'`, not a boolean. When there are no messages, it is `undefined` (the key is present with an undefined value), not `'false'`.
+- `error-messages` is normalized to an array: `undefined` becomes `[]`. The test does not assert what a bare string becomes in `error-messages`.

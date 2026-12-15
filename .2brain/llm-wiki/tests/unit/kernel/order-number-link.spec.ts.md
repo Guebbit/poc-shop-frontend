@@ -1,31 +1,27 @@
 ---
 source: tests/unit/kernel/order-number-link.spec.ts
-sha256: 2477c7d8b7204995106f7b81ae7289250f63235c2bce9eeef93ca4c1b54643cc
-signature: dfeee051f1eae766372e7bbd04e0f82e746841b3d33870613ba7e0240d087fc0
-generated_at: 2026-11-10T08:09:50.966213+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2477c7d8b7204995106f7b81ae7289250f63235c2bce9eeef93ca4c1b54643cc
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:53:53.924894+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/order-number-link.spec.ts
 
 ## Purpose
-
-Unit tests for `useOrderNumberLink` (from `@/kernel/order-link`), verifying that the hook produces a `SalesOrders` route with an `orderNumber` query param only when that route is registered and a number is supplied, and returns `undefined` otherwise.
+Vitest unit spec for `useOrderNumberLink` (`src/kernel/order-link.ts`), the composable the tasks page uses to link to the staff orders list filtered by the order number a task quotes. The link is offered only when the build includes that list.
 
 ## Key elements
-
-- **`routed`** — module-level `string[]` acting as the set of route names the stubbed router reports as existing; reset to `[]` in `beforeEach`.
-- **`vi.mock('vue-router', …)`** — replaces `useRouter` with a stub whose `hasRoute(name)` checks membership in `routed`.
-- **`describe('useOrderNumberLink')`** — two cases:
-  - *links a number to the staff orders list filtered by it* — asserts the returned object matches `{ name: 'SalesOrders', query: { orderNumber: '2026-000041' } }`.
-  - *gives nothing for a build without the staff list, or without a number* — asserts `undefined` when `routed` is empty, and `undefined` when the argument is `undefined`.
+- **`routed`**: module-level `string[]` of route names the stubbed router reports as registered. It is reset to `[]` in `beforeEach`.
+- **`vi.mock('vue-router', ...)`**: replaces `useRouter` with a stub whose `hasRoute(name)` checks membership in `routed`.
+- **Test "links a number to the staff orders list filtered by it"**: with `SalesOrders` registered, `useOrderNumberLink()('2026-000041')` matches `{ name: 'SalesOrders', query: { orderNumber: '2026-000041' } }`.
+- **Test "gives nothing for a build without the staff list, or without a number"**: returns `undefined` when `SalesOrders` is not registered. It also returns `undefined` when the number is `undefined`, even with `SalesOrders` registered.
 
 ## Relationships
-
-- **`@/kernel/order-link`** — the module under test; provides the `useOrderNumberLink` composable.
-- **`vue-router`** — mocked at the module level so no real router instance is created; the test controls `hasRoute` results via the `routed` array.
+- Imports `useOrderNumberLink` from `@/kernel/order-link`, the unit under test.
+- Mocks `vue-router`, so no real router is used. Its only behavior is the `hasRoute` stub.
 
 ## Notes
-
-- The mock is registered once at the top level (not inside `beforeEach`); only the `routed` array is reset per test.
-- The hook is exercised as a curried call: `useOrderNumberLink()(number)` — first invocation returns the function, second invocation supplies the order number.
+- The composable is called as `useOrderNumberLink()` and returns a function that takes the number. This function returns a route location object or `undefined`.
+- The route name `SalesOrders` and the query key `orderNumber` are the contract the tests pin down.
+- Assertions use `toMatchObject`, so the returned location may carry extra properties.

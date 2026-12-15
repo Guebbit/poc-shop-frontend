@@ -1,36 +1,41 @@
 ---
 source: tests/support/e2e/admin-api-task.ts
-sha256: 2640fb87786c8bec8225d19350118114c2fb664d1bdc6c6347f365a0f8416191
-signature: b2481dc8fa4f5709b2db7b3af213721cab294d659c8e2e5d897ada268c66eb89
-generated_at: 2026-11-10T07:27:20.366195+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6b02b5ccdc006713e996af02be8f0f232bcf38de27a920153910ed8e4f427d7e
+context_sha256: 301f45f42dcb2ea859a0cfb05043cfddbf3d5a3764e57f0959fbd6397ae6ecb4
+generated_at: 2026-12-14T14:25:15.380754+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/admin-api-task.ts
 
 ## Purpose
 
-Provides Cypress Node-side tasks (`adminApi`, `guestApi`) that make authenticated or unauthenticated HTTP calls to the backend API via plain `fetch`, keeping the browser's cookie jar and session state untouched. This lets e2e specs provision or verify data as a specific account without interfering with the page under test.
+Provides two Cypress tasks that make backend API calls from Node rather than from the browser. `adminApi` makes an authenticated call as a given account. `guestApi` makes a call with no credential. Running outside the browser means no browser cookie jar is involved. The page's refresh cookie, and which session counts as "current", are left untouched. A "guest" check is also a true guest.
 
 ## Key elements
 
-- **`adminApi<T>(request: AdminApiRequest): Promise<T | null>`** — The main task. Logs in (or reuses a cached staff bearer), performs one authenticated request, and resolves the unwrapped `data` payload. Staff tokens are cached per `apiUrl|email` key to avoid re-minting TOTP codes on every call; a 401 on a cached token triggers a re-login.
-- **`guestApi(...)`** — A single unauthenticated request from Node. Returns `{ status, body, headers }`. Exists because `cy.request` would attach the browser's session cookie, defeating the "guest" intent.
-- **`forgetAdminTokens(): null`** — Clears the staff-token cache. Must be called after `cy.restore()` reseeds the database, since restore invalidates all sessions.
-- **`AdminApiRequest`** (exported interface) — The shape of arguments passed to `adminApi`: `apiUrl`, `path`, `method`, `email`, `password`, optional `totpSecret`, optional `body`.
-- **`unwrap<T>(response, context)`** — Parses the backend envelope, throws a descriptive error (including `title`, `detail`, `errors`) on non-OK status, and returns the payload on success.
-- **`loginTokens` / `login`** — Internal helpers that perform `POST /account/login` (and `POST /account/login/2fa` when MFA is required), with one retry on a 422 from the 2FA step (the TOTP code may have been consumed by the backend's own boot-time staff sign-in).
-- **`staffTokens: Map<string, string>`** — Module-level cache of bearer tokens for staff accounts that require TOTP.
+- `AdminApiRequest`: the input shape for `adminApi`. It holds `apiUrl`, `path`, `method`, `email`, `password`, an optional `totpSecret` (for staff accounts that face a 2FA challenge), and an optional JSON `body`.
+- `adminApi(request)`: the Cypress task. It logs in, sends the request with `Authorization: Bearer`, and resolves the unwrapped `data` payload. A body-less answer resolves to `null`, because Cypress fails a task that resolves `undefined`.
+- `guestApi({ apiUrl, path, method?, headers? })`: the Cypress task for unauthenticated calls. It resolves `{ status, body, headers }`. `body` is `null` when the answer is not JSON, and header names are lower-cased.
+- `forgetAdminTokens()`: clears the cached staff bearers and returns `null`. It is meant to be called when the backend's data is restored.
+- Internal helpers:
+  - `unwrap` parses the response and throws on a non-OK status. The error message includes the status, `title`, `detail` and any `errors`.
+  - `loginTokens` posts to `/account/login` with `transport: 'bearer'`. If `mfaRequired` is set and a `totpSecret` is present, it follows with `/account/login/2fa`.
+  - `login` returns `token ?? sessionToken ?? ''`.
+  - `sendWith` performs the authenticated fetch.
+  - `staffTokens` is the module-level `Map` that caches staff bearers.
 
 ## Relationships
 
-- **`cypress.config.ts`** — Imports the exported functions (`adminApi`, `guestApi`, `forgetAdminTokens`) and registers them as Cypress tasks, making them callable from specs. This file is the implementation behind that registration.
-- **`scripts/e2e/totp.ts`** — Exports `loginTotpCodeFor`, which this file calls to generate a valid TOTP code for the 2FA challenge during staff login.
+- `cypress.config.ts`: registers `adminApi` as a task. The header comment also says it sits beside the `deviceLogin` task there. The export `forgetAdminTokens` is presumably wired up there too, though that is not visible in this file.
+- `scripts/e2e/totp.ts`: supplies `loginTotpCodeFor(totpSecret, apiUrl)`, which produces the code for the 2FA step.
 
 ## Notes
 
-- Tokens for TOTP-protected (staff) accounts are cached to avoid the 30-second TOTP step clock; shopper tokens are always fetched fresh. Calling `forgetAdminTokens` after a data restore is mandatory—stale tokens will 401.
-- The login 2FA step retries once on 422 because the backend may have already consumed that TOTP step (e.g., during its own boot-time staff sign-in). A second code targets the next 30-second window.
-- `adminApi` resolves to `null` (not `undefined`) for body-less responses (204, 202), because Cypress tasks must resolve to a serialisable value.
-- The request's `method` and `path` are passed through verbatim; there is no URL-building logic here beyond `${apiUrl}${path}`.
-- `guestApi` lower-cases response header names via `Object.fromEntries(response.headers.entries())`; request headers are sent as-is.
+- Customer tokens are fetched on every call. `cy.restore()` reseeds the database between tests and invalidates earlier tokens, and the file chose a cheap extra round-trip over a stale-token retry path.
+- Staff bearers are cached by `` `${apiUrl}|${email}` ``. A staff login needs a TOTP code, and the backend accepts each code only once per 30-second step. Without the cache, a spec with many calls would wait on the clock.
+- If a cached bearer gets a 401, the call logs in again and retries once.
+- If the 2FA login answers 422, the whole login is retried once with a fresh code. The step may already have been used, for example by the backend's own staff sign-in at boot.
+- Every non-GET request sends a fresh `Idempotency-Key` (`randomUUID()`). The do-not-retry routes (refund, ship, stock receipt and adjustment) refuse a write without one. Other routes ignore it.
+- `unwrap` treats an empty body (204, or the 202 from `POST /tasks`) as `undefined`.
+- The cache is only cleared when `forgetAdminTokens` is called or a 401 comes back. A restore that is not followed by that call leaves stale bearers, and they are replaced only on the 401 retry.

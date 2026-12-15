@@ -1,36 +1,34 @@
 ---
 source: src/modules/products/tests/e2e/resilience.cy.ts
-sha256: fc05ca175910dfdf7cdc4ff84f5fa21be612986e596a1e7be482d8492b4d7618
-signature: fc05ca175910dfdf7cdc4ff84f5fa21be612986e596a1e7be482d8492b4d7618
-generated_at: 2026-11-10T05:24:00.720961+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0d93a39b8c6d5d06f4fc18f02f2d86c5a7e1614a2e6a11ccbd444661ec9122e2
+context_sha256: 0a746c784decba92e58a56289db94475a8ead08730785c8493ab05c42e2906fa
+generated_at: 2026-12-14T12:23:53.733057+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/resilience.cy.ts
 
 ## Purpose
-
-The catalogue's slice of the app-wide resilience sweep, split out of the central `tests/e2e/specs/resilience.cy.ts` because its assertions only make sense with a products dataset behind them: route health on a shop-only page, an empty-search state, pagination/row-count agreement, and rendering of the deliberately sparse `barebones` record. Like the central file, it asserts no exact titles or counts on purpose, so that rendering breakage (broken images, TypeErrors, overflow) is caught even when value-asserting specs stay green.
+The catalogue's share of the shell's resilience sweep, kept in the products module instead of a central resilience spec. It covers route health for a shop-only page and the dataset-dependent checks that need a catalogue behind them: an empty search, pagination agreeing with the rendered rows, and the sparse `barebones` record. It deliberately asserts no exact titles or counts. Its aim is to catch broken images, logged TypeErrors and viewport overflow that value-based specs would miss.
 
 ## Key elements
-
-- **`DEFAULT_PAGE_SIZE`** (`const`, = 10) — mirrors the default in `ProductsList.vue`'s `pageSizeOptions`; used as the threshold in the pagination test.
-- **`describe('the catalogue renders whatever the dataset holds')`**
-  - *serves the public list quietly and inside the viewport* — asserts route health on `/en/products` and that at least one product card exists.
-  - *opens a detail page for every product an admin can see, including the sparse one* — logs in as admin, collects every row's `href` in one pass, then visits each directly (N loads, not 2N), asserting the `#product-target` exists and the layout passes `checkLayout` at `phone-small` width.
-- **`describe('lists tolerate being empty')`**
-  - *renders an empty catalogue rather than breaking when a search matches nothing* — types a nonsense query, submits, and asserts the `#products-empty` sentinel appears while product cards do not.
-- **`describe('pagination agrees with the rows actually rendered')`**
-  - *shows the pagination control only when the catalogue does not fit on one page* — as admin, checks the row count against `DEFAULT_PAGE_SIZE` and conditionally asserts `.v-pagination` exists or does not.
+- `DEFAULT_PAGE_SIZE` (10): mirrors the default in `ProductsList.vue`'s `pageSizeOptions`. The pagination test uses it.
+- **"the catalogue renders whatever the dataset holds"**
+  - Public list test: calls `assertRouteIsHealthy('/en/products', '#products-list-page')` and expects at least one `product-card`.
+  - Admin detail-page test:
+    - Logs in as admin and opens `/en/products?deleted=include`, which shows inactive and soft-deleted rows.
+    - Collects every `[data-test=row-view]` href up front, then visits each directly.
+    - On each page it expects `#product-target`, runs `assertFitsTheScreen`, then switches to `phone-small` and runs a layout check (`overflow` and `clipped` checks, `narrow: true`). It then restores the `desktop` viewport.
+    - This is the loop that reaches the sparse `barebones` product, which has no description, categories or tags.
+- **"lists tolerate being empty"**: as a guest, searches `/en/products` for a nonsense string via `[data-test=filter-text]` and the form submit. It expects `[data-test=products-empty]`, no `product-card`, and a page that still fits the screen.
+- **"pagination agrees with the rows actually rendered"**: as admin, counts `list-row` elements. If there are at least `DEFAULT_PAGE_SIZE`, `.v-pagination` must exist. Otherwise it must not.
 
 ## Relationships
-
-- **`tests/support/e2e/apply-viewport.ts`** — imports `applyViewport`, used inside the detail-page loop to toggle between `phone-small` and `desktop` widths before each `checkLayout` call.
-- **`tests/support/e2e/resilience.ts`** — imports `assertRouteIsHealthy` (verifies a route returns a healthy status and its target element) and `assertFitsTheScreen` (asserts no horizontal overflow at the current viewport); both are called across the three describe blocks.
+- `tests/support/e2e/resilience.ts`: supplies `assertRouteIsHealthy` and `assertFitsTheScreen`.
+- `tests/support/e2e/apply-viewport.ts`: supplies `applyViewport`, used to switch between `phone-small` and `desktop` in the detail-page loop.
 
 ## Notes
-
-- Every `beforeEach` does `cy.visit('/en'); cy.restore();` — the restore is essential because prior tests (especially the admin-login tests) leave auth state behind.
-- The empty-state test reaches the condition via a user-facing search rather than by deleting seed data; the seeded collections are intentionally always populated.
-- The pagination test is deliberately a *conditional* assertion (if/else on row count) rather than a fixed "must exist / must not exist" check, so it remains meaningful as the demo catalogue grows or shrinks. It was written after catching a real bug where `pageTotal` was computed locally instead of from the server's `totalItems`.
-- The detail-page loop collects all `href`s before visiting to halve page-load count; this is the only place that walks both sparse and rich records in a single pass.
+- Every `describe` runs `cy.visit('/en')` and then `cy.restore()` before each test.
+- The empty state is reached by searching, because the seeded demo dataset never has an empty collection.
+- The pagination check compares two things on screen rather than a fixed count, so it stays valid as the catalogue grows. The in-file comment says it depends on `pageTotal` being server-reported (`totalItems` from vue-toolkit's `useStructureCrudApi`). A local-only count would always take the "not exist" branch.
+- Guests see the card grid and admins see the table (`list-row`), which is why the empty-search test looks for cards and the pagination test uses rows.

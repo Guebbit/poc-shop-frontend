@@ -1,33 +1,30 @@
 ---
 source: tests/unit/ui/use-touch-friendly-size.spec.ts
-sha256: ea9d66248ebb569ccef41667eaeb35b851e8cdd211acd451f23c4c58f45acd4a
-signature: 3bcd15f466f8875937c3bb5abe5a356c3b7762ce9e862bc38814a7df1828c831
-generated_at: 2026-11-10T08:32:18.470323+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ea9d66248ebb569ccef41667eaeb35b851e8cdd211acd451f23c4c58f45acd4a
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T15:13:52.366446+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/use-touch-friendly-size.spec.ts
 
 ## Purpose
-
-Unit tests for the `useTouchFriendlySize`, `useTouchTarget`, and `useTouchChipSize` composables. Verifies that row-action buttons return `'small'` on wide screens with a fine pointer and `'large'`/`TOUCH_TARGET_PX`/`'x-large'` when the viewport is narrow (`mobile`) or the primary pointer is coarse.
+Vitest unit tests for the composables in `src/ui/composables/use-touch-friendly-size.ts`. They check that row-action buttons stay compact (small) with a mouse on a wide screen, and grow to a finger-sized target when the viewport is `mobile` (Vuetify's flag, below `sm`) or the primary pointer is coarse.
 
 ## Key elements
-
-- **`mobile` (ref)** — shared reactive flag standing in for Vuetify's `useDisplay().mobile`; flipped per test case to drive the "narrow screen" path.
-- **`stubPointer(coarse: boolean)`** — calls `vi.stubGlobal('matchMedia', …)` so that only the `(pointer: coarse)` query reports `matches: true` when `coarse` is true; uses `asStub` to build a minimal `MediaQueryList` object.
-- **`vi.mock('vuetify', …)`** — mocks the entire `vuetify` module so `useDisplay` returns the `mobile` ref.
-- **`describe('useTouchFriendlySize')`** — table-driven (`it.each`) tests covering the 4 combinations of width/mobile/coarse, plus a reactivity test confirming the ref updates after creation.
-- **`describe('useTouchTarget')`** — asserts the returned value is `undefined` (fine pointer, desktop) or `TOUCH_TARGET_PX` (mobile or coarse).
-- **`describe('useTouchChipSize')`** — asserts `'small'` vs `'x-large'` under the same conditions.
-- All assertions run inside `effectScope().run(…)` to isolate reactivity per test.
+- `mobile` — a module-level `ref(false)` standing in for Vuetify's `mobile` display flag. Each test sets it directly.
+- `vi.mock('vuetify', ...)` — replaces `useDisplay` so it returns `{ mobile }`.
+- `stubPointer(coarse)` — uses `vi.stubGlobal` to replace `matchMedia`. Only the query `(pointer: coarse)` matches, and only when `coarse` is true. `addEventListener` and `removeEventListener` are no-ops.
+- `useTouchFriendlySize` tests:
+  - The table covers the four mobile/coarse combinations. Result is `'small'` only when neither is set, otherwise `'large'`.
+  - A second test checks that the returned value reacts when `mobile` flips after creation.
+- `useTouchTarget` tests: return `undefined` when neither is set, and `TOUCH_TARGET_PX` when either is set. This is for buttons where a size prop would change the look.
+- `useTouchChipSize` tests: return `'small'` when neither is set, and `'x-large'` when either is set.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — provides the `asStub` helper used to construct a partial `MediaQueryList` object with only `matches`, `addEventListener`, and `removeEventListener`.
+- `tests/support/stub.ts` supplies `asStub`, used to build the partial `MediaQueryList` object (`matches`, `addEventListener`, `removeEventListener`) returned by the stubbed `matchMedia`.
 
 ## Notes
-
-- The Vuetify mock returns the *same* `mobile` ref instance every call, which is what allows the "follows the viewport once created" test to observe reactive updates after the composable has already run.
-- `stubPointer` must be called inside each test (or before `effectScope().run`) because `vi.stubGlobal` is global; there is no automatic cleanup between table rows in `it.each`.
-- The width labels (`'wide'` / `'narrow'`) in test names are cosmetic — the actual condition tested is the boolean `mobile` flag, not a CSS breakpoint.
+- Each composable call runs inside `effectScope().run(...)`. The `mobile` ref and the `matchMedia` stub are set before each call.
+- The "follows the viewport" test only flips `mobile` and does not change the pointer stub. Reactivity to pointer changes is not tested, since the stubbed listener methods do nothing.
+- The `mobile` ref is shared module state and is reset by each test, which sets it explicitly.

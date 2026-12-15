@@ -1,31 +1,28 @@
 ---
 source: src/modules/users/tests/e2e/roles.cy.ts
-sha256: 256a34a73fc438b89c795a8d35d332a459f1ec7f2cdae45e506ff40e3af0e641
-signature: 256a34a73fc438b89c795a8d35d332a459f1ec7f2cdae45e506ff40e3af0e641
-generated_at: 2026-11-10T06:05:43.887104+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 256a34a73fc438b89c795a8d35d332a459f1ec7f2cdae45e506ff40e3af0e641
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T13:07:30.885189+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-Declares the role-sweep case list for the users module. Each case pairs a user route with the permissions (`can`) that a persona must hold to view the page, so the browser's rendering is checked against the permission model. The file is co-located under `src/modules/users/` so that deleting the module removes its sweep automatically.
+A Cypress e2e spec that checks who may open the people (users) pages. For each page listed, every persona visits and the browser result must match what that persona's own permission rules say. It sits inside the users module, so deleting the module also deletes its sweep.
 
 ## Key elements
-
-- **`sweepRoles('users', [...])`** — single top-level call. The first argument is the module label; the second is the array of route/permission cases the sweeper iterates over.
-- **`users list`** case — static route `/en/users`, requires `read User`, anchors to `#users-list-page`.
-- **`a user page`** case — dynamic route built from `cy.accountInRole('unverified')` to obtain a user id; requires `read User`; anchors to the page `h1`.
-- **`user create`** case — static route `/en/users/create`, requires `create User`, anchors to `#user-create-page`.
-- **`user edit`** case — dynamic route (same `accountInRole` lookup) appended with `/edit`; requires `update User`, anchors to `#user-edit-page`.
+- `sweepRoles('users', [...])`: the only call in the file. It runs the shared role sweep for the `users` module with a list of cases.
+- Case `users list`: route `/en/users`. It needs `['read', 'User']`, has a menu link to `/en/users`, and its page root is `#users-list-page`.
+- Case `a user page`: the route is resolved at runtime with `cy.accountInRole('unverified')`, giving `/en/users/<id>`. It needs `['read', 'User']`, and its page root is `h1`.
+- Case `user create`: route `/en/users/create`. It needs `['create', 'User']`, and its page root is `#user-create-page`.
+- Case `user edit`: the route is resolved at runtime from an `unverified` account, giving `/en/users/<id>/edit`. It needs `['update', 'User']`, and its page root is `#user-edit-page`.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — provides the `sweepRoles` helper that this file imports and calls. That helper is responsible for iterating over the provided case list, resolving dynamic routes, logging in as each persona, and asserting that the page (identified by `pageRoot`) renders only when the persona satisfies the `can` tuple.
+- Imports `sweepRoles` from `tests/support/e2e/role-sweep.ts`. That helper holds the sweep logic, and this file only supplies the case list.
 
 ## Notes
-
-- Routes that need a real user id are expressed as a **function returning a Cypress promise** (`() => cy.accountInRole('unverified').then(...)`). The sweeper calls the function at runtime; do not inline the string directly.
-- The `can` array encodes `[verb, subject]` (e.g. `['read', 'User']`). The sweeper interprets it against the persona's permission set—no extra logic lives in this file.
-- `pageRoot` is a CSS selector used by the sweeper to confirm the correct page actually loaded before asserting visibility.
+- Each case has a `name`, a `route` (a string, or a function that returns a Cypress chain yielding the path), a `can` pair of `[action, subject]`, and a `pageRoot` selector. `menuHref` is optional, and only the list case sets it.
+- Routes are hard-coded to the `/en` locale.
+- The dynamic routes use an account in the `unverified` role as the target user.
+- What `sweepRoles` does with these fields isn't visible here. Check `role-sweep.ts` for the details.

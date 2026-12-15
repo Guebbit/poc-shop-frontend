@@ -1,37 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/op21-stock-counters-follow-an-order.cy.ts
-sha256: d9b6e477cc3f81264461e2d98e8ba9e8f2caf8920a527f20419fe5ba8b9109f6
-signature: b7f8c4f61502b03c85781db7eb4218e93f61f745640401e2a76ea03fa5b588f1
-generated_at: 2026-11-10T07:14:01.720131+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5d7c2f1bef8098139089ce9a93481c12e27c64233e503ce6342d6ce7ce336876
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:13:14.865635+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op21-stock-counters-follow-an-order.cy.ts
 
 ## Purpose
-
-Cypress end-to-end test (story OP21) that walks a single product through its full stock lifecycle — reservation at checkout, payment, a second order placed then canceled, a refused over-write-off, a successful write-off, and finally shipment — asserting after each step that the inventory board's on-hand / reserved / available counters, the movement ledger (reasons and order links), and a guest's product page all reflect the correct state. It exists to catch regressions in the coupling between order state transitions and stock bookkeeping.
+A Cypress end-to-end journey (OP21) that follows one product with five units of stock through an order lifecycle. It checks that the inventory board's on-hand, reserved and available counts, the movement ledger, and a guest's cached product page all reflect each step: reserve, pay, cancel/release, write-off, and ship. The file declares `requires-module: account, cart, inventory, orders, payments, products`.
 
 ## Key elements
-
-- **Constants** `SHELF` (5), `FIRST_ORDER` (2), `SECOND_ORDER` (1) — the unit quantities driving the scenario.
-- **`Counts`** type — a 3-element tuple `[onHand, reserved, available]` for board assertions.
-- **`pickLedgerProduct(title)`** — selects a product in the inventory ledger's autocomplete filter.
-- **`boardShows(title, expected)`** — reloads `/en/inventory` and asserts the three count cells for a product row.
-- **`adjustBy(title, delta, note)`** — fills and submits the inventory adjustment form (positive = receive, negative = write off).
-- **`placeOrder(productId, quantity)`** — adds to cart, sets pickup shipping, checks out via `checkoutAs`; returns the order id as a Cypress chainable.
-- **`describe('OP21 …')` / `it(…)`** — the single test; `beforeEach` visits the site, restores DB state, and visits again.
+- `SHELF`, `FIRST_ORDER`, `SECOND_ORDER`: constants for the starting stock (5) and the quantities of the two orders (2 and 1).
+- `Counts`: tuple type `[onHand, reserved, available]` for what the board shows.
+- `OrderLike`: minimal `{ id: string }` shape of the checkout result.
+- `pickLedgerProduct(title)`: selects a product in the ledger's autocomplete filter. It clears the field first because the filter initially holds "All products".
+- `boardShows(title, expected)`: reloads `/en/inventory` and asserts the product's row has the expected three counts, read from table cells 1–3.
+- `adjustBy(title, delta, note)`: fills and submits the inventory adjustment form (product, delta, note). The caller waits for the response.
+- `placeOrder(productId, quantity)`: as `user`, adds the item to the cart, sets the `pickup` shipping method, checks out via `checkoutAs`, and yields the order id.
+- The single `it` runs these steps:
+  1. A guest views the product, which is not "Sold out".
+  2. The admin sees a full shelf with nothing held.
+  3. The first order (2 units) is reserved.
+  4. The admin pays it by cash. The counts are unchanged.
+  5. A second order (1 unit) is placed, then canceled by the user. Reserved goes up and then back down.
+  6. An over-large write-off is refused with a 409 and an error message, and nothing moves.
+  7. A valid write-off of 3 units succeeds, leaving `[2, 2, 0]`.
+  8. The ledger reasons read oldest to newest as Received, Reserved, Reserved, Released, Adjusted. The first order has 1 row linked to it and the second has 2.
+  9. The paid order ships via `shipThroughTheApi`. The board shows `[0, 0, 0]` and the ledger gains a "Shipped" row, 6 in total, linked to the order.
+  10. The logged-out guest's product page now shows "Sold out".
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports `checkoutAs` (performs the checkout API call and returns the created order) and `shipThroughTheApi` (transitions an order to shipped). Both are called inside the test body to drive the order lifecycle without UI steps.
+- Imports `checkoutAs` and `shipThroughTheApi` from `tests/support/e2e/steps.ts`. `placeOrder` uses `checkoutAs` for the customer checkout, and the shipping step uses `shipThroughTheApi`.
 
 ## Notes
-
-- The `// requires-module:` comment at the top lists the backend modules the test depends on (account, cart, inventory, orders, payments, products); the test runner or CI must have them enabled.
-- `beforeEach` calls `cy.restore()` between visits — the test relies on a clean database snapshot per run.
-- The ledger renders movements **newest-first**; assertions read the DOM order and call `.toReversed()` before comparing against the chronological expected list.
-- Paying a reserved order does **not** create a new ledger row; the single "Reserved" row persists until shipment. The test asserts exactly 1 row for the paid order and 2 rows (Reserved + Released) for the canceled one.
-- A write-off that would leave on-hand below the reserved count is rejected with **409**; the test asserts both the status code and a non-empty `[data-test=adjust-error]` message.
-- The final "guest sees out of stock" step depends on cache invalidation on stock writes. With the demo backend (no cache) it passes trivially; with Redis + a production TTL it is the real assertion.
-- `placeOrder` hardcodes `shippingMethodId: 'pickup'` so no address payload is needed.
+- Selectors rely on `data-test` attributes such as `level-row`, `movement-reason`, `movement-row`, `adjust-*` and `product-stock`. The ledger rows link to orders by `a[href$="/orders/<id>"]`.
+- Paying an order writes no ledger row. Units leave the shelf only at shipment.
+- The product title includes `Date.now()` to keep it unique.
+- The final guest check depends on the stock write clearing the cached product page. With no cache (the demo backend) it is trivially true. With Redis and a production-sized TTL it is the real test.
+- The write-off is limited to `SHELF - FIRST_ORDER` units because the paid order's units are still on the shelf.

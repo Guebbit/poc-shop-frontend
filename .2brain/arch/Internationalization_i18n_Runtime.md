@@ -1,0 +1,561 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: Internationalization_i18n_Runtime
+---
+
+```mermaid
+graph LR
+    Language_Switch_UI_Remote_Locale_Fetch_Layer["Language Switch UI & Remote Locale Fetch Layer"]
+    Core_i18n_Engine_Locale_Routing["Core i18n Engine & Locale Routing"]
+    Locale_Sensitive_Consumers_Badge_Refresh["Locale-Sensitive Consumers & Badge Refresh"]
+    Language_Switch_UI_Remote_Locale_Fetch_Layer -- "Supplies remote locale manifest and per-locale overrides, writing merged dictionaries into the engine's registry; reads supportedLanguages and languageLabel to render the language menu" --> Core_i18n_Engine_Locale_Routing
+    Core_i18n_Engine_Locale_Routing -- "Broadcasts active locale activation via the reactive i18n.global.locale ref, driving consumer re-fetch of locale-keyed data and re-render of translated labels" --> Locale_Sensitive_Consumers_Badge_Refresh
+    Locale_Sensitive_Consumers_Badge_Refresh -- "calls" --> Core_i18n_Engine_Locale_Routing
+    click Language_Switch_UI_Remote_Locale_Fetch_Layer href "./Language_Switch_UI_Remote_Locale_Fetch_Layer.md" "Details"
+    click Core_i18n_Engine_Locale_Routing href "./Core_i18n_Engine_Locale_Routing.md" "Details"
+    click Locale_Sensitive_Consumers_Badge_Refresh href "./Locale_Sensitive_Consumers_Badge_Refresh.md" "Details"
+```
+
+## Details
+
+The i18n engine that loads bundled and remote locale dictionaries, switches languages, applies HTML locale attributes, and supports pseudo-locale testing, surfaced through the language-switch UI and router-link helpers.
+
+### Language Switch UI & Remote Locale Fetch Layer [[Expand]](./Language_Switch_UI_Remote_Locale_Fetch_Layer.md)
+The user-facing and network-facing surface of i18n. Contains the useLanguageSwitch composable (the language menu in the app bar and phone drawer), the languageLabel helper (resolves a language's display name through a 4-tier fallback chain), and the locale-overrides infrastructure module that fetches the remote locale manifest and per-locale edited overrides from the API. Also includes the HTTP transport primitives (interceptors, envelope parsing, keepalive) that the override fetch depends on, and the authentication guard that restores session state. This group is the edge of the i18n subsystem: it presents choices to the user and retrieves the runtime dictionary half from the network.
+
+**Related Classes/Methods**:
+
+- `src.infrastructure.locale-overrides.LocaleOverridesSource`:80-85
+- `src.infrastructure.http.install.installHttpInterceptors`:20-47
+
+**Source Files:**
+
+- `src/app/components/use-focus-tooltip.ts`
+  - `src.app.components.use-focus-tooltip.FocusTooltip` (L16-L33) - Interface
+  - `src.app.components.use-focus-tooltip.useFocusTooltip` (L52-L72) - Class
+  - `src.app.components.use-focus-tooltip.useFocusTooltip.openTooltipOnRealFocus` (L61-L64) - Method
+  - `src.app.components.use-focus-tooltip.useFocusTooltip.closeTooltip` (L65-L70) - Method
+  - `src.app.components.use-focus-tooltip.useFocusTooltip.closeTooltip.setTimeout() callback` (L67-L69) - Function
+- `src/app/components/use-language-switch.ts`
+  - `src.app.components.use-language-switch.switchLanguage` (L53-L69) - Class
+  - `src.app.components.use-language-switch.useLanguageSwitch.switchLanguage.catch() callback` (L67-L67) - Function
+  - `src.app.components.use-language-switch.choiceLabel` (L76-L77) - Class
+  - `src.app.components.use-language-switch.useLanguageSwitch.choiceLabel.t` (L77-L77) - Method
+  - `src.app.components.use-language-switch.useLanguageSwitch.choiceLabel.te` (L77-L77) - Method
+- `src/app/guards/authentications.ts`
+  - `src.app.guards.authentications.'vue-router'.RouteMeta` (L66-L92) - Interface
+  - `src.app.guards.authentications.tryRestoreAuth` (L106-L110) - Class
+  - `src.app.guards.authentications.tryRestoreAuth.then() callback` (L109-L109) - Function
+  - `src.app.guards.authentications.tryRestoreAuth.catch() callback` (L110-L110) - Function
+- `src/i18n/language-label.ts`
+  - `src.i18n.language-label.Translator` (L12-L15) - Interface
+- `src/infrastructure/http/envelope.ts`
+  - `src.infrastructure.http.envelope.ApiErrorItem` (L19-L24) - Interface
+- `src/infrastructure/http/install.ts`
+  - `src.infrastructure.http.install.installHttpInterceptors` (L20-L47) - Class
+  - `src.infrastructure.http.install.installHttpInterceptors.instance.interceptors.response.use() callback` (L36-L38) - Function
+- `src/infrastructure/http/interceptors.ts`
+  - `src.infrastructure.http.interceptors.onResponseReject` (L257-L262) - Class
+  - `src.infrastructure.http.interceptors.onResponseReject.then() callback` (L260-L261) - Function
+- `src/infrastructure/http/keepalive.ts`
+  - `src.infrastructure.http.keepalive.sendKeepalive` (L22-L47) - Class
+  - `src.infrastructure.http.keepalive.sendKeepalive.catch() callback` (L46-L46) - Function
+- `src/infrastructure/http/problem.ts`
+  - `src.infrastructure.http.problem.readProblemBody` (L46-L58) - Class
+  - `src.infrastructure.http.problem.readProblemBody.then() callback` (L56-L56) - Function
+- `src/infrastructure/http/reauth-prompt.ts`
+  - `src.infrastructure.http.reauth-prompt.PendingStepUp` (L18-L33) - Interface
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore` (L42-L98) - Class
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore.defineStore('reauth-prompt') callback` (L42-L98) - Function
+  - `src.infrastructure.http.reauth-prompt.defineStore('reauth-prompt') callback.isOpen` (L51-L51) - Class
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore.defineStore('reauth-prompt') callback.isOpen.computed() callback` (L51-L51) - Function
+  - `src.infrastructure.http.reauth-prompt.defineStore('reauth-prompt') callback.requiredMethods` (L56-L56) - Class
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore.defineStore('reauth-prompt') callback.requiredMethods.computed() callback` (L56-L56) - Function
+  - `src.infrastructure.http.reauth-prompt.defineStore('reauth-prompt') callback.requestStepUp` (L65-L68) - Class
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore.defineStore('reauth-prompt') callback.requestStepUp.<function>` (L66-L68) - Function
+  - `src.infrastructure.http.reauth-prompt.useReauthPromptStore.defineStore('reauth-prompt') callback.useResetOnViewerChange() callback` (L95-L95) - Function
+- `src/infrastructure/http/response-schema-map.ts`
+  - `src.infrastructure.http.response-schema-map.findRoute` (L231-L240) - Class
+  - `src.infrastructure.http.response-schema-map.findRoute.routeSchemas.find() callback` (L238-L238) - Function
+- `src/infrastructure/http/single-flight.ts`
+  - `src.infrastructure.http.single-flight.singleFlight` (L15-L23) - Class
+  - `src.infrastructure.http.single-flight.singleFlight.<function>` (L17-L22) - Function
+  - `src.infrastructure.http.single-flight.singleFlight.<function>.finally() callback` (L18-L20) - Function
+- `src/infrastructure/http/step-up.ts`
+  - `src.infrastructure.http.step-up.requestFreshSession.singleFlight() callback` (L44-L45) - Function
+  - `src.infrastructure.http.step-up.requestFreshSession` (L44-L46) - Class
+  - `src.infrastructure.http.step-up.methodsOf` (L54-L59) - Class
+  - `src.infrastructure.http.step-up.methodsOf.methods.filter() callback` (L57-L57) - Function
+  - `src.infrastructure.http.step-up.onResponseRejectWithStepUp` (L70-L111) - Class
+  - `src.infrastructure.http.step-up.onResponseRejectWithStepUp.then() callback` (L77-L111) - Function
+  - `src.infrastructure.http.step-up.onResponseRejectWithStepUp.then() callback.catch() callback` (L96-L96) - Function
+  - `src.infrastructure.http.step-up.onResponseRejectWithStepUp.then() callback.then() callback` (L98-L106) - Function
+- `src/infrastructure/locale-overrides.ts`
+  - `src.infrastructure.locale-overrides.RemoteLocaleList` (L59-L73) - Interface
+  - `src.infrastructure.locale-overrides.LocaleOverridesSource` (L80-L85) - Interface
+  - `src.infrastructure.locale-overrides.RemoteLocales` (L121-L133) - Interface
+- `src/infrastructure/session.ts`
+  - `src.infrastructure.session.SessionCredential.authorize` (L37-L37) - Method
+  - `src.infrastructure.session.SessionCredential.hasSession` (L41-L41) - Method
+  - `src.infrastructure.session.SessionCredential.restore` (L48-L48) - Method
+  - `src.infrastructure.session.SessionCredential.onUnauthorized` (L57-L60) - Method
+  - `src.infrastructure.session.SessionCredential.noteActivity` (L64-L64) - Method
+  - `src.infrastructure.session.SessionCredential.persistLocale` (L71-L71) - Method
+  - `src.infrastructure.session.defineStore('session') callback.hasSession` (L221-L221) - Class
+  - `src.infrastructure.session.defineStore('session') callback.isAuth` (L228-L228) - Class
+- `src/modules/account/module.ts`
+  - `src.modules.account.module.'@/kernel/slots'.SlotNames` (L27-L34) - Interface
+  - `src.modules.account.module.session` (L41-L54) - Class
+  - `src.modules.account.module.session.authorize` (L42-L46) - Method
+  - `src.modules.account.module.session.hasSession` (L47-L47) - Method
+  - `src.modules.account.module.session.restore` (L48-L48) - Method
+  - `src.modules.account.module.session.noteActivity` (L50-L52) - Method
+- `src/modules/account/session-refresh.ts`
+  - `src.modules.account.session-refresh.shouldSkipRefresh` (L49-L55) - Class
+  - `src.modules.account.session-refresh.shouldSkipRefresh.NO_REFRESH_ROUTES.some() callback` (L53-L53) - Function
+  - `src.modules.account.session-refresh.onUnauthorized` (L131-L211) - Class
+  - `src.modules.account.session-refresh.onUnauthorized.then() callback` (L184-L196) - Function
+- `src/modules/account/stores/credential.ts`
+  - `src.modules.account.stores.credential.useCredentialStore` (L97-L641) - Class
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback` (L97-L641) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.hasSession.computed() callback` (L133-L133) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.loadSessionMode.then() callback` (L225-L232) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.reloadAbilities.then() callback` (L256-L261) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.reloadAbilities.catch() callback` (L262-L262) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.reloadAbilities.finally() callback` (L263-L265) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.refreshToken.then() callback` (L328-L344) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.refreshToken.catch() callback` (L345-L349) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.refreshToken.finally() callback` (L350-L352) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.restoreFromCookies.then() callback` (L372-L376) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.restoreFromCookies.then() callback.then() callback` (L374-L374) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.loadViewer.then() callback` (L387-L407) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.restore.then() callback` (L429-L436) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.restore.catch() callback` (L437-L437) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.touchSession.catch() callback` (L508-L508) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.rereadSession` (L517-L521) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.rereadSession.then() callback` (L519-L519) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.rereadSession.then() callback` (L520-L520) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.rereadSession.catch() callback` (L521-L521) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.onScopeDispose() callback` (L552-L552) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.logout.then() callback` (L603-L603) - Function
+  - `src.modules.account.stores.credential.useCredentialStore.defineStore('credential') callback.logoutAll.then() callback` (L613-L613) - Function
+- `src/modules/account/stores/oauth-providers.ts`
+  - `src.modules.account.stores.oauth-providers.useAccountOAuthProvidersStore` (L85-L135) - Class
+  - `src.modules.account.stores.oauth-providers.useAccountOAuthProvidersStore.defineStore('account-oauth-providers') callback` (L85-L135) - Function
+  - `src.modules.account.stores.oauth-providers.useAccountOAuthProvidersStore.defineStore('account-oauth-providers') callback.fetchProviders.fetchAny() callback` (L119-L126) - Function
+  - `src.modules.account.stores.oauth-providers.useAccountOAuthProvidersStore.defineStore('account-oauth-providers') callback.fetchProviders.fetchAny() callback.then() callback` (L120-L126) - Function
+  - `src.modules.account.stores.oauth-providers.useAccountOAuthProvidersStore.defineStore('account-oauth-providers') callback.fetchProviders.catch() callback` (L127-L127) - Function
+- `src/modules/account/stores/reauth.ts`
+  - `src.modules.account.stores.reauth.useReauthStore` (L53-L89) - Class
+  - `src.modules.account.stores.reauth.useReauthStore.defineStore('reauth') callback` (L53-L89) - Function
+  - `src.modules.account.stores.reauth.useReauthStore.defineStore('reauth') callback.reauth.then() callback` (L78-L82) - Function
+  - `src.modules.account.stores.reauth.useReauthStore.defineStore('reauth') callback.reauth.finally() callback` (L83-L85) - Function
+- `src/modules/cart/composables/use-checkout-draft.ts`
+  - `src.modules.cart.composables.use-checkout-draft.CheckoutDraft` (L13-L20) - Interface
+- `src/modules/cart/module.ts`
+  - `src.modules.cart.module.'@/infrastructure/runtime-config.ts'.RuntimeConfig` (L28-L30) - Interface
+  - `src.modules.cart.module.global.ImportMetaEnv` (L37-L39) - Interface
+  - `src.modules.cart.module.'@/kernel/slots'.SlotNames` (L51-L58) - Interface
+- `src/modules/payments/module.ts`
+  - `src.modules.payments.module.global.ImportMetaEnv` (L18-L20) - Interface
+- `src/modules/products/composables/use-release-date-confirm.ts`
+  - `src.modules.products.composables.use-release-date-confirm.confirmReleaseDateMove` (L61-L92) - Class
+- `src/modules/returns/schemas.ts`
+  - `src.modules.returns.schemas.closeNoteSchema` (L52-L58) - Class
+  - `src.modules.returns.schemas.closeNoteSchema.error` (L56-L57) - Method
+  - `src.modules.returns.schemas.returnNoteSchema` (L77-L83) - Class
+  - `src.modules.returns.schemas.returnNoteSchema.error` (L81-L82) - Method
+- `src/modules/shop/static-page-paragraphs.ts`
+  - `src.modules.shop.static-page-paragraphs.staticPageParagraphs` (L17-L24) - Class
+  - `src.modules.shop.static-page-paragraphs.staticPageParagraphs.messages.map() callback` (L23-L23) - Function
+- `src/modules/site/module.ts`
+  - `src.modules.site.module.'@/kernel/slots'.SlotNames` (L20-L36) - Interface
+- `src/modules/tasks/module.ts`
+  - `src.modules.tasks.module.'@/infrastructure/runtime-config.ts'.RuntimeConfig` (L23-L25) - Interface
+  - `src.modules.tasks.module.global.ImportMetaEnv` (L32-L34) - Interface
+- `src/modules/tasks/store.ts`
+  - `src.modules.tasks.store.defineStore('tasks') callback.loadSummary` (L150-L156) - Class
+- `src/ui/composables/use-media-query.ts`
+  - `src.ui.composables.use-media-query.useMediaQuery` (L20-L47) - Class
+  - `src.ui.composables.use-media-query.useMediaQuery.onScopeDispose() callback` (L42-L44) - Function
+- `src/ui/composables/use-touch-friendly-size.ts`
+  - `src.ui.composables.use-touch-friendly-size.useIsTouch` (L25-L35) - Class
+  - `src.ui.composables.use-touch-friendly-size.useIsTouch.computed() callback` (L34-L34) - Function
+  - `src.ui.composables.use-touch-friendly-size.useTouchFriendlySize` (L43-L47) - Class
+  - `src.ui.composables.use-touch-friendly-size.useTouchFriendlySize.computed() callback` (L46-L46) - Function
+  - `src.ui.composables.use-touch-friendly-size.useTouchTarget` (L55-L59) - Class
+  - `src.ui.composables.use-touch-friendly-size.useTouchTarget.computed() callback` (L58-L58) - Function
+  - `src.ui.composables.use-touch-friendly-size.useTouchChipSize` (L67-L71) - Class
+  - `src.ui.composables.use-touch-friendly-size.useTouchChipSize.computed() callback` (L70-L70) - Function
+
+### Core i18n Engine & Locale Routing [[Expand]](./Core_i18n_Engine_Locale_Routing.md)
+The heart of the i18n subsystem. Owns the vue-i18n instance, the dictionary loading/merging pipeline (bundled JSON → module slices → remote overrides), locale activation (changeLanguage), fallback guarantee, HTML locale-attribute sync, pseudo-locale installation, and the locale-aware router-link helper. Also includes the locale-choice router guard that intercepts every navigation, resolves the :locale param, loads the full dictionary for that locale, and activates it before the view renders. This is the single funnel through which every locale switch passes.
+
+**Related Classes/Methods**:
+
+- `src.i18n.index.changeLanguage`:437-439
+- `src.i18n.index._updateLocale`:316-340
+- `src.i18n.index._ensureFallbackLoaded`:365-392
+- `src.i18n.pseudo.installPseudoLocale`:96-100
+- `src.i18n.router-link.routerLinkI18n`:41-57
+
+**Source Files:**
+
+- `src/i18n/index.ts`
+  - `src.i18n.index.I18nRuntimeConfig` (L26-L29) - Interface
+  - `src.i18n.index.runtimeLocaleValue` (L38-L42) - Function
+  - `src.i18n.index.TranslationDictionaries` (L48-L55) - Interface
+  - `src.i18n.index.bundledLocales.map() callback` (L73-L74) - Function
+  - `src.i18n.index.bundledLocales` (L73-L75) - Class
+  - `src.i18n.index.i18n.modifiers.customSnakeCase` (L175-L175) - Method
+  - `src.i18n.index._loadLocale` (L204-L232) - Function
+  - `src.i18n.index._loadLocale.then() callback` (L219-L223) - Function
+  - `src.i18n.index._loadLocale.then() callback.then() callback` (L221-L222) - Function
+  - `src.i18n.index._loadLocale.catch() callback` (L225-L228) - Function
+  - `src.i18n.index.mergeDictionaries` (L244-L250) - Class
+  - `src.i18n.index.mergeDictionaries.mergeWith() callback` (L248-L249) - Function
+  - `src.i18n.index.loadBundledDictionary` (L267-L283) - Function
+  - `src.i18n.index.loadBundledDictionary.catch() callback` (L273-L276) - Function
+  - `src.i18n.index.loadBundledDictionary.map() callback` (L277-L277) - Function
+  - `src.i18n.index.loadBundledDictionary.then() callback` (L278-L282) - Function
+  - `src.i18n.index.loadLocale` (L291-L293) - Function
+  - `src.i18n.index._updateLocale` (L316-L340) - Function
+  - `src.i18n.index._updateLocale.map() callback` (L324-L324) - Function
+  - `src.i18n.index._updateLocale.then() callback` (L325-L338) - Function
+  - `src.i18n.index.updateLocale` (L349-L351) - Function
+  - `src.i18n.index._ensureFallbackLoaded` (L365-L392) - Function
+  - `src.i18n.index._ensureFallbackLoaded.then() callback` (L385-L386) - Function
+  - `src.i18n.index._ensureFallbackLoaded.catch() callback` (L388-L390) - Function
+  - `src.i18n.index.applyHtmlLocaleAttributes` (L403-L407) - Function
+  - `src.i18n.index._changeLanguage` (L417-L429) - Function
+  - `src.i18n.index.then() callback` (L423-L423) - Function
+  - `src.i18n.index._changeLanguage.then() callback` (L428-L428) - Function
+  - `src.i18n.index.changeLanguage` (L437-L439) - Function
+  - `src.i18n.index.getDefaultLocale` (L449-L464) - Function
+- `src/i18n/pseudo.ts`
+  - `src.i18n.pseudo.isRendered` (L50-L51) - Class
+  - `src.i18n.pseudo.isRendered.pieces.every() callback` (L51-L51) - Function
+  - `src.i18n.pseudo.pseudoLocalize` (L74-L84) - Class
+  - `src.i18n.pseudo.pseudoLocalize.translated.map() callback` (L81-L81) - Function
+  - `src.i18n.pseudo.installPseudoLocale` (L96-L100) - Class
+  - `src.i18n.pseudo.installPseudoLocale.then() callback` (L97-L99) - Function
+- `src/i18n/router-link.ts`
+  - `src.i18n.router-link.prefixLocalePath` (L24-L28) - Function
+  - `src.i18n.router-link.routerLinkI18n` (L41-L57) - Function
+- `src/infrastructure/config.ts`
+  - `src.infrastructure.config.loadConfig` (L34-L46) - Class
+  - `src.infrastructure.config.loadConfig.then() callback` (L36-L39) - Function
+  - `src.infrastructure.config.loadConfig.catch() callback` (L40-L44) - Function
+- `src/infrastructure/session.ts`
+  - `src.infrastructure.session.SessionCredential` (L30-L72) - Interface
+  - `src.infrastructure.session.PackedAbilities` (L105-L122) - Interface
+  - `src.infrastructure.session.SessionViewer` (L164-L206) - Interface
+  - `src.infrastructure.session.useSessionStore` (L211-L383) - Class
+  - `src.infrastructure.session.useSessionStore.defineStore('session') callback` (L211-L383) - Function
+  - `src.infrastructure.session.useSessionStore.defineStore('session') callback.hasSession.computed() callback` (L221-L221) - Function
+  - `src.infrastructure.session.useSessionStore.defineStore('session') callback.isAuth.computed() callback` (L228-L228) - Function
+- `src/kernel/history-link.ts`
+  - `src.kernel.history-link.useHistoryLink` (L24-L44) - Class
+  - `src.kernel.history-link.useHistoryLink.computed() callback` (L35-L43) - Function
+- `src/kernel/order-link.ts`
+  - `src.kernel.order-link.useOrderLink` (L18-L28) - Class
+  - `src.kernel.order-link.useOrderLink.<function>` (L24-L27) - Function
+  - `src.kernel.order-link.useOrderNumberLink` (L37-L49) - Class
+  - `src.kernel.order-link.useOrderNumberLink.<function>` (L43-L48) - Function
+- `src/modules/account/locale-preference.ts`
+  - `src.modules.account.locale-preference.persistLocalePreference` (L27-L34) - Class
+  - `src.modules.account.locale-preference.persistLocalePreference.then() callback` (L32-L32) - Function
+  - `src.modules.account.locale-preference.persistLocalePreference.catch() callback` (L33-L33) - Function
+- `src/modules/account/stores/credential.ts`
+  - `src.modules.account.stores.credential.defineStore('credential') callback.hasSession` (L133-L133) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.loadSessionMode` (L224-L232) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.reloadAbilities` (L251-L267) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.refreshToken` (L316-L355) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.restoreFromCookies` (L367-L376) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.loadViewer` (L385-L408) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.restore` (L422-L438) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.restore.then() callback` (L427-L427) - Function
+  - `src.modules.account.stores.credential.defineStore('credential') callback.touchSession` (L504-L508) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.logout` (L602-L603) - Class
+  - `src.modules.account.stores.credential.defineStore('credential') callback.logoutAll` (L612-L613) - Class
+- `src/modules/account/stores/profile.ts`
+  - `src.modules.account.stores.profile.defineStore('account-profile') callback.requestEmailChange` (L411-L416) - Class
+  - `src.modules.account.stores.profile.defineStore('account-profile') callback.cancelPendingEmailChange` (L425-L433) - Class
+  - `src.modules.account.stores.profile.defineStore('account-profile') callback.resendPendingEmail` (L445-L449) - Class
+- `src/modules/account/stores/reauth.ts`
+  - `src.modules.account.stores.reauth.defineStore('reauth') callback.reauth` (L74-L86) - Class
+- `src/modules/account/stores/two-factor.ts`
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.setupMethod` (L208-L224) - Class
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.sendMethodCode` (L234-L244) - Class
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.confirmMethod` (L256-L264) - Class
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.removeMethod` (L274-L278) - Class
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.disableAll` (L286-L290) - Class
+  - `src.modules.account.stores.two-factor.defineStore('account-two-factor') callback.regenerateBackupCodes` (L302-L306) - Class
+- `src/modules/antibot/config.ts`
+  - `src.modules.antibot.config.fetchAntibotConfig` (L13-L17) - Class
+  - `src.modules.antibot.config.fetchAntibotConfig.then() callback` (L14-L17) - Function
+- `src/modules/locales/store.ts`
+  - `src.modules.locales.store.defineStore('locales') callback.saveEntityTranslations` (L522-L537) - Class
+- `src/modules/notifications/composables/use-notification-link.ts`
+  - `src.modules.notifications.composables.use-notification-link.useNotificationLink` (L21-L60) - Class
+  - `src.modules.notifications.composables.use-notification-link.useNotificationLink.located` (L39-L51) - Class
+  - `src.modules.notifications.composables.use-notification-link.useNotificationLink.located.matched.every() callback` (L45-L45) - Function
+  - `src.modules.notifications.composables.use-notification-link.useNotificationLink.<function>` (L53-L59) - Function
+- `src/modules/orders/held-accounts-badge-store.ts`
+  - `src.modules.orders.held-accounts-badge-store.defineStore('held-accounts-badge') callback.loadReviewTotal` (L40-L51) - Class
+- `src/modules/orders/own-purchase-hold-store.ts`
+  - `src.modules.orders.own-purchase-hold-store.defineStore('own-purchase-hold') callback.load` (L51-L60) - Class
+- `src/modules/products/composables/use-translated-entity-form.ts`
+  - `src.modules.products.composables.use-translated-entity-form.TranslatedForm` (L28-L33) - Interface
+  - `src.modules.products.composables.use-translated-entity-form.TranslatedEntityFormOptions` (L38-L74) - Interface
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm` (L88-L246) - Class
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm.validation` (L105-L109) - Class
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm.validation.onInvalid` (L108-L108) - Method
+  - `src.modules.products.composables.use-translated-entity-form.openTags` (L119-L119) - Class
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm.openTags.useTranslationTabOrder() callback` (L119-L119) - Function
+  - `src.modules.products.composables.use-translated-entity-form.watch() callback` (L129-L131) - Function
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm.watch() callback` (L202-L211) - Function
+  - `src.modules.products.composables.use-translated-entity-form.handleSubmitFailure` (L221-L235) - Class
+  - `src.modules.products.composables.use-translated-entity-form.useTranslatedEntityForm.handleSubmitFailure.onUnmapped` (L233-L233) - Method
+- `src/modules/products/schemas.ts`
+  - `src.modules.products.schemas.productsTitleSchema` (L30-L35) - Class
+  - `src.modules.products.schemas.productsTitleSchema.error` (L34-L34) - Method
+  - `src.modules.products.schemas.productsPriceSchema` (L41-L49) - Class
+  - `src.modules.products.schemas.productsPriceSchema.transform() callback` (L44-L44) - Function
+  - `src.modules.products.schemas.productsPriceSchema.error` (L47-L47) - Method
+  - `src.modules.products.schemas.productTranslationFieldsSchema.description.error` (L65-L65) - Method
+- `src/modules/products/store.ts`
+  - `src.modules.products.store.defineStore('products') callback.fetchProductForEdit` (L416-L420) - Class
+- `src/modules/products/translation-tab-errors.ts`
+  - `src.modules.products.translation-tab-errors.TranslationIssue` (L16-L19) - Interface
+  - `src.modules.products.translation-tab-errors.translationTabErrorCountsFromServerError.container` (L104-L111) - Class
+  - `src.modules.products.translation-tab-errors.translationTabErrorCountsFromServerError.container.find() callback` (L109-L110) - Function
+  - `src.modules.products.translation-tab-errors.translationTabErrorCountsFromServerError.issues` (L115-L127) - Class
+  - `src.modules.products.translation-tab-errors.translationTabErrorCountsFromServerError.issues.items.flatMap() callback` (L115-L127) - Function
+- `src/modules/products/translations-body.ts`
+  - `src.modules.products.translations-body.toCreateFields.translations.flatMap() callback` (L69-L82) - Function
+  - `src.modules.products.translations-body.toPatchFields.others` (L98-L110) - Class
+  - `src.modules.products.translations-body.toPatchFields.others.filter() callback` (L100-L100) - Function
+  - `src.modules.products.translations-body.toPatchFields.others.map() callback` (L101-L109) - Function
+- `src/modules/shop-tasks/store.ts`
+  - `src.modules.shop-tasks.store.defineStore('shop-tasks') callback.loadSummary` (L36-L45) - Class
+- `src/modules/users/composables/use-role-options.ts`
+  - `src.modules.users.composables.use-role-options.RoleOption` (L16-L19) - Interface
+  - `src.modules.users.composables.use-role-options.useRoleOptions` (L27-L50) - Class
+  - `src.modules.users.composables.use-role-options.roleOptions` (L40-L47) - Class
+  - `src.modules.users.composables.use-role-options.useRoleOptions.roleOptions.map() callback` (L45-L45) - Function
+  - `src.modules.users.composables.use-role-options.useRoleOptions.grantableRoles` (L49-L49) - Method
+- `src/modules/users/composables/use-user-access-dialog.ts`
+  - `src.modules.users.composables.use-user-access-dialog.UserAccessDialogTarget` (L17-L29) - Interface
+  - `src.modules.users.composables.use-user-access-dialog.UserAccessDialogRequestOptions` (L36-L40) - Interface
+  - `src.modules.users.composables.use-user-access-dialog.UserAccessDialogResult` (L47-L51) - Interface
+  - `src.modules.users.composables.use-user-access-dialog.useUserAccessDialog` (L59-L119) - Class
+  - `src.modules.users.composables.use-user-access-dialog.useUserAccessDialog.confirm` (L116-L116) - Method
+  - `src.modules.users.composables.use-user-access-dialog.useUserAccessDialog.cancel` (L117-L117) - Method
+- `src/modules/users/composables/use-user-summary.ts`
+  - `src.modules.users.composables.use-user-summary.heroTitle` (L31-L31) - Class
+  - `src.modules.users.composables.use-user-summary.useUserSummary.heroTitle.computed() callback` (L31-L31) - Function
+  - `src.modules.users.composables.use-user-summary.heroDescription` (L34-L34) - Class
+  - `src.modules.users.composables.use-user-summary.useUserSummary.heroDescription.computed() callback` (L34-L34) - Function
+  - `src.modules.users.composables.use-user-summary.useUserSummary.userRole.computed() callback` (L40-L40) - Function
+  - `src.modules.users.composables.use-user-summary.userRole` (L40-L40) - Class
+  - `src.modules.users.composables.use-user-summary.useUserSummary.userStatus.computed() callback` (L43-L44) - Function
+  - `src.modules.users.composables.use-user-summary.userStatus` (L43-L45) - Class
+- `src/modules/users/schemas.ts`
+  - `src.modules.users.schemas.usersEmailSchema` (L19-L21) - Class
+  - `src.modules.users.schemas.error` (L20-L20) - Method
+  - `src.modules.users.schemas.usersEmailSchema.error` (L21-L21) - Method
+  - `src.modules.users.schemas.usersUsernameSchema` (L26-L29) - Class
+  - `src.modules.users.schemas.usersUsernameSchema.error` (L29-L29) - Method
+  - `src.modules.users.schemas.usersPasswordSchema` (L36-L39) - Class
+  - `src.modules.users.schemas.usersPasswordSchema.error` (L39-L39) - Method
+- `src/modules/webhooks/badge-store.ts`
+  - `src.modules.webhooks.badge-store.defineStore('webhooks-badge') callback.loadAutoDisabledTotal` (L40-L51) - Class
+- `src/ui/composables/use-translation-tab-order.ts`
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder` (L23-L34) - Class
+  - `src.ui.composables.use-translation-tab-order.useTranslationTabOrder.computed() callback` (L27-L34) - Function
+  - `src.ui.composables.use-translation-tab-order.computed() callback.tags.filter() callback` (L30-L30) - Function
+
+### Locale-Sensitive Consumers & Badge Refresh [[Expand]](./Locale_Sensitive_Consumers_Badge_Refresh.md)
+The downstream reactive layer that observes the active locale and refreshes locale-dependent UI state. Includes the kernel-level useBadgeRefresh composable (watches locale changes and re-fetches badge counts), useWorkCount (locale-aware work-item counters), and useInboxNotices (reads inbox-stamped notifications). At the module level, composables like useHeldAccountsBadge, useOrderDocuments, useOrderHero, useAccountPicker, and useAddressCorrectionForm all key their data or labels on the active locale and re-render when it changes. This group represents the effect side of a locale switch: after the engine activates a new locale, these consumers detect the change and update their views.
+
+**Related Classes/Methods**:
+
+- `src.kernel.use-badge-refresh.useBadgeRefresh`:54-115
+- `src.kernel.work-counts.useWorkCount`:29-30
+- `src.kernel.inbox-notices.useInboxNotices`:33-42
+- `src.modules.orders.held-accounts-badge-store.useHeldAccountsBadgeStore`:20-54
+
+**Source Files:**
+
+- `src/kernel/inbox-notices.ts`
+  - `src.kernel.inbox-notices.InboxNotice` (L17-L26) - Interface
+  - `src.kernel.inbox-notices.useInboxNotices` (L33-L42) - Class
+  - `src.kernel.inbox-notices.useInboxNotices.computed() callback` (L36-L40) - Function
+  - `src.kernel.inbox-notices.useInboxNotices.computed() callback.persistentMessages.value.flatMap() callback` (L37-L39) - Function
+- `src/kernel/use-badge-refresh.ts`
+  - `src.kernel.use-badge-refresh.BadgeRefreshOptions` (L25-L41) - Interface
+  - `src.kernel.use-badge-refresh.useBadgeRefresh` (L54-L115) - Class
+  - `src.kernel.use-badge-refresh.useBadgeRefresh.refresh` (L67-L78) - Class
+  - `src.kernel.use-badge-refresh.useBadgeRefresh.refresh.then() callback` (L70-L72) - Function
+  - `src.kernel.use-badge-refresh.useBadgeRefresh.refresh.catch() callback` (L73-L77) - Function
+  - `src.kernel.use-badge-refresh.watch() callback` (L86-L89) - Function
+  - `src.kernel.use-badge-refresh.useBadgeRefresh.watch() callback` (L99-L101) - Function
+  - `src.kernel.use-badge-refresh.useBadgeRefresh.onScopeDispose() callback` (L112-L114) - Function
+- `src/kernel/work-counts.ts`
+  - `src.kernel.work-counts.useWorkCount` (L29-L30) - Class
+  - `src.kernel.work-counts.useWorkCount.computed() callback` (L30-L30) - Function
+- `src/modules/orders/composables/use-account-picker.ts`
+  - `src.modules.orders.composables.use-account-picker.AccountOption` (L12-L17) - Interface
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.options.computed() callback` (L45-L48) - Function
+  - `src.modules.orders.composables.use-account-picker.options` (L45-L49) - Class
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.options.computed() callback.found.value.every() callback` (L46-L46) - Function
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.runSearch` (L57-L67) - Class
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.runSearch.debounce() callback` (L57-L67) - Function
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.runSearch.debounce() callback.then() callback` (L59-L65) - Function
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.runSearch.debounce() callback.then() callback.response.items.map() callback` (L60-L64) - Function
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.runSearch.debounce() callback.catch() callback` (L66-L66) - Function
+  - `src.modules.orders.composables.use-account-picker.pick` (L85-L88) - Class
+  - `src.modules.orders.composables.use-account-picker.useAccountPicker.pick.options.value.find() callback` (L86-L86) - Function
+- `src/modules/orders/composables/use-address-correction-form.ts`
+  - `src.modules.orders.composables.use-address-correction-form.AddressCorrectionOptions` (L21-L42) - Interface
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.countryOptions.computed() callback` (L87-L91) - Function
+  - `src.modules.orders.composables.use-address-correction-form.countryOptions` (L87-L92) - Class
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.countryOptions.computed() callback.ISO_COUNTRY_CODES.map() callback` (L88-L91) - Function
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.countryOptions.computed() callback.toSorted() callback` (L91-L91) - Function
+  - `src.modules.orders.composables.use-address-correction-form.submit` (L109-L121) - Class
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.submit.handleSubmit() callback` (L110-L121) - Function
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.submit.handleSubmit() callback.then() callback` (L114-L117) - Function
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.submit.handleSubmit() callback.catch() callback` (L118-L120) - Function
+  - `src.modules.orders.composables.use-address-correction-form.useAddressCorrectionForm.submit.handleSubmit() callback.catch() callback.onUnmapped` (L119-L119) - Method
+- `src/modules/orders/composables/use-held-accounts-badge.ts`
+  - `src.modules.orders.composables.use-held-accounts-badge.useHeldAccountsBadge` (L19-L37) - Class
+  - `src.modules.orders.composables.use-held-accounts-badge.useHeldAccountsBadge.readerId.computed() callback` (L27-L28) - Function
+  - `src.modules.orders.composables.use-held-accounts-badge.useHeldAccountsBadge.read` (L30-L30) - Method
+  - `src.modules.orders.composables.use-held-accounts-badge.useHeldAccountsBadge.clear` (L31-L33) - Method
+- `src/modules/orders/composables/use-order-documents.ts`
+  - `src.modules.orders.composables.use-order-documents.invoiceAvailable` (L36-L36) - Class
+  - `src.modules.orders.composables.use-order-documents.viewInvoice` (L91-L97) - Class
+  - `src.modules.orders.composables.use-order-documents.useOrderDocuments.loadCreditNotes` (L127-L140) - Class
+  - `src.modules.orders.composables.use-order-documents.useOrderDocuments.loadCreditNotes.then() callback` (L134-L136) - Function
+  - `src.modules.orders.composables.use-order-documents.useOrderDocuments.loadCreditNotes.catch() callback` (L137-L139) - Function
+  - `src.modules.orders.composables.use-order-documents.downloadCreditNote` (L166-L179) - Class
+- `src/modules/orders/composables/use-order-hero.ts`
+  - `src.modules.orders.composables.use-order-hero.heroTitle` (L33-L33) - Class
+  - `src.modules.orders.composables.use-order-hero.useOrderHero.heroTitle.computed() callback` (L33-L33) - Function
+  - `src.modules.orders.composables.use-order-hero.heroDescription` (L39-L43) - Class
+  - `src.modules.orders.composables.use-order-hero.useOrderHero.heroDescription.computed() callback` (L39-L43) - Function
+  - `src.modules.orders.composables.use-order-hero.orderStatus` (L48-L51) - Class
+  - `src.modules.orders.composables.use-order-hero.useOrderHero.orderStatus.computed() callback` (L48-L51) - Function
+- `src/modules/orders/domain/reorder.ts`
+  - `src.modules.orders.domain.reorder.ReorderedOrderLine` (L13-L16) - Interface
+  - `src.modules.orders.domain.reorder.ReorderOutcome` (L21-L26) - Interface
+  - `src.modules.orders.domain.reorder.reorderOutcome.nameOf` (L40-L42) - Class
+  - `src.modules.orders.domain.reorder.reorderOutcome.nameOf.orderLines.map() callback` (L41-L41) - Function
+- `src/modules/orders/domain/timeline.ts`
+  - `src.modules.orders.domain.timeline.DETAILS` (L221-L271) - Class
+  - `src.modules.orders.domain.timeline.DETAILS.paid` (L222-L224) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.delivered` (L225-L227) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.canceled` (L228-L231) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.refund_failed` (L236-L244) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.shipment_shipped` (L247-L250) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.shipment_delivered` (L251-L253) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.shipment_lost` (L254-L257) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.fulfillment_held` (L258-L260) - Method
+  - `src.modules.orders.domain.timeline.DETAILS.invoice_corrected` (L265-L268) - Method
+- `src/modules/orders/held-accounts-badge-store.ts`
+  - `src.modules.orders.held-accounts-badge-store.useHeldAccountsBadgeStore` (L20-L54) - Class
+  - `src.modules.orders.held-accounts-badge-store.useHeldAccountsBadgeStore.defineStore('held-accounts-badge') callback` (L20-L54) - Function
+  - `src.modules.orders.held-accounts-badge-store.useHeldAccountsBadgeStore.defineStore('held-accounts-badge') callback.loadReviewTotal.fetchAny() callback` (L43-L43) - Function
+  - `src.modules.orders.held-accounts-badge-store.useHeldAccountsBadgeStore.defineStore('held-accounts-badge') callback.loadReviewTotal.then() callback` (L49-L51) - Function
+- `src/modules/orders/purchase-holds-store.ts`
+  - `src.modules.orders.purchase-holds-store.refreshBadge` (L20-L23) - Class
+  - `src.modules.orders.purchase-holds-store.refreshBadge.catch() callback` (L23-L23) - Function
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore` (L28-L109) - Class
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback` (L28-L109) - Function
+  - `src.modules.orders.purchase-holds-store.defineStore('purchase-holds') callback.load` (L59-L73) - Class
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.load.then() callback` (L66-L69) - Function
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.load.finally() callback` (L70-L72) - Function
+  - `src.modules.orders.purchase-holds-store.defineStore('purchase-holds') callback.placeHold` (L82-L85) - Class
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.placeHold.then() callback` (L83-L84) - Function
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.placeHold.then() callback.then() callback` (L84-L84) - Function
+  - `src.modules.orders.purchase-holds-store.defineStore('purchase-holds') callback.liftHold` (L94-L97) - Class
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.liftHold.then() callback` (L95-L96) - Function
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.liftHold.then() callback.then() callback` (L96-L96) - Function
+  - `src.modules.orders.purchase-holds-store.usePurchaseHoldsStore.defineStore('purchase-holds') callback.useResetOnViewerChange() callback` (L104-L106) - Function
+- `src/modules/orders/schemas.ts`
+  - `src.modules.orders.schemas.ordersSchema.email.error` (L30-L30) - Method
+  - `src.modules.orders.schemas.addressText` (L43-L47) - Class
+  - `src.modules.orders.schemas.addressText.error` (L47-L47) - Method
+  - `src.modules.orders.schemas.requiredAddressText` (L55-L56) - Class
+  - `src.modules.orders.schemas.requiredAddressText.error` (L56-L56) - Method
+  - `src.modules.orders.schemas.shippingAddressCorrectionSchema.country.error` (L71-L71) - Method
+  - `src.modules.orders.schemas.billingAddressCorrectionSchema.vatNumber.refine() callback` (L82-L84) - Function
+  - `src.modules.orders.schemas.billingAddressCorrectionSchema.vatNumber.error` (L85-L85) - Method
+  - `src.modules.orders.schemas.orderCreateSchema.email.error` (L95-L95) - Method
+  - `src.modules.orders.schemas.orderCreateSchema.items.error` (L103-L103) - Method
+  - `src.modules.orders.schemas.userId.error` (L112-L112) - Method
+  - `src.modules.orders.schemas.orderCreateForAccountSchema.userId.error` (L113-L113) - Method
+- `src/modules/shop-tasks/composables/use-shop-work-feed.ts`
+  - `src.modules.shop-tasks.composables.use-shop-work-feed.useShopWorkFeed` (L15-L35) - Class
+  - `src.modules.shop-tasks.composables.use-shop-work-feed.useShopWorkFeed.readerId.computed() callback` (L21-L27) - Function
+  - `src.modules.shop-tasks.composables.use-shop-work-feed.readerId` (L21-L28) - Class
+  - `src.modules.shop-tasks.composables.use-shop-work-feed.useShopWorkFeed.read` (L32-L32) - Method
+- `src/modules/shop-tasks/store.ts`
+  - `src.modules.shop-tasks.store.useShopTasksStore` (L20-L48) - Class
+  - `src.modules.shop-tasks.store.useShopTasksStore.defineStore('shop-tasks') callback` (L20-L48) - Function
+  - `src.modules.shop-tasks.store.useShopTasksStore.defineStore('shop-tasks') callback.loadSummary.fetchAny() callback` (L37-L37) - Function
+  - `src.modules.shop-tasks.store.useShopTasksStore.defineStore('shop-tasks') callback.loadSummary.then() callback` (L42-L45) - Function
+- `src/modules/shop/shop.ts`
+  - `src.modules.shop.shop.shopCurrency` (L34-L34) - Class
+  - `src.modules.shop.shop.shopCurrency.computed() callback` (L34-L34) - Function
+  - `src.modules.shop.shop.shopMinorUnits` (L40-L40) - Class
+  - `src.modules.shop.shop.shopMinorUnits.computed() callback` (L40-L40) - Function
+  - `src.modules.shop.shop.shipToCountries` (L46-L46) - Class
+  - `src.modules.shop.shop.shipToCountries.computed() callback` (L46-L46) - Function
+  - `src.modules.shop.shop.backorderPromiseDays` (L52-L52) - Class
+  - `src.modules.shop.shop.backorderPromiseDays.computed() callback` (L52-L52) - Function
+  - `src.modules.shop.shop.shopTimeZone` (L59-L59) - Class
+  - `src.modules.shop.shop.shopTimeZone.computed() callback` (L59-L59) - Function
+  - `src.modules.shop.shop.loadShop` (L68-L80) - Class
+  - `src.modules.shop.shop.loadShop.then() callback` (L70-L73) - Function
+  - `src.modules.shop.shop.loadShop.catch() callback` (L74-L78) - Function
+- `src/modules/tasks/composables/use-task-badge.ts`
+  - `src.modules.tasks.composables.use-task-badge.useTaskNoticeCount` (L28-L34) - Class
+  - `src.modules.tasks.composables.use-task-badge.useTaskNoticeCount.computed() callback` (L32-L32) - Function
+  - `src.modules.tasks.composables.use-task-badge.useTaskNoticeCount.computed() callback.notices.value.filter() callback` (L32-L32) - Function
+  - `src.modules.tasks.composables.use-task-badge.useTaskBadge` (L41-L78) - Class
+  - `src.modules.tasks.composables.use-task-badge.useTaskBadge.readerId.computed() callback` (L57-L58) - Function
+  - `src.modules.tasks.composables.use-task-badge.useTaskBadge.readerId` (L57-L59) - Class
+  - `src.modules.tasks.composables.use-task-badge.watch() callback` (L63-L66) - Function
+  - `src.modules.tasks.composables.use-task-badge.useTaskBadge.watch() callback` (L71-L73) - Function
+  - `src.modules.tasks.composables.use-task-badge.useTaskBadge.computed() callback` (L75-L76) - Function
+- `src/modules/webhooks/badge-store.ts`
+  - `src.modules.webhooks.badge-store.useWebhooksBadgeStore` (L20-L54) - Class
+  - `src.modules.webhooks.badge-store.useWebhooksBadgeStore.defineStore('webhooks-badge') callback` (L20-L54) - Function
+  - `src.modules.webhooks.badge-store.useWebhooksBadgeStore.defineStore('webhooks-badge') callback.loadAutoDisabledTotal.fetchAny() callback` (L43-L43) - Function
+  - `src.modules.webhooks.badge-store.useWebhooksBadgeStore.defineStore('webhooks-badge') callback.loadAutoDisabledTotal.then() callback` (L49-L51) - Function
+- `src/modules/webhooks/composables/use-auto-disabled-badge.ts`
+  - `src.modules.webhooks.composables.use-auto-disabled-badge.useAutoDisabledBadge` (L19-L37) - Class
+  - `src.modules.webhooks.composables.use-auto-disabled-badge.useAutoDisabledBadge.readerId.computed() callback` (L27-L28) - Function
+  - `src.modules.webhooks.composables.use-auto-disabled-badge.useAutoDisabledBadge.read` (L30-L30) - Method
+  - `src.modules.webhooks.composables.use-auto-disabled-badge.useAutoDisabledBadge.clear` (L31-L33) - Method
+- `src/modules/webhooks/domain/event-options.ts`
+  - `src.modules.webhooks.domain.event-options.isStreamLocked` (L27-L33) - Class
+  - `src.modules.webhooks.domain.event-options.isStreamLocked.catalogue.some() callback` (L32-L32) - Function
+- `src/modules/webhooks/schemas.ts`
+  - `src.modules.webhooks.schemas.webhookUrlSchema` (L25-L32) - Class
+  - `src.modules.webhooks.schemas.webhookUrlSchema.error` (L31-L31) - Method
+  - `src.modules.webhooks.schemas.webhookEventTypesSchema` (L38-L40) - Class
+  - `src.modules.webhooks.schemas.webhookEventTypesSchema.error` (L40-L40) - Method
+  - `src.modules.webhooks.schemas.webhookCreateSchema.description.error` (L51-L51) - Method
+- `src/modules/webhooks/store.ts`
+  - `src.modules.webhooks.store.defineStore('webhooks') callback.createSecret` (L206-L215) - Class
+  - `src.modules.webhooks.store.defineStore('webhooks') callback.removeSecret` (L227-L237) - Class
+  - `src.modules.webhooks.store.defineStore('webhooks') callback.removeSecret.fetchAnySubscriptions() callback.then() callback` (L231-L231) - Function
+  - `src.modules.webhooks.store.defineStore('webhooks') callback.enableSubscription` (L246-L254) - Class
+  - `src.modules.webhooks.store.defineStore('webhooks') callback.disableSubscription` (L261-L269) - Class

@@ -1,33 +1,36 @@
 ---
 source: src/modules/inventory/tests/stock-movement-form.spec.ts
-sha256: 056d2a7f2579cfe10051f7a95a27104b4ffd11b43e6eb636928274e909133e0f
-signature: bfbed1c5d551cbafad1ea8d4d3d96d95ae43e0e7eeae38f29756f9d947954838
-generated_at: 2026-11-10T04:36:17.220703+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 051667222685bad41066d1dc84acd1a092bfefff0fa3ab4d030ec8c93e4a5ba6
+context_sha256: fd0b6b53e1248e86d442f25df8754bd6a7801fbc20b5779f8945c5b6a7e2ab2e
+generated_at: 2026-12-14T11:20:59.834569+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/stock-movement-form.spec.ts
 
 ## Purpose
-Component-level test suite for `StockMovementForm.vue` that exercises both `mode` branches (`receipt` and `adjust`) in a single file, verifying that each branch's amount schema rejects invalid input, enforces integer-only values, and — on success — dispatches the correct store action and cache invalidation.
+Vitest spec that mounts the real `StockMovementForm.vue` once per `mode` (`receipt` and `adjust`) to show the two schema branches differ. A receipt refuses a non-positive amount. An adjustment refuses a zero delta but passes a negative one through unchanged.
 
 ## Key elements
-- **`mountForm(mode)`** — helper that mounts `StockMovementForm` with Vuetify, i18n, and a `VAutocomplete` stub; returns the wrapper.
-- **`submitAmount(wrapper, amount, dataTestPrefix)`** — shared interaction helper: fills the product field (via the stubbed `<select>`), types the amount into the mode-specific input, and triggers form submit. Returns a promise chain so tests can assert after render.
-- **`V_AUTOCOMPLETE_STUB`** — a minimal `<select>` element replacing Vuetify's teleported `v-autocomplete`, keeping product selection drivable through `setValue` without overlay/teleport complexity.
-- **`vi.mock('@api')`** — replaces `searchProducts` with an immediate empty resolution to prevent a pending debounced request from outliving the test.
-- **`beforeEach`** — resets Pinia and loads the `en` locale so error-message assertions are stable.
-- **`describe('the receipt form')`** — three cases: non-positive rejection, fractional rejection (`.int()`), and query invalidation on successful write.
-- **`describe('the adjustment form')`** — three cases: zero-delta rejection, fractional rejection, and negative-delta pass-through (asserts the signed value reaches the store, not its absolute value).
+- **`wireModulesIntoCore()`**: called at module load, before the mocks and tests.
+- **`vi.mock('@api', ...)`**: keeps the real `@api` exports but replaces `searchProducts` with a `vi.fn()`. The composable behind the product field calls it on mount (debounced). Mocking it avoids a pending request and timer after a test ends.
+- **`V_AUTOCOMPLETE_STUB`**: replaces Vuetify's `v-autocomplete` with a native `<select>` that has one option (`p1`, "Widget"). The product field can then be filled with `setValue`, and the amount schema still runs against the real component.
+- **`mountForm(mode)`**: mounts the form with `vuetify` and `i18n` plugins and the `VAutocomplete` stub.
+- **`submitAmount(wrapper, amount, dataTestPrefix)`**: selects product `p1`, types the amount into `[data-test=receipt-quantity] input` or `[data-test=adjust-delta] input`, then submits the `form`.
+- **`beforeEach`**: sets a fresh Pinia, makes `searchProducts` resolve with an empty page, and awaits `loadLocale('en')`.
+- **Receipt cases**:
+  - A quantity of `-5` shows "A delivery is at least one whole unit", and `receive` is not called.
+  - A quantity of `2.5` does not call `receive`.
+- **Adjustment cases**:
+  - A delta of `0` shows "A correction is a whole number other than zero", and `adjust` is not called.
+  - A delta of `2.5` does not call `adjust`.
+  - A delta of `-3` calls `adjust` with `('p1', -3, undefined)`, so the sign is kept.
 
 ## Relationships
-- **`StockMovementForm.vue`** — the component under test; the suite mounts it directly and reads DOM assertions against its rendered output.
-- **`useInventoryStore`** (from `store.ts`) — spied on (`receive`, `adjust`) to confirm whether the form's submit handler fires the correct action and with what arguments; the store itself is not modified.
-- **`wireModulesIntoCore`** (from `tests/support/unit/wire-modules.ts`) — called once at module load to register the inventory module into the Pinia/Vuex core so the store's actions resolve without a full application bootstrap.
-- **`queryClient`** — spied on to assert that a successful receipt invalidates the `['products']` query key, ensuring dependent screens refetch.
+- **`src/modules/inventory/components/StockMovementForm.vue`**: the component under test. It is mounted with a `mode` prop, and its `data-test` hooks are `receipt-product`, `receipt-quantity`, `adjust-product` and `adjust-delta`.
+- **`src/modules/inventory/store.ts`**: `useInventoryStore` supplies the `receive` and `adjust` actions. The tests spy on them to check whether a submit reaches the store. `adjust` is mocked to resolve in the negative-delta case.
+- **`tests/support/unit/wire-modules.ts`**: provides `wireModulesIntoCore`, which sets up module wiring for the test run.
 
 ## Notes
-- The form's product field is a search-as-you-type autocomplete in production, but the test replaces it with a static `<select>` carrying a single option (`p1`). This is intentional: the schema under test is the *amount*, not the search UX.
-- `submitAmount` uses a promise chain (`.then`) rather than `await` to stay compatible with `@vue/test-utils`' `setValue` returning a promise; tests must `.then` before asserting.
-- The `dataTestPrefix` parameter exists because the component emits different `data-test` attributes per mode (`receipt-quantity` vs. `adjust-delta`); the helper branches on it internally.
-- The receipt test for query invalidation mocks `receive` to resolve `undefined` so the success path (and the subsequent `invalidateQueries` call) actually executes.
+- The `.int()` cases only assert that the store action is not called. They don't check an error message.
+- The stub replaces only the product picker. Validation and submit logic run in the real component.

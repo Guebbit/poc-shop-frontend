@@ -1,34 +1,28 @@
 ---
 source: src/modules/inventory/tests/e2e/preorders.cy.ts
-sha256: bb343cc9f4173816c2e3878423b9de0e600530d8a0f8da60ecce38ff947bf4fc
-signature: bb343cc9f4173816c2e3878423b9de0e600530d8a0f8da60ecce38ff947bf4fc
-generated_at: 2026-11-10T04:33:30.066452+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bb343cc9f4173816c2e3878423b9de0e600530d8a0f8da60ecce38ff947bf4fc
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:18:52.644572+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/e2e/preorders.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec for the staff preorder board (`/en/sales/preorders`). It verifies the page-level concerns only: that the two tabs render, that the active tab persists in the URL, that the Late and Due-soon filters can be toggled, and that a non-staff customer is redirected to the home page. Lateness business rules are tested elsewhere in the backend.
+A Cypress end-to-end spec for the staff preorder board at `/en/sales/preorders`, run against the real backend. It checks that the page puts the right views on screen: the two tabs, the filters on the second tab, the tab kept in the URL, and the redirect of non-staff users. It does not test which orders count as late. The backend's own tests cover that rule. The file is typed and linted, and the live e2e pass runs it.
 
 ## Key elements
-
-- **`describe('Preorders board')`** — Top-level suite. `beforeEach` visits `/en` then calls `cy.restore()` to reset DB state.
-- **`describe('as an administrator')`** — Logs in via `cy.loginAs('admin')`, navigates to the preorders route, and asserts the `#preorders-board-page` root exists.
-  - *"offers the two tabs, products first"* — Asserts both `preorders-tab-products` and `preorders-tab-orders` exist, and that the products panel is visible by default.
-  - *"opens the fulfillment orders and keeps the tab in the URL"* — Clicks the orders tab, asserts `tab=orders` in the URL, reloads, and confirms the orders panel survives the reload.
-  - *"offers the Late and Due-soon views and lets each be switched off again"* — Toggles the `preorder-filter-late` and `preorder-filter-due-soon` checkboxes on and off.
-- **`describe('as a customer')`** — Logs in as a plain `user`, visits the preorders URL, and asserts the `#home-page` is shown with pathname `/en` (i.e. the board is inaccessible).
+- `describe('Preorders board')` is the top-level suite. Its `beforeEach` visits `/en` and calls `cy.restore()` to reset state.
+- **As an administrator** logs in with `cy.loginAs('admin')`, visits `/en/sales/preorders`, and waits for `#preorders-board-page`. It has three tests:
+  - **Two tabs:** `preorders-tab-products` and `preorders-tab-orders` both exist, and the products view (`preorder-products`) is visible first.
+  - **Tab in the URL:** clicking the orders tab adds `tab=orders` to the URL and shows `preorder-orders`. After `cy.reload()`, the orders view is still shown.
+  - **Filters:** on the orders tab, the Late (`preorder-filter-late`) and Due-soon (`preorder-filter-due-soon`) checkboxes are each checked, then unchecked. After each check, `preorder-orders` must stay visible.
+- **As a customer** logs in with `cy.loginAs('user')` and visits the preorders URL. The test expects `#home-page` to exist and the pathname to equal `/en`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No dependency-graph neighbors. The file is self-contained and imports nothing. It finds elements through `data-test` attributes and page-level IDs.
 
 ## Notes
-
-- The spec relies on custom Cypress commands (`cy.loginAs`, `cy.restore`) defined elsewhere in the project; they are not imported as module dependencies and do not appear in the graph.
-- Checkbox assertions use `{ force: true }` — the inputs are likely covered by a styled label or wrapper that would otherwise block the click; this is a workaround, not a bug signal.
-- The file is "typed and linted here" (per the module doc comment) but is *executed* by a separate live e2e pass, not by the unit/integration test runner. Running it in isolation without a live backend and seeded fixtures will fail.
-- All selectors are `data-test` attributes; there are no class- or id-based selectors, which is the project convention for stable e2e targeting.
-- `cy.restore()` in the outer `beforeEach` implies a fixture-teardown helper; tests are not idempotent without it.
+- Filter checkboxes are driven with `check`/`uncheck` and `{ force: true }` on the nested `input`.
+- The filter test only asserts that the orders list stays visible. It does not check which rows the filters return.
+- The `/en` visit and `cy.restore()` run before every test, including the customer one.

@@ -1,39 +1,35 @@
 ---
 source: src/modules/payments/views/PaymentsList.vue
-sha256: 368b87eb50c122e04f55140895fb39ac87c20e508fa1e63e6b8bd1ef13c77a42
-signature: d0c6ad703478c2cdfce7af06fbd2767d705b8c266365552362929f99ba6bdbc1
-generated_at: 2026-11-10T05:18:45.923180+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 368b87eb50c122e04f55140895fb39ac87c20e508fa1e63e6b8bd1ef13c77a42
+context_sha256: 70c0ba74d851603749d38c878e3fdb0ecd4646e80fc4da992e7e0c13d3b640be
+generated_at: 2026-12-14T12:18:33.191378+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/views/PaymentsList.vue
 
 ## Purpose
-
-The staff-facing payments page. It presents four tabbed views over the same payment data — all payments, bank transfers still owed, refunds, and items needing attention — as saved views rather than separate pages, so a record opened in any tab is the same record the drawer shows in another. It also hosts the order-reference lookup and the shared `PaymentDrawer`.
+The staff payments page. It shows four tabs (all payments, awaiting bank transfer, refunds, needs attention) over data the backend already holds. The tabs are views of the same records, so a payment or refund opened on one tab is the same record the drawer opens on another. It also hosts the order-reference (RF) lookup and the shared payment drawer.
 
 ## Key elements
-
-- **`PaymentsListPage`** — Named component (declared in the non-setup `<script>` block) so devtools and `<KeepAlive>` can identify the SFC alongside `<script setup>`.
-- **`PaymentsTab`** (type) — Union `'all' | 'awaiting' | 'refunds' | 'attention'`; the set and display order of tabs.
-- **`activeTab`** / **`selectTab(tab)`** — Current tab ref and the switch handler. `selectTab` writes the tab into the URL query (`?tab=`) via `router.replace`, omitting the param when the tab is `'all'` so the default URL stays clean.
-- **`initialTab()`** — Reads `route.query.tab` on mount; falls back to `'all'` if the value is not one of the four known tabs.
-- **`picked`** / **`drawerOpen`** — State for which payment the `PaymentDrawer` is showing and whether it is open.
-- **`openDrawer(payment)`** — Called by `PaymentsTable` and `AwaitingTransfersTable` on row select; sets `picked` and opens the drawer.
-- **`reloadKey`** / **`handleChanged(payment?)`** — Counter bumped after the drawer reports a monetary change. Passed as `:key` to every tab-content component so they remount and re-fetch. If the drawer returns an updated `Payment`, `picked` is updated in place before the bump.
-- **`handleReferenceFound(orderId)`** — `@found` handler for `OrderReferenceSearch`. Resolves the cross-module `OrderEdit` route by name via `linkIfRouted`; navigates with `routerLinkI18n` when present, resolves a no-op `Promise` when the orders module is not bundled.
+- **Named script block**: exports `name: 'PaymentsListPage'` so the component has a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare a name itself.
+- **`PaymentsTab`** and **`tabs`**: the tab ids, in display order: `all`, `awaiting`, `refunds`, `attention`.
+- **`initialTab()`**: reads `?tab=` from the route and falls back to `all` if the value isn't a known tab.
+- **`activeTab` / `selectTab(tab)`**: holds the current tab. `selectTab` writes it to the URL with `router.replace`, so tab clicks don't add history entries. The `all` tab removes the `tab` param, and other query params are kept.
+- **`picked` / `drawerOpen` / `openDrawer(payment)`**: track which payment the drawer shows and whether it is open.
+- **`reloadKey` / `handleChanged(payment?)`**: when the drawer reports a money change, `picked` is replaced with the re-read payment (if one was given) and `reloadKey` is incremented. That key is bound to each tab's content, so the content remounts and reloads.
+- **`handleReferenceFound(orderId)`**: the `@found` handler for the reference search. It resolves the `OrderEdit` route by name with `linkIfRouted`, then pushes it through `routerLinkI18n`. If the route doesn't exist, it resolves without doing anything.
+- **Template**: renders `OrderReferenceSearch` only when `session.can('create', 'Payment')`. Below it are `v-tabs` (labels from the i18n keys `payments-list-page.tab-<tab>`, test hooks `data-test="payments-tab-<tab>"`), a `v-tabs-window` with one item per tab, and the `PaymentDrawer`.
 
 ## Relationships
-
-- **`PaymentsTable.vue`, `AwaitingTransfersTable.vue`, `RefundsTable.vue`, `AttentionList.vue`** — Rendered inside `v-tabs-window-item` panels. `PaymentsTable` and `AwaitingTransfersTable` emit `@select` (wired to `openDrawer`); `RefundsTable` and `AttentionList` are display-only here. All four receive `:key="reloadKey"` to force a remount after a drawer mutation.
-- **`PaymentDrawer.vue`** — Always rendered (not inside a tab panel). Bound via `v-model="drawerOpen"` and `:payment="picked"`; emits `@changed` which feeds `handleChanged`.
-- **`OrderReferenceSearch.vue`** — Conditionally rendered above the tabs (gated by a permission check on the viewer). Its `@found` event is handled by `handleReferenceFound`.
-- **`payments-list-view.spec.ts`** — Unit/integration tests for this page's rendering and tab behaviour.
-- **`payments-list-refused-refund.spec.ts`** — Tests the refused-refund interaction path that flows through this page (drawer → `handleChanged` → remount).
+- `PaymentsTable` and `AwaitingTransfersTable` emit `select`, which calls `openDrawer`.
+- `RefundsTable` and `AttentionList` are rendered with no event handlers, so they don't open the drawer from this view.
+- `PaymentDrawer` is bound with `v-model` to `drawerOpen` and receives `picked` as its `payment` prop. Its `changed` event triggers `handleChanged`.
+- `OrderReferenceSearch` emits `found` with an order id, which `handleReferenceFound` uses to navigate.
+- The two specs, `payments-list-view.spec.ts` and `payments-list-refused-refund.spec.ts`, cover this view.
+- It also uses `useSessionStore`, the router and route, `vue-i18n`, and the helpers `linkIfRouted` and `routerLinkI18n`.
 
 ## Notes
-
-- Tab state is URL-driven (`?tab=`), not component-local. A deep link or reload restores the active tab. The `'all'` tab is the implicit default: the query param is omitted for it.
-- `selectTab` uses `router.replace` (not `push`) so a tab click does not create a history entry. The floating-promise is acknowledged with an eslint-disable comment because vue-router reports failures through `router.onError`.
-- `handleReferenceFound` is deliberately a no-op when the `orders` module is absent from the build. The route is resolved by name string (`'OrderEdit'`), never by a direct import, so the payments bundle stays independent.
-- The `:key="reloadKey"` remount pattern is the sole refresh mechanism — there is no shared store or event bus for invalidation. Every tab panel remounts simultaneously, which is the intended (if slightly blunt) strategy.
+- The `payments` module has no order route of its own. The jump to the order only happens when the build ships `orders` and registers `OrderEdit`. Otherwise the lookup result does nothing.
+- All four tab contents sit inside `v-tabs-window-item`s and share one `reloadKey`, so a change made in the drawer reloads the tab contents together.
+- `router.replace` is called with `void` and an eslint-disable comment. Navigation failures are reported through `router.onError`.

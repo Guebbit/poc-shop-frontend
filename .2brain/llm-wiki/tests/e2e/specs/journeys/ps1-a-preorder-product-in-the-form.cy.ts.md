@@ -1,32 +1,32 @@
 ---
 source: tests/e2e/specs/journeys/ps1-a-preorder-product-in-the-form.cy.ts
-sha256: 9a9d859603ec41e7a9c34e0b39ff9ed71ef7b5fff1e55ec26a45df826f68e95e
-signature: 08692e00c7f560c82498f81120125887fa77fc84db29db26132fffc1acc4c980
-generated_at: 2026-11-10T07:20:19.253796+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9a9d859603ec41e7a9c34e0b39ff9ed71ef7b5fff1e55ec26a45df826f68e95e
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:19:33.592035+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ps1-a-preorder-product-in-the-form.cy.ts
 
 ## Purpose
-
-Cypress E2E spec for the PS1 journey: verifying that setting a future release date turns a product into a preorder, that changing the date is a simple field edit, and that clearing the date removes the preorder state entirely. Exists to lock in the editor-facing contract for the preorder toggle driven by the release-date field.
+A Cypress end-to-end journey (PS1) covering the preorder lifecycle of a product, driven entirely through the UI. A future release date makes a product a preorder. Moving the date later keeps it a preorder, and clearing the date ends it. The file header says the spec was written against the live form but has not yet been run in a browser, so selectors may need adjusting on the first run.
 
 ## Key elements
-
-- **`unique()`** — local helper that returns a `${Date.now()}-${rand}` string; appended to product names so parallel runs on one backend don't collide.
-- **`describe('PS1 · An editor sells something before it exists')`** — the single test suite. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again to reset state.
-- **`it('a future date makes a preorder, moving it keeps one, clearing it ends it')`** — the sole test case. Drives the full lifecycle: create product with a 60-day-out date → assert preorder badge and hint → change date to 120 days out → assert the new value persists → clear the date → assert the product page and edit form no longer show preorder UI.
+- `// requires-module: account, products`: header marker declaring the modules the spec depends on.
+- `unique()`: local helper that returns a per-run string (`Date.now()` plus a random number) so specs sharing a backend don't collide on product names.
+- `describe('PS1 · An editor sells something before it exists')`: the suite. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Single test, "a future date makes a preorder, moving it keeps one, clearing it ends it". Using `cy.step` labels, it does the following:
+  1. Logs in as `editor` and creates a product with a release date 60 days out.
+  2. Checks that `[data-test=product-release-date]` exists on the product page.
+  3. Opens `/en/products/:id/edit` and checks that `[data-test=product-release-date-field]` contains "This product is a preorder now".
+  4. Clears the date input, types a date 120 days out, submits the form, and expects "Product updated successfully". It then reloads the edit page and checks the input holds the new value.
+  5. Clears the date, submits, and expects the success message. It then checks that the product page no longer has `product-release-date` and that the edit hint no longer says it is a preorder.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the two helpers this spec imports:
-  - `createProductThroughTheForm(name, releaseDate)` — drives the form to create a product and yields its ID.
-  - `releaseDateIn(days)` — returns a `YYYY-MM-DD` string offset by the given number of days.
+- Imports `createProductThroughTheForm` and `releaseDateIn` from `tests/support/e2e/steps.ts`. The first creates the product through the UI and yields its id, which the test uses for the later URLs. The second produces a release date the given number of days ahead (60 and 120 here).
 
 ## Notes
-
-- The header comment states this spec was *written against the live form but not yet executed in a browser*; selectors (especially the date input) may need nudging on first run.
-- All assertions target `data-test` attributes (`product-release-date`, `product-release-date-field`), not visible text or CSS classes.
-- The date field is typed as a single `YYYY-MM-DD` string into one `<input>`, not three separate parts.
-- Form submission is done via `cy.get('form').first().submit()` rather than clicking a specific button, and success is confirmed by the "Product updated successfully" toast.
+- A `date` field is typed as a single `YYYY-MM-DD` string, so `releaseDateIn` results are typed straight into the input.
+- The first form on the page (`cy.get('form').first().submit()`) is the one submitted.
+- The date input is cleared and typed in separate `cy.get` calls.
+- The spec also uses the custom Cypress commands `cy.restore`, `cy.loginAs` and `cy.step`, which are not defined in this file.

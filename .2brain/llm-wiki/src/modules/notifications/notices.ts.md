@@ -1,35 +1,39 @@
 ---
 source: src/modules/notifications/notices.ts
-sha256: 25960ee8f62aa4c55024d304cf8cb05700da965553e907a42240c7c9aac1082f
-signature: a461f982a9ba604dcf324bf5998ca598024a4d7b0facb8943bbe7ca9a52c7f86
-generated_at: 2026-11-10T04:48:27.517443+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1af0218de29bc79d69427c1591f4cb02291a962d84b02b658e653ad657128b52
+context_sha256: 727039fae13b5847f3084c358597b1cefbb22571a25d558420d56946e7d414dd
+generated_at: 2026-12-14T11:41:06.516988+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/notices.ts
 
 ## Purpose
-
-Declares the foundation's six staff-facing notification codes as `AppNotice` entries (each with a `describe` and a `target`). This file is the single place that names the wording keys and route targets for those codes; nothing else in the codebase references their text or destinations.
+Defines the notification codes the core owns as `AppNotice` entries. Each entry says how a code reads (its text) and which screen it links to. The notifications module's `setup` registers them. Nothing outside this file knows these codes' wording or routes.
 
 ## Key elements
-
-- **`foundationNotices`** (export) — `Record<string, AppNotice>` mapping all six `notifications.staff.*` codes to their display/route definitions.
-- **`describeTask` / `taskTarget` / `taskNotice`** — Shared `AppNotice` for the four task codes (`task-opened`, `task-overdue`, `task-due-soon`, `task-assigned`). `describeTask` builds the sentence from `TaskKind` (and optionally `TaskCategory`); `taskTarget` routes to a server-supplied `work` path or falls back to `TaskDetail`.
-- **`OUTBOX_FAMILY_TARGETS`** — `Map<string, { route: string }>` pairing event-family prefixes (e.g. `order`, `user`) with their target route.
-- **`outboxDeadTarget`** — Resolves a parked-event name + aggregate id to a `NoticeTarget`, or returns `undefined` for erased records / unknown families.
-- **`isOneOf`** — Small type guard that checks a server-supplied string against a closed enum set, falling back to an `"unknown"` key.
-- **`Of<TCode>`** — Type-level helper (`Extract<Notification, { code: TCode }>`) giving per-code params typing.
+- `coreNotices` (exported): `Record<string, AppNotice<Notification>>` holding the core's six codes:
+  - `notifications.staff.task-opened`, `task-overdue`, `task-due-soon` and `task-assigned` all share one entry, `taskNotice`.
+  - `notifications.staff.webhook-disabled`: text uses a short ref of `subscriptionId`. It links to route `WebhookTarget` with `{ id: subscriptionId }`.
+  - `notifications.staff.outbox-dead`: text uses `eventName` and a short ref of `aggregateId`. It links via `outboxDeadTarget`.
+- `taskNotice`: pairs `describeTask` with `taskTarget`.
+- `describeTask`: translates the code with `what` and `ref` params.
+  - `what` is the task kind text (`task-kind.<kind>`, or `task-kind.unknown` for an unrecognised kind).
+  - For `TaskKind.contact` tasks, `what` also carries the category text (`task-category.<category>`, or `none`), joined as `kind · category`.
+  - `ref` is `shortRef(taskId)`.
+- `taskTarget`: returns `{ path: work }` when the params carry a `work` value. Otherwise it returns the `TaskDetail` route with `{ id: taskId }`.
+- `outboxDeadTarget`: looks up the route with `eventTargetRouteOf(eventName)`. It returns `{ route, params: { id } }`, or `undefined` if no enabled module declares one.
+- `isOneOf`: guards a server string against a closed set of known values.
+- `Of<TCode>`: type helper that narrows `Notification` to one code's variant, so `params` are typed per code.
 
 ## Relationships
-
-- **`contracts/rest/index.ts`** — Source of the `Notification` wire type (re-exported via `@types`); `foundationNotices` keys and `params` shapes must match that contract.
-- **`src/modules/notifications/module.ts`** — Consumes `foundationNotices` and registers it as the module's `notices` collection for the shell.
-- **`src/modules/notifications/tests/notices.spec.ts`** — Unit tests covering `describeTask`, `taskTarget`, and `outboxDeadTarget` behavior.
+- `notice-registry.ts`: supplies the types `AppNotice`, `NoticeContext` and `NoticeTarget` that every entry here conforms to.
+- `module.ts`: its `setup` registers `coreNotices`.
+- `index.ts` and `src/modules/notifications/tests/notices.spec.ts` are graph neighbors of this file.
+- It also imports `TaskKind` and `TaskCategory` from `@/modules/tasks`, `eventTargetRouteOf`, `shortRef`, and the `Notification` contract type from `@types`.
 
 ## Notes
-
-- The four task codes all point to the **same** `taskNotice` object; they differ only in the dictionary key (`notice.code`) passed to `translate`.
-- `isOneOf` intentionally handles the case where a newer backend sends an enum value this client doesn't know yet — it degrades to `task-kind.unknown` / `task-category.none` rather than crashing.
-- `outboxDeadTarget` returns `undefined` (no link) for `user.erased`, `product.deleted`, and any family missing from `OUTBOX_FAMILY_TARGETS`. The design choice is "no link" over a potentially wrong link.
-- The `route:` string literals in `OUTBOX_FAMILY_TARGETS` are the shape a route-name sweep tool recognises; don't restructure them without checking that tooling.
+- Unknown kinds or categories fall back to `task-kind.unknown` and `task-category.none`, because a newer backend may send values this client has no word for.
+- Only the opener, due-soon and overdue notices can carry `work`. The assigned notice never does, and `taskTarget` checks with `'work' in params`.
+- An event with no declared route gets no link at all, by design: a link to a guess is worse than none.
+- The `coreNotices` doc comment says six codes, but the table has six keys that share five distinct entries (the four task codes share one).

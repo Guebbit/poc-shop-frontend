@@ -1,32 +1,28 @@
 ---
 source: src/modules/observability/views/AuditLog.vue
-sha256: 6e9cb895cb0b73ca223ca780f56c11c338d78db819534d97c97374eb4b92838a
-signature: 3cbad7274dde8fceb7143cb3b3ea470e5d1aef9cb7451c793f44ac3217e511e3
-generated_at: 2026-11-10T04:57:14.781992+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6a5deb98c28d24811c2d7d4a4303a7c001c4a58ef03aeb90af8bcf4847831c1f
+context_sha256: 142a93187d8f78f3830747253a0cdfa8b1af49a605d615f46c67733176244015
+generated_at: 2026-12-14T11:49:53.890877+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/views/AuditLog.vue
 
 ## Purpose
-
-Shop-scoped audit-log page, reachable by any tenant role holding `read:AuditLog` (`manager`/`support`/`moderator`/`admin`). It also serves as a single record's history view when opened via `?target=<id>` (set by "History" links on `UserTarget.vue`/`OrderTarget.vue`). All fetching and rendering is delegated to `AdminAuditTab`; this file only reads the initial `target` param and picks a heading.
+Route-level page for the site's own audit trail. It is available to any tenant role that holds `read:AuditLog` (`manager`, `support`, `moderator`, `admin`), unlike `Admin.vue`'s installation-wide tab, which only platform `operator`s can use. It also works as the history view for a single record: `?target=<id>` pre-fills the target filter. `AdminAuditTab` does the fetching and rendering in both cases.
 
 ## Key elements
-
-- **`AuditLogPage`** (named-component block) – Provides a stable `name` for devtools and `<KeepAlive>`; required because `<script setup>` cannot declare one.
-- **`target`** (computed) – Reads `route.query.target`; returns the string or `undefined` if absent/malformed (non-string value).
-- **`heroTitle`** (computed) – Selects between `audit-log-page.page-title-target` (interpolating the target id) and `audit-log-page.page-title` based on whether `target` is present.
-- **Template** – Renders a `PageHeader` with the dynamic title, then `<AdminAuditTab endpoint="shop" :target="target" />`.
+- **`export default { name: 'AuditLogPage' }`**: a separate non-setup `<script>` block. It gives the SFC a stable name for devtools and `<KeepAlive>`, which `<script setup>` can't declare itself.
+- **`target`** (computed): the `target` query param when it is a string. It is `undefined` when the param is absent or repeated (a malformed link).
+- **`heroTitle`** (computed): `audit-log-page.page-title-target` with the target interpolated when a target is set. Otherwise it is `audit-log-page.page-title`.
+- **Template**: a `#audit-log-page` wrapper containing `PageHeader` (given `heroTitle` and a `-mx-4` class) and `<AdminAuditTab endpoint="tenant" :target="target" />`.
 
 ## Relationships
-
-- **`src/modules/observability/components/AdminAuditTab.vue`** – The page renders this component, passing `endpoint="shop"` and the initial `target`. `AdminAuditTab` performs all data fetching and log rendering; the page never interacts with the API directly.
-- **`src/modules/observability/tests/audit-log-view.spec.ts`** – Unit/integration spec that exercises this view (heading selection, target passthrough, etc.).
+- **`src/modules/observability/components/AdminAuditTab.vue`**: the child component that does the work. This page passes it `endpoint="tenant"` and the initial `target`. The filter stays editable inside the tab.
+- **`src/modules/observability/tests/audit-log-view.spec.ts`**: the spec for this view.
+- Other collaborators: `PageHeader` from `@/ui/molecules`, `vue-router` (`useRoute`) and `vue-i18n` (`useI18n`).
 
 ## Notes
-
-- The page **never rewrites the URL** as the user filters. Subsequent filtering happens entirely inside `AdminAuditTab`'s own form. This contrasts with `WebhookDeliveries.vue`, whose filters are bookmarkable via query params.
-- The route (`observability/routes.ts`) sets `meta.customHero` so `LayoutDefault` suppresses its own hero; this page renders `PageHeader` itself because the title depends on the dynamic `?target=` value.
-- The `target` value is read **once** from the initial route query to pre-fill the filter. The filter inside `AdminAuditTab` remains fully editable afterward.
-- A non-string `route.query.target` (e.g. repeated param producing an array) is treated as absent — the page falls back to the generic "shop trail" title.
+- The route query is read reactively through `computed`. The page never writes the URL back when the filter form in `AdminAuditTab` changes.
+- The page renders its own `PageHeader` because the title depends on `?target=`, which a static route meta key can't carry. A comment in the template says the route's meta tells the layout not to render its own hero.
+- `-mx-4` offsets the layout's gutter, because the header brings its own.

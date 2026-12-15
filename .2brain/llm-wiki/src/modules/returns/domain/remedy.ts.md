@@ -1,29 +1,23 @@
 ---
 source: src/modules/returns/domain/remedy.ts
-sha256: 1be5866f23b728a84af44b74d6055f18b0faaba19a64348e7262206c0290e7ce
-signature: 3df8332df1ece337c80f96463740c5fa8209285b1e47d42c77aa63871fd75b1f
-generated_at: 2026-11-10T05:37:33.417527+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1be5866f23b728a84af44b74d6055f18b0faaba19a64348e7262206c0290e7ce
+context_sha256: a82f443d5d50ee591b3482baec3eabcb87e16492b2809b905827ec091f90e1b2
+generated_at: 2026-12-14T12:35:37.419067+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/domain/remedy.ts
 
 ## Purpose
-
-Domain constants and logic that encode which remedies (repair, replace, refund) are legally available for a given return reason, per EU Directive 2019/771 Art. 13. It exists to keep the client-side forms from offering remedies the server would reject, and to determine when the buyer gets a choice at all.
+Defines which remedies a faulty or wrong item can be given (per Directive 2019/771 Art. 13) and which returns offer a choice of remedy. It mirrors server rules so forms don't offer options the server will refuse. The server remains the authority.
 
 ## Key elements
-
-- **`REMEDIES`** — `readonly ['repair', 'replace', 'refund'] as const satisfies readonly ReturnRemedy[]`. The canonical, order-sensitive list of remedies; repair and replacement precede refund as required by law.
-- **`hasRemedyChoice(reason: string): boolean`** — Returns `true` only for `'defective'` or `'wrong_item'`. These are the sole reasons where the buyer selects a remedy and where no handling deduction applies. All other reasons (e.g. change-of-mind) carry no remedy choice.
+- `REMEDIES` — the tuple `['repair', 'replace', 'refund']`, typed with `satisfies readonly ReturnRemedy[]` against the `ReturnRemedy` type from `@types`. The order is the order forms list them: repair and replacement first, refund last.
+- `hasRemedyChoice(reason: string): boolean` — returns `true` when the reason is `'defective'` or `'wrong_item'`, meaning the buyer chooses the remedy. It accepts a plain string, so it works with a form's value or the contract's union type.
 
 ## Relationships
-
-- **`ReturnRequestForm.vue`** — Consumes `REMEDIES` to render the remedy selector and calls `hasRemedyChoice` to decide whether to show that selector at all.
-- **`ReturnStaffActions.vue`** — Uses `hasRemedyChoice` (and/or `REMEDIES`) to gate or display remedy options in the staff action panel.
+The graph neighbors are `ReturnRequestForm.vue` and `ReturnStaffActions.vue`. They are related to this file through the dependency graph. The file's own comment says it exists for the forms, but its content doesn't show how each component uses it.
 
 ## Notes
-
-- The array order is semantically meaningful (legal priority), not arbitrary—do not reorder.
-- `hasRemedyChoice` compares against raw string literals rather than the `ReturnRemedy` union; the parameter is typed as `string` deliberately to accept whatever the form passes before validation.
-- The file is intentionally minimal: it is a pure domain rule, not a service. No side effects, no async work.
+- The doc comment says the same reasons (defect or wrong item) are the only ones that cannot carry a handling deduction. That rule is not implemented here. This file only gates the remedy choice.
+- This is client-side gating only. The server refuses invalid remedies regardless.

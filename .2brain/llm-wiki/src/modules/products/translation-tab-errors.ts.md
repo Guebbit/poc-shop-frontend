@@ -1,33 +1,32 @@
 ---
 source: src/modules/products/translation-tab-errors.ts
-sha256: c2e4a451a911c3c6066d22e4d08228e5aeeea339782150a9a96233f8e97ba53e
-signature: b65e7d81805503f42719373a36cdbc7aa71c2e9a615a77f2a3ababe82f24e1e5
-generated_at: 2026-11-10T05:33:21.375580+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c3f5eedb1e432740e0f63ca7a0ed79a2f342532b5d0b1a5e6ef767134d9e1a96
+context_sha256: 5548b81008dd35af85be9495dae22118bb3e9a19c1e13b722312923de1574731
+generated_at: 2026-12-14T12:31:50.293116+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/translation-tab-errors.ts
 
 ## Purpose
-
-Converts validation failures (Zod `safeParse` results or rejected `PATCH` field pointers) into a per-locale error count map so that `ProductCreate.vue` / `ProductEdit.vue` can badge the specific language tab that owns a failure. It exists because `useStructureFormValidation.formErrors` keys every issue by `issue.path[0]`, collapsing all locale-specific `translations` issues into a single flat bucket with no way to distinguish which language failed.
+Converts validation failures into a per-locale error count, so the product create/edit pages (`ProductCreate.vue`/`ProductEdit.vue`) can badge the language tab that owns a failure. `useStructureFormValidation.formErrors` can't do this. It keys errors by `issue.path[0]`, so every locale's title/description issue falls into one flat `translations` bucket. This module keeps the locale.
 
 ## Key elements
-
-- **`TranslationIssue`** (interface, not exported) — minimal `{ path, message }` shape; deliberately narrower than Zod's own issue type so a schema swap only breaks this file if that shape changes.
-- **`TranslationTabErrorCounts`** (exported type) — `Record<string, number>`; a locale with zero errors is simply absent, so `Object.keys(counts).length` doubles as an "any errors?" check.
-- **`localeOf`** (internal) — extracts the locale tag from a path shaped `['translations', <locale>, …]`; returns `undefined` for non-translation issues.
-- **`translationTabErrorCounts`** (exported) — buckets an array of `TranslationIssue`s by locale into a count map.
-- **`translationTabErrorCountsFromZodError`** (exported) — thin wrapper that calls the above with `error.issues`.
-- **`translationTabErrorCountsFromServerError`** (exported) — accepts an `unknown` rejection value, locates the first envelope that carries an `errors` array (checks `error`, `error.data`, `error.response.data`), extracts `details.field` strings starting with `translations.`, and feeds them through `translationTabErrorCounts`.
+- `TranslationTabErrorCounts` (type): `Record<string, number>`, for example `{ it: 2, es: 1 }`. Locales with no issues are absent, so `Object.keys(...).length` tells you whether there are any errors.
+- `translationTabErrorCounts(issues)`: Buckets issues shaped `{ path, message }` by locale. Issues whose path isn't `['translations', <locale>, ...]` are skipped.
+- `translationTabErrorCountsFromZodError(error)`: Runs `translationTabErrorCounts` on `error.issues` from a `ZodError`.
+- `translationTabErrorCountsFromServerError(error, fallbackLocale)`: Reads an unknown rejected write (a `PATCH` error) and counts errors per locale.
+  - It looks for an `errors` array on `error`, `error.data`, or `error.response.data`, and uses the first one that has it.
+  - Each item's `details.field` is read. A top-level `title` or `description` is counted against `fallbackLocale`, which is the default language. A `translations.<locale>.<field>` pointer is split on `.` and counted for its locale. Other fields are ignored.
+- Internal helpers: `TranslationIssue` (minimal issue shape), `DEFAULT_LANGUAGE_FIELDS` (`title`, `description`), `isRecord`, and `localeOf`.
 
 ## Relationships
-
-- **`src/modules/products/composables/use-translated-entity-form.ts`** — The consuming side of this module. The composable (or the views it powers) calls one of the exported `translationTabErrorCounts*` functions to obtain per-locale counts for rendering tab badges, complementing the flat `formErrors` it already receives from `useStructureFormValidation`.
-- **`src/modules/products/tests/translation-tab-errors.spec.ts`** — Unit tests covering the bucketing logic, the Zod-error wrapper, and the server-rejection envelope parsing.
+- Neighbors `src/modules/products/composables/use-translated-entity-form.ts` and `src/modules/products/index.ts` are related to this file in the dependency graph. The file's content doesn't show how they use it.
+- `src/modules/products/tests/translation-tab-errors.spec.ts` is the test file for these functions.
+- The doc comments reference `useStructureFormValidation` (`formErrors`, `applyServerErrors`) and vue-toolkit's `findErrorCollection`. Only `zod`'s `ZodError` type is imported.
 
 ## Notes
-
-- `translationTabErrorCountsFromServerError` intentionally mirrors the three-candidate envelope lookup used by `useStructureFormValidation.applyServerErrors` but does **not** import the envelope type; it narrows `unknown` by hand via `isRecord`.
-- The `.find` predicate over the candidate list checks that the candidate actually **carries** an `errors` array, not just that it is a record—picking the first record blindly would always return the outermost `error`.
-- Only field pointers whose string starts with `translations.` are processed; any other `details.field` value is silently skipped, matching the file's scope to translation-tab errors.
+- The server path mirrors `applyServerErrors`' envelope lookup but keeps the locale that its flat bucket drops.
+- The server-error reader narrows `unknown` by hand instead of importing an envelope type.
+- Locale extraction requires `path[1]` to be a string. Whole-body refinements and top-level failures such as `price` are not counted.
+- `TranslationIssue` is deliberately minimal, so a schema swap only breaks this file if the shape it reads changes.

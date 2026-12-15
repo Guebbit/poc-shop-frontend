@@ -1,35 +1,43 @@
 ---
 source: src/modules/webhooks/tests/store.spec.ts
-sha256: 36c38a0b5f1385bf2217d84d1999407e5eb83868520ff9a569be7a0b168ab90d
-signature: 6016700dafae1d8f491a00a37c0e12d6514133da7875390b8518d6212a08a74b
-generated_at: 2026-11-10T06:15:59.712320+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d52d5f4e58105cde1ef838ca5c2333ca6e5fa07280d6221505e5fc05783b24e5
+context_sha256: d64c760a9292f8f4151a4ec66642091bfa72cd44482ac18b0320c39b16f3ba7d
+generated_at: 2026-12-14T13:17:08.309018+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/store.spec.ts
 
 ## Purpose
-Unit tests for the `useWebhooksStore` Pinia store. The file mocks `orvalMutator` at the transport level and inspects the raw HTTP requests (URL, method, body, params) that each store action emits, following the same pattern as the users and products store tests. It additionally verifies a security invariant unique to webhooks: plaintext secrets (`secret`, `newSecret`) are returned to the caller but never persisted in the store's cached state.
+Unit tests for the webhooks Pinia store (`useWebhooksStore`). They mock `orvalMutator` directly and inspect the raw requests the store's actions send, following the same shape as the users and products store tests. The tests with no equivalent elsewhere check that `createSubscription` and `createSecret` hand the one-time plaintext secret to the caller without leaving it in the store's cached state.
 
 ## Key elements
-- **`vi.mock('@/infrastructure/http', …)`** — Replaces `orvalMutator` with a function that routes each call through `parseOrvalFixture`. A bare subscription `DELETE` returns `undefined`; every other call (including secret-sub-resource DELETEs) returns the `SUBSCRIPTION` fixture.
-- **`SUBSCRIPTION`** — A full subscription record used as the default mock response; includes `actions`, `secretIds`, `retiringSecrets`, and timestamps.
-- **`lastRequest()` / `lastBody(schema)` / `lastParameters()`** — Helpers that extract the most recent `orvalMutator` call's config, validate its body against a Zod schema via `contractRequest`, or pull query params.
-- **`respondWithItems(items)`** — Re-implements the mock to answer with a paginated envelope (`items` + `meta`).
-- **`respondOnceWith(data)`** — One-shot mock for responses that carry fields (`secret`, `newSecret`) absent from the plain-record schema used by `parseOrvalFixture`.
-- **`flush()`** — Chains `flushPromises()` then `nextTick()` to wait out fire-and-forget writes (e.g. `watchSubscription` backfill).
-- **Test groups** — `createSubscription`, `createSecret`, `removeSecret`, `updateSubscription`, `enableSubscription`/`disableSubscription`, `deleteSubscription`, `replayDelivery`. Each asserts the correct route, method, and (where applicable) body shape.
-- **`wireModulesIntoCore()`** — Called once at module scope to register stubs needed by the store's internal wiring before any test runs.
+- **`SUBSCRIPTION`**: fixture subscription (`id: 'sub1'`, one secret `sec1`, an `actions` permissions map) that the mocked API returns.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator`. Every call returns `parseOrvalFixture(...)`. DELETE answers with no body, and every other method answers with `SUBSCRIPTION`.
+- **`lastRequest()`**: the config of the most recent `orvalMutator` call. It throws if there were no calls.
+- **`subscriptionReads()`**: counts calls to `/webhooks/subscriptions/sub1`.
+- **`lastBody(schema)`**: validates the last request body against a zod schema via `contractRequest`.
+- **`lastParameters()`**: the last request's query params.
+- **`respondWithItems(items)`**: makes the transport return a paginated `{ items, meta }` envelope.
+- **`respondOnceWith(data)`**: a one-shot override of the response body. It is used for the `secret`/`newSecret` create and rotate envelopes.
+- **`flush()`**: `flushPromises()` followed by `nextTick()`. It waits out fire-and-forget fetches such as the `void` backfill in `watchSubscription`.
+- **Test groups visible in the provided portion**:
+  - `createSubscription`: POST route and body, the secret is returned to the caller, the secret is absent from `store.subscriptions`, and the subscription itself is still cached.
+  - `createSecret`: POST to `/secrets`, `newSecret` is returned, `newSecret` is not cached, and concurrent calls by different viewers are not merged.
+  - `removeSecret`: DELETE on the secret sub-resource route, followed by a re-GET of the subscription because the delete returns no body.
+  - `updateSubscription`: PATCH with the body validated against `UpdateWebhookSubscriptionBody`.
+  - An `enableSubscription…` group begins after that, and the provided content ends there.
 
 ## Relationships
-- **`src/modules/webhooks/store.ts`** — The module under test; the file imports `useWebhooksStore` and exercises every exported action.
-- **`src/infrastructure/http/index.ts`** — Source of `orvalMutator`; the entire mock targets this import so no real HTTP occurs.
-- **`tests/support/stub.ts`** — Provides `asStub`, a type-narrowing cast used by `lastParameters`.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Provides `parseOrvalFixture` (validates mock responses against Orval-generated schemas) and `contractRequest` (validates request bodies against Zod schemas).
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore`, called at module scope to set up the store's internal module wiring so it can be instantiated in isolation.
+- **`../store`** (`src/modules/webhooks/store.ts`): the system under test (`useWebhooksStore`).
+- **`@/infrastructure/http`** (`src/infrastructure/http/index.ts`): `orvalMutator` is mocked, and its recorded calls are the main assertion surface.
+- **`tests/support/stub.ts`**: provides `asStub`, used to cast partial objects such as `SessionViewer` and the request config.
+- **`tests/support/unit/orval-fixture-schema.ts`**: provides `parseOrvalFixture`, which validates mocked responses against the contract, and `contractRequest`, which validates request bodies.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at module load, before the tests run.
 
 ## Notes
-- **Promise-returning `it` bodies.** Tests return their promise chain instead of using `async/await`. Vitest treats a returned rejected promise as a test failure, so `.then` assertions are equally binding. This is a project-wide convention documented in `docs/tools/unit-testing.md`.
-- **DELETE response asymmetry.** The mock distinguishes a subscription-level `DELETE` (empty body) from a secret-level `DELETE` (full `SUBSCRIPTION` body) by checking whether the URL contains `/secrets/`. Forgetting this distinction will make `removeSecret` assertions fail.
-- **Secret-leak assertions use `JSON.stringify`.** The "never parks the secret" tests serialise the entire `subscriptions` map to rule out the value hiding under any nested key, then add a targeted `not.toHaveProperty` check for clarity.
-- **`wireModulesIntoCore()` must run before store instantiation.** Because it is called at the top of the module (not in `beforeEach`), it executes once per test-file load. If a future refactor moves it into a hook, ensure it still runs before the first `useWebhooksStore()` call.
+- Each `it` returns its promise chain instead of awaiting it. Vitest fails a test whose returned promise rejects, so the assertions inside `.then` still count.
+- `beforeEach` sets a fresh Pinia with `setActivePinia(createPinia())` and calls `vi.clearAllMocks()`.
+- `respondOnceWith` also passes the data through `parseOrvalFixture`. Its comment says the plain record fixture does not declare `secret`/`newSecret`, because the real contract declares them only on the create/update response schemas.
+- In the `removeSecret` test, the DELETE is read with `calls.at(-2)`, because the follow-up GET is the last call.
+- The concurrent-`createSecret` test holds A's request open with `Promise.withResolvers`. B then makes its own request, so two POSTs are sent and each caller receives its own `newSecret`. Afterwards it asserts that `writingSubscription` is `false`.

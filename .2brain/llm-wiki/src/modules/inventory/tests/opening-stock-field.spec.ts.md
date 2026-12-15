@@ -1,32 +1,33 @@
 ---
 source: src/modules/inventory/tests/opening-stock-field.spec.ts
-sha256: 31a573df94f2e1a1c3c7f01933f99f5da2c8ec6f1f287901127d497c4d61123a
-signature: 05ec2786e8d846ebc6a7ae80ca71d47a540ef031ab9c7b40a01407a8a70a5fb4
-generated_at: 2026-11-10T04:34:31.030699+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b31a4acbbb5b6519b340018981e733e9247436ee76826beeb67d20e3f7b97946
+context_sha256: e5d426cb2d46538cec2de69fff82628a63742271c1447bf7165ae28587dc484d
+generated_at: 2026-12-14T11:19:45.685908+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/opening-stock-field.spec.ts
 
 ## Purpose
-Vitest spec for `OpeningStockField.vue`. Verifies the field's visibility gate (only renders for callers holding a `StockMovement` create ability), that a typed count is dispatched via the inventory store's `receive` as an "Opening stock" movement against the newly created product, that no dispatch occurs when the count is empty or the ability is absent, and that a rejected receipt still resolves so the enclosing product-creation flow is never rolled back.
+Vitest spec for `OpeningStockField`, the opening-stock input that the product create form hosts through its `product-create-extras` slot. Stock isn't a product field, so the component registers an "after create" step with the form. That step books the typed count through the inventory store once the product exists. The spec checks that access is gated on the stock key and that failures can't undo the product creation.
 
 ## Key elements
-- **`mountFieldAs(abilities)`** – Mounts `OpeningStockField` with a pre-seeded session (token, viewer, abilities), spies on `useInventoryStore().receive`, and captures the step registered through the `registerAfterCreate` prop. Returns `{ wrapper, steps, receive }`.
-- **`typeCount(wrapper, quantity)`** – Locates `[data-test=product-on-hand-field] input`, sets its value, and flushes promises.
-- **`describe('OpeningStockField', …)`** – Four tests:
-  - *Visibility* – field exists with `['create','StockMovement']`; absent with `['create','Product']`.
-  - *Happy path* – typing 5 then invoking the registered step calls `receive('p2', 5, 'Opening stock')`.
-  - *No-op cases* – empty count or missing ability → `receive` never called (step still registered and resolvable).
-  - *Error isolation* – `receive` rejected once; the step still resolves to `undefined` so the caller's promise chain is never rejected.
+- `wireModulesIntoCore()` is called at module load to wire modules into the core.
+- `beforeEach` sets a fresh Pinia and loads the `en` locale.
+- `mountFieldAs(abilities)` signs in a fake viewer (`editor`) with the given tenant abilities (`[action, subject]` pairs). It spies on `useInventoryStore().receive` (mocked to resolve) and mounts the component with a `registerAfterCreate` prop that collects steps. It returns `{ wrapper, steps, receive }`.
+- `typeCount(wrapper)` types `5` into `[data-test=product-on-hand-field] input` and flushes promises.
+- The `describe('OpeningStockField')` block has four tests:
+  - The field renders only for a caller with `['create', 'StockMovement']`. A caller with only `['create', 'Product']` gets nothing.
+  - After a count is typed, running the registered step with `'p2'` calls `receive('p2', 5, 'Opening stock')`.
+  - With no count typed, or with a caller lacking the stock key, running the step doesn't call `receive`.
+  - If `receive` rejects (`Network Error`), the step still resolves to `undefined`.
 
 ## Relationships
-- **`src/modules/inventory/components/OpeningStockField.vue`** – the component under test; mounted with Vuetify + i18n plugins.
-- **`src/modules/inventory/store.ts`** – `useInventoryStore` is imported solely to spy on `receive`, the method the field calls to book stock.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is invoked once at module top-level to register module-level dependencies in the Vitest environment before any test runs.
+- `src/modules/inventory/components/OpeningStockField.vue` is the component under test. It is mounted with Vuetify and i18n plugins and a `registerAfterCreate` prop.
+- `src/modules/inventory/store.ts` supplies `useInventoryStore`. Its `receive` action is spied on and mocked, so no real receipt is made.
+- `tests/support/unit/fake-session.ts` supplies `signInForTest`, which is used when setting up the viewer.
+- `tests/support/unit/wire-modules.ts` supplies `wireModulesIntoCore`.
 
 ## Notes
-- `wireModulesIntoCore()` executes at **import time** (top-level statement), not inside `beforeEach`; it is idempotent across the whole spec run.
-- In the "no stock key" test the step **is** still registered (the test calls `keyless.steps[0]`), meaning the component registers the step unconditionally; the step itself is a no-op when the ability is absent.
-- The error-isolation test uses `mockRejectedValueOnce` and asserts `resolves.toBeUndefined()`, confirming the component swallows the rejection rather than rethrowing it.
-- `beforeEach` creates a fresh Pinia instance **and** reloads the `en` locale each time, so tests are isolated from prior state.
+- The field is expected to register its step even when the caller lacks the stock key. The keyless test calls `steps[0]` and expects no `receive`.
+- The tests return promises instead of using `async`/`await`.

@@ -1,36 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/cu4-card-slow-to-settle.cy.ts
-sha256: 0ebebafc4ab239063ff85df66d5b455c6527d5a222d90b31cd5f7593d20789cf
-signature: e1f14352933b12b5625ef6214435c98a6a14ea39ca33bfede718c03fe7531063
-generated_at: 2026-11-10T07:01:00.324650+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0ebebafc4ab239063ff85df66d5b455c6527d5a222d90b31cd5f7593d20789cf
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:00:36.371929+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu4-card-slow-to-settle.cy.ts
 
 ## Purpose
-
-E2E journey test for the "slow-settle" card payment case (CU4). It verifies two outcomes when a card is submitted but the provider has not yet confirmed: (1) the order stays *pending* with a single "Finish" (sync) button, and clicking it completes the payment; (2) if the customer cancels while the payment is still processing, the system refunds the payment and the order remains canceled.
+Cypress end-to-end journey "CU4" for a card payment that the provider answers with "processing" instead of settling immediately (like a bank debit). It checks that the page shows a waiting state: not paid, not failed, and not inviting a second charge. It also checks both endings: the money lands and the customer clicks Finish, or the customer cancels and the payment is refunded. The file requires the modules account, cart, delivery, inventory, orders, payments and products.
 
 ## Key elements
-
-- **`payWithSlowCard()`** – Shared helper that logs in as `user`, adds `product.rich` to the cart, selects *pickup* shipping, checks out, and pays with the "Method that settles later" option. Returns the order id extracted from the URL.
-- **`OrderLike`** – Minimal order shape the test reads (only `status`).
-- **`PaymentLike`** – Minimal payment shape the test reads (`displayStatus`, `status`, `amount`, `amountRefunded`, `actions.pay`, `actions.sync`).
-- **Test 1 – "waits honestly … paid once Finish reads its answer"** – Asserts the processing UI (Finish button present, card form absent, no invoice), confirms the order is `pending` and the server offers `sync: true` / `pay: false`, then clicks Finish and verifies the order flips to `paid` and the payment to `succeeded`.
-- **Test 2 – "refunds the payment the moment the customer cancels"** – Cancels the order while processing, then uses `eventually` to poll until the payment reaches `displayStatus: 'refunded'` with full `amountRefunded`, and confirms the order stays `canceled` across a reload.
+- `OrderLike` / `PaymentLike`: minimal interfaces for the API fields the tests read. `PaymentLike` has `displayStatus`, `status`, `amount`, `amountRefunded` and `actions.pay` / `actions.sync`.
+- `payWithSlowCard()`: helper that logs in as `user`, adds `product.rich` to the cart from the storefront, and picks the `pickup` shipping method (no address needed). It then checks out, pays with the method "Method that settles later", and returns a chain yielding the order id from the page location.
+- Test 1, Finish path:
+  - It asserts the Finish button (`payment-finish`) exists and the status reads "Processing".
+  - It asserts there is no method selector and no invoice download.
+  - Through the API, the order is `pending`, `actions.sync` is true and `actions.pay` is false.
+  - The state survives a reload.
+  - Clicking Finish makes the status "Succeeded", shows the invoice, and the order becomes `paid` and the payment `succeeded`.
+- Test 2, cancel path:
+  - It cancels the order while the payment is processing and confirms the dialog.
+  - The order becomes `canceled`.
+  - It polls with `eventually` until the payment's `displayStatus` is `refunded`, with `amountRefunded` equal to `amount`.
+  - The order stays `canceled`.
+  - After a reload there is no Finish button, the status reads "Refunded" and there is no invoice.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – Imports four helpers used throughout the test:
-  - `addToCartFromStorefront` – seeds a cart item by product key.
-  - `eventually` – polling helper that retries a getter until a predicate is satisfied (used for the async refund).
-  - `idFromLocation` – extracts the order id from the browser URL after checkout.
-  - `paymentOfOrder` – fetches the payment record for a given order id via the API layer.
+Imports four helpers from `tests/support/e2e/steps.ts`: `addToCartFromStorefront` (cart setup), `idFromLocation` (reads the order id), `paymentOfOrder` (fetches an order's payment through the API) and `eventually` (retries until a predicate holds).
 
 ## Notes
-
-- Shipping is set to *pickup* specifically to skip the address step and keep the helper short.
-- "Finish" is the UI name for the server action `sync`; the test asserts `actions.sync === true` and `actions.pay === false` to confirm the server is not offering a second charge.
-- The refund in Test 2 is **asynchronous** (set by the cancel endpoint), so the test uses `eventually` to poll rather than asserting immediately after the cancel click.
-- `cy.restore()` in `beforeEach` resets seeded data; the test relies on the `requires-module` header (`account, cart, delivery, inventory, orders, payments, products`) to know which fixtures must be loaded.
+- The file also uses custom Cypress commands (`cy.loginAs`, `cy.goToCart`, `cy.payWith`, `cy.apiAs`, `cy.restore`, `cy.step`). They are not defined in this file.
+- `beforeEach` visits `/en`, calls `cy.restore()` to reset state, then visits `/en` again.
+- Each test spends one card confirm as `user`.
+- The Finish button reflects the server's `actions.sync`, which the confirm response already carries, so the page doesn't need to re-read the payment to show it.
+- Cancelling settles and refunds the payment itself. The refund doesn't revive the order, and the test checks this explicitly.

@@ -1,35 +1,29 @@
 ---
 source: src/modules/cart/domain/checkout-attempt.ts
-sha256: 21abc509cbb71b7c4e9ad365f9659657f248f695d9db66af3345b1b3201081f2
-signature: 36625a7af53cb37d53763495717efe9753cd338ff6cfcf7a88825650aed7d6a3
-generated_at: 2026-11-10T03:56:34.861197+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 21abc509cbb71b7c4e9ad365f9659657f248f695d9db66af3345b1b3201081f2
+context_sha256: f227131eb3cfe6f7b72e5ae53a8ee2f4b0cf5b0c4a85dd15833e67a09478e29a
+generated_at: 2026-12-14T10:50:22.560591+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/checkout-attempt.ts
 
 ## Purpose
-
-Defines the **fingerprint** of a checkout attempt — a canonical string that identifies "the same order" for idempotency purposes. The server binds an `Idempotency-Key` to a request body and replays the recorded response on repeat; this fingerprint is what the client compares to decide whether a repeat key is still valid (same order) or has been invalidated (cart changed). The module is intentionally pure: it computes a string from inputs and touches no storage, no store, no I/O.
+Defines what makes two checkout attempts "the same call". The server binds an `Idempotency-Key` to the request body and replays the recorded answer on a repeat, so a key may be reused only for the same order. This file builds a fingerprint string of that order from the request body, the cart's lines, and the selected shipping method. It is pure, with no storage and no store access. The module header points to `docs/modules/cart-checkout.md`.
 
 ## Key elements
+- `checkoutFingerprint(body, cart)`: returns a `JSON.stringify` of:
+  - `body`: the `CheckoutRequest`, or `null` if undefined.
+  - `lines`: `[productId, quantity]` pairs for each cart item, or an empty list when there is no cart.
+  - `shipping`: `cart?.shipping.selected`.
 
-- **`checkoutFingerprint(body, cart) → string`** (exported) — Serialises the three things that define an order into a stable JSON string:
-  - `body` — the `CheckoutRequest` (or `null` if absent)
-  - `lines` — cart items reduced to `[productId, quantity]` pairs
-  - `shipping` — `cart.shipping.selected`
-
-  Two calls return equal strings if and only if they represent the same order. Any external mutation (wishlist, stock poll, merge, reorder) that changes the cart automatically changes the fingerprint without the writer needing to opt in.
+  Equal strings mean the same attempt.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** — Barrel that re-exports `checkoutFingerprint` so consumers import from the domain namespace rather than this file directly.
-- **`src/modules/cart/checkout-attempt-storage.ts`** — Persists/retrieves recorded fingerprints for idempotency replay. This file does **not** import from it; the dependency points the other direction (storage consumes the fingerprint this module produces).
-- **`src/modules/cart/tests/expected-total.spec.ts`** — Exercises the fingerprint logic (and related checkout math) in unit tests.
+- Imports the `CartResponse` and `CheckoutRequest` types from `@types`.
+- Neighbors `src/modules/cart/checkout-attempt-storage.ts`, `src/modules/cart/domain/index.ts` and `src/modules/cart/tests/expected-total.spec.ts` are related in the dependency graph. This file's content does not show how they interact with it.
 
 ## Notes
-
-- The fingerprint is a **comparison token, not a hash**: it is `JSON.stringify` of a fixed-shape object. Do not treat it as opaque or reorder the object keys without a migration.
-- Cart items are reduced to only `productId` and `quantity`; other item fields (display name, price, metadata) are deliberately excluded so cosmetic changes don't invalidate the key.
-- `body` is included verbatim. If the request body carries volatile fields (timestamps, client IDs), they will be part of the fingerprint and will break replay. Keep `CheckoutRequest` stable.
-- Referenced design doc: `docs/modules/cart-checkout.md`.
+- Cart changes from outside the checkout page (wishlist, stock poll, merge, reorder) alter the fingerprint automatically, so writers don't need to signal them.
+- Only `productId` and `quantity` are taken from each line, and only `shipping.selected` from shipping. Other cart fields do not affect the fingerprint.
+- Because the result is a `JSON.stringify` of the cart's line order, the line order and the key order are part of the string.

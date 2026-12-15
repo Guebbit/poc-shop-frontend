@@ -1,32 +1,26 @@
 ---
 source: tests/unit/scripts/e2e/shard-process.spec.ts
-sha256: e7788348312c27fb3ddc85e569afc2af7547a7d5b65ec8a39851295f625cd5b6
-signature: aa0b5844e100056c697d4fd6f993410fcc14884974b8b9f4f80f94902d9535df
-generated_at: 2026-11-10T08:17:48.136778+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e7788348312c27fb3ddc85e569afc2af7547a7d5b65ec8a39851295f625cd5b6
+context_sha256: c63bfba15a1d86ebf60c2be47135bf28ba8539c013920efe8e177856a596bb01
+generated_at: 2026-12-14T15:01:02.823401+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/shard-process.spec.ts
 
 ## Purpose
-
-Unit tests for the `runWatched` watchdog from `scripts/e2e/shard-process.ts`, using `node -e <inline script>` as a stand-in for Cypress. Validates the three core behaviors: hanging process detection, liveness via continued output, and non-zero exit reporting.
+Vitest unit tests for the `runWatched` watchdog in `scripts/e2e/shard-process.ts`. Instead of real Cypress, they spawn stand-in Node processes: one that hangs silently forever, one that keeps printing, and one that exits non-zero. This checks that a quiet process is killed and reported as hung, while a chatty or failing one is not.
 
 ## Key elements
-
-- **`fakeCypress(code, quietMs)`** — helper that calls `runWatched(process.execPath, ['-e', code], …)` so tests can spawn a short-lived Node process with a controllable quiet window.
-- **`describe('runWatched')`** — single describe block containing three specs:
-  - *Hung process* — spawns `setInterval(…, 1000)` (no output), asserts `hung: true`, `signal: 'SIGKILL'`, and that the whole call finishes in < 10 s. Also feeds the result into `judgeShard` to confirm the verdict is `HUNG`.
-  - *Lively process* — spawns a loop that logs every 100 ms, asserts `code: 0`, `hung: false`, and that output contains the last counter value.
-  - *Non-zero exit* — spawns `process.exit(3)` with an error message, asserts `code: 3`, `hung: false`, and that output contains `"boom"`.
+- `fakeCypress(code, quietMs)`: helper that calls `runWatched(process.execPath, ['-e', code], { cwd, env, quietMs })`, so `node -e <code>` plays the Cypress role under a given quiet window.
+- Test "kills a process that prints nothing...": runs `setInterval(() => {}, 1000)` with a 400 ms quiet window. It expects `hung: true`, `signal: 'SIGKILL'`, and completion in under 10 s. It then passes the result to `judgeShard` (with `quietMinutes: 10, assigned: 1, ran: 0`) and expects `ok: false` with a reason starting with `HUNG`.
+- Test "lets a process that keeps printing outlive the quiet window": prints a counter every 100 ms against a 600 ms window. It expects `code: 0`, `signal: null`, `hung: false`, and output containing `8`.
+- Test "reports a non-zero exit with its output": writes `boom` to stderr and exits with code 3 under a 5000 ms window. It expects `code: 3`, `hung: false`, and `boom` in `output`.
 
 ## Relationships
-
-- **`scripts/e2e/shard-process.ts`** — the module under test; `runWatched` is the only import from it.
-- **`scripts/e2e/shard-verdict.ts`** — `judgeShard` is imported and called once (in the hung-process spec) to verify that a killed result maps to a `HUNG` verdict with `ok: false`.
+- `scripts/e2e/shard-process.ts`: provides `runWatched`, the code under test. The tests rely on its result having `code`, `signal`, `hung`, and `output`, and on its options `cwd`, `env`, and `quietMs`.
+- `scripts/e2e/shard-verdict.ts`: provides `judgeShard`. Only the first test uses it, to confirm that a hung result (spread together with `quietMinutes`, `assigned` and `ran`) produces a failing verdict whose reason starts with `HUNG`.
 
 ## Notes
-
-- The "Cypress" in every comment is a metaphor; no real Cypress binary is invoked. The child process is always `node -e <JS>`.
-- `quietMs` in `fakeCypress` is expressed in **milliseconds**, while `judgeShard` expects `quietMinutes` (a separate unit). Tests pass `10` for the latter purely to satisfy its type; it does not affect the watchdog timing.
-- The hung test's 10 s ceiling (`toBeLessThan(10_000)`) is a safety net against the test itself hanging; the actual kill should occur around the 400 ms quiet window.
+- The tests use real child processes and real timers, with no fake timers. The quiet windows (400–600 ms) and the 100 ms print interval are tuned against each other, so changing them can make the tests flaky.
+- The test names say the stand-in is a "fake Cypress". No Cypress is involved.

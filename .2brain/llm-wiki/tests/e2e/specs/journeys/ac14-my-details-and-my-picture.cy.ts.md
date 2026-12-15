@@ -1,36 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/ac14-my-details-and-my-picture.cy.ts
-sha256: 3d4cacac722939a0cd6972d3ae894d25b727b62438c2f0ea1cffe7b3202a3a74
-signature: 126f4075df6e04b2765bbe8db9706ab88db11f110b336db136fb7a6c6a9ac48c
-generated_at: 2026-11-10T06:45:25.312662+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a4c5fdd122c8244447ce95a1d38307bb47828e9f6cc7dd615620eaf80b0c6fc6
+context_sha256: f16eb607d3da8c381c0c3f0430cd84baa2e4a2cb5f47d2c46d723db5674bb6cd
+generated_at: 2026-12-14T13:44:36.085413+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac14-my-details-and-my-picture.cy.ts
 
 ## Purpose
-
-Cypress e2e test for the "My details and my picture" journey (AC14). Verifies that a customer can edit username, phone, and website; that cleared fields persist as `null` rather than empty strings; that an uploaded avatar survives a reload and can be removed back to a placeholder; that a stale save (another device wrote first) is rejected with HTTP 412 and the latest record is offered; and that "reset" discards unsaved input.
+A single Cypress end-to-end journey (AC14, "My details and my picture") for the profile page. It covers editing and persisting username, phone and website. It also covers clearing a field to `null`, uploading and removing an avatar, a stale save rejected with HTTP 412 because another device wrote first, and the "reload latest" and "reset form" actions. The file is tagged `// requires-module: account`.
 
 ## Key elements
-
-- **`DETAILS`** — literal values typed into the form (username, phone, website) so assertions can reference them directly.
-- **`OTHER_DEVICE_USERNAME`** — the username the second device writes, used to verify the 412 conflict path.
-- **`AccountLike`** — minimal shape of the `/account` record the test reads (username, phone, website, imageUrl).
-- **`setField(testId, value)`** — waits for the input to be enabled, clears it, and types the value (or clears when `''`).
-- **`saveDetails()`** — clicks the profile form's submit button and waits until the button is re-disabled (form clean). Deliberately avoids `cy.intercept` on PATCH.
-- **`accountNow()`** — fetches the current `/account` record via `cy.apiAs('user', 'GET', '/account')`.
-- **`describe('AC14 …')`** — single test case that walks through all six sub-steps sequentially in one browser session.
+- `DETAILS`: the username, phone and website values typed into the form and read back later.
+- `OTHER_DEVICE_USERNAME`: the username written by the second device.
+- `AccountLike`: the slice of the account record the test reads (`username`, `phone`, `website`, `imageUrl`).
+- `setField(testId, value)`: waits for `[data-test=<id>] input` to be enabled, clears it, then types the value. An empty value only clears.
+- `saveDetails()`: clicks the first submit button in `#profile-page form`, then waits for it to become disabled, which means the form is clean again.
+- `accountNow()`: reads `GET /account` as the `user` role.
+- The `describe` block: `beforeEach` visits `/en`, restores state, logs in as `user` and opens `/en/profile`. One long `it` then runs these `cy.step` stages:
+  1. Save the details and check them after a reload.
+  2. Clear the phone and check the API holds `null` and the website is kept.
+  3. Upload an avatar through `profile-avatar-input`, then check the stored `imageUrl` matches `UPLOAD_PATH` and the preview image after a reload.
+  4. Remove the avatar through the confirm dialog, then check the placeholder and a `null` `imageUrl`.
+  5. Have another device save first, then trigger a stale save. Expect a 412 and a non-empty `profile-form-error`.
+  6. Click `profile-reload-latest`. The form shows the other device's username and the button disappears.
+  7. Click `profile-reset-form` after typing a phone. The phone empties and the username stays at the other device's value.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — `loginDevice` creates a second authenticated session; `requestAsDevice` issues the competing `PATCH /account` that triggers the 412.
-- **`tests/support/e2e/images.ts`** — `UPLOAD_PATH` (regex) is used to assert the stored `imageUrl` and the rendered `<img>` source point to the upload endpoint; `pollForImageSource` waits for the preview image to resolve after a reload.
-- **`tests/support/e2e/steps.ts`** — `eventually` polls `accountNow` until the upload has landed in the API, avoiding a fixed timeout.
+- `harness.ts`: provides `loginDevice('user')`, which makes a second real login, and `requestAsDevice(device, 'PATCH', '/account', …)`. Together they make the other-device write that bumps the record version.
+- `images.ts`: provides `UPLOAD_PATH`, a regex for the stored upload path, and `pollForImageSource`, which waits until the preview `img[alt="Image preview"]` has a source matching it.
+- `steps.ts`: provides `eventually`, which polls `accountNow` until `imageUrl` matches the upload path.
 
 ## Notes
-
-- `saveDetails` intentionally does **not** use `cy.intercept('PATCH', …)` because an intercept left active would buffer the binary multipart body of the later avatar upload and corrupt it.
-- Avatar-upload completion is detected via the API (`account.imageUrl` matching `UPLOAD_PATH`), not via the UI, because the seeded account already has a picture and the remove button's presence is ambiguous.
-- The 412 conflict test is the only place a real `cy.intercept` on PATCH appears; it is scoped to that single assertion and does not overlap with the avatar upload.
-- The `requires-module: account` comment at the top indicates this spec depends on the `account` feature module being present in the build.
+- `saveDetails` deliberately has no `cy.intercept` on the PATCH. An intercept lasts until the end of the test, and one left on `PATCH /account` would buffer the avatar's binary multipart upload and corrupt it. The `staleSave` intercept is only added after the avatar steps, just before the stale save.
+- The upload is verified through the API's stored `imageUrl`, not the remove button. The seeded customer already has a picture, so the button doesn't show that the upload finished.
+- Clearing a field is expected to store `null`, not an empty string. The assertions use `?? null`, so an absent field also passes.
+- The 412 path needs two writers, which is why the second device is a real login and not a stub.
+- All stages share one `it`, so state carries over between steps.

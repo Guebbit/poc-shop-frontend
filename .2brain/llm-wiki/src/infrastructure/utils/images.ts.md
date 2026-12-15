@@ -1,30 +1,27 @@
 ---
 source: src/infrastructure/utils/images.ts
-sha256: 56189a48c892ce96b728ede984421521f6b2bd2c18d37c172ddab4e33c9ac4aa
-signature: 6c968babf90c8538e83ae02ff949b920c94f987233ced8ce4fc34e7668aa7978
-generated_at: 2026-11-10T03:12:21.419947+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:03:12.351450+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/images.ts
 
 ## Purpose
-
-Turns the API's relative `imageUrl`/`thumbnailUrl` paths into absolute URLs the browser can actually fetch, and supplies a bundled fallback when no image exists. Both are pure string-shaping helpers with no side effects, kept in one leaf because they are two sides of the same "what goes in `<img src>`" decision.
+Answers one question for `<img src>`: given a record's `imageUrl` or `thumbnailUrl`, what URL should the browser fetch? Server-relative paths returned by the API are resolved against the API origin, and a bundled placeholder is provided for records with no image.
 
 ## Key elements
-
-- **`resolveImageUrl(source?: string | null): string | undefined`** — If the source is already self-contained (absolute URL, `//cdn…`, `blob:`, `data:`) it is returned as-is. Otherwise the API origin is read from the shared axios `instance.defaults.baseURL` and joined with the path. Returns `undefined` for empty/null input so callers know to fall back to the placeholder.
-- **`placeholderImageUrl(): string`** — Returns the same-origin path `/images/no-image-placeholder.svg` (a bundled vector asset). Centralised so any future change to the stand-in image is a one-line edit.
-- **`isSelfContained(source: string): boolean`** *(internal)* — Regex test that a string already carries a scheme or scheme-relative prefix, i.e. it is not an API-relative path that needs rewriting.
+- `resolveImageUrl(source?)` — returns `undefined` for empty/nullish input, which signals the caller to show the placeholder. Returns the input unchanged if it is already self-contained: it has a URL scheme such as `https:`, `blob:` or `data:`, or it starts with `//`. Otherwise it prefixes the API origin to the path.
+- `placeholderImageUrl()` — returns the constant same-origin path `/images/no-image-placeholder.svg`, served from the bundled asset `public/images/no-image-placeholder.svg`.
+- `isSelfContained` (private) — regex test for a scheme or `//` prefix. Such sources are never rewritten.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+- No graph neighbors are listed for this file.
+- Imports `instance` (the axios instance) from `@/infrastructure/http/client.ts` and reads its `defaults.baseURL` as the API origin prefix.
 
 ## Notes
-
-- **BaseURL comes from the axios instance (`@/infrastructure/http/client.ts`), not `import.meta.env`.** This is deliberate: the e2e shard runner injects `__APP_CONFIG` at runtime, a value no build-time `import.meta.env` read can see. Changing the source of the origin string will silently break e2e.
-- **Empty `baseURL` case:** When the app is deployed behind one origin (no separate API host), `baseURL` is empty. The code returns the path as-is (or prepends `/`) rather than joining, to avoid producing a `//` prefix the browser would read as a scheme-relative host.
-- **`placeholderImageUrl` returns a path, not an absolute URL.** It is same-origin by contract; the caller is responsible for serving it.
-- The file is a "leaf" — it exports only two pure functions and one internal helper, making it trivially testable and safe to import anywhere.
+- The prefix comes from the axios instance rather than `import.meta.env`. It therefore follows the client, including the e2e shard runner's runtime `__APP_CONFIG` override, which a build-time env read cannot see.
+- If `baseURL` is empty (API served behind the same origin), the path is returned with a single leading `/`. This avoids producing `//`, which a browser would read as a scheme-relative host.
+- With a base URL, trailing slashes on the base and leading slashes on the path are trimmed, then the two are joined with a single `/`.
+- Without this resolution, a relative path like `/images/<hash>.png` resolves against the frontend origin. When `VITE_API_URL` points at another host and there is no dev proxy, this gives broken images.
+- Callers are expected to treat an `undefined` result from `resolveImageUrl` as "use `placeholderImageUrl()`". The two functions are not chained automatically.
+- The placeholder is a bundled vector rather than a third-party fetch. Its path is centralized in one function so it can be changed in one place.

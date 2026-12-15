@@ -1,33 +1,24 @@
 ---
 source: src/modules/tasks/tests/e2e/tasks.visual.cy.ts
-sha256: f4eb865d83eaf14ed7217dcfdfb9e024be8f372b9c9ca4ff8ed26c30b4dbfb1b
-signature: f4eb865d83eaf14ed7217dcfdfb9e024be8f372b9c9ca4ff8ed26c30b4dbfb1b
-generated_at: 2026-11-10T05:59:13.137898+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f4eb865d83eaf14ed7217dcfdfb9e024be8f372b9c9ca4ff8ed26c30b4dbfb1b
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T13:01:51.718058+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/e2e/tasks.visual.cy.ts
 
 ## Purpose
-
-Declares the visual-regression routes for the **tasks** module. It feeds a list of page targets to the shared `sweepVisual` helper so that each route's rendered output is captured as a screenshot for pixel-level comparison. The file exists purely as a route manifest; all sweep logic lives in the shared helper.
+Cypress visual-regression spec for the tasks module. It declares the module's list of routes to screenshot and hands them to the shared `sweepVisual` helper, which does the actual capture and comparison.
 
 ## Key elements
-
-- **`sweepVisual('tasks', …)` call** — Registers one route entry for the tasks module:
-  - Label: `'contact'`
-  - URL: `'/en/contact'`
-  - Target selector: `'#contact-page'`
-- **Import of `sweepVisual`** — Pulled from the shared visual-sweep helper (see Relationships).
+- `sweepVisual('tasks', [...])`: the only call in the file. The first argument is the sweep name, `'tasks'`. The second is a list of route entries.
+- Route entry `['contact', '/en/contact', '#contact-page']`: a name, the path `/en/contact`, and the selector `#contact-page`. Judging by the entry shape, the selector is what the page is checked against. The file doesn't say how the helper uses it.
 
 ## Relationships
-
-- **`tests/support/e2e/visual-sweep.ts`** — Provides the `sweepVisual` function that this file calls. The helper handles navigation, waiting for the selector, and taking/comparing screenshots. This file is a pure consumer; it adds no logic of its own.
+- Imports `sweepVisual` from `tests/support/e2e/visual-sweep.ts`, using a relative path five levels up. All behavior (visiting, waiting, screenshotting, diffing) lives in that helper. This file supplies data only.
 
 ## Notes
-
-- **Not in the default e2e suite.** This file is excluded from `npm run complete`. It runs only via the dedicated commands:
-  - Run: `npm run test:e2e:visual`
-  - Re-record baselines: `npm run test:e2e:visual:update`
-- **Manual review required before re-recording.** The file header explicitly warns to *look at the diff image* before running the `:update` variant—blindly updating baselines can mask regressions.
-- **Single-route file.** Currently only the `/en/contact` page is swept. Adding new task-module pages means appending entries to the same `sweepVisual` call.
+- This spec is not part of `npm run complete`. Run it with `npm run test:e2e:visual`.
+- Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image.
+- To cover another page, add an entry to the route array.

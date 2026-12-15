@@ -1,42 +1,38 @@
 ---
 source: src/modules/payments/tests/dispute-banner.spec.ts
-sha256: ea5901851fbcb44b249c0ac61d859e88b095fedecbe9bdf306b8a32df0b82d5b
-signature: be5513f4d91f338f8ec4a8e7adc7089d3aab74b801f50f28dd0180ecd630a4d6
-generated_at: 2026-11-10T05:13:35.910414+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1238b89da57d85cac56541fcebb00990a35ed191053e9a9a0ac70074ef527d64
+context_sha256: 6b2601a5e67571b4922245dc6d997a9d2ab9f3188fc90e0a39a46c50b6f797f1
+generated_at: 2026-12-14T12:13:03.403728+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/dispute-banner.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the staff-facing dispute display: `DisputeBanner` (the alert shown above an order) and `OrderDisputes` (the order-scoped wrapper). It locks in the rendered copy, the deadline countdown logic, the refund-pause indicator, the dashboard-link security guard, and the per-order filtering that `OrderDisputes` applies.
+Vitest unit spec for the `DisputeBanner` and `OrderDisputes` components. It checks how a dispute (a chargeback or inquiry raised by the buyer's bank) is shown to staff: kind, status, reason, amount, evidence deadline, and the link to the provider's dashboard. The module doc comment says the server decides who sees `disputes`, and the banner renders whatever it is given.
 
 ## Key elements
+- `aDispute(overrides)`: factory for a `Dispute`. The default is an open `chargeback` with status `needs_response`, reason `product_not_received`, 40.00 EUR, and `fundsWithdrawn: true`.
+- `mountBanner(disputes)`: mounts `DisputeBanner` with the `disputes` prop and the vuetify and i18n plugins.
+- `beforeEach`: sets a fresh active Pinia and awaits `loadLocale('en')`.
+- `describe('DisputeBanner')` cases:
+  - Renders nothing for an empty list.
+  - Shows the title, status text, amount (`€40.00`) and reason text.
+  - Shows days left to answer ("2 days left to answer") or how late the deadline is ("The deadline passed 2 days ago"). Both are computed from `Date.now()`.
+  - Shows the "refunds paused" marker only for an open chargeback, not for an `inquiry` or a decided (`won`) dispute. The `won` status reads "Decided in the shop's favour".
+  - Hides the deadline when the status is `under_review`, even if `evidenceDueBy` is set.
+  - Shows the dashboard link only for an `https` URL. The link carries `rel="noopener noreferrer"`, and a `javascript:` URL gets no link.
+- `describe('OrderDisputes')`: sets the payments store's `payment` field with `orderId: 'o1'` and one dispute. It expects the banner for `orderId: 'o1'` and none for `'o2'`.
 
-- **`aDispute(overrides?)`** — local factory returning a fully-populated `Dispute` (chargeback, `needs_response`, EUR 40.00, `fundsWithdrawn: true`) with shallow-merge overrides.
-- **`mountBanner(disputes)`** — mounts `DisputeBanner` with Vuetify + i18n plugins and the given `disputes` prop.
-- **`describe('DisputeBanner')`** — six tests:
-  - Empty array → no `[data-test="dispute-banner"]` element.
-  - Kind, status, amount, and reason text appear in the rendered alert.
-  - `evidenceDueBy` in the future → "N days left"; in the past → "deadline passed N days ago".
-  - Refunds-paused badge shown only for an open chargeback with funds withdrawn; absent for an inquiry or a decided dispute.
-  - `under_review` status suppresses the deadline element even if `evidenceDueBy` is set.
-  - `dashboardUrl` is linked only when it is `https://…` (with `rel="noopener noreferrer"`); `javascript:` URLs produce no link.
-- **`describe('OrderDisputes')`** — one test confirming that only disputes belonging to the given `orderId` are rendered (seeds the Pinia store via `usePaymentsStore`).
-- **`beforeEach`** — resets Pinia and loads the `en` locale.
+Selectors are `data-test` attributes such as `dispute-banner`, `dispute-dp_1`, `dispute-title`, `dispute-status`, `dispute-due`, `dispute-refunds-paused` and `dispute-dashboard`.
 
 ## Relationships
-
-- **`src/modules/payments/components/DisputeBanner.vue`** — the primary component under test; mounted directly and asserted on via `data-test` attributes.
-- **`src/modules/payments/components/OrderDisputes.vue`** — second component under test; verifies it filters disputes by `orderId` before delegating to `DisputeBanner`.
-- **`src/modules/payments/store.ts`** — exports `usePaymentsStore`, which the `OrderDisputes` test imports and calls to seed a payment (with its disputes) before mounting the component.
-- **`tests/support/unit/fixtures.ts`** — supplies `aPayment`, used to construct the payment object stored in Pinia.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called once at module scope to register stub modules so the component graph resolves under Vitest.
+- `src/modules/payments/components/DisputeBanner.vue`: the component under test. It receives `disputes` as a prop.
+- `src/modules/payments/components/OrderDisputes.vue`: the component under test. It takes an `orderId` prop, and the test expects it to show disputes only when the store's current payment matches that order.
+- `src/modules/payments/store.ts`: `usePaymentsStore` is used to set the store's `payment` directly for the `OrderDisputes` test.
+- `src/modules/payments/tests/payment-fixtures.ts`: `aPayment` builds the payment, with `orderId` and `disputes` overridden.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at import time, before the tests run.
 
 ## Notes
-
-- Deadline tests use `Date.now() ± 2 days − 1 hour` rather than exact boundary values, keeping them stable across time-zone edges while still asserting the "2 days" copy.
-- The dashboard-link test is a security guard: any non-`https` scheme (e.g. `javascript:`) must not produce an anchor. The expected `rel` attribute is part of the contract.
-- The `OrderDisputes` test relies on the Pinia store holding a single payment; it does not mock the network or the dispute-list endpoint.
-- `wireModulesIntoCore()` is called at the top of the file (outside `describe`), not in `beforeEach` — it is idempotent and only needs to run once per worker.
+- The deadline test offsets the date by an extra hour (`2 * 86_400_000 ∓ 3_600_000`). This keeps the rounded day count at 2 despite small timing drift.
+- Text assertions depend on the English locale, loaded in `beforeEach`.

@@ -1,32 +1,36 @@
 ---
 source: tests/unit/scripts/e2e/webhook-sink.spec.ts
-sha256: f0a1da4bd897b33db244528f6c5bed5e6f8a5961973c712603cec4568905359a
-signature: 3c62f80742a5c3a784c46cfad123ccdb29172096dea9f74bf32daa1896cacd80
-generated_at: 2026-11-10T08:19:22.159709+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bb32a4d1c794ca43943f78d3e4f9060e6abc82c7d991fabe9969b1cb68526be5
+context_sha256: 06afbe76a12a604066632b06ed560fe48635e13096ee12160a328d1438707011
+generated_at: 2026-12-14T15:01:54.726528+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/webhook-sink.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the E2E webhook sink script. Exercises the Standard Webhooks signature verifier, the port-allocation invariants, and the live HTTPS sink server (record, clear, path-based 503, port-conflict refusal) without relying on any external service.
+Unit tests for `scripts/e2e/webhook-sink.ts`, the HTTPS receiver that the demo profile's replayed webhook deliveries land on. They cover the Standard Webhooks signature check and the sink's recording and status behavior. The sink runs as a real listener on a real port, not a stub, so the tests exercise an actual TLS handshake.
 
 ## Key elements
-
-- **`sign`** (local helper) — Replicates the backend's HMAC-SHA256 signing under `DEMO_WEBHOOK_SECRET`; used to craft valid and invalid `webhook-signature` headers.
-- **`describe('verifiesStandardWebhook')`** — Table-driven tests covering: valid single-signature acceptance, multi-entry (key-rotation) acceptance, rejection on mismatched body/id/timestamp, and rejection of missing header, wrong scheme, or truncated signature.
-- **`describe('the ports')`** — Asserts `SINGLE_PROCESS_SINK_PORT < SHARD_SINK_PORT_BASE` and that `sinkUrlForPort` always emits a `127.0.0.1` literal (never a hostname).
-- **`deliver`** (local helper) — `POST`s a body to the sink with the three Standard Webhooks headers, using `WEBHOOK_SINK_TLS.ca` as the *only* trusted CA; resolves with the response status code.
-- **`describe('startWebhookSink')`** — Spins up a real sink on an ephemeral port (port 0), then verifies: request recording with per-request `signatureValid` verdict, `sink.clear()` resetting state, 503 on paths containing `dead`, 200 elsewhere, and rejection when binding a port already in use. Cleans up via `afterEach`.
+- `sign(id, timestamp, body)`: local helper that produces a `v1,<base64 HMAC-SHA256>` signature over `id.timestamp.body`. The key is the base64-decoded `DEMO_WEBHOOK_SECRET` with its `whsec_` prefix removed.
+- `deliver(port, body, signature, path = '/session-id')`: local helper that POSTs to the sink over `node:https`. It sends the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers, trusts only `WEBHOOK_SINK_TLS.ca`, and resolves with the response status.
+- `describe('verifiesStandardWebhook')`:
+  - Accepts a valid signature.
+  - Accepts one matching entry among several space-separated ones, as a key rotation sends.
+  - Refuses a different body, id or timestamp.
+  - Refuses a missing signature header, a `v2` scheme, and a short `v1,abc` signature.
+- `describe('the sink URL')`: `sinkUrlForPort(3201)` returns `https://127.0.0.1:3201`, the loopback literal and not a hostname.
+- `describe('startWebhookSink')`:
+  - Records each request with its path, body, headers and `signatureValid` verdict (`[true, false]` for a good and a forged delivery), and `clear()` empties the record.
+  - Answers 503 for paths containing `dead` and 200 otherwise.
+  - Rejects when started on a port that is already taken.
+  - An `afterEach` hook closes the sink.
 
 ## Relationships
-
-- **`scripts/e2e/webhook-sink.ts`** — The module under test. All core symbols (`verifiesStandardWebhook`, `startWebhookSink`, `sinkUrlForPort`, `DEMO_WEBHOOK_SECRET`, port constants, `WebhookSink` type) are imported from this file.
-- **`scripts/e2e/webhook-tls.ts`** — Source of the `WEBHOOK_SINK_TLS` import; its `ca` field is passed as the `ca` option to every `node:https` request in the `deliver` helper, so the TLS handshake validates only against the demo certificate.
+- `scripts/e2e/webhook-sink.ts`: the module under test. The spec imports `DEMO_WEBHOOK_SECRET`, `sinkUrlForPort`, `startWebhookSink`, `verifiesStandardWebhook` and the `WebhookSink` type.
+- `scripts/e2e/webhook-tls.ts`: supplies `WEBHOOK_SINK_TLS`. The spec uses its `ca` as the only trusted root, so a completed handshake shows the sink serves the leaf certificate that CA signed.
 
 ## Notes
-
-- Tests open real TCP listeners (ephemeral port 0). The `afterEach` hook closes the sink; a crash or unhandled rejection in one test can leave a port bound and cascade into the next test.
-- `deliver` replaces the system trust store with the single demo CA. If `WEBHOOK_SINK_TLS.ca` is empty or misconfigured, the TLS handshake fails with an *error* (not a bad status), surfacing as a rejected promise.
-- The 503-on-`dead`-path behavior is a sink-internal convention, not an HTTP standard; the test encodes the exact substring match (`in4-dead` vs `in4-alive`).
+- Tests start the sink with port `0`, so the OS picks a free port, and read it from `sink.port`.
+- The sink's lifecycle is the `sink` variable in `describe('startWebhookSink')`, closed after each test by `afterEach`.
+- `deliver` sets `ca`, which replaces the default roots, so a server using any other certificate would make the request fail.

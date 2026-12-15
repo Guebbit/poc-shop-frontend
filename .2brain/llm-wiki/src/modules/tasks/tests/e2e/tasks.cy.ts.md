@@ -1,42 +1,32 @@
 ---
 source: src/modules/tasks/tests/e2e/tasks.cy.ts
-sha256: 7064afd559595e4fa073393f39f751120fc475aaafc063f206f625c0907f034f
-signature: 7064afd559595e4fa073393f39f751120fc475aaafc063f206f625c0907f034f
-generated_at: 2026-11-10T05:59:06.412452+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d9e578264d0cb71e4df957cdd314c79a624c3c62c50f0f0a76823dbfc45a4e30
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:01:46.957059+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/e2e/tasks.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec that exercises the full tasks-module loop against the running app: a visitor (or bot) submits the public contact form, then an admin reads, annotates, assigns, resolves, or deletes the resulting task on the admin inbox page. It also covers route-guard behaviour (admin-only, guest redirect) and cross-linking on the static pages. The inbox is intentionally empty at the start because the demo profile seeds no tasks — the form submission *is* the fixture.
+Cypress end-to-end spec for the tasks module. It drives the real app the way a visitor and then an admin would. A message is submitted through the public contact form, then read back and managed on the admin tasks page. The demo profile seeds no tasks, so the contact form itself creates the fixture for each test.
 
 ## Key elements
-
-- **`describe('Tasks')`** – top-level suite; `beforeEach` visits `/en` and calls `cy.restore()` to reset app state.
-- **`a message sent through the form lands in the inbox`** – fills email/subject/message via `data-test` selectors, clicks submit, asserts the success banner, then navigates to `/en/tasks` and verifies exactly one task item with the correct subject.
-- **`a submission caught by the honeypot lands in the inbox already marked spam`** – fills the hidden `contact-website` field with `{ force: true }`, submits, and asserts the task appears with a "Spam" status badge.
-- **`an admin can permanently delete a task…`** – intercepts `DELETE **/tasks/*`, clicks delete + confirm dialog, asserts `204`, zero items, and that a page reload does not resurrect the row (inbox reads via `POST /tasks/search`, which is uncached).
-- **`an admin can add a note on the detail page…`** – opens task detail, types a note, intercepts `POST **/tasks/*/notes`, asserts request body shape, then reloads to confirm server-persisted text.
-- **`taking a task assigns it to the viewer…`** – clicks "Take" and asserts the `task-assignee` element appears.
-- **`resolving a task records and shows when it was responded to`** – clicks "Resolve", asserts status text and the presence of `task-responded-at` (set by the backend, never by the UI).
-- **`declining the delete confirmation leaves the task in place`** – clicks delete then cancel; item count remains 1.
-- **`rejects an empty form with field errors, not a request`** – clicks submit on an empty form, asserts Vuetify `.v-messages__message` exists and that zero `POST /tasks` requests were intercepted.
-- **`the inbox is admin-only…`** – logs in as `user`, visits `/en/tasks`, asserts redirect to `#home-page` with a visible `v-alert` and that no `POST /tasks/search` was ever fired.
-- **`the inbox asks a guest to log in, keeping the target`** – unauthenticated visit to `/en/tasks` lands on `#login-page` with `continue=` in the URL.
-- **`describe('Static pages')`** – navigates About → FAQ → Terms → Privacy → Legal via anchor links, asserts each page root id, and reads `legalName` from `GET /config` to verify the operator-identity field.
+- `describe('Tasks')`: the single suite. Its `beforeEach` runs `cy.visit('/en')` and then `cy.restore()` to reset state.
+- **Form to inbox**: submits the contact form, then navigates to `/en/tasks` through the app menu. It asserts one `task-item` containing the subject. Navigation stays in one page session, with no reload.
+- **Honeypot**: fills the hidden `contact-website` field with `{ force: true }`. The visitor still sees "Message sent", but the task appears with status "Spam".
+- **Delete**: intercepts `DELETE **/tasks/*` and expects a 204. It confirms through `app-dialog-confirm`, checks the "Task deleted" notice, and reloads to confirm the row stays gone. The inbox reads via `POST /tasks/search`, so no browser cache can bring the row back.
+- **Delete declined**: clicking `app-dialog-cancel` leaves the task in place.
+- **Notes**: intercepts `POST **/tasks/*/notes` and checks that the request body is `{ body: ... }`. After a reload the note must still show, so it was read from the server.
+- **Take**: `task-take` assigns the task to the viewer, and `task-assignee` appears.
+- **Resolve**: `task-resolve` sets the status to "Resolved". `task-responded-at` appears, set by the backend and never sent by the UI.
+- **Empty form**: the submit shows field errors (`.v-messages__message`), and an intercepted `POST {apiUrl}/tasks` is never called.
+- **Access control**: a plain `user` visiting `/en/tasks` lands on `#home-page` with a visible `.v-alert[role=status]`, and the inbox search is never requested. A guest lands on `#login-page` with `continue=` in the URL.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+The graph lists no neighbors, so the file has no tracked dependencies. It is a black-box spec that interacts with the running app only through `data-test` selectors and routes (`/en/contact`, `/en/tasks`, `/en/`) and the backend endpoints it intercepts.
 
 ## Notes
-
-- **`cy.restore()`** in `beforeEach` is a project-level custom command that resets the backend/app state; every test assumes a clean inbox.
-- **Honeypot field** is invisible by design; `cy.type(..., { force: true })` is required and is the *only* legitimate use of `force` in this spec.
-- **`cy.textareaIn`** is a custom command wrapping the Vuetify `v-textarea` selector pattern; it is not a native Cypress API.
-- **Caching asymmetry:** the inbox list uses `POST /tasks/search` (uncached), while a hypothetical `GET /tasks` has a 30-second `max-age`. The delete test reloads to prove the row is gone from the server, not just the DOM.
-- **`task-responded-at`** is never sent by this UI; it is populated server-side on first resolve. The test only asserts its *presence*, not its value.
-- **Route-guard tests** assert the *absence* of an API call (`@inboxSearch.all` length 0) in addition to the visible UI state, because a blank error page would satisfy a DOM-only assertion.
-- **Static-page test** reads `legalName` from `GET /config` rather than hard-coding it, because the operator name is a deployment-level env value (`NODE_LEGAL_NAME`).
+- Most tests repeat the same contact-form submission as setup. This is deliberate, because the inbox starts empty.
+- The forbidden notice is asserted only as visible, not by its wording. Where the user landed (`#home-page`) is the real assertion, since a blank error page would also have no inbox.
+- The empty-form and plain-user tests assert zero requests with `@alias.all`, read only after the visible outcome has appeared.

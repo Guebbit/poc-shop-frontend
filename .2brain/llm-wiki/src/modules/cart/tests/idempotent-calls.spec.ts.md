@@ -1,34 +1,35 @@
 ---
 source: src/modules/cart/tests/idempotent-calls.spec.ts
-sha256: dd1b4db5fa106ce526d44587b2db6dfb53de0a6ccf9de233478896a00c65ee1d
-signature: ce80f33dafbb5fb28f301bb4887eb48bc7693fc77a803788c2a8ab8179ce4fe4
-generated_at: 2026-11-10T04:07:29.485298+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8f4db8ee3729c3db7534c56457cc0662e5c02155d9ae34ffe84b4f293e1bfcf5
+context_sha256: 3c536ecef9c3745981caf99d1e13031307f5cce8c76b63119ef467eb404dfaf1
+generated_at: 2026-12-14T11:03:22.518269+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/idempotent-calls.spec.ts
 
 ## Purpose
-
-Unit tests for the keyed-call transport rules defined in `idempotent-calls.ts`: verifying that an in-flight 409 is retried under the same idempotency key once per configured delay, that any other refusal is rethrown immediately, and that `isMergeRefusedForGood` classifies only 400/413/422 as final merge refusals.
+Vitest unit spec for the transport rules in `idempotent-calls.ts`. It checks that `sendCheckout` retries an in-flight 409 under the same idempotency key, once per delay, and rethrows any other refusal immediately. It also checks that `isMergeRefusedForGood` treats only answered 400, 413 and 422 responses as final.
 
 ## Key elements
-
-- **`sendCheckout`** (under test) — the exported retry wrapper; tests confirm it reuses the same idempotency key on every attempt and stops after the supplied delay list is exhausted.
-- **`isMergeRefusedForGood`** (under test) — predicate that returns `true` for 400/413/422 rejections, `false` for 409/500/503, and `false` for a `lostAnswer`.
-- **`IDEMPOTENCY_KEY_HEADER`** — imported constant; used in assertions to verify the header is set to the same key on every call.
-- **`BODY`** — a zero-value `CheckoutRequest` (`{} as CheckoutRequest`); a placeholder because the tests only assert on key and call count, never on request body.
-- **`vi.mock('@api', …)`** — module-level mock of the `checkout` API so the transport under test can be driven with scripted rejections/resolutions.
-- **`afterEach` → `vi.resetAllMocks()`** — clears mock state between tests.
+- `vi.mock('@api', ...)`: replaces the `checkout` API function with a `vi.fn()`, so no real requests are made.
+- `BODY`: an empty `CheckoutRequest` stub, since the calls never read the body. Only the key and the retry count are asserted.
+- `afterEach(vi.resetAllMocks)`: resets mock state between tests.
+- `describe('sendCheckout')`:
+  - Two `IDEMPOTENCY_IN_FLIGHT` 409s followed by a success with delays `[0, 0]` gives 3 calls. Every call's config must equal `{ headers: { [IDEMPOTENCY_KEY_HEADER]: 'key-1' } }`.
+  - A persistent 409 with delays `[0]` rejects with `status: 409` after 2 calls.
+  - A 422 `CART_CHANGED` rejects with `status: 422` after a single call, with no retry.
+- `describe('isMergeRefusedForGood')`:
+  - Returns `true` for answered 400, 413 and 422.
+  - Returns `false` for answered 409, 500 and 503.
+  - Returns `false` for a lost answer (`lostAnswer()`).
 
 ## Relationships
-
-- **`src/modules/cart/idempotent-calls.ts`** — the SUT. The spec imports `sendCheckout`, `isMergeRefusedForGood`, and `IDEMPOTENCY_KEY_HEADER` from this file.
-- **`tests/support/unit/async-answers.ts`** — supplies `apiRejection(status, code)`, `answered(order)`, and `lostAnswer()` helpers used to script mock outcomes.
-- **`tests/support/unit/fixtures.ts`** — supplies `anOrder()`, the order shape passed to `answered()` to produce a successful resolution.
+- `src/modules/cart/idempotent-calls.ts`: the module under test. The spec imports `sendCheckout`, `isMergeRefusedForGood` and `IDEMPOTENCY_KEY_HEADER` from it.
+- `src/modules/cart/tests/cart-fixtures.ts`: supplies `anOrder()`, the payload for the successful checkout response.
+- `tests/support/unit/async-answers.ts`: supplies `apiRejection(status, code)`, `lostAnswer()` and `answered(...)`, which build the rejected and resolved values for the mocked `checkout`.
+- `tests/support/stub.ts`: supplies `asStub`, used to build `BODY`.
 
 ## Notes
-
-- Retry delay arrays are passed as `[0, 0]` / `[0]` so tests complete without real waits; the production code presumably inserts a `setTimeout` between retries.
-- The spec never inspects the request body—only the idempotency-key header and the number of `apiCheckout` calls. If future tests need body-level assertions, the `BODY` constant must be replaced with a real fixture.
-- `isMergeRefusedForGood` treats a `lostAnswer` (network failure) as *not* a final refusal, meaning the caller may still retry or fall back; this is an intentional distinction from a definitive 4xx.
+- The delays array passed to `sendCheckout` sets the retry budget. `[0]` allows one retry (2 calls total) and `[0, 0]` allows two. The zero delays keep the tests fast.
+- Imports of the support files use explicit `.ts` extensions and relative paths. The `idempotent-calls` import has no extension.

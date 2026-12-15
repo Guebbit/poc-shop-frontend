@@ -1,36 +1,43 @@
 ---
 source: tests/unit/app/guards/authentications.spec.ts
-sha256: 1762fa4faef8d936bf2015730aa009d1d9eecc20cfb2d0b776b655a2d23ba61c
-signature: 221a601d4751d06434e374f4ac5383afb6421114eed789de11815c72c8d5ef8c
-generated_at: 2026-11-10T07:45:50.431271+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bb5161147fab5d5f4d4a3849fd5c11d404155268ff3851f9a465f069a2660931
+context_sha256: 159984057f9844fca37dbd6aaf7afaabc64d951a6c022b5635045f60decf94c8
+generated_at: 2026-12-14T14:37:32.603459+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/guards/authentications.spec.ts
 
 ## Purpose
-
-Unit tests for the two exported guard functions `canAccess` and `enforceRouteAccess` from `@/app/guards/authentications`. The file verifies that the pure access-decision logic (`canAccess`) handles every combination of route meta, visitor standing, and CASL rules correctly, and that the side-effecting guard (`enforceRouteAccess`) produces the right redirect target and toast message for each rejection case.
+Vitest unit tests for `enforceRouteAccess` from `@/app/guards/authentications`. They cover the guard's own decision logic: whether a navigation is allowed, redirected to `Login`, or redirected to `Home`, and which toast message is shown. The session, Pinia, toolkit and i18n layers are mocked, so CASL itself is not exercised.
 
 ## Key elements
-
-- **`vi.mock` blocks** — Replace `@/infrastructure/session` (with a `held: Set<string>` of `"action subject"` pairs), `pinia`'s `storeToRefs` (with a `visitorStanding` ref), `@guebbit/vue-toolkit`'s notifications store (with `addMessageMock`), and `@/i18n` (identity `translate` so assertions read dictionary keys, not locale-dependent strings).
-- **`route()` helper** — Builds a minimal `RouteLocationNormalized` stub (via `asStub`) carrying `fullPath`, `params.locale`, and the `meta.access` / `meta.can` fields the guard reads.
-- **`visitor()` helper** — Returns an object with `isAuth` and a `can(action, subject)` predicate backed by a flat string list, standing in for a real CASL `Ability`.
-- **Named visitor presets** — `guest`, `customer`, `editor`, `shopper`, `orderStaff`, `owner`: shorthand for common permission sets used across both test suites.
-- **`describe('canAccess')`** — A single `it.each` truth-table covering 25 rows spanning `public`, `guest-only`, `auth-only`, rule-gated, `open`, and staff-action routes against every visitor preset.
-- **`describe('enforceRouteAccess')`** — Eleven behavioral tests covering: pass-through, guest→Login redirect (with continue target), no-Login-route fallback to Home, authenticated-but-unauthorized→Home, `open`-route guest pass-through, `open`-route authorized rejection, guest-only rejection of signed-in users, rule-grant pass-through, staff-action distinction, and cross-action rejection (e.g. `read User` ≠ `update User`).
+- **`addMessageMock`**: spy standing in for the toolkit's `useNotificationsStore().addMessage`. The tests assert on the toast keys it receives.
+- **`held`**: a `Set<string>` of `"action subject"` strings. The mocked `useSessionStore().can(action, subject)` answers from it.
+- **`visitorStanding`**: `{ isAuth: ref(false) }`, returned by the mocked `storeToRefs`. It is the sign-in flag.
+- **Module mocks**:
+  - `@/infrastructure/session`
+  - `pinia`
+  - `@guebbit/vue-toolkit`
+  - `@/i18n`: `translate` is the identity function, so assertions see the dictionary keys.
+- **`route(access?, can?)`**: builds a `RouteLocationNormalized` stub via `asStub`. It has `fullPath: '/en/target'`, `params.locale: 'en'`, and optional `meta.access` and `meta.can`.
+- **`routerWithLogin` / `routerWithoutLogin`**: minimal routers exposing only `hasRoute`. The first resolves just `Login`. The second resolves nothing, which models a build without the `account` module.
+- **`describe('enforceRouteAccess')`**: `beforeEach` clears mocks, sets `isAuth` to false and empties `held`. The cases are:
+  - **No `access` meta**: the navigation is allowed and no toast is shown.
+  - **Guest on an `'auth'` route**: toast `navigation.error-not-logged` and a redirect to `Login` with `params.locale` and the blocked path (`/en/target`) as the continue target. If no `Login` route exists, it redirects to `Home` with the same toast.
+  - **Authenticated visitor without the required rule on an `'auth'` route**: toast `navigation.error-forbidden` and a redirect to `Home` with no continue target.
+  - **`'open'` routes**:
+    - A guest passes with no toast.
+    - A signed-in visitor lacking the `can` rule is sent `Home` with `error-forbidden`.
+  - **`'guest'` routes**: an authenticated visitor is sent `Home` with `navigation.error-already-logged`.
+  - **Rule matching**: holding the rule lets the visitor through. A different action on the same subject (`read` vs `display`/`update` on `Note`) is refused.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — Provides the `asStub<T>()` generic used to satisfy TypeScript's structural typing when constructing the minimal `RouteLocationNormalized` object passed to `enforceRouteAccess`.
-
-The remaining listed neighbors (`a11y-coverage.spec.ts`, `sitemap-document.spec.ts`, `visual-sweep.ts`) share no imports or runtime interaction with this file.
+- Imports `asStub` from `tests/support/stub.ts` to cast the partial route object to `RouteLocationNormalized`.
+- Tests `enforceRouteAccess` and the `RouteAccess` / `RoutePermission` types from `@/app/guards/authentications`.
 
 ## Notes
-
-- **Exhaustive truth-table style**: The `canAccess` suite is deliberately a full truth table rather than a sampled set, because the function is a pure predicate over a small domain. The comments call out that the "rows nobody thinks to test" (e.g. a signed-in visitor on a guest-only page) are where regressions hide.
-- **`translate` is mocked to identity**: Assertions check i18n *keys* (`'navigation.error-not-logged'`) instead of rendered strings, keeping tests locale-independent.
-- **`held` set vs. `visitor()` can-callback**: The `vi.mock` for the session store uses the module-level `held` set; the `visitor()` helper builds its own closure. Both encode the same `"action subject"` string convention but serve different suites (store-based `enforceRouteAccess` tests vs. pure-function `canAccess` tests).
-- **`beforeEach` resets `visitorStanding.isAuth` and `held`** only in the `enforceRouteAccess` suite; the `canAccess` suite is stateless because `visitor()` captures its rules in a closure per call.
-- **Redirect-vs.-403 design intent**: The tests assert that guests are redirected to `Login` with a `continue` param (preserving the original path), while authenticated-but-unauthorized visitors go to `Home` without a continue target — the comment explains that re-login cannot grant a missing permission, so a loop would result.
+- The first line, `// requires-module: notes`, marks the spec as depending on the `notes` module.
+- The `can` permission is a `[action, subject]` tuple. The mock matches it as the string `"action subject"`.
+- Redirects are `{ name, params: { locale } }` objects. The `Login` redirect additionally carries the original `fullPath`, which one test checks by stringifying the result.
+- The guard receives a router stub rather than the real router, and calls only `hasRoute` on it.

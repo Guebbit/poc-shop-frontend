@@ -1,35 +1,33 @@
 ---
 source: src/modules/delivery/module.ts
-sha256: fa6c3ac426654a62d8091f3333acb1f41cbda0f4eb7c5a500a9d955c791bd01f
-signature: fa6c3ac426654a62d8091f3333acb1f41cbda0f4eb7c5a500a9d955c791bd01f
-generated_at: 2026-11-10T04:18:08.514821+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 84a7690de4e8ce697cb60876541ced878f2ada57c290c78e3f908a47d41cdae7
+context_sha256: 825ea35b15e31e3421e3708e747f400289a56d98da52341adfc38fbc6443143e
+generated_at: 2026-12-14T11:10:43.726112+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/module.ts
 
 ## Purpose
-
-App-module manifest for the **delivery** module. It registers the module's response schemas and locale loaders with the kernel registry, without declaring any routes. This module exists to bundle shipping-related *components* (selector, parcel panel) and their store as a single, page-less unit that other modules (cart, orders) mount on demand.
+App-module manifest for the `delivery` module (shipping methods and shipments). It is a plain object satisfying `AppModule` that registers response schemas, locale loaders, a terms-page slot component, and dev-only doc blocks. The module has no routes: its UI is components mounted by other modules.
 
 ## Key elements
-
-- **Default export** — a plain object typed as `satisfies AppModule` with:
-  - `name: 'delivery'`
-  - `loadingKeys: ['delivery']`
-  - `routes: []` — intentionally empty; no navigation entry points.
-  - `responseSchemas` — lazy-loads `./response-schemas` and returns `deliveryResponseSchemas`.
-  - `locales` — lazy-loads `./locales/en.json` and `./locales/it.json`, each piped through the shared `dictionary` helper from `@/kernel/registry`.
-- **`dictionary`** (imported from `@/kernel/registry`) — wraps locale JSON into the registry's expected shape.
-- **`AppModule`** (type import from `@/kernel/registry`) — the structural contract this object must satisfy.
+- **Default export** (`satisfies AppModule`): the manifest, with `name: 'delivery'`.
+- **`routes: []`**: no pages and no navigation.
+- **`loadingKeys: ['delivery']`**: loading key for this module.
+- **`responseSchemas`**: lazy import of `deliveryResponseSchemas` from `./response-schemas`.
+- **`locales`**: lazy `en` and `it` JSON dictionaries from `./locales/`, wrapped with `dictionary` from `@/kernel/registry`.
+- **`slots['terms-sections']`**: async component `src/modules/delivery/components/DeliveryTermsItem.vue`, which adds delivery text to the terms page.
+- **`devBlocks`**: a "Shipping" block with three lines, each linking to a route in another module. It is defined only when `import.meta.env.DEV` is true and is `undefined` otherwise.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a leaf in the dependency graph: it imports from the kernel registry and lazily imports its own `response-schemas` and `locales` modules, but no other module in the tracked graph imports it directly. Its consumers (cart, orders) reference the barrel re-exports, not this manifest.
+- **cart**: the shipping-method selector is mounted by the cart through this module's barrel (cart → delivery). The dev line "Choose a shipping method at checkout" points to the `Cart` route of `cart`.
+- **orders**: the parcel panel is mounted by the order view through the barrel (orders → delivery). The dev line about fulfillment orders and shipments points to the `OrdersList` route of `orders`.
+- **inventory**: the dev line about the fulfillment tab of the staff preorder board points to the `PreordersBoard` route of `inventory`.
+- **products**, **shop**: the file shows no direct interaction with these.
+- It imports `dictionary` and the `AppModule` type from `@/kernel/registry`.
 
 ## Notes
-
-- **No routes by design.** The file's JSDoc explicitly explains that shipping is a supporting concern, not a destination. The selector and parcel panel are mounted *by their owning modules* (cart → delivery, orders → delivery) through the module barrel.
-- **Deleting this module** removes the shipping selector and parcel panels; checkouts stop carrying shipping data. There is no separate "delivery page" to worry about.
-- **Locale coverage** is English and Italian only.
-- The context map for deeper design rationale lives at `docs/modules/delivery.md` § "The map".
+- Deleting the module removes the selector and panels. Checkouts then stop carrying shipping.
+- The `devBlocks` text is tree-shaken from production builds, because Vite folds `import.meta.env.DEV` to false.
+- Further context is in `docs/modules/delivery.md`, section "Its neighbourhood".

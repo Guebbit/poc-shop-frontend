@@ -1,32 +1,38 @@
 ---
 source: src/modules/account/tests/sessions.spec.ts
-sha256: 0f4bd67a21fd194c521871c35e74e2bfcd1889740e55f45507625d5c79beeb41
-signature: b0d7ee38f3387c1adcc80c8fe741bc931efdba4dbc7f8939d0b1da9051594ba9
-generated_at: 2026-11-10T03:41:46.092166+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:31:13.424410+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/sessions.spec.ts
 
 ## Purpose
-Unit tests for the `useAccountSessionsStore` (list sessions + revoke one). The only thing mocked is the HTTP transport (`orvalMutator`); responses are keyed by `"METHOD url"` and shaped through `parseOrvalFixture`. Follows the same mocking pattern as `profile.spec.ts`.
+Unit tests for the account device-sessions store (`useAccountSessionsStore`): listing sessions, revoking one, and keeping the list correct when the signed-in person changes or reads overlap. Only the HTTP transport is mocked, with answers keyed by request URL (same pattern as `profile.spec.ts`).
 
 ## Key elements
-- **`wireModulesIntoCore()`** – called once at module scope to initialise the DI graph before any test runs.
-- **`responses: Record<string, unknown>`** – per-test lookup table; the mock transport resolves each request against this map. Reset in `beforeEach` to a default `{ sessions: [{ id: 's1', current: true }] }` + a `DELETE` entry.
-- **Mocked `orvalMutator`** – replaces the real transport with a stub that builds a `"METHOD url"` key, looks it up in `responses`, and passes the raw value through `parseOrvalFixture` before resolving.
-- **`requestedUrls()`** – helper that extracts the `url` field from each recorded call to `orvalMutator`, used to assert request ordering.
-- **`beforeEach`** – creates a fresh Pinia instance, clears all mocks, and re-sets default `responses`.
-- **Test: "revokeSession reloads the list it changed"** – asserts that revoking a *non-current* session results in three requests: GET list → DELETE session → GET list again.
-- **Test: "revokeSession of the caller's own session does not reload"** – passes `{ current: true }` as the second arg to `revokeSession`; asserts only two requests (no follow-up GET), because the caller's cookies are already invalidated server-side.
+- **`responses`**: per-test map of `"METHOD /url"` to the canned payload. It is reset in `beforeEach` with `GET /account/sessions` returning one session `s1` and `DELETE /account/sessions/s1` returning `undefined`.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a mock that looks up `responses` by method and URL. It passes the result through `parseOrvalFixture`.
+- **`aSession(id)`**: builds a session fixture with `current: true` and the required `createdAt` and `expiration` dates.
+- **`requestedUrls()`**: lists every URL passed to the mocked transport, in call order.
+- **`person(id)`**: stubs a `SessionViewer` through `asStub`.
+- **`listOf(id)`**: builds a parsed list response containing one session.
+- **`describe('useAccountSessionsStore')`**:
+  - Revoking a session fetches the list, deletes the session, then fetches the list again (`/account/sessions`, `/account/sessions/s1`, `/account/sessions`).
+  - Revoking with `{ current: true }` skips the reload, because the caller's cookies are already gone.
+- **`describe('the sessions of the person who left')`**:
+  - Sessions are cleared when the viewer's id changes to a different person. They are kept when the same id gets a refreshed viewer (for example a new email).
+  - When two reads overlap and the older one resolves last, the newer read's result is kept.
+  - A read still in flight for the previous person does not populate the next person's list.
 
 ## Relationships
-- **`src/modules/account/stores/sessions.ts`** – the module under test; `useAccountSessionsStore` is imported and exercised directly.
-- **`src/infrastructure/http/index.ts`** – the `orvalMutator` export is stubbed at the module level so no real HTTP occurs during tests.
-- **`tests/support/unit/wire-modules.ts`** – provides `wireModulesIntoCore()`, which the test file calls at top level to set up the dependency graph the store relies on.
-- **`tests/support/unit/orval-fixture-schema.ts`** – provides `parseOrvalFixture`, used inside the transport stub to normalise raw fixture objects before they are returned to the store.
+- `src/modules/account/stores/sessions.ts`: the store under test (`fetchSessions`, `revokeSession`, `sessions`).
+- `src/infrastructure/http/index.ts`: `orvalMutator` is mocked. Tests also use it to inspect calls and to override single calls with `mockImplementationOnce`.
+- `tests/support/stub.ts`: `asStub` builds partial `SessionViewer` objects.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates fixtures against the contract for the given method and URL.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at import time, before the mock and tests.
 
 ## Notes
-- The mock keys are **strings** (`"GET /account/sessions"`), not objects. If you add a new endpoint, the key format is `` `${METHOD} ${url}` `` with the method upper-cased.
-- The "current session" distinction is communicated to the store via the **second argument** of `revokeSession(id, { current: true })`; the test does not rely on the fixture's `current` flag for this branch — it is the explicit flag that triggers the "skip re-fetch" path.
-- `parseOrvalFixture` is invoked with `(method, url, rawValue)`; passing `undefined` as the value (the `DELETE` case) is the way to simulate a 204/empty-body response.
+- The file also imports `useSessionStore` and `SessionViewer` from `@/infrastructure/session.ts`. `setViewer` drives the viewer changes that the store reacts to.
+- Pinia is reset in `beforeEach` with `setActivePinia(createPinia())`, along with `vi.clearAllMocks()`.
+- The race tests use `Promise.withResolvers` and `mockImplementationOnce` to control the order in which reads resolve.
+- Viewer-change tests wait with `nextTick()` or `flushPromises()` so the store's reaction to `setViewer` can run before asserting.

@@ -1,26 +1,24 @@
 ---
 source: src/modules/wishlist/response-schemas.ts
-sha256: ec0906acbf8642806b57d3a24798e140b07054c38c4832bbb638f6cf1f971cc3
-signature: 62f93d14eec02baaa7f52d03aa9a964249a3882a65870ea9043065c5c8060855
-generated_at: 2026-11-10T06:18:59.686514+00:00
-model: ollama:qwen3.8:27b
+source_sha256: aaf2f3064859b16a6722e3f70149fcd9342b0dd64720e316473a58d7364c4c40
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:21:32.093977+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schemas for every HTTP endpoint attributed to the `wishlist` backend module. It plugs the wishlist domain into the shared contract-validation pipeline so that generated route tables (derived from `openapi.yaml` `x-module` stamps via `contracts/rest/routes.ts`) are enforced at runtime.
+Declares the response-envelope schemas for every API operation attributed to the `wishlist` backend. It builds that list from the generated route table (derived from `openapi.yaml`'s `x-module` stamps). This lets the module's contract validation be switched on or off with the module itself.
 
 ## Key elements
-
-- **`wishlistResponseSchemas: ResponseSchemaRoute[]`** — the sole export. Built by calling `routesForModules(schemas, ['wishlist'])`, which filters the full API schema registry (`@api/schemas`) down to the routes stamped with the `wishlist` module and wraps them in the `ResponseSchemaRoute` shape expected by the validation layer.
+- `wishlistResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It calls `routesForModules(schemas, ['wishlist'])` to select the wishlist rows, using the generated `schemas` from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are registered for this file. It imports from two upstream modules (`@api/schemas` for the raw schema definitions and `@/infrastructure/http/response-schema-map` for the `routesForModules` helper and the `ResponseSchemaRoute` type), but neither is tracked as a graph edge in the dependency index.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. The docblock refers to `ResponseSchemaRoute` for the two rules every row obeys.
+- Imports all schemas as `schemas` from `@api/schemas`.
+- The docblock says the export is registered through the module manifest. The manifest is not visible here.
 
 ## Notes
-
-- **Enable/disable by folder presence:** The docblock states that registering through the "module manifest" means simply creating or deleting this folder toggles contract validation for the wishlist domain on or off. There is no additional config file to update.
-- **`x-module` stamps are the source of truth:** Which endpoints land in this array is determined entirely by the `x-module` annotation in `openapi.yaml`, not by any explicit route list in this file. Adding a new wishlist endpoint requires stamping the OpenAPI spec, not editing this file.
+- No rows are written by hand. Which operations appear depends on the `x-module: wishlist` stamps in `openapi.yaml`.
+- Per the docblock, enabling the domain turns its contract validation on, and deleting the module folder turns it off.

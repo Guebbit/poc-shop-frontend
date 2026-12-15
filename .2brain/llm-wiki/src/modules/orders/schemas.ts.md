@@ -1,36 +1,35 @@
 ---
 source: src/modules/orders/schemas.ts
-sha256: 02d1de40e5aea9c8d4633f9e9f62a2bb9b862dcaff5d486ee479f93702ecaa84
-signature: 07065729fa00c4a9994225eda71857c5e8da2e9ff9e6aa6ccb158e347ddd2968
-generated_at: 2026-11-10T05:00:17.784548+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9b48b026b9a8bd881772c95ee25951c17fe19085c409158a9695565a27981d9e
+context_sha256: 88be701cc90cf6c444ca8e4b467b0370bd9e9b7c68afa0eef7b08aace908d80a
+generated_at: 2026-12-14T11:55:36.843759+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/schemas.ts
 
 ## Purpose
-
-Defines Zod validation schemas for order-related forms. Error messages are i18n thunks (resolved at parse time via `translate`) so they work regardless of which locale is active when the schema was constructed.
+Zod validation schemas for the order forms (order edit, order creation, and staff address corrections). Error messages are thunks (`error: () => translate(...)`), so they are resolved at parse time rather than when the schema is defined.
 
 ## Key elements
-
-- **`ordersSchema`** – Validates a full order object. All fields are `.nullish()` (or `.optional()` for `email`) to support both create and partial-update flows.
-- **`shippingAddressCorrectionSchema`** – Validates the "correct shipping address" payload. Five required text fields (`fullName`, `street`, `city`, `zip`, `country`) and one optional `phone`.
-- **`addressText(max)`** *(internal)* – Builds a `.trim().max(max)` string schema with a length-capped error message. Empty strings pass; presence is the caller's responsibility.
-- **`requiredAddressText(max)`** *(internal)* – Wraps `addressText` with `.min(1)` to enforce non-empty input.
+- `ordersSchema`: the whole order form. Every field is optional, and most are also nullable, because the forms are also used for partial updates. `email` must be a valid email when it is present.
+- `shippingAddressCorrectionSchema`: staff's corrected shipping address (`correctOrderShippingAddress`). `fullName`, `street`, `city`, `zip` and `country` are required. `phone` is optional.
+- `billingAddressCorrectionSchema`: extends the shipping schema with an optional `vatNumber`. It is checked case-insensitively, by upper-casing the value and testing it against the contract's regex. An empty value passes.
+- `orderCreateSchema`: staff's new order (`createOrder`). It needs a valid `email` and an `items` array with at least one line (`productId`, plus an integer `quantity` of at least 1). `userId` is optional, so a walk-in order with no account is allowed.
+- `orderCreateForAccountSchema`: extends `orderCreateSchema` so that `userId` must be a non-empty string. It is for buyers who have an account. Without this rule, a missing `userId` would quietly turn the order into a walk-in order.
+- `addressText(max)` (private): a trimmed string capped at `max`, with the cap shown in the error message. Empty strings pass.
+- `requiredAddressText(max)` (private): `addressText` plus a non-empty check.
 
 ## Relationships
-
-- **`@api/schemas`** – Imports the five `correctOrderShippingAddressBodyOne*Max` constants that cap field lengths, keeping the UI schema in sync with the API contract.
-- **`@/i18n`** – Imports `translate`, used as a thunk in every error message so the correct locale string is produced at validation time.
-- **`src/modules/orders/components/ShippingAddressForm.vue`** – Consumes `shippingAddressCorrectionSchema` to validate operator input before submitting a correction.
-- **`src/modules/orders/views/OrderEdit.vue`** – Consumes `ordersSchema` for order create/edit form validation.
-- **`src/modules/orders/tests/schemas.spec.ts`** – Unit tests covering field-level validation rules.
-- **`src/modules/orders/tests/schemas-i18n.spec.ts`** – Unit tests covering locale-specific error message resolution.
+- **`@api/schemas`**: provides the generated contract limits that the address schemas use (the maximum lengths and the VAT number regex), so the form rules follow the API contract.
+- **`@/i18n`**: `translate` supplies all of the error messages.
+- **`src/modules/orders/components/BillingAddressForm.vue` and `src/modules/orders/components/ShippingAddressForm.vue`**: the address forms. They correspond to the billing and shipping correction schemas, and the message keys are named `billing-address-form.*` and `shipping-address-form.*`.
+- **`src/modules/orders/views/OrderCreate.vue`**: the order-creation view. The `order-create-page.*` message keys and the create schemas point to it.
+- **`src/modules/orders/views/OrderEdit.vue`**: the order edit view, which matches the "whole order form / partial updates" role of `ordersSchema`.
+- **`src/modules/orders/tests/schemas.spec.ts` and `src/modules/orders/tests/schemas-i18n.spec.ts`**: tests for the schemas' validation behavior and for their i18n messages.
 
 ## Notes
-
-- `email` in `ordersSchema` uses `.optional()` (absent is fine, but if present must be non-null) while every other field uses `.nullish()` (absent **or** `null` is fine). Don't conflate the two when extending the schema.
-- The `phone` field in `shippingAddressCorrectionSchema` is the only *optional* field there — it uses `addressText` (no `.min(1)`), so an empty string clears a previous value.
-- `country` is validated with a bare `.trim().min(1)` rather than `requiredAddressText` because it comes from a fixed ISO 3166-1 select; there is no meaningful "too long" cap to enforce here.
-- Length caps are sourced from `@api/schemas` constants, not hardcoded — if the API contract changes, update the constants there, not in this file.
+- All fields in `ordersSchema` are optional, so it enforces almost nothing beyond the email format.
+- `country` does not use the length helpers, because it comes from an ISO 3166-1 select. The only rule an operator can break is leaving it empty.
+- The billing form sends the VAT number upper-cased, but the schema accepts it in any case.
+- The shipping address form's message keys (`shipping-address-form.error-too-long`, `error-required`) are used for every address field, including the billing address fields.

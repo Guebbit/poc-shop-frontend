@@ -1,39 +1,38 @@
 ---
 source: scripts/contracts/shared-rules/rules.ts
-sha256: f308bcec7664ed3841ab642facfb70885865fa9340200601878d6ff3b15f51b5
-signature: 48b18a161f03299eb2ff28f1e0e994195942d591586f44246029cfc5c9eb1237
-generated_at: 2026-11-10T02:27:25.516768+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:32:29.881743+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/shared-rules/rules.ts
 
 ## Purpose
-
-Central registry of every frontend-owned rules YAML file under `shared/rules/`. Each entry defines a Zod schema that validates the YAML, an optional `derive` step that merges in backend data, and a `GenerateSpec` that tells the codegen which constants to emit. Adding a new rules file means writing one schema and one row in `SHARED_RULES`; everything else (JSON-Schema export, TS generation) is handled by `generate-shared-rules.ts`.
+Central registry of the frontend-owned rules files under `shared/rules/`. It defines the Zod schema for each YAML file and one row per file in `SHARED_RULES`, describing where the YAML lives, how it is validated, how its generated-constants document is derived, and what file gets generated. Adding a rule means adding one schema and one row. The schemas are also exported as JSON Schema so another frontend can validate the same files without Zod.
 
 ## Key elements
-
-- **`camelId`** – Zod string schema enforcing `^[a-z][\dA-Za-z]*$`; used as a map-key type because keys double as translation keys.
-- **`storageKind`** – Zod enum: `cookie` | `localStorage` | `sessionStorage`.
-- **`browserStorageSchema` / `BrowserStorageRules`** – Strict-object schema for `shared/rules/browser-storage.yaml`: an ordered `order` array and an `items` record describing each row's `name`, `setter`, `kind`, `necessity`, and optional `when` gate.
-- **`syncedCookiesSchema` / `SyncedCookies`** – Loose-object schema for the frontend slice of the backend's `contracts/cookies.yaml`. Intentionally permissive so new backend fields don't break this build; `necessity` is pinned to the literal `'necessary'`.
-- **`staticPagesSchema`** – Schema for `shared/rules/static-pages.yaml`: a non-empty array of lowercase page slugs with a uniqueness refine.
-- **`toursSchema`** – Schema for `shared/rules/tours.yaml`: a record of tours (id → `{ version, auto? }`) with a non-empty refine.
-- **`LoadRules`** – Type alias for a generic YAML loader: `(relative: string, schema: T) => z.infer<T>`.
-- **`SharedRule`** – Interface describing one rules entry: `source`, `schema`, optional `derive`, `inputs`, and `generate: GenerateSpec`.
-- **`SHARED_RULES`** – The main export. A `satisfies Record<string, SharedRule>` record with entries for `'browser-storage'`, `'static-pages'`, and `'tours'`.
+- `browserStorageSchema` / `BrowserStorageRules`: strict schema for `browser-storage.yaml` (shared and per-module). `items` is a record keyed by a camelCase id. Each item has `name`, `setter` (`frontend` | `library`), `kind` (`cookie` | `localStorage` | `sessionStorage`), `necessity` (`necessary` | `consent`) and `group` (from `STORAGE_GROUPS`). It also has an optional `when` (`analytics` | `faro`).
+- `syncedCookiesSchema` / `SyncedCookies`: the slice of the backend's synced `contracts/cookies.yaml` this repo reads. Rows use `looseObject`, so new backend fields don't break the build. `setter`, `kind` and `necessity` are literals (`backend`, `cookie`, `necessary`).
+- `staticPagesSchema`: non-empty list of lowercase page names, with no duplicates.
+- `buildStaticPages(load, modulesWith)`: merges the shared pages with each module's `static-pages.yaml`, shell first, then modules by folder name. Throws if a page is declared twice.
+- `copyTermsSchema`: per two-letter locale, a map from an avoided word to the word used instead. Each locale must list at least one term, and no term may be replaced by itself.
+- `buildCopyTerms(load, modulesWith)`: merges the shared terms with per-module `copy-terms.yaml` files, per locale. Throws if a word repeats within a locale.
+- `LoadRules`, `ModulesWith`: injected function types. `LoadRules` reads and validates a YAML by repo-relative path. `ModulesWith` lists the module folders that carry a given file.
+- `SharedRule`: the row interface. Its fields are `source`, `schema`, optional `derive`, `inputs` and `generate` (a `GenerateSpec`).
+- `SHARED_RULES`: the registry, keyed by `browser-storage`, `static-pages` and `copy-terms`. It is declared `as const satisfies Record<string, SharedRule>`.
+  - `browser-storage` has its `generate.out` set to `src/infrastructure/browser-storage.generated.ts`, with exports `BROWSER_STORAGE_DATA` and `BROWSER_STORAGE_NAMES`.
+  - `static-pages` has its `generate.out` set to `src/infrastructure/static-pages.generated.ts`, with export `STATIC_PAGE_NAMES`.
+  - `copy-terms` has its `generate.out` set to `tests/support/copy-terms.generated.ts`, with export `COPY_TERMS`.
+  - These `out` paths are the targets of the generator, not files read by this module; the generated files may not exist until the generator has run.
 
 ## Relationships
-
-- **`scripts/contracts/generate-shared-rules.ts`** – Consumes `SHARED_RULES` to read each YAML, validate it against the schema, run `derive` if present, and emit both the generated TS file and a JSON-Schema copy.
-- **`scripts/contracts/shared-rules/browser-storage.ts`** – Provides `buildBrowserStorage`, called in the `derive` step of the `'browser-storage'` entry to merge frontend rows with backend cookies.
-- **`scripts/contracts/shared-rules/generate-spec.ts`** – This file imports the `GenerateSpec` type from it; `SharedRule.generate` is typed as `GenerateSpec`.
-- **`tests/unit/scripts/contracts/shared-rules.spec.ts`** – Unit-tests the Zod schemas (happy paths, rejects, refine messages).
+- `browser-storage.ts`: supplies `STORAGE_GROUPS`, which the schema uses for the `group` enum. It also supplies `buildBrowserStorage`, which the `browser-storage` row's `derive` calls. `derive` passes it the shared YAML, the per-module YAMLs keyed by module, and the synced cookies.
+- `generate-spec.ts`: provides the `GenerateSpec` type used for each row's `generate` field.
+- `generate-shared-rules.ts`: consumes `SHARED_RULES`. Per the module doc, it also exports each schema as JSON Schema.
+- `tests/unit/scripts/contracts/shared-rules.spec.ts`: the unit spec for the shared-rules contract. It is a neighbor in the dependency graph.
 
 ## Notes
-
-- `syncedCookiesSchema` deliberately uses `z.looseObject` and `z.literal('necessary')`: the backend owns additional fields (`purpose`, `secret`, `lifetime`), and the frontend has no vocabulary for the backend's `preference` necessity value. A build failure is the intended signal if the backend changes that field.
-- `SHARED_RULES` uses `as const satisfies` rather than `as` or a plain annotation, preserving literal types for downstream tooling while still enforcing the `SharedRule` shape.
-- The `inputs` array on each entry is the authoritative list of source files named in the generated file's header; keep it in sync with `source` and any backend files read by `derive`.
-- Tour ids allow hyphens (`^[a-z][\da-z-]*$`), unlike the camelCase rule used elsewhere.
+- `derive` is optional. It is used where the generated document needs more than the YAML alone: browser-storage needs the synced backend cookies, and the other two merge per-module fragments.
+- The `inputs` lists use a `<module>` placeholder (e.g. `src/modules/<module>/static-pages.yaml`) rather than concrete paths.
+- `syncedCookiesSchema` makes `necessity` a literal `necessary` on purpose. The frontend table has no word for the backend's `preference`, so a build that fails is how the mismatch is found.
+- Module-level duplicates in static pages and copy terms are rejected whichever source declares them.
+- See `docs/understand/shared-rules.md` for the broader explanation.

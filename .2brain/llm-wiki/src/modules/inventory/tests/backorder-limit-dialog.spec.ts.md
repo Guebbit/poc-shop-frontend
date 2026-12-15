@@ -1,40 +1,39 @@
 ---
 source: src/modules/inventory/tests/backorder-limit-dialog.spec.ts
-sha256: 3a3e30af7e2434fbeff8f2e14452c194432a9ad161fe08cd954f62e397e73774
-signature: 92789af1d625650cfb98bb7ad651ef8af343d4556463bade9acbe1a06a309c9f
-generated_at: 2026-11-10T04:32:37.345670+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ebba8a31ce010cd1bb9737754bea1319ad929b8269b284fffdd7848518b5a62d
+context_sha256: 4e2d2cf1e9301aeb054d81792641aa578b11403015f68924c02de74afc4939e6
+generated_at: 2026-12-14T11:18:08.404173+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/backorder-limit-dialog.spec.ts
 
 ## Purpose
-
-Unit-test suite for `BackorderLimitDialog.vue`. Verifies that the staff-facing dialog opens showing the product's current backorder limit and outstanding count, saves the typed number (including zero) or "no limit" (`null`) via the store's `setLimit`, and keeps the dialog open with an error message when the server refuses.
+Vitest spec for `BackorderLimitDialog.vue`, the dialog where staff set one product's backorder limit (or no limit). It mounts the real component with `v-dialog` stubbed and the store's `setLimit` spied. It covers the initial field value, the value that gets saved, and how a refusal is handled.
 
 ## Key elements
-
-- **`openDialog()`** — local helper that mounts the component with `VDialog` stubbed inline, spies on `setLimit` (mocking a successful resolution), then flips `modelValue` to `true` and returns `{ wrapper, setLimit }`.
-- **`beforeEach`** — resets Pinia (`setActivePinia(createPinia())`) and loads the `'en'` locale before each test.
-- **6 test cases** inside `describe('BackorderLimitDialog')`:
-  - Opens on the current limit and displays the outstanding count.
-  - Saves a typed non-zero number and emits `update:modelValue: false`.
-  - Saves `0` (closes preordering).
-  - Saves `null` when the "no limit" checkbox is checked.
-  - Pre-checks the "no limit" box when the level has no `backorderLimit`.
-  - On a rejected `setLimit`, shows the error text and does **not** close the dialog.
+- `openDialog()`: helper that spies on `useInventoryStore().setLimit` (resolving with `aLevel({ backorderLimit: 5 })`) and mounts the dialog closed with `level = aLevel({ backorderLimit: 3, backordered: 2 })`. It then opens the dialog by setting `modelValue: true`, and resolves to `{ wrapper, setLimit }`.
+- `beforeEach`: sets a fresh active Pinia and loads the `en` locale.
+- Module-level `wireModulesIntoCore()` call, made once when the file loads.
+- Test cases:
+  - Opens on the current limit (`3`) and the text contains "2 are outstanding now".
+  - Submitting after typing `5` calls `setLimit('p1', 5)` and emits `update:modelValue` with `[[false]]`.
+  - Typing `0` saves `0`.
+  - Ticking the "unlimited" checkbox saves `null`.
+  - With `backorderLimit: undefined`, the "no limit" box starts checked. This test mounts the component directly instead of using `openDialog`.
+  - When `setLimit` rejects with `Error('FORBIDDEN')`, the `backorder-limit-error` element shows the message and no `update:modelValue` is emitted, so the dialog stays open.
+- Selectors used: `data-test` attributes `backorder-limit-field`, `backorder-limit-unlimited` and `backorder-limit-error`, plus the `form` element.
 
 ## Relationships
-
-- **`src/modules/inventory/components/BackorderLimitDialog.vue`** — the SUT; mounted directly and interacted with via `@vue/test-utils`.
-- **`src/modules/inventory/store.ts`** — `useInventoryStore` is pulled from here; its `setLimit` action is the unit boundary spied/mocked in every test.
-- **`tests/support/unit/fixtures.ts`** — supplies the `aLevel()` factory used to build level objects with known `backorderLimit` / `backordered` values.
-- **`tests/support/unit/mounted-vm.ts`** — provides `nextRenderTick(wrapper)`, a microtask-flush helper used after every submit before asserting.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module load to make `@/i18n`, `@/ui/vuetify`, etc. resolvable outside the app bundle.
+- `src/modules/inventory/components/BackorderLimitDialog.vue`: the component under test. It takes `modelValue` and `level` props and emits `update:modelValue`.
+- `src/modules/inventory/store.ts`: supplies `useInventoryStore`, whose `setLimit` is spied on and mocked.
+- `src/modules/inventory/tests/inventory-fixtures.ts`: supplies `aLevel(...)`, which builds the inventory level objects used as props and as mock return values.
+- `tests/support/unit/wire-modules.ts`: supplies `wireModulesIntoCore()`, which is called at import time.
+- `tests/support/unit/mounted-vm.ts`: supplies `nextRenderTick(wrapper)`, awaited after each submit so the DOM updates.
+- The spec also imports `i18n` and `loadLocale` from `@/i18n` and `vuetify` from `@/ui/vuetify`, and installs both as plugins.
 
 ## Notes
-
-- `VDialog` is stubbed with a trivial `<div><slot/></div>` template so the dialog content is always rendered; tests never interact with Vuetify's overlay machinery.
-- The dialog communicates open/close exclusively through Vue's `v-model` contract (`modelValue` prop / `update:modelValue` emit); there is no imperative `open`/`close` API under test.
-- The "no limit" path is driven by a separate checkbox (`[data-test=backorder-limit-unlimited]`), not by clearing the number input; the number field's value is irrelevant when that box is ticked.
-- The product id is hardcoded as `'p1'` in every `setLimit` assertion — the `aLevel` fixture does not carry an id, so tests rely on the component defaulting to that value.
+- `VDialog` is stubbed as `<div><slot /></div>`, so the content renders inline and no real overlay is involved.
+- The tests use promise chains instead of `async`/`await`.
+- The expected product id `'p1'` comes from the `aLevel` fixture default. This file doesn't set it.
+- The "no limit" test saves `null` regardless of what the number field holds.

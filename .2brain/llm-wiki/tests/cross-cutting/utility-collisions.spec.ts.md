@@ -1,40 +1,39 @@
 ---
 source: tests/cross-cutting/utility-collisions.spec.ts
-sha256: 768a81f2600ceefa28e433267f0d2afa98bc317b4868cb126123f9372ae01ae2
-signature: a4bbb38338cce2da9cb4faf2b7a226451d1f942fa04b55d74f9571b66564a26a
-generated_at: 2026-11-10T06:42:11.360845+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:41:35.459945+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/utility-collisions.spec.ts
 
 ## Purpose
-
-Cross-cutting test that verifies the collision list in `scripts/design-policy.ts` stays in sync with reality. It compiles both Vuetify's and Tailwind's utility CSS, compares the declarations class-by-class, and asserts that (1) every genuine collision is listed, (2) no `rounded*` name collides, and (3) Tailwind is scoped to `src/` only. A library upgrade that introduces (or removes) a collision fails the build here.
+Vuetify and Tailwind both generate utility classes. When both generate the same class name, the one in the later layer (`main.css`) wins. This Vitest spec compares the two libraries' output and checks the result against the `ambiguousUtilities` list in `scripts/design-policy.ts`. A Vuetify or Tailwind upgrade that adds a collision fails the test. So does a listed entry that no longer collides.
 
 ## Key elements
-
-- **`declarationsOf`** — extracts `[property, value]` pairs from a PostCSS node list, skipping `--tw-*` custom properties and nested rules.
-- **`normaliseValue`** — rewrites a raw CSS value to a canonical form: resolves CSS custom properties, converts `rem`→`px`, evaluates `calc(px*n)`, maps `thin`→`1px`, `flex-start`/`flex-end`→`start`/`end`, lower-cases colours.
-- **`expandProperty`** — expands logical shorthands (`margin-inline`, `padding-block`, `border-block-start-*`) into physical sides so the two libraries' declarations are comparable property-by-property.
-- **`normalise`** — composes the above into a `Map<property, value>` for a rule's declarations.
-- **`vuetifyUtilities`** — reads Vuetify's compiled CSS from `node_modules`, walks the `@layer vuetify-utilities` block, and returns single-class rules keyed by class name.
-- **`tailwindBuild`** — invokes the project's Tailwind builder with a set of candidate class names; parses the output, collecting `:root` theme variables and single-class rules.
-- **`collides`** — returns `true` when two normalised maps share no properties at all, or when any shared property has a differing value.
-- **`measuredCollisions`** — end-to-end measurement: builds Tailwind for every Vuetify utility name, then filters to the set that actually collide.
-- **Test "lists every name…"** — asserts `measuredCollisions()` is fully covered by the patterns in the policy list (no unlisted collision).
-- **Test "has no radius name…"** — asserts no `rounded*` class appears in the collision set.
-- **Test "lets Tailwind scan src/ only"** — regex-checks `main.css` for `source(none)` on the utilities import and an explicit `@source '../'`.
+- `REM`: 16, used to convert `rem` values to `px`.
+- `declarationsOf`: returns a rule's `[prop, value]` declarations. It drops comments, nested rules and `--tw-*` properties.
+- `normaliseValue`: puts values in a common form:
+  - Resolves theme variables, and treats `var(--tw-border-style)` as `solid`.
+  - Converts rem to px and evaluates `calc(px * n)`.
+  - Maps `thin` to `1px`, `flex-start`/`flex-end` to `start`/`end`, and lower-cases the result.
+- `expandProperty`: rewrites Vuetify's logical border sides (`border-block-start`, etc.) to physical ones. It also expands Tailwind's `margin`/`padding` `-inline`/`-block` shorthands into physical sides.
+- `normalise`: builds a property-to-value `Map` for a rule. It also collapses `0px` to `0` and turns percentage opacity into a fraction.
+- `vuetifyUtilities`: parses `node_modules/vuetify/dist/vuetify.css`. It collects single-class rules from `vuetify-utilities*` layers.
+- `tailwindBuild`: uses `tailwindBuilder()` to compile the app's Tailwind CSS for the given candidate classes. It returns the generated rules by class name and the `:root` theme variables.
+- `collides`: true if the two rules share no property, or if any shared property has different values.
+- `measuredCollisions`: builds every Vuetify utility name in Tailwind and returns the sorted names that collide.
+- Tests:
+  - Every measured collision matches a pattern in the `ambiguousUtilities` list.
+  - No collision name starts with `rounded`.
+  - The app's main stylesheet imports `tailwindcss/utilities.css` with `source(none)` and has `@source '../'`.
 
 ## Relationships
-
-- **`scripts/design-policy.ts`** — provides the `DESIGN_POLICY` object whose `ambiguousUtilities` array is the authoritative list of known collision patterns; the test validates that the measured collision set is a subset of those patterns.
-- **`scripts/css-sources.ts`** — provides `ROOT`, the resolved project-root path used to locate files on disk.
-- **`scripts/tailwind-build.ts`** — provides `tailwindBuilder`, used to perform an on-demand Tailwind compile with a candidate class list and return the generated CSS.
+- `scripts/design-policy.ts`: supplies `DESIGN_POLICY`, whose `ambiguousUtilities` entries each provide a `pattern` used as a `RegExp`.
+- `scripts/css-sources.ts`: supplies `ROOT`, used to locate the Vuetify CSS and the app's stylesheet at `src/styles/main.css`.
+- `scripts/tailwind-build.ts`: supplies `tailwindBuilder`, which compiles Tailwind for the build.
+- `scripts/lighthouse/evaluate.ts` and `src/modules/shop-tasks/tests/notices.spec.ts` are graph neighbors. The file's content shows no direct use of either.
 
 ## Notes
-
-- The test reads Vuetify's **compiled** CSS from `node_modules`, so results depend on the installed Vuetify version; a major upgrade may change the collision set.
-- Tailwind compilation is async; the two collision tests are `async` while the `source(none)` test is synchronous (pure file read).
-- The `REM = 16` constant mirrors the CSS spec's root font size; it is used only for the `rem`→`px` normalisation and has no effect at runtime.
-- The `source(none)` / `@source` guard is a content assertion on `main.css`, not a compilation check—so it will pass even if Tailwind's config changes elsewhere. The intent is to prevent docs or test files from leaking class names into the app bundle.
+- The test only checks that each collision is listed. It does not check that a listed entry is correct. The header says a listed entry that stopped colliding should also fail, but the visible test only filters collisions against the list. No visible assertion covers stale entries.
+- Radius (`rounded*`) collisions are never allowed. The comment explains that the stylesheet gives Tailwind's scale Vuetify's values.
+- The `source(none)` and `@source '../'` checks are regex tests on the CSS text. Their purpose is to keep docs that mention class names from changing the app's CSS.

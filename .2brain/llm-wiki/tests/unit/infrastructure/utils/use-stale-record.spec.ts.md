@@ -1,33 +1,29 @@
 ---
 source: tests/unit/infrastructure/utils/use-stale-record.spec.ts
-sha256: 43fb0e1fb7ee18316d3b8de1aa4995b1d6ea724b32a56e3d5e80ab72cdf3e707
-signature: 4e64c4233f3275f9479e7484e1fad6d57f86460f128e7a8ee9ecd8d3de67a0df
-generated_at: 2026-11-10T08:09:09.160083+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:53:21.837793+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-stale-record.spec.ts
 
 ## Purpose
-
-Unit tests for the `useStaleRecord` composable. Verifies that a 412 rejection is recognised, surfaced as a blocking warning, and that the reload path clears the warning before re-reading the record, while non-412 or non-envelope rejections are passed through untouched.
+Vitest unit spec for the `useStaleRecord` composable (`src/infrastructure/utils/use-stale-record.ts`, imported via the `@/infrastructure/utils/use-stale-record.ts` alias). It pins down how an edit form reacts to an HTTP 412 (stale record): recognise it, show a warning, and offer a reload. Any other rejection is left untouched for the caller to handle.
 
 ## Key elements
-
-- **`useStaleRecord(blocking, reload)`** — the composable under test. Returns `{ handle, isStale, reloadLatest, clear }`.
-- **`handle(rejection)`** — tested to return `true` only for a 412 envelope (setting `isStale` and calling `blocking.warn` with the i18n key `generic.error-stale-record`); returns `false` for 409, 422, 500, 0, a plain `Error`, or `undefined`.
-- **`reloadLatest()`** — tested to call `blocking.clear()` before invoking the reload callback, then clear the stale flag.
-- **`clear()`** — tested to reset `isStale` without calling the reload callback.
-- **`rejection(status)`** — local helper that wraps `aProblem(status, [...])` to build a realistic rejection envelope.
-- **`makeBlocking()`** — factory returning a mock `{ warn, clear }` pair for assertion.
-- **`vi.mock('@/i18n')`** — stubs `translate` so assertions can match on deterministic `t:<key>` strings.
+- **`vi.mock('@/i18n')`**: stubs `translate` to return `t:<key>`, so the warning copy can be asserted as `t:generic.error-stale-record`.
+- **`rejection(status)`**: builds a reject envelope via `aProblem(status, [{ code: 'STUB_ERROR', message: 'nope' }])`, mimicking what `onResponseReject` produces.
+- **`makeBlocking()`**: a fake blocking-error object with `warn` and `clear` as `vi.fn()` mocks.
+- **Test cases** (all call `useStaleRecord(blocking, reload)`):
+  - A 412 makes `handle()` return `true`, calls `blocking.warn` with the translated message, and sets `isStale.value` to `true`.
+  - Statuses 409, 422, 500 and 0 (via `it.each`) make `handle()` return `false`, with no warning and `isStale` still `false`.
+  - A non-envelope rejection (`Error`, `undefined`) makes `handle()` return `false`.
+  - `reloadLatest()` calls `blocking.clear` first, then the reload function. It resolves with the reload result (`'fresh'`) and leaves `isStale` `false`. The test checks the order with a recorded array.
+  - `clear()` resets `isStale` to `false` without calling reload.
 
 ## Relationships
-
-- **`tests/support/unit/fixtures.ts`** — imports `aProblem` to construct the Problem+Details envelope (status + error list) that simulates the `onResponseReject` output the composable must inspect.
+- Imports `aProblem` from `tests/support/unit/fixtures.ts` to construct the problem/rejection envelopes for each status.
+- Tests `useStaleRecord`, which takes a blocking-error handler and a reload function. It exposes `handle`, `isStale`, `reloadLatest` and `clear`.
 
 ## Notes
-
-- The i18n module is mocked at module level; the composable's internal call to `translate` resolves to a plain `t:<key>` string, so assertions are stable without a real i18n setup.
-- The 412 test asserts `stale.handle(...)` returns a **synchronous** `boolean` (`true`/`false`), not a Promise — the composable is expected to handle the 412 synchronously and delegate all other rejections to the caller.
-- `reloadLatest` ordering (`clear` before `reload`) is explicitly tested via an `order` array to guard against regressions where the warning is re-shown after the record is re-read.
+- Status `0` is included among the "not a 412" cases.
+- The ordering assertion matters: the warning must be cleared before the record is re-read.

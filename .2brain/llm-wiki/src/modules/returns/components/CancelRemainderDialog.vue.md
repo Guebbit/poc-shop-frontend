@@ -1,39 +1,51 @@
 ---
 source: src/modules/returns/components/CancelRemainderDialog.vue
-sha256: 44b859c8a906d0c3cf1ea5ae7b62bf47246eb301621f12090a37bb39d347c750
-signature: 44b859c8a906d0c3cf1ea5ae7b62bf47246eb301621f12090a37bb39d347c750
-generated_at: 2026-11-10T05:35:33.797257+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b62c4f8776f62ca335b6bfbb7eddb901899da6073e209ec5ef3dd13df5fc2135
+context_sha256: 601daf9c111ab832b2464989155f5db8656af57866fbe72a9b4bfc0ee10f266c
+generated_at: 2026-12-14T12:33:49.093544+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/components/CancelRemainderDialog.vue
 
 ## Purpose
-
-A confirmation dialog that cancels the unshipped remainder of a single fulfillment order. It displays the server-provided refund amount (from `GET /returns/options`) and submits a `POST /returns` cancellation. It serves two callers in one component: the buyer (reason fixed to `withdrawal`, no note) and staff (reason `other` with a required note, or optionally recording the buyer's own withdrawal with its date and channel).
+A confirm dialog that cancels the not-yet-shipped remainder of one fulfillment order. It shows the server-computed refund (`option.refundAmount`, from `GET /returns/options`) and never sums amounts on the client. The buyer uses it as part of exercising their withdrawal. Staff use it on the refund key and can add a note, or record the buyer's own withdrawal along with the day and channel the buyer stated it.
 
 ## Key elements
-
-- **`props`** — `orderId`, `currency`, `option` (`CancelableFulfillmentOrder`), and `mode` (`'buyer' | 'staff'`).
-- **`emit('canceled')`** — fired once the cancellation succeeds so the parent page can re-fetch the order.
-- **`isOpen` (`defineModel`)** — v-model controlling dialog visibility; a `watch` resets all local fields each time the dialog opens.
-- **`submit()`** — validates the statement fields (staff + as-withdrawal path), then calls `openReturn` from the store with `kind: 'cancellation'`. On success it toasts, closes the dialog, and emits. On failure it routes the error to the local `useBlockingError` slot.
-- **`asWithdrawal` / `requestedAt` / `statedVia`** — staff-only state for recording the buyer's own withdrawal; validated via `isStatedInTime` and `isStatementChannel` from the domain layer.
-- **`statementOk` (computed)** — gates submission when the as-withdrawal path is active.
-- **`cancelError` / `reportCancelError` / `clearCancelError`** — from `useBlockingError`; renders the error inline next to the confirm button via `InlineErrorAlert`.
-- **`refundText` / `shippingText` (computed)** — formatted currency strings for display; shipping line hidden unless the value is non-zero.
+- **Props**: `orderId`, `currency` (ISO-4217), `option` (`CancelableFulfillmentOrder`: number, lines, `refundAmount`, `shippingRefund`, `fulfillmentOrderId`), and `mode` (`'buyer' | 'staff'`).
+- **`v-model`** (`isOpen`): controls whether the dialog is open.
+- **Emit `canceled`**: fired after a successful cancellation so the owning page can re-read the order.
+- **Local state**: `note`, `asWithdrawal`, `requestedAt`, `statedVia`, `triedStatement`.
+- **`statementOk`**: computed. It is always true unless `asWithdrawal` is set. Otherwise it needs `isStatedInTime(requestedAt)` and `isStatementChannel(statedVia)`.
+- **`refundText` / `shippingText`**: the refund and shipping amounts formatted with `formatCurrency` in the order's currency.
+- **`watch(isOpen)`**: on open, resets all fields and clears the error.
+- **`submit()`**:
+  - Sets `triedStatement` and stops if `statementOk` is false.
+  - Calls `openReturn` with `kind: 'cancellation'` and the `fulfillmentOrderId`.
+  - `reason` is `'withdrawal'` for the buyer or when `asWithdrawal` is set, and `'other'` otherwise.
+  - `note` is sent only in staff mode, and only if non-empty after trimming.
+  - `requestedAt` (via `localToIso`) and `statedVia` are sent only when recording a withdrawal.
+  - On success it shows a toast, closes the dialog and emits `canceled`. On failure it calls `reportCancelError`.
+- **Template**:
+  - Wrapped in `DialogShell`, using `DIALOG_MAX_WIDTH.form`.
+  - Lists the cancelled lines and the refund.
+  - Shows a shipping line only when `compareDecimals(shippingRefund, '0') > 0`.
+  - Staff-only controls: the "as withdrawal" checkbox, `StatedAtFields`, and the note textarea.
+  - `InlineErrorAlert` for blocking errors.
+  - Back and confirm buttons, with confirm disabled while `loading`.
 
 ## Relationships
-
-- **`src/modules/returns/store.ts`** — source of `openReturn` (the API call) and `loading` (disables the confirm button during in-flight requests).
-- **`src/modules/returns/domain/statement.ts`** — provides `STATEMENT_CHANNELS`, `isStatedInTime`, `isStatementChannel`, and `localToIso` for validating and converting the buyer-stated date/channel.
-- **`src/modules/returns/components/StatedAtFields.vue`** — rendered when staff check "as withdrawal"; two-way bound to `requestedAt` and `statedVia`, receives per-field error arrays.
-- **`src/modules/returns/tests/cancel-remainder-dialog.spec.ts`** — unit/integration tests for this component.
+- **`src/modules/returns/store.ts`**: `useReturnsStore` supplies `openReturn` (the `POST /returns` call) and the `loading` flag used to disable confirm.
+- **`src/modules/returns/domain/statement.ts`**: provides `STATEMENT_CHANNELS`, `isStatedInTime`, `isStatementChannel` and `localToIso` for validating and converting the stated withdrawal.
+- **`src/modules/returns/components/StatedAtFields.vue`**: rendered in staff mode when `asWithdrawal` is set. It is bound with `v-model:requested-at` and `v-model:stated-via`, with `with-channel` and `date-required`, and receives error arrays. Its errors reuse the `record-withdrawal-dialog.*` translation keys.
+- **`src/modules/returns/components/WithdrawalPanel.vue`**: a graph neighbor, but this file does not import it, so no direct interaction is visible here. The header comment says the buyer calls this dialog as part of their withdrawal.
+- **`src/modules/returns/index.ts`**: a graph neighbor, but this file does not reference it.
+- **`src/modules/returns/tests/cancel-remainder-dialog.spec.ts`**: the spec for this component. The template exposes `data-test` hooks such as `cancel-remainder-confirm` and `cancel-remainder-error`.
+- **`src/infrastructure/utils/logger.ts`**: a graph neighbor, but it is not imported here.
+- **Shared UI and utilities**: `DialogShell`, `InlineErrorAlert`, `useBlockingError`, `formatCurrency`, `compareDecimals`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- The refund amount shown to the user always comes from the server response (`option.refundAmount`), never computed client-side.
-- Staff "as withdrawal" is distinct from the buyer's own withdrawal: the `reason` field is `'withdrawal'` in both cases, but the buyer path omits `note` entirely while the staff path omits `note` *and* includes `requestedAt`/`statedVia`.
-- The `note` field is conditionally spread into the payload (`...(condition ? { note } : {})`), so a blank note sends nothing rather than an empty string.
-- `triedStatement` is a "dirty check" flag: validation errors on `StatedAtFields` are only surfaced after the user has clicked confirm at least once.
-- The step-up auth prompt for the staff refund key lives in the HTTP layer (outside this component), so it appears before `openReturn` resolves.
+- The step-up prompt for the refund key belongs to the http layer, so it appears before `openReturn` resolves. Refusals (window closed, lost race, step-up failure) show inline in the dialog through `useBlockingError`, not as toasts.
+- Statement validation applies only when `asWithdrawal` is on. The date and channel error messages show only after the first submit attempt (`triedStatement`).
+- The note is sent only in staff mode, and the textarea has `maxlength="1000"`.
+- The `channel` value sent is looked up in `STATEMENT_CHANNELS`, so only a known channel reaches the request.

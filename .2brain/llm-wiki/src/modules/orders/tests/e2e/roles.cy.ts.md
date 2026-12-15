@@ -1,29 +1,36 @@
 ---
 source: src/modules/orders/tests/e2e/roles.cy.ts
-sha256: c99ff0829a651c2ae9b64c47e2cff9318726ff7d3869077a9aeb5122e221a54f
-signature: c99ff0829a651c2ae9b64c47e2cff9318726ff7d3869077a9aeb5122e221a54f
-generated_at: 2026-11-10T05:02:21.911767+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c99ff0829a651c2ae9b64c47e2cff9318726ff7d3869077a9aeb5122e221a54f
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T11:57:53.635520+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-Declares the role-based access-control expectations for the staff order pages (list and edit). For each defined page and button, the browser must enforce the same permission rules the data model prescribes. The file exists as a declarative case list co-located with the orders module so that removing the module automatically removes its sweep.
+A Cypress e2e spec that checks who may open the staff order pages. For each persona, the browser's behavior must match what that persona's own permission rules say. It sits inside the orders module so that deleting the module also deletes its role sweep. This file only holds the case list. The sweep logic lives in a shared helper.
 
 ## Key elements
-
-- **`sweepRoles('orders', …)` call** — single invocation passing a two-entry configuration array to the shared helper.
-- **`staff orders list` entry** — defines route `/en/sales/orders`, required permission `['display','Order']`, a menu link, a page root (`#orders-list-page`), and three buttons each with its own `can` pair (export Order, create Payment, update Order).
-- **`order edit` entry** — defines a *dynamic* route built at runtime via `cy.subjectId('order.paid')`, requires `['update','Order']`, targets `#order-edit-page`, and declares no individual buttons (only the page-level permission is checked).
+- `sweepRoles('orders', [...])`: the only call in the file. It is imported from `tests/support/e2e/role-sweep` and takes the module name plus a list of page cases.
+- Case `staff orders list`:
+  - Route `/en/sales/orders`.
+  - Requires `['display', 'Order']`.
+  - Has a menu link, `menuHref: '/en/sales/orders'`.
+  - Page root is `#orders-list-page`.
+  - Buttons checked by selector and required permission:
+    - `[data-test=orders-export]` needs `export Order`.
+    - `[data-test=order-reference-search]` needs `create Payment`.
+    - `[data-test=row-edit]` needs `update Order`.
+- Case `order edit`:
+  - The route is a function. It resolves the id with `cy.subjectId('order.paid')` and returns `/en/orders/${id}/edit`.
+  - Requires `['update', 'Order']`.
+  - Page root is `#order-edit-page`.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — provides the `sweepRoles` function that iterates over every persona in the system, navigates each declared route, and asserts visibility/enabled-state of the page root and listed buttons against the `can` permissions. This file supplies the data; the helper performs the actual sweep.
+- Depends on `tests/support/e2e/role-sweep.ts`, which exports `sweepRoles`. That helper runs the cases. This file supplies the data: routes, required `[action, subject]` permissions, menu hrefs, page roots and button selectors.
 
 ## Notes
-
-- The `order edit` route is a **function**, not a string — it resolves a real paid-order ID through `cy.subjectId` at test time. Any other static route in the array is a plain string; the helper must handle both shapes.
-- The `can` arrays use a `[verb, noun]` convention (e.g. `['export','Order']`) that maps to the application's permission vocabulary; the helper interprets them, this file only declares them.
-- Co-location is intentional: the file lives under `src/modules/orders/` rather than in a central test directory, so deleting the orders module removes its role tests with it.
+- The `can` pairs are `[action, subject]`. Buttons can require a different permission from the page that contains them. For example, the reference search button is gated on `create Payment`, not on any Order permission.
+- A case's `route` can be a string or a function that returns a Cypress chain, as in the edit case, where the id comes from a seeded subject.
+- The relative import climbs five directories to reach the shared `tests/` folder.

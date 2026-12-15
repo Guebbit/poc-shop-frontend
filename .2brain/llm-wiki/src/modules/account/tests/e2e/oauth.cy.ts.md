@@ -1,33 +1,35 @@
 ---
 source: src/modules/account/tests/e2e/oauth.cy.ts
-sha256: c0cadd1c6919055e93c1004526cfb4a3643b7296aa071cd536f8dfc704faf65f
-signature: d90b70ac4931de5cd26fcd00d21e46f5cb6838a452d0287dc74c347743ffdbcd
-generated_at: 2026-11-10T03:33:05.195040+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 94fd55cbc14b78b4040be2f4ad8962b20f999bf56fffc36ba4e1fcc532a2224b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:21:20.545196+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/oauth.cy.ts
 
 ## Purpose
 
-Cypress end-to-end suite covering the OAuth login flow against the backend's `fake` provider. Real Google/GitHub cannot run in CI, but `fake` still round-trips the genuine `state` cookie and redirect chain (BE start → BE callback → cookies → FE `/oauth/callback`), so the tests exercise the real integration path. All tests are gated behind `isDemoMode()` on the backend.
+Cypress end-to-end tests for the OAuth login buttons, run against the backend's `fake` provider (real Google/GitHub can't be used in CI). The `fake` provider skips the consent screen but still round-trips the real `state` cookie, so a button click exercises the full redirect chain: backend start route → backend callback → cookies set → frontend `/oauth/callback`. These tests are demo-only, because `fake` is registered only by the backend's development doubles.
 
 ## Key elements
 
-- **`signUpUnverified(password)`** — Local helper that registers `oauth.demo@example.com` with the given password, leaves the address unverified, signs in, then logs out. Establishes the pre-account-takeover starting state for the second and third tests.
-- **`describe('Social login (OAuth)')`** — The suite. `beforeEach` calls `cy.restore()` to reset fixture state, then revisits `/en`.
-- **Test: "a new visitor signs in through the fake provider…"** — Happy path: click `[data-test=oauth-fake]`, assert landing on `#home-page` with a pre-verified identity (no `verify-banner`).
-- **Test: "refuses to link onto an account that never proved the address"** — Pre-account-takeover guard: OAuth must return `error=account_unverified` and must not link; the squatter's password still works on the unproven account.
-- **Test: "links nothing on a sign-in whose email matches…"** — NIST SP 800-63B-4 §3.8.1: sign-in never links by email match (`error=account_exists`). The owner must sign in with the password and connect the provider from the profile page. Verifies both sign-in methods still work on the same account afterward.
-- **Test: "challenges a linked provider login when the account has 2FA armed"** — 2FA enrolled on the password path must also gate a linked-provider sign-in (redirects to `/login/2fa` challenge page).
+- `signUpUnverified(password)`: helper that signs up `oauth.demo@example.com` with the given password through `/en/signup`, confirms the home page loads, then calls `cy.logout()`. This leaves an account whose email is unproven, which models a squatter registering an address first.
+- `describe('Social login (OAuth)')`: the test suite. Its `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again. Every test begins with `cy.skipUnlessDemo()`.
+- Test: a new visitor signs in via `[data-test=oauth-fake]`, lands home, and the profile shows the email with no `verify-banner`. The provider identity is pre-verified.
+- Test: `?continue=` is honoured after sign-in, including its query (`/en/profile?y=1`).
+- Test: a provider sign-in is refused with `error=account_unverified` when the existing password account never proved its email. The callback page renders, nothing is linked, and the squatter's password still logs in with the verify banner showing.
+- Test: once the email is verified, a provider sign-in does not link by email match and fails with `error=account_exists`. The owner then logs in with the password and connects the provider from the profile (`connected-connect-fake`). Afterwards both the provider and the password sign in to the same account.
+- Test: if the account has email 2FA armed, a linked provider login lands on `/login/2fa` (`#two-factor-challenge-page`) instead of creating a session. Entering the mailed code completes the login.
 
 ## Relationships
 
-No dependency-graph neighbors are recorded for this file. At runtime it relies on several custom Cypress commands (`cy.skipUnlessDemo`, `cy.emailTo`, `cy.enrollEmailTwoFactor`, `cy.typeMailedTwoFactorCode`, `cy.restore`) and targets front-end UI elements by `data-test` attribute on routes `/en/login`, `/en/signup`, `/en/profile`, and `/en/verify-email/confirm`.
+This file has no dependency-graph neighbors and imports nothing. It is self-contained and exercises the running app through the browser. It depends on frontend page IDs and `data-test` attributes and on backend OAuth behavior (a comment references `loginOrCreateFromOAuth`).
 
 ## Notes
 
-- Every test calls `cy.skipUnlessDemo()`; the suite is a no-op outside demo mode.
-- The `fake` provider is the *only* way to exercise the real `state`-cookie redirect chain in CI; do not replace it with a static mock.
-- Test 3 intentionally verifies the email token **as a guest** (no active session) to mirror the real-world "open the link on another device" scenario.
-- The comment referencing `loginOrCreateFromOAuth`'s create branch is a documentation cross-reference, not an import — the test validates behavior, not that function directly.
+- Tests are order-independent because `beforeEach` restores state. They all share the fixed email `oauth.demo@example.com`.
+- The file calls Cypress custom commands (`cy.restore`, `cy.logout`, `cy.skipUnlessDemo`, `cy.emailTo`, `cy.enrollEmailTwoFactor`, `cy.typeMailedTwoFactorCode`) that are not defined here.
+- Comments tie the tests to specific security rules: pre-account-takeover protection, no automatic account linking on a sign-in (cited as NIST SP 800-63C-4 3.8.1), and a 2FA factor that applies to provider logins too (labelled "1b").
+- The unverified-account test expects a distinct `account_unverified` error code. Its comment says the remedy there is a password reset, not "verify with the provider".
+- In the linking test, the verification link is opened as a guest, which simulates opening a mail link on another device.

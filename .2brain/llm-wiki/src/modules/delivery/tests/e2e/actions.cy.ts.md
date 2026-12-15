@@ -1,31 +1,34 @@
 ---
 source: src/modules/delivery/tests/e2e/actions.cy.ts
-sha256: 3321883faf51de60d5cb481a048695d7f6f86347ff73a76e721b78d22ad0e40b
-signature: ed72efcd876c9699555fe4c2f3fbd2831f49d41261b8cdf86fec30814312c9cd
-generated_at: 2026-11-10T04:18:47.322544+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3321883faf51de60d5cb481a048695d7f6f86347ff73a76e721b78d22ad0e40b
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T11:11:27.524465+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-End-to-end test that verifies the fulfillment screen's failure-recovery behavior: when a ship or hold action is answered with a server fault, the dialog stays open with the user's input intact, an error alert is shown, and a retry succeeds. Delegates all orchestration to the shared `actionTable` runner.
+Cypress e2e spec for the delivery module's fulfillment screen failure paths. It declares two table rows for the shared `actionTable` runner. Each row checks that a server fault on shipping or holding a group keeps the dialog open with the typed input, shows the error alert, and lets a retry succeed.
 
 ## Key elements
-
-- **`paidOrderPage`** — helper that resolves a seeded `order.paidExpress` subject ID into the `/en/orders/:id` URL for a paid order with one shipping group.
-- **`actionTable('delivery', [ … ])`** — registration of two test rows:
-  - *Failed shipment*: types a tracking code, submits, intercepts the `POST …/shipments` call to force a fault, asserts the `ship-items-error` alert and that the dialog (`ship-submit`) with the typed code is still visible, then retries successfully.
-  - *Failed hold*: selects a hold reason ("High risk"), submits, intercepts the `POST …/hold` call to force a fault, asserts the `hold-error` alert and that the `hold-dialog` with the selected reason is still visible, then retries successfully.
+- `paidOrderPage`: helper that resolves the seeded subject `order.paidExpress` via `cy.subjectId` and returns the `/en/orders/<id>` path. Both rows use it as `route`.
+- `actionTable('delivery', [...])`: registers the two cases under the `'delivery'` group. Both use the `warehouse` persona and `kind: 'dialog'`.
+- **Failed shipment case**
+  - `prepare`: clicks `mark-started`, opens the first `open-ship`, and types tracking code `1Z-ACTIONS-0001`.
+  - `trigger`: clicks `ship-submit` once it is enabled.
+  - `intercept`: `POST **/delivery/fulfillment-orders/*/shipments`, operation `/delivery/fulfillment-orders/{id}/shipments`.
+  - `alert`: `ship-items-error`. `dialog` and `control` are both `[data-test=ship-submit]`.
+- **Failed hold case**
+  - `prepare`: opens `open-hold`, then picks "High risk" from the `hold-reason` listbox.
+  - `trigger`: clicks `hold-submit` once it is enabled.
+  - `intercept`: `POST **/delivery/fulfillment-orders/*/hold`, operation `/delivery/fulfillment-orders/{id}/hold`.
+  - `alert`: `hold-error`. `dialog` is `[data-test=hold-dialog]` and `control` is `[data-test=hold-submit]`.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — provides the `actionTable` runner imported at the top of this file. It interprets each row's `prepare` / `trigger` / `intercept` / `kind` / `alert` / `dialog` / `control` fields to drive the generic "action fails → UI recovers → retry succeeds" flow. This file is purely declarative configuration for that runner.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner consumes the row fields (`name`, `persona`, `route`, `prepare`, `trigger`, `intercept`, `kind`, `alert`, `dialog`, `control`). This file contains no test logic of its own beyond those definitions.
 
 ## Notes
-
-- Element selection relies entirely on `data-test` attributes and ARIA roles; there are no CSS-class selectors.
-- `cy.subjectId('order.paidExpress')` is the project's convention for resolving a named seeded entity to its ID at test time rather than hard-coding a URL.
-- `intercept.url` uses a glob (`**/…/*/…`) while `intercept.operation` carries the exact OpenAPI-style path — the runner presumably matches on one or both.
-- Both rows pin `persona: 'warehouse'`, so the tests assume that role is active (granted by the harness, not set here).
+- Selectors use `data-test` attributes.
+- The two rows differ in how `dialog` is specified: the ship row points at the submit button and the hold row at the dialog element.
+- The file does not show how the runner injects the fault or performs the retry. That behavior lives in `action-table.ts`.

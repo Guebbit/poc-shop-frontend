@@ -1,30 +1,33 @@
 ---
 source: src/modules/webhooks/tests/e2e/roles.cy.ts
-sha256: 8b60d09ae4f226eeed0cc5c693b76257425cb3b231595c9467f5e5ccf4393b21
-signature: 8b60d09ae4f226eeed0cc5c693b76257425cb3b231595c9467f5e5ccf4393b21
-generated_at: 2026-11-10T06:14:32.851763+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8b60d09ae4f226eeed0cc5c693b76257425cb3b231595c9467f5e5ccf4393b21
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T13:15:47.782837+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-Declares the list of webhook pages (subscriptions, subscription create, deliveries) that must be verified for correct role-based access. It is the "case list" that feeds the shared `sweepRoles` helper; keeping it co-located with the webhooks module means deleting the module also removes its sweep.
+Cypress end-to-end spec that checks who may open the webhook pages. Each persona visits the pages and buttons listed here, and the browser's behavior must match what that persona's own permission rules say. The file sits inside the webhooks module so that deleting the module also deletes its role sweep. It is only the case list. The logic lives in the shared helper.
 
 ## Key elements
-
-- **`sweepRoles('webhooks', [...])` call** — registers three page entries under the `"webhooks"` scope so the helper can walk every persona against each route.
-- **`subscriptions` entry** — route `/en/webhooks/subscriptions`, requires `['read', 'WebhookSubscription']`, includes a `menuHref` and `pageRoot` (`#webhooks-list-page`).
-- **`subscription create` entry** — route `/en/webhooks/subscriptions/create`, requires `['create', 'WebhookSubscription']`, `pageRoot` is `#webhook-create-page`.
-- **`deliveries` entry** — route `/en/webhooks/deliveries`, requires `['read', 'WebhookSubscription']`, includes a `menuHref` and `pageRoot` (`#webhook-deliveries-page`).
+- `sweepRoles('webhooks', [...])` is the only call. It is imported from the shared helper and given the module name and an array of page cases.
+- Case fields:
+  - `name`: label for the case.
+  - `route`: the page URL.
+  - `can`: a `[action, subject]` permission pair.
+  - `menuHref`: optional. Present on the list and deliveries cases only.
+  - `pageRoot`: the selector of the page's root element.
+- Cases:
+  - `subscriptions`: `/en/webhooks/subscriptions`. Requires `read` on `WebhookSubscription`. Has a menu link. Page root is `#webhooks-list-page`.
+  - `subscription create`: `/en/webhooks/subscriptions/create`. Requires `create` on `WebhookSubscription`. No menu link. Page root is `#webhook-create-page`.
+  - `deliveries`: `/en/webhooks/deliveries`. Requires `read` on `WebhookSubscription`. Has a menu link. Page root is `#webhook-deliveries-page`.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — exports `sweepRoles`, the single function this file imports. The helper owns the iteration logic over personas and assertions; this file only supplies the page/permission data.
+- It imports `sweepRoles` from `tests/support/e2e/role-sweep.ts`, using a relative path five levels up. The helper owns the persona iteration and the assertions. This file only supplies data.
 
 ## Notes
-
-- `menuHref` is optional per entry (absent on the "subscription create" page) — the helper likely skips the nav-menu assertion when it is not provided.
-- The `can` array encodes a `[verb, resource]` permission pair; both list pages use `read` while the create page uses `create` on the same `WebhookSubscription` resource.
-- The file is a `@module` (no named exports); it has side effects (registers the sweep) and is discovered by Cypress via its `.cy.ts` extension.
+- The deliveries page is gated on `read` for `WebhookSubscription`, the same permission as the subscriptions list. No separate delivery subject is used.
+- Routes are hard-coded under the `/en/` locale prefix.
+- Adding or changing a webhook page's access means editing this case list.

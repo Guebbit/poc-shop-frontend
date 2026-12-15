@@ -1,30 +1,38 @@
 ---
 source: tests/unit/infrastructure/utils/logger.spec.ts
-sha256: 58356c0597603cf1a53b0c0766344745f621de03350a0a48a88f247db0b31de9
-signature: f876f634e26a9f11ecb96378455f1d5dd1a9f5b92acea4f93ed3af4f341428b5
-generated_at: 2026-11-10T08:06:21.212387+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ff62e44b8b056195d93a58c141a4f0871c96148c541f49ed05ab4f712780dfe5
+context_sha256: 2a4b8df7f33caa848982824cc63f6076fdb403471cffdb2c992a71798564b627
+generated_at: 2026-12-14T14:51:04.838393+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/logger.spec.ts
 
 ## Purpose
-
-Unit tests for the `@/infrastructure/utils/logger` module. The logger is the single console boundary the whole app routes through, so a mistaken scope or level comparison either silences real errors or leaks per-navigation noise into production. These tests pin both filtering axes (scope and level) and the intentional asymmetry that `warn`/`error` are never suppressed.
+Unit tests for the console logger at `src/infrastructure/utils/logger.ts`. Since the rest of the app routes console output through it, a wrong level or scope comparison could silence an error or leak per-navigation noise into a production console. The tests pin that behaviour.
 
 ## Key elements
-
-- **`loadLogger(environment)`** — helper that calls `vi.resetModules()`, stubs each key via `vi.stubEnv`, then dynamically imports the logger fresh. Every test case gets an isolated, config-bound instance.
-- **`beforeEach` / `afterEach` (console spies)** — installs `vi.spyOn` mocks on `console.debug`, `info`, `warn`, `error` and restores them after each test, so assertions are against call counts and arguments rather than actual output.
-- **`describe('scope filtering')`** — verifies: opted-in scope emits, opted-out scope drops, empty list drops all, `*` enables all, spaces/trailing-commas are tolerated, the scope is prefixed (`[router]`), and `warn`/`error` bypass scope filtering entirely.
-- **`describe('level filtering')`** — verifies: messages below the configured level are dropped, `error` level silences all but errors, dev default is `debug`, prod default is `warn`, errors still ship in prod (Faro), and an unrecognised level string degrades to the environment default rather than silencing output.
+- `loadLogger(environment)`: calls `vi.resetModules()`, stubs each given env var with `vi.stubEnv`, then dynamically imports `@/infrastructure/utils/logger`. This gives each case a fresh module instance.
+- `spies`: `vi.spyOn` mocks (no-op implementations) on `console.debug/info/warn/error`. They are created in `beforeEach` and restored in `afterEach`.
+- `describe('scope filtering')` covers these cases:
+  - A debug message is emitted only for a scope listed in `VITE_APP_LOG_SCOPES`.
+  - An empty list, which is the default, drops every scope.
+  - `*` enables all scopes.
+  - Spaces and trailing commas in the list are tolerated.
+  - Output is prefixed with `[scope]`, e.g. `('[router]', 'navigating')`.
+  - `warn` and `error` are never withheld for being out of scope.
+- `describe('level filtering')` covers these cases:
+  - Messages below `VITE_APP_LOG_LEVEL` are dropped (`warn` and `error` levels are tested).
+  - The default level is `debug` when `DEV` is true and `warn` when `DEV` is false.
+  - Errors are still reported in production.
+  - An unrecognised level such as `'lowd'` falls back to the environment default rather than to silence.
 
 ## Relationships
-
-- **`tests/cross-cutting/module-map.spec.ts`** — the module-map spec asserts that every source module (including `infrastructure/utils/logger`) is accounted for in the project's module map. This file exercises that module's runtime behaviour; the map spec guards its structural registration. They cover complementary concerns (structure vs. behaviour) for the same logger module.
+- `tests/cross-cutting/module-map.spec.ts` is the only listed graph neighbour. The graph does not show a direct interaction beyond the two files being part of the same test suite.
+- The logger under test is imported through the `@/infrastructure/utils/logger` alias, and the tests use its `logger` export (`debug(scope, …)`, `info(scope, …)`, `warn(…)`, `error(…)`).
 
 ## Notes
-
-- **Every case stubs `VITE_APP_LOG_LEVEL` explicitly, including "default" cases.** Vite injects the developer's own `.env` into `import.meta.env`, so omitting the variable would assert against whatever the local `.env` contains rather than the code's fallback. The same discipline applies to `VITE_APP_LOG_SCOPES` and `DEV`.
-- **The logger reads its configuration once at import time.** This is a deliberate property pinned by the tests: reading per-call would let a stale `.env` change behaviour mid-session. The `vi.resetModules()` + re-import pattern in `loadLogger` is the mechanism that makes this property testable.
-- **Warn and error are exempt from scope filtering by design** ("the one thing you always want to see is the thing that went wrong"). This is tested but easy to accidentally regress if a future refactor centralises filtering.
+- The logger reads its configuration once, at import. That is why every case reloads the module, and it is also the behaviour being asserted.
+- Every case stubs `VITE_APP_LOG_LEVEL` explicitly, including the default-level cases, by setting it to `''`. Vite loads the developer's own `.env` into `import.meta.env`, so omitting the variable would test whatever that file contains instead of the fallback.
+- `loadLogger` casts each value with `as string`, so booleans like `DEV: true` go through `vi.stubEnv`.
+- A comment in the tests says Faro ships errors in production, which is why errors must still reach the console there.

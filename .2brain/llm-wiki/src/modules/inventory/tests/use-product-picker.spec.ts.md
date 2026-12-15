@@ -1,35 +1,36 @@
 ---
 source: src/modules/inventory/tests/use-product-picker.spec.ts
-sha256: c5ff2334dcd982e2cb10079a38d8278ef16217100aafc8adcdbaebc745bb8dd3
-signature: 6e9d14d7da4cf5dd3b11ac08feae9da44dbd98641a370f8a0d508cbec3ada032
-generated_at: 2026-11-10T04:37:10.342027+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 71e434655d6786b7cd72b75cf374a10b427cbbf7157addd45174059984c7d9e0
+context_sha256: 47789e9ab2aa414e6b118b2554e7677061a9ed0f6a9271849a2c8964426060f6
+generated_at: 2026-12-14T11:21:28.910113+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/use-product-picker.spec.ts
 
 ## Purpose
-Unit tests for the `useProductPicker` / `useProductPickerPin` composables, covering two behaviours that `StockMovementForm` and `MovementLedger` now share: search-as-you-type (with debounce) and `pin()`. Only the HTTP transport (`orvalMutator`) is stubbed; the real `@api` schemas are left intact so that any regression in the request shape `searchProducts` builds is caught directly.
+Unit tests for the `useProductPicker` composable (search-as-you-type product list plus `pin()`) and the `useProductPickerPin` helper. The composable is shared by `StockMovementForm` and `MovementLedger`. Only `orvalMutator` is mocked. The real `@api` layer stays in place, so the tests check the request shape that `searchProducts` actually builds.
 
 ## Key elements
-- **`describe('useProductPicker')`** – five test cases:
-  - Initial empty-query search fires immediately at `/products/search` (POST) with `pageSize: 20`.
-  - Rapid keystrokes are debounced into a single request (asserted at the 299 ms / 300 ms boundary with fake timers).
-  - `pin(id)` is a no-op when the id is already on the current search page.
-  - `pin(id)` fetches by id (same endpoint, `id: ['p2']`, `pageSize: 1`) when the id is not on the page and prepends it to `options`.
-  - A pinned item is dropped (no duplicate) once a subsequent search returns it organically.
-- **`describe('useProductPickerPin')`** – verifies the reactive getter pins immediately and re-pins on every change to the returned value.
-- **`respondWith(items)`** – re-stubs `orvalMutator` so the next call resolves with a fixture shaped by `parseOrvalFixture`.
-- **`lastRequest()`** – extracts the most recent axios config (`url`, `method`, `data`) passed to `orvalMutator` for assertions.
-- **`WIDGET` / `GADGET`** – two minimal `Product` fixtures using `NO_PRODUCT_ACTIONS`.
+- `vi.mock('@/infrastructure/http', ...)`: replaces `orvalMutator` with `vi.fn()`.
+- `lastRequest()`: returns the axios config (`url`, `method`, `data`) from the most recent `orvalMutator` call. It throws if the mutator was never called.
+- `respondWith(items)`: makes the mocked mutator return a single-page search response. The response goes through `parseOrvalFixture`, which builds it from the request's method and URL.
+- `WIDGET` (`p1`) and `GADGET` (`p2`): fixture `Product`s. They use `NO_PRODUCT_ACTIONS` from the products module's test fixtures.
+- `beforeEach` / `afterEach`: use fake timers and clear mocks, then restore real timers.
+- `describe('useProductPicker')` tests:
+  - An initial search runs immediately. It is a `POST /products/search` with no `text` and `pageSize: 20`.
+  - Rapid query changes are debounced into one search. Nothing fires at 299 ms, and one request with `text: 'gad'` fires at 300 ms.
+  - `pin()` on an id already on the current page makes no request.
+  - `pin()` on an id outside the page sends a lookup with `id: ['p2']` and `pageSize: 1`. The pinned option is listed first, ahead of the search results.
+  - The pin drops out once a later search returns the same id, so the option list has no duplicate.
+- `describe('useProductPickerPin')` test: with a getter and `pin`, the pin applies immediately and again whenever the getter's value changes. The test checks the immediate case, where the options come out as `['p2', 'p1']`.
 
 ## Relationships
-- **`src/modules/inventory/composables/use-product-picker.ts`** – the system under test; imports `useProductPicker` and `useProductPickerPin`.
-- **`src/infrastructure/http/index.ts`** – source of the `orvalMutator` import; the test stubs it as the sole HTTP boundary so no real requests are made.
-- **`tests/support/unit/orval-fixture-schema.ts`** – supplies `contractRequest` (schema-validates the request body) and `parseOrvalFixture` (shapes the mock response to match orval's parser).
-- **`tests/support/unit/fixtures.ts`** – provides `NO_PRODUCT_ACTIONS` used in the product fixtures.
+- `src/modules/inventory/composables/use-product-picker.ts`: the code under test (`useProductPicker`, `useProductPickerPin`).
+- `src/infrastructure/http/index.ts`: supplies `orvalMutator`, which is mocked here. Its call arguments are inspected to verify requests.
+- `tests/support/unit/orval-fixture-schema.ts`: supplies `parseOrvalFixture`, which builds mock responses, and `contractRequest`, which validates request bodies before assertions.
 
 ## Notes
-- `vi.useFakeTimers()` is set in `beforeEach` / restored in `afterEach`; all async waits go through `vi.runAllTimersAsync` or `vi.advanceTimersByTimeAsync`—never real `setTimeout`.
-- `respondWith` can be called multiple times within a single test to simulate *different* responses from the same endpoint (e.g. the initial search vs. the pin's by-id lookup).
-- `contractRequest` assertions run against the **real** `@api/schemas`, so a breaking change to `SearchProductsBody` fails here without touching the composable.
+- Request bodies are passed through `contractRequest` with the generated `SearchProductsBody` schema before assertions, so the tests are tied to the generated API schema.
+- Debounce and async behavior are driven with `vi.runAllTimersAsync()` and `vi.advanceTimersByTimeAsync()`. Tests that count calls call `mockClear()` after the initial search.
+- Options are shaped `{ value: id, title }`.

@@ -1,31 +1,26 @@
 ---
 source: src/modules/locales/domain/index.ts
-sha256: bf16ba9847163ffc46ae6e1b953cd120fc5f7cf782bfcfaac881d4623cebfa58
-signature: bf16ba9847163ffc46ae6e1b953cd120fc5f7cf782bfcfaac881d4623cebfa58
-generated_at: 2026-11-10T04:40:26.347986+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e92418f1944ba10a18afa261a3791b58c6787f5deeb4a301fa65cebf91375428
+context_sha256: c404db9c75564e37387bee0737347432efa39376ad9721bc89932fec92851d04
+generated_at: 2026-12-14T11:24:25.497987+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/domain/index.ts
 
 ## Purpose
-
-Barrel entry point for the **locales domain layer**. It re-exports the public API of `./translation-drafts` so that consumers (views, services, tests) import from a single stable path without reaching into internal files. The module doc declares this layer as pure domain logic, explicitly free of Vue, Pinia, axios, and all other tiers.
+Public entry point (barrel) for the locales module's domain layer. The module doc comment states this layer holds pure rules and is lint-guaranteed to be free of Vue, Pinia, axios and every tier. This file only re-exports from `./translation-drafts`.
 
 ## Key elements
-
-- **`toUpdateEntityTranslationsBody`** (function re-export from `./translation-drafts`) — builds the request/update body for entity translations.
-- **`TranslationDrafts`** (type re-export from `./translation-drafts`) — the draft-collection type used across the locale editing flow.
-- **`@module` JSDoc tag** — marks the file as a module and documents the layer contract (no framework imports, per `docs/theory/domain-layer.md`).
+- `toUpdateEntityTranslationsBody`: re-exported function from `./translation-drafts`. Its name suggests it builds an update-translations request body, but the implementation isn't visible here.
+- `TranslationDrafts`: re-exported type from `./translation-drafts`.
 
 ## Relationships
-
-- **`src/modules/locales/domain/translation-drafts.ts`** — the sole source of both re-exports; this file adds no logic of its own.
-- **`src/modules/locales/views/EntityTranslations.vue`** — view-layer consumer that imports the translation-drafts API through this barrel.
-- **`src/modules/locales/tests/translation-drafts.spec.ts`** — unit tests targeting the implementation in `translation-drafts.ts` (indirectly covered via this barrel's public surface).
+- `src/modules/locales/domain/translation-drafts.ts`: the source of both re-exports and the only file this barrel depends on.
+- `src/modules/locales/index.ts`: a graph neighbor and the likely consumer of this barrel, which exposes the domain API to the rest of the module.
+- `src/modules/locales/tests/translation-drafts.spec.ts` and `src/modules/locales/views/EntityTranslations.vue`: related through the dependency graph, so they probably use these exports. Neither is imported here.
 
 ## Notes
-
-- This file contains **only re-exports**; no local logic. When adding a new domain function, implement it in a sibling module file and add the re-export here.
-- The "lint-guaranteed free of Vue, Pinia, axios and every tier" comment implies an ESLint (or similar) rule enforces the layer boundary. Importing a framework here would be a build/lint failure.
-- See `docs/theory/domain-layer.md` for the full architectural rationale behind this tier.
+- This file contains no logic. Add new domain exports here explicitly so the layer's public surface stays in one place.
+- Domain code must not import Vue, Pinia, axios or any tier. The lint rule enforces this, per the module doc comment.
+- Further background is referenced in `docs/understand/domain-layer.md`.

@@ -1,37 +1,37 @@
 ---
 source: src/infrastructure/analytics-consent.ts
-sha256: b6294bdc078ce8b2249471a7a994ce8044f5ddcba54f3d5ac45735a63f7f6be0
-signature: d47b5755c4254e9c6639d5fce2c64036cc9bf342c4ad8e70bea699fce8475b15
-generated_at: 2026-11-10T03:01:08.506145+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 083935a97442865411612f32e39c592f0db1acab7cbbc17c53d96aa48b09dec5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:56:09.763398+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/analytics-consent.ts
 
 ## Purpose
-
-Pinia store that manages the visitor's analytics consent (unknown / granted / denied) for both guest and signed-in users. It persists the guest choice in a first-party cookie, gates Umami and Faro loading, exposes a `trackBrowsing` relay for server-side event reporting, and coordinates with the profile store when a signed-in account's own answer applies.
+Holds the visitor's analytics consent (`unknown` / `granted` / `denied`) in a Pinia store, persisted as a first-party cookie via `@guebbit/js-toolkit`'s `getCookie`/`setCookie`, the same approach `session.ts` uses for `rememberMe`. The answer controls whether Umami and Faro analytics trackers load or are silenced, and when the consent banner appears. Signed-in accounts have their own answer, which overrides the guest cookie.
 
 ## Key elements
+- `AnalyticsConsentChoice`: type `'unknown' | 'granted' | 'denied'`.
+- `isAnalyticsConsentEnabled()`: `true` when a Umami config or a Faro config is present. With neither, there is nothing to gate (no banner, footer link, or header).
+- `useAnalyticsConsentStore` (Pinia store `analytics-consent`):
+  - `choice`: guest answer, initialised from the cookie. Anything other than `granted` or `denied` is read as `unknown`.
+  - `effective`: the account's answer when one is set, else `choice`.
+  - `effectiveAnswer`: `effective` as `true`, `false`, or `undefined` (never asked).
+  - `promptOpen`: `true` when `effective` is `unknown` or the banner was reopened.
+  - `grant()` / `deny()`: clear the reopened flag, record the guest choice, then call `syncTracker()`.
+  - `reopen()`: shows the banner again so an answered visitor can change their mind.
+  - `syncTracker()`: pushes the current answer to the observability store via `setUmamiConsent` and `setFaroConsent`.
+  - `trackBrowsing(name, data?)`: sends a Umami event, only when consent is enabled and `effective` is `granted`.
+  - `setAccountChoice(value)`: sets the signed-in account's answer. `undefined` clears it, e.g. on sign-out.
+- Internal helpers `readStoredChoice` and `writeStoredChoice` handle the cookie. It lasts about six months, has `path: '/'` and `sameSite: 'Lax'`, and is `secure` only over HTTPS.
 
-- **`AnalyticsConsentChoice`** — Union type: `'unknown' | 'granted' | 'denied'`.
-- **`isAnalyticsConsentEnabled()`** — Returns `true` when a Umami website-id or Faro receiver URL is configured (via `readUmamiConfig`/`readFaroConfig`); `false` means no banner, no footer link, no `Analytics-Consent` header.
-- **`useAnalyticsConsentStore`** — The Pinia store (`'analytics-consent'`) exposing:
-  - `choice` / `effective` — Guest cookie value vs. the answer that applies (account overrides cookie when set).
-  - `promptOpen` — Whether the banner should be visible (unanswered, or explicitly reopened).
-  - `grant()` / `deny()` — Record the choice, write the cookie (guest only), and call `syncTracker()`.
-  - `reopen()` — Flag the banner for re-display (privacy-choices link / GDPR withdrawal path).
-  - `syncTracker()` — Pushes the effective answer into the observability store (`setUmamiConsent`, `setFaroConsent`); suppresses trackers while `awaitingAccountAnswer()`.
-  - `trackBrowsing(event)` — Sends one `AnalyticsEventRequest` to the backend relay; no-op unless consent is granted and analytics is enabled; failures are logged and dropped.
-  - `setAccountChoice(value)` — Accepts the profile store's boolean answer (or `undefined` on sign-out) which overrides the guest cookie.
-  - `recordGuestChoice(value)` — Internal: writes the cookie only when no session/account answer is active.
-- **`COOKIE_NAME`** / **`COOKIE_DAYS`** — Sourced from `BROWSER_STORAGE_NAME.analyticsConsent` and `SIX_MONTHS_DAYS`; the cookie uses `path: '/'`, `sameSite: 'Lax'`, and `secure` on HTTPS.
+## Relationships
+This file has no graph neighbors: no other file in the dependency graph is linked to it. The imports and references below appear in its source, but none is a tracked neighbor.
 
 ## Notes
-
-- The store is the single source of truth for consent; the UI banner, the footer "privacy choices" link, the `Analytics-Consent` HTTP header (set in `http/interceptors.ts`), and the two trackers all derive from `effective`.
-- `awaitingAccountAnswer()` is a deliberate guard: if a session exists (or its hint cookie is present) but the profile store hasn't pushed `accountChoice` yet, `syncTracker` forces `granted = false` so a stale guest "granted" cookie cannot boot a tracker for an account that may have declined.
-- `recordGuestChoice` is a no-op when `accountChoice` is defined **or** `useSessionStore().isAuth` is true — in those cases the profile store is expected to persist the answer server-side.
-- The cookie is intentionally *not* a credential: `Secure` is applied only over HTTPS, and `SameSite: Lax` limits it to top-level navigations.
-- `trackBrowsing` fires-and-forgets: a failed HTTP call is logged at `debug` level and the event is silently dropped. There is no retry or queue.
-- The six-month expiry follows CNIL / Garante guidance; after expiry the visitor is re-prompted as if `unknown`.
+- While signed in, `grant`/`deny` do not write the guest cookie when `accountChoice` is defined or the session store reports an authenticated session. The profile store persists the answer instead, according to the file's comments.
+- While a signed-in account's answer is still pending, `syncTracker` holds Umami back and does not start Faro. A pending state means `accountChoice` is undefined and either the session store holds a session or the `isAuth` hint cookie exists. This stops a stale guest `granted` cookie from starting a tracker for an account that declined.
+- Umami loads after `granted`, and also for a visitor never asked where consent is not required. A "no" always silences it. Faro starts only on `granted`.
+- `trackBrowsing` drops events before consent is given and does not queue them. After a yes, events wait in the observability store's small queue until the tracker script loads.
+- `syncTracker` is called at boot and after logout, as well as on every answer.

@@ -1,42 +1,48 @@
 ---
 source: src/modules/users/tests/users-list-view.spec.ts
-sha256: c36129e8dc480677a572686ddebff3694ab98dce799b657e1c108300a13a2af3
-signature: 4eff0683eb3399dc812159f6ff6571410bb15ae73884d356494225aeecd8374a
-generated_at: 2026-11-10T06:10:06.728791+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5eacb030a3be8edb1b7d54fdb56f6b56030784599f5f4576d9c9c7a2d2bb7652
+context_sha256: 107c65181f8c264b8c6c6eda97942684b0fd02dabdffa5c08ee2d67baceea5d2
+generated_at: 2026-12-14T13:10:37.743372+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/users-list-view.spec.ts
 
 ## Purpose
-
-Page-level integration spec for `UsersList.vue`. Verifies that header clicks drive server-side sorting (via `filters.sort` + a fresh `searchUsers` call), that the purchase-hold and needs-review filters are submitted correctly and render the corresponding row badges, and that per-row action buttons reflect the server-supplied `actions` payload rather than a global session permission.
+Page-level Vitest spec for the users list view. It covers three areas: server-side header sorting, per-row action buttons driven by each row's `actions` object, and the table's state when the search fails. It uses the same template as the orders list's "sorting from the header" suite. The sort plumbing itself belongs to `useServerSort`, not this file.
 
 ## Key elements
-
-- **`mountWithRows(items?)`** — Mounts `UsersList` against a mocked one-row `SearchUsersResponse`; returns the wrapper after the initial search resolves.
-- **`headOf(wrapper, title)`** — Locates a `<th>` by visible text for triggering sort clicks.
-- **`wireModulesIntoCore()`** — Called once at module scope to register enabled-module routes on the memory router.
-- **`vi.mock('@api')`** — Replaces only `searchUsers` with a spy; all other API exports are preserved via `importOriginal`.
-- **`describe('…sorting from the header')`** — Asserts `filters.sort` value and `searchUsers` call shape after clicking sortable columns; confirms non-sortable columns lack the Vuetify `v-data-table__th--sortable` class.
-- **`describe('…the purchase-hold filter')`** — Submits the form with `purchaseHold: true`, checks the API param, and asserts the `row-purchase-hold` badge appears only for users with an active hold.
-- **`describe('…the needs-review filter')`** — Same pattern for `purchaseHoldReview`; asserts the `row-needs-review` badge is independent of an active hold.
-- **`describe('…the row actions follow each row's own actions')`** — Verifies the set of `row-*` buttons per row matches the server's `actions` object; covers restore-vs-delete, the owner-requested-erasure confirmation dialog, and the no-prompt admin soft-delete restore.
-- **`scheduledRow()`** — Fixture builder for a soft-deleted, owner-purge-scheduled account used in the restore-flow tests.
+- **`vi.mock('@api')`**: keeps the real module but replaces `searchUsers` with `vi.fn()`. This is the one client call the page's search makes.
+- **`router`**: a memory-history router with a `/:locale` parent route. Its children come from `collectModuleRoutes(enabledModules)`.
+- **`mountWithRows(items?)`**: mocks `searchUsers` to resolve a contract-shaped search-users response (one page, `totalItems` equal to the row count). It then mounts `UsersList` with the router, vuetify and i18n plugins and flushes promises. By default it uses one `aUser()`.
+- **`headOf(wrapper, title)`**: finds a `<th>` by its visible text.
+- **`scheduledRow()`**: a soft-deleted user with `purgeAt` set (scheduled for erasure by its owner) and `delete: false` in its actions.
+- **`beforeEach`**: creates a fresh Pinia, clears mocks, loads the `en` locale, then pushes `/en/users` and waits for the router to be ready.
+- **Suites:**
+  - *Sorting from the header*:
+    - A click on Email sets the store's sort filter to `email` and calls `searchUsers` with `sort: ['email']`.
+    - A second click on Username gives `-username`.
+    - Role and Active headers are not `v-data-table__th--sortable`. Email and Created at are.
+  - *Row actions follow each row's own `actions`*:
+    - A full-permission row shows `row-access`, `row-delete`, `row-edit` and `row-hard-delete`. A row with `NO_USER_ACTIONS` shows only `row-view`.
+    - A restorable row shows `row-restore` instead of `row-delete`.
+    - The owner-requested-deletion cases:
+      - The `row-erases-on` chip appears only on scheduled rows.
+      - Restoring a scheduled row asks via the dialog store's `confirm`. Declining does not call `restoreUser`, and confirming does.
+      - Restoring an admin's own soft delete skips the dialog.
+    - A row that allows only profile edit shows edit and access but no delete or hard-delete.
+    - A ban-only row shows access but not edit.
+  - *A failed load*: a rejected `searchUsers` makes the table show "Couldn't load this list. Try again." and not "No data available".
 
 ## Relationships
-
-- **`src/modules/users/views/UsersList.vue`** — The component under test; mounted directly with router, Vuetify, and i18n plugins.
-- **`src/modules/users/store.ts`** — The Pinia store under test; the spec reads its filter state for assertions and spies on `restoreUser`.
-- **`contracts/rest/index.ts`** — Source of the `searchUsers` function (mocked) and the `@api/schemas` module (imported to validate response shapes via `contractResponse`).
-- **`tests/support/unit/orval-fixture-schema.ts`** — `contractResponse` produces schema-valid API response objects for the mock.
-- **`tests/support/stub.ts`** — `asStub` casts the constructed response to satisfy the typed API return.
-- **`tests/support/unit/fixtures.ts`** — `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS`, `userActionsOf` provide user and action-permission fixtures.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore` populates the router with all enabled modules' routes before the tests run.
+- Mounts `src/modules/users/views/UsersList.vue`.
+- Asserts on and spies on the users store from `src/modules/users/store.ts` (its sort filter and `restoreUser`).
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at import time.
+- Gets `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS` and `userActionsOf` from `tests/support/unit/fixtures-users.ts`.
+- Builds the mocked API response with `contractResponse` from `tests/support/unit/orval-fixture-schema.ts`.
+- Uses `asStub` from `tests/support/stub.ts` to cast that response to the `searchUsers` return type.
 
 ## Notes
-
-- The sort tests are explicitly documented as mirroring the orders list's "sorting from the header" suite; the sorting logic itself lives in `useServerSort`, not in this component.
-- Row actions are **per-row** (each user's `actions` field decides what this admin can do on that account), not a global session permission. The tests enforce this by asserting different button sets across rows in the same table.
-- A `purchaseHoldReview` flag can be present without an active `purchaseHold`; the tests verify the two badges are independent.
-- The owner-requested-erasure flow uses `useDialogStore().confirm` as a spy; declining must not call `restoreUser`.
+- The row-action tests locate buttons by `data-test` attributes (`row-*`). `writesOf` ignores `row-view`.
+- The Pinia store is real. Only `searchUsers` is mocked, and `confirm` and `restoreUser` are spied on where needed.
+- The sortable-column check relies on Vuetify's `v-data-table__th--sortable` class.

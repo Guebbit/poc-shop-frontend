@@ -1,26 +1,26 @@
 ---
 source: src/modules/delivery/response-schemas.ts
-sha256: 6a8cefe20eeda9ea5ef2f7a8327f8af41a63c5aaecd60b3fb447ff37655fd218
-signature: a6689795f754d6c1f3495f67fe87a1a2aac4c944077aae8c52933e4514ccd9c8
-generated_at: 2026-11-10T04:18:22.929816+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d791298abc05fc505effd8a2278fc23bcad6e0150f8ec62667ea222232623f1d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:10:51.982751+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/response-schemas.ts
 
 ## Purpose
-
-Defines the response-envelope schemas for every `delivery` endpoint recognized by the generated route table (`contracts/rest/routes.ts`, derived from `openapi.yaml` `x-module` stamps). It exists as the module-manifest entry that toggles contract validation for the delivery domain: present and enabled → validation on; folder deleted → validation off.
+Declares the response-schema rows for the `delivery` backend module. It collects every operation that the generated route table (derived from `openapi.yaml`'s `x-module` stamps) attributes to `delivery`, so that response-envelope validation can run for the endpoints this module calls.
 
 ## Key elements
-
-- **`deliveryResponseSchemas`** (exported `ResponseSchemaRoute[]`) — The single public export. Built by calling `routesForModules(schemas, ['delivery'])`, which filters the shared schema registry down to routes stamped with the `delivery` module. Consumed by the module-manifest system to register delivery response-schema validation.
+- `deliveryResponseSchemas: ResponseSchemaRoute[]` — the module's only export. It is built by calling `routesForModules(schemas, ['delivery'])`, which selects the routes stamped for `delivery` and pairs them with the matching schemas from `@api/schemas`.
 
 ## Relationships
+The dependency graph lists no neighbors, but the file imports from two places:
+- `@api/schemas` — the schema collection passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map` — provides the `routesForModules` helper and the `ResponseSchemaRoute` type. The type's docblock defines the two rules every row obeys.
 
-No graph neighbors are tracked for this file. Its runtime dependencies (`@api/schemas`, `@/infrastructure/http/response-schema-map`) are imported but not listed as graph edges in the dependency map.
+Per the file's docblock, the module manifest registers `deliveryResponseSchemas`. This registration is not visible in this file.
 
 ## Notes
-
-- The array is built at module-load time from a static module list (`['delivery']`). Adding a new sub-module to delivery does **not** require editing this file unless a new `x-module` stamp is introduced in the OpenAPI spec.
-- Because registration is manifest-driven, simply deleting this folder (or the `delivery` module directory) removes all delivery contract validation without touching the schema registry or the generated route table.
+- Registration through the manifest ties validation to the module's presence. Enabling the domain turns its contract validation on, and deleting the folder turns it off.
+- The row list is derived rather than hand-written. Changes to a route's `x-module` stamp in `openapi.yaml`, followed by regeneration, change which routes appear here.

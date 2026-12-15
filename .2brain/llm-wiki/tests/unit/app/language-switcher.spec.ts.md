@@ -1,30 +1,39 @@
 ---
 source: tests/unit/app/language-switcher.spec.ts
-sha256: a7f189e5b5ef20be67af0c660ca2c378414f4973eade01da369c3ead6a40317a
-signature: b0120d539288ca126cd03d34540b4f937a57fa075c6e228171c8daae3cd25b87
-generated_at: 2026-11-10T07:46:58.832231+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f8e5b56d64452d8ce93d82f2444e58d4fda8faac432faa5ec10f277cc7d3b2a5
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:38:34.518295+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/language-switcher.spec.ts
 
 ## Purpose
-Dedicated unit tests for `AppLanguageSwitcher`, verifying that the component renders one option per supported language, marks the active locale, re-enters the current route under a new locale (preserving params and query), falls back to Home on navigation failure, and handles draft-language previews (labeling, cues, and skipping account-level persistence). Exists as a focused mount separate from the indirect coverage `app-navigation.spec.ts` provides.
+Unit tests that mount `AppLanguageSwitcher` directly. They check the component's own job. It renders one menu item per supported language and marks the active one. Picking a language re-enters the current route under the new locale, keeping its params and query, instead of switching in place. The app-navigation spec only mounts the switcher indirectly, as a child of `AppNavigation`.
 
 ## Key elements
-
-- **`mountSwitcher()`** – Helper that mounts `AppLanguageSwitcher` with Vuetify and a `VMenu` stub that renders both the activator and default slots inline (avoiding teleport/lazy-render).
-- **`drafts` (hoisted `Set<string>`)** – Controls which locales are treated as drafts; fed into the mocked `isDraftLanguage`. Cleared in `beforeEach`.
-- **Mocked modules** – `vue-router` (returns a fixed `currentRoute` with `params.id` and `query.tab`; `replace`/`push` are `vi.fn()`s), `vue-i18n` (`useI18n` returns `t` → identity, `te` → `false`, `locale` → `ref('en')`), `locale-overrides` (`isDraftLanguage`), and `locale-preference` (`persistLocalePreference`).
-- **Test cases** (8 `it` blocks) – Cover: menu/option rendering, `aria-current` on the active option, route re-entry with merged params+query, fallback `push('/')` when `replace` rejects, trigger-button label & `aria-label`, draft marker visibility and `lang` attribute, draft cue on the bar button, and that a draft selection does **not** call `persistLocalePreference`.
+- **Mocks and stubs**
+  - `replace` and `push` are router stubs, re-resolved in `beforeEach` because a reset empties them.
+  - `currentRoute` is `{ params: { id: '42' }, query: { tab: 'details' } }`, which the switch must preserve.
+  - `persistLocalePreference` is a spy behind the mocked `sessionCredential().persistLocale`.
+  - `drafts` is a hoisted `Set` that the mocked `isDraftLanguage` reads.
+  - The `vue-i18n` mock's `useI18n().t` returns the key followed by `name=value` pairs, so tests can see what arguments a message received. `locale` is `ref('en')`, and `te` always returns `false`.
+- **`mountSwitcher()`** mounts the component with the Vuetify plugin. It stubs `VMenu` as a plain div that renders both the activator and default slots, so the options are in the DOM without opening a menu.
+- **Test cases**
+  - **Options:** one option per language (`language-option-en` and `language-option-it`) inside a `role="menu"` element.
+  - **Active locale:** the active option has `aria-current="true"`, and the others have none.
+  - **Route switch:** clicking `it` persists the locale, then calls `replace({ params: { id: '42', locale: 'it' }, query: { tab: 'details' } })`.
+  - **Fallback:** if `replace` rejects, the component calls `push('/')`.
+  - **Trigger button:** it shows `EN`, and its `aria-label` is `navigation.label-language-current|code=EN`.
+  - **Draft option:** a draft language gets a `language-draft-<tag>` marker. The marker's text is `navigation.label-draft-language` and it carries `lang="en"`. Non-draft options have no marker.
+  - **Draft cue:** when the active language is a draft, the bar button shows `language-draft-cue` and uses the `label-language-current-draft` aria-label.
+  - **Draft preview:** choosing a draft language still calls `replace`, but does not call `persistLocale`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports the component under test and several infrastructure modules, but none of those files list a dependency back to this spec.
+No graph neighbors are listed, so there are no tracked dependency-graph relationships. The file's own imports and mocks are the component under test, the Vuetify plugin, and mocks of `vue-router` and `vue-i18n` (the latter keeping the real module apart from `useI18n`). Mocks also cover two infrastructure modules, one providing `isDraftLanguage` and one providing `sessionCredential`.
 
 ## Notes
-
-- The `VMenu` stub is required because Vuetify's real `v-menu` teleports its content and renders it only on open; the stub inlines both the `activator` and default slots so assertions can query the DOM immediately.
-- `t` is mocked to return the key verbatim, so `aria-label` assertions contain raw i18n keys (e.g. `'navigation.label-language: EN'`). If the component's label format changes, update both the component and these expectations.
-- The "re-enter route" contract: `replace` must be called with `{ params: { …original, locale }, query: { …original } }`. The test asserts the *merge* of the new locale param with existing params, not a full path string.
-- Draft-language behavior: `persistLocalePreference` must **not** be called when the chosen locale is in the `drafts` set, even though `replace` still fires. This is the key distinction from a normal language switch.
+- The test names `en` and `it` as supported languages, and `en` as the active locale.
+- Several tests return promises (`trigger('click').then(...)`) instead of using `async`/`await`.
+- The fallback test uses `vi.waitFor`, since the `push('/')` call happens after the rejected `replace` settles.
+- The draft rule is that a draft language is previewed for the session only. The choice is not saved on the account.

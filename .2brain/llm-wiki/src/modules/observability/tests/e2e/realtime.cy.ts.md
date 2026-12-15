@@ -1,37 +1,31 @@
 ---
 source: src/modules/observability/tests/e2e/realtime.cy.ts
-sha256: b3c0f15166061eeb29fdd0751a7ee07c9abf32d189eba4f74698f7a537978b1b
-signature: b3c0f15166061eeb29fdd0751a7ee07c9abf32d189eba4f74698f7a537978b1b
-generated_at: 2026-11-10T04:54:49.126902+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 273f564f7e7c840c0cd6da379426a5bc802d6c2e775d38473138b50b4453bb31
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:47:45.677141+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/e2e/realtime.cy.ts
 
 ## Purpose
-
-Cypress end-to-end test for the live observability stream. It opens a real `EventSource` on the operator's session cookie (via the playground UI), verifies the server's initial snapshot, then generates its own traffic and asserts a subsequent server-pushed update reflects that traffic — proving the stream is live rather than replayed.
+Cypress end-to-end spec for the live observability stream. It exercises a real `EventSource` that authenticates with the operator's session cookie. Incoming frames are validated against the AsyncAPI contract (the e2e build sets `VITE_VALIDATE_RESPONSES` on) and rendered by the playground page. It checks that the stream shows what the server actually sent, not stale or replayed data.
 
 ## Key elements
-
-- **`describe('Realtime observability stream')`** – Single-suite wrapper; `beforeEach` visits `/en` and calls `cy.restore()` to reset server state.
-- **`it('renders the connect snapshot, then an update counting traffic sent since')`** – The only test. Steps:
-  1. Logs in as `admin`, navigates to `/en/playground/realtime`.
-  2. Clicks `[data-test=realtime-connect]`, asserts status shows "open" and feed summary shows "snapshot".
-  3. Reads the current request counter from `[data-test=realtime-requests] .font-semibold`.
-  4. Fires 5 unauthenticated `GET {apiUrl}/products` requests to generate measurable traffic.
-  5. Waits (up to 20 s) for the counter to be ≥ `before + 5` and for the feed summary to no longer read "snapshot".
+- `describe('Realtime observability stream')` is the only suite. Its `beforeEach` visits `/en` and calls `cy.restore()` to reset state.
+- The single test, "renders the connect snapshot, then an update counting traffic sent since", does the following:
+  1. Calls `cy.loginAs('admin')`, then visits `/en/playground/realtime`.
+  2. Clicks `[data-test=realtime-connect]`. It expects `realtime-status` to contain `open` and `realtime-feed-summary` to contain `snapshot`.
+  3. Reads the requests stat (`[data-test=realtime-requests] .font-semibold`) as the baseline `before`.
+  4. Sends `TRAFFIC = 5` `cy.request` calls to `${apiUrl}/locales`. These are public reads that need no session. `apiUrl` comes from `cy.env(['apiUrl'])`.
+  5. Retries, with a 20s timeout, until the stat is at least `before + TRAFFIC`, then asserts the feed summary no longer contains `snapshot`.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file. At runtime it interacts with:
-
-- The **playground realtime page** (`/en/playground/realtime`) and its `data-test` hooks.
-- The **server's `/products` endpoint** (public, read-only) used to generate traffic.
+No dependency-graph neighbors. The spec drives the app only through the browser and HTTP. It relies on the playground realtime page's `data-test` attributes and the `apiUrl` Cypress env value. None of these are defined in this file.
 
 ## Notes
-
-- The e2e build sets `VITE_VALIDATE_RESPONSES`, so every SSE frame is validated against the AsyncAPI contract in flight; a schema drift will fail this test before the UI assertions even run.
-- The counter value is read via the Tailwind class `.font-semibold`. If that utility name changes (e.g., Tailwind v4 rename), this selector breaks silently — there is no dedicated `data-test` on the numeric span itself.
-- The 20 s timeout exists because the server pushes `metrics.updated` on a ~5 s cadence; under CI load a couple of ticks may be needed.
-- The assertion uses `at.least`, not strict equality, to tolerate requests still in flight at read time.
+- The test asserts only server-initiated events: the snapshot sent when the stream opens, and a periodic `metrics.updated` update. The comments say the server pushes the update every 5s, and the 20s timeout allows a few ticks under load.
+- The update must reflect traffic sent after connecting, so a stuck or replayed payload cannot pass.
+- The value selector uses `.font-semibold`, the stat card's only semibold line. A comment says this is deliberate because the size class is a Tailwind spelling that changes.
+- The `/locales` requests are chosen because the backend's own counter must see them.
+- `cy.loginAs` and `cy.restore` are custom Cypress commands used here but not defined in this file.

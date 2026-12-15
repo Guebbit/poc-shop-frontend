@@ -1,32 +1,37 @@
 ---
 source: src/modules/locales/tests/schemas.spec.ts
-sha256: 0ddfb1269179a0ca35c2d64fa4a1c11e8f373c28fd55fa8044e271b7a4ef7a10
-signature: 15c0d98220096de479cc4c5f7101d7d12a61a4ce93a8d9b6fd28e77db97bb901
-generated_at: 2026-11-10T04:44:57.393270+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 86ff621560484c6a80b469731010fe9f8a72b7581d65475e404f3014397eaa9f
+context_sha256: c2ae9e49bee0ea9624e9067e7c313eee707dfd77ebd7c9404430b34988ac8d33
+generated_at: 2026-12-14T11:29:21.170661+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/schemas.spec.ts
 
 ## Purpose
-
-Vitest spec for the three Zod schemas that validate locale-admin form payloads (create, edit, entry). Beyond happy-path and rejection checks, it verifies two invariants a normal parse would never expose: the BCP 47 tag pattern's breadth (casing, script, numeric subtags, 3-letter languages) and that every error message is a *thunk* resolved against the active locale at parse time rather than frozen at import time.
+Vitest spec for the three Zod schemas in `src/modules/locales/schemas.ts`, which back the locale admin forms. Beyond happy-path parsing, it checks two things: the case rules of the BCP 47 tag pattern, and that every validation message is a thunk, so it resolves in the locale active at parse time and not the one active at import. The second matters because this screen is where the language is switched.
 
 ## Key elements
-
-- **`validLanguage`** — shared baseline payload (`pt-BR` / "Portuguese" / "Português") used by every test that mutates one field.
-- **`describe('localesLanguageSchema')`** — create-form schema. Covers tag accept/reject sets, `direction`/`active` defaults (`.default()`, not `.optional()`), `name`/`nativeName` min/max length, and the two-enum constraint on `direction`.
-- **`describe('localesLanguageEditSchema')`** — edit-form schema. Confirms `tag` is intentionally left unvalidated (disabled in UI, absent from `UpdateLocaleRequest`), while `name`/`nativeName` stay required and defaults are preserved.
-- **`describe('localesEntrySchema')`** — single-entry schema (`app`, `key`, `value`). Asserts passthrough on valid input and rejection of empty strings in any field.
-- **`describe('every message is resolved at parse time')`** — meta-test. Feeds all-empty payloads to both `localesLanguageSchema` and `localesEntrySchema`, then asserts no `issue.message` is empty and none matches Zod's built-in `"Too small: …"` text. This is the regression guard for the thunk pattern.
+- `validLanguage`: a valid create payload (`pt-BR` / `Portuguese` / `Português`). Tests override one field at a time.
+- `describe('localesLanguageSchema')`: the create-form schema.
+  - Accepts `en`, `pt-BR`, `zh-Hans`, `es-419`, `sr-Latn-RS`, `pt-br`, `PT-BR`, `Pt-BR` and `fil`.
+  - Rejects `p`, `abcd`, `pt_BR`, `pt-`, the empty string, and a region subtag of 33 characters.
+  - `direction` defaults to `ltr` and `active` to `true`. Explicit values win over the defaults.
+  - Only the two writing directions are accepted (`ttb` is rejected).
+  - Empty `name` or `nativeName`, and values over 100 characters, are rejected.
+- `describe('localesLanguageEditSchema')`: the edit-form schema.
+  - Accepts any `tag`, for example `'not a tag'`.
+  - Still requires non-empty `name` and `nativeName`.
+  - Keeps the same `direction` and `active` defaults.
+- `describe('localesEntrySchema')`: accepts a complete `{ app, key, value }` entry and rejects an empty `app`, `key` or `value`.
+- `describe('every message is resolved at parse time')`: parses invalid payloads against `localesLanguageSchema` and `localesEntrySchema`. For each issue it asserts the message is non-empty and does not start with Zod's built-in `Too small`, which is what a missing thunk would leave behind.
 
 ## Relationships
-
-- **`src/modules/locales/schemas.ts`** — sole import target. The spec imports `localesLanguageSchema`, `localesLanguageEditSchema`, and `localesEntrySchema` and exercises them exclusively; no other module is touched.
+- Imports `localesEntrySchema`, `localesLanguageEditSchema` and `localesLanguageSchema` from `../schemas` (`src/modules/locales/schemas.ts`). That is its only dependency, and all three are exercised directly.
 
 ## Notes
-
-- The thunk test asserts *message shape*, not translated text. It checks that messages are non-empty and don't start with "Too small" (Zod's default). The actual i18n key/text is locale-dependent and out of scope here.
-- `direction` accepts exactly `'ltr'` | `'rtl'`; anything else (e.g. `'ttb'`) is rejected.
-- The edit schema's permissive `tag` field is deliberate, not a gap: the field is disabled in the UI and the API contract omits it, so strict validation would only risk breaking the form without protecting the server.
-- `name` and `nativeName` have a max length of 100 characters (tests use 101 to confirm rejection).
+- The tag tests assert that the schema uses the API contract's own pattern, not a narrower copy. The contract accepts any casing, script and numeric subtags, and three-letter languages, and stores the canonical spelling.
+- The edit schema stops validating `tag` because the field is disabled on the edit form and `UpdateLocaleRequest` has no `tag`. `name` and `nativeName` stay required, since relaxing them would only move the failure to a 422.
+- `direction` and `active` use `.default()`, not `.optional()`, so an omitted value reaches the API as the contract's fallback, not as `undefined`.
+- The thunk test asserts i18n keys, not translated text. The comments say the fallback locale returns the key itself when the vocabulary has no entry for it.
+- The `describe` title and its doc comment describe parsing either side of a locale switch and comparing. The test body only checks that messages are non-empty and are not Zod's default text.

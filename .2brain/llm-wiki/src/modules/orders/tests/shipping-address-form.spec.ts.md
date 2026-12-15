@@ -1,36 +1,31 @@
 ---
 source: src/modules/orders/tests/shipping-address-form.spec.ts
-sha256: 820890a7ad08d478a77422f90b73d8b70c6635271e49476702d8c4b6e27954e4
-signature: f0006dfdf082f06430bfdac32fac9840cd77c2252f813855451711350382146f
-generated_at: 2026-11-10T05:05:17.440297+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 820890a7ad08d478a77422f90b73d8b70c6635271e49476702d8c4b6e27954e4
+context_sha256: fa89747f43cfcc68643cfe933c81ec2d4df01fb2dd8372e6d64e8576c437d1c2
+generated_at: 2026-12-14T12:02:32.867173+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/shipping-address-form.spec.ts
 
 ## Purpose
-
-Unit tests for the staff-facing "correct the shipping address" form. Verifies that the component seeds fields from the order's current address, enforces required-field validation before any store call, builds a correct payload (including conditional phone), and surfaces a server-locked (409) message in place rather than emitting success.
+Vitest spec for the staff "correct the shipping address" form (`ShippingAddressForm`). It checks that the form starts from the order's current address, refuses an empty required field without calling the API, sends the whole address (leaving out the optional phone when empty), and blocks in place when the order's address is locked. The write itself belongs to the store, so the spec spies on it, as the sibling form specs do.
 
 ## Key elements
-
-- **`CURRENT`** — Fixture object holding the address the order currently ships to (`fullName`, `street`, `city`, `zip`, `country`). Used as the base for every assertion.
-- **`mountForm()`** — Helper that (1) grabs the Pinia orders store, (2) spies on `correctShippingAddress` *before* mounting, (3) mounts `ShippingAddressForm` with `vuetify` + `i18n` plugins and the `orderId`/`address` props. Returns `{ wrapper, correct }`.
-- **`beforeEach`** — Resets the active Pinia instance and loads the `'en'` locale.
-- **`describe('ShippingAddressForm')`** — Four cases:
-  - Sends the full address object (only the edited field changed) and emits `corrected`.
-  - Blocks submission and makes no store call when a required field is emptied.
-  - Includes `phone` in the payload only when the user typed one.
-  - On a 409 with `ORDER_ADDRESS_LOCKED`, displays the server message and does **not** emit `corrected`.
+- `CURRENT` – fixture address (Ada Lovelace, London, GB) with no phone, passed to the form as the order's current address.
+- `mountForm()` – gets `useOrdersStore()`, spies on `correctShippingAddress` (resolved with `undefined`) **before** mounting, then mounts the form with props `orderId: 'o1'` and `address: CURRENT`. It installs the vuetify and i18n plugins and returns `{ wrapper, correct }`.
+- `beforeEach` – sets a fresh active Pinia and loads the `en` locale.
+- Test cases in `describe('ShippingAddressForm')`:
+  - **Changed field** – edits the street and submits. Expects `correctShippingAddress('o1', { ...CURRENT, street: <new> })` and one `corrected` event.
+  - **Empty required field** – clears the city and submits. Expects no store call and no `corrected` event.
+  - **Phone** – sets a phone and submits. Expects the call to include `phone`. The other tests expect it absent when empty.
+  - **Locked address** – the store rejects with `status: 409` and an `ORDER_ADDRESS_LOCKED` error ("This order has shipped."). Expects `[data-test=shipping-address-error]` to contain "has shipped" and no `corrected` event.
 
 ## Relationships
-
-- **`src/modules/orders/components/ShippingAddressForm.vue`** — The component under test; imported and mounted directly with `@vue/test-utils`.
-- **`src/modules/orders/store.ts`** — Provides `useOrdersStore`; the spec spies on its `correctShippingAddress` action (the single write-path) and asserts the component calls it with the right arguments.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is invoked once at module top-level to register shared test doubles before any test runs.
+- `src/modules/orders/components/ShippingAddressForm.vue` – the component under test, driven through `data-test` selectors (`shipping-address-street`, `-city`, `-phone`, `-error`), the `form` submit, and the `corrected` event.
+- `src/modules/orders/store.ts` – provides `useOrdersStore`. The spec replaces its `correctShippingAddress` action with a spy and does not exercise the real store write.
+- `tests/support/unit/wire-modules.ts` – `wireModulesIntoCore()` is called once at module load, before any test runs. The spec also imports `@/i18n` and `@/ui/vuetify` for setup.
 
 ## Notes
-
-- The store spy is installed **before** `mount()` (inside `mountForm`), matching the convention stated in the file's module comment and in sibling form specs. Tests therefore assert the component→store contract, not the HTTP layer.
-- The 409 error is crafted with `Object.assign(new Error('locked'), { status, errors })` to mirror the shape the real API client would attach; the test reads `errors[0].message` via the component's `[data-test=shipping-address-error]` element.
-- `wireModulesIntoCore()` runs once per test file (module scope), not per test, so it must be idempotent or order-independent.
+- The store action is spied before `mount` so the component uses the spy.
+- The `409` test overrides the spy with `mockRejectedValue` after mounting, using an error object that carries `status` and an `errors` array. The test expects the form to display the server's message.

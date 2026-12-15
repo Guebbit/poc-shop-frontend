@@ -1,34 +1,28 @@
 ---
 source: src/app/router/stale-deploy.ts
-sha256: 15bef9c3e160f7502a9ba6b0e3f65e62dc78bd023717861663b4a59526bcd478
-signature: ae1ecf674e99d55947767173ba07c4cfb9e6ac199d5f814f57bd5a005a087485
-generated_at: 2026-11-10T02:56:43.533910+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:53:40.291559+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/router/stale-deploy.ts
 
 ## Purpose
-
-Provides a one-shot recovery path for the "stale deploy" scenario: a user's open tab references a lazily-imported route chunk that a newer deployment has already replaced, so the chunk request 404s. Vite surfaces this as a `vite:preloadError` global event; this module listens for it and, on the next router error, performs a single full-page reload to the failed navigation's target. A `sessionStorage` flag ensures the reload happens at most once per tab session, so a genuinely broken build still reaches the error page instead of looping.
+Recovers from a stale deployed build: an open tab whose asset manifest was replaced by a newer deploy, so its next lazily-imported route chunk 404s. Vite reports this as a `vite:preloadError` event. The fix is to reload the page, but only once per load, so a build that is genuinely broken still reaches the error page instead of reloading forever.
 
 ## Key elements
-
-- **`PreloadErrorSource`** (interface) — Minimal structural type (`addEventListener` for `'vite:preloadError'` only) so test fixtures can satisfy the target without pulling in the full DOM `WindowEventMap`.
-- **`registerStaleDeployRecovery(target)`** — Attaches the `vite:preloadError` listener. Calls `event.preventDefault()` to suppress Vite's default rethrow, and sets the internal `sawPreloadError` flag.
-- **`recoverFromStaleDeploy(fullPath, navigate, storage)`** — Checks the flag and the `RELOADED_ONCE_KEY` in storage. If both conditions allow a retry, sets the key, calls `navigate(fullPath)`, and returns `true`. Otherwise returns `false` (caller falls through to its generic error handling).
-- **`clearStaleDeployMark(storage)`** — Removes the `RELOADED_ONCE_KEY` so the retry can fire again if the tab is still open when a *second* deploy lands.
-- **`sawPreloadError`** (module-level, not exported) — Bridges the two async triggers (browser event → router error) that have no shared caller.
-- **`RELOADED_ONCE_KEY`** (module-level, not exported) — `sessionStorage` key sourced from `BROWSER_STORAGE_NAME.staleDeployReloaded`.
+- `PreloadErrorSource` (interface): the minimal `addEventListener('vite:preloadError', listener)` shape needed from the target. It is deliberately narrower than `globalThis`'s DOM overloads, so test stubs are easy to write.
+- `registerStaleDeployRecovery(target)`: adds a `vite:preloadError` listener that calls `event.preventDefault()` (suppressing Vite's default rethrow as an unhandled rejection) and sets a module-level `sawPreloadError` flag. In production `target` is `globalThis`.
+- `recoverFromStaleDeploy(fullPath, navigate, storage)`: meant to be called from the router's error handler. It reads and clears `sawPreloadError`. If the error was a preload error and the `sessionStorage` mark is not yet set, it sets the mark, calls `navigate(fullPath)`, and returns `true`. Otherwise it returns `false`. `navigate` is `location.assign` and `storage` is `sessionStorage` in production, with stubs or spies in tests.
+- `clearStaleDeployMark(storage)`: removes the `sessionStorage` mark. It is called once a route has really loaded, which re-arms the one-shot retry.
 
 ## Relationships
-
-No graph neighbors in the dependency graph.
+None identified in the dependency graph; the file has no listed neighbors.
 
 ## Notes
-
-- **Why `sessionStorage` and not a module flag for the "reloaded once" mark:** A full page load destroys module state but preserves `sessionStorage`, making it the natural survival mechanism across the reload itself.
-- **`sawPreloadError` is module-level by necessity:** The listener fires on a browser event and the recovery check fires on a router error callback; there is no shared caller to thread the value through.
-- **`preventDefault()` matters:** Without it, Vite rethrows the error as an unhandled rejection *and* the router `onError` path handles it, reporting the same failure twice.
-- **Reload target is `fullPath`, not `location.href`:** The retry navigates to where the visitor was heading, not wherever the tab currently sits after the failed import.
-- **The retry is truly one-shot per load cycle:** `clearStaleDeployMark` must be called after a successful route load; otherwise a tab left open across two deploys would recover only the first.
+- The retry mark lives in `sessionStorage` rather than a module variable because it must survive the full page load that the reload causes.
+- The `sawPreloadError` flag is module-level because the browser event and the router error fire at different times with no shared caller to pass it through.
+- `recoverFromStaleDeploy` clears the flag on every call, so a later non-preload router error is never treated as a stale-deploy failure.
+- Clearing the mark after a successful route load means "already retried" applies per load, not per tab. A tab left open across two deploys can recover from both.
+- The reload targets `fullPath`, the failed navigation's own target, not the tab's current location.
+- The `sessionStorage` key comes from `BROWSER_STORAGE_NAME.staleDeployReloaded`, imported from `@/infrastructure/browser-storage.ts`.
+- Per its doc comments, the return value tells `router.onError` to skip the generic error-page redirect when a reload was performed.

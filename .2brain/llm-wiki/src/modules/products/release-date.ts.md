@@ -1,30 +1,27 @@
 ---
 source: src/modules/products/release-date.ts
-sha256: 944b63f2210e6de89ab6864f6b5a7b9a5c3a89fc3a13d9f715c689c08c6be6fa
-signature: 99a5973b2a9f17980ab190cbf1b52accffc655dd96464179e1b64c7b65e90e64
-generated_at: 2026-11-10T05:21:24.923708+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 944b63f2210e6de89ab6864f6b5a7b9a5c3a89fc3a13d9f715c689c08c6be6fa
+context_sha256: 1eead26888548b590a344a2188b01e8c6c8dea8b12eb9b1edead2d7614a46797
+generated_at: 2026-12-14T12:21:02.750151+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/release-date.ts
 
 ## Purpose
-
-Canonical helpers for the product release-date field, treating it exclusively as a `YYYY-MM-DD` day string (the same format the wire and `<input type="date">` share). No parsing, no timezone math — the server owns midnight conversion. The module exists so the "did the day actually move?" and "what goes in the PATCH?" questions have one implementation.
+Defines how promise-date (release date) fields are represented and compared. The value is a plain `YYYY-MM-DD` string, identical on the wire and in `<input type="date">`. The server converts the day to and from the shop's midnight, so the browser's time zone never matters. Nothing in this file parses or shifts dates; it only compares strings.
 
 ## Key elements
-
-- **`isReleaseDateChanged(original, next): boolean`** — Normalises `null`/`undefined` to `''` on both sides, then returns whether the two day strings differ. Used to decide if a save is a no-op for the day.
-- **`dayChange(held, current): string | undefined`** — Returns `''` when the field is being cleared, the new day string when it genuinely changed, or `undefined` to omit the field from the PATCH body entirely. Delegates the comparison to `isReleaseDateChanged`.
+- `isReleaseDateChanged(original, next)`: returns a boolean that is true when the two values differ after `null`/`undefined` are treated as `''`. It only reports whether the day changed. Whether the change affects any buyer is decided server-side (`release-date-impact` counts them). The check exists to skip a preview when the day was left alone.
+- `dayChange(held, current)`: builds the value the PATCH should carry for a promise day.
+  - If the day changed, it returns `current ?? ''`. `''` clears the date.
+  - If the day is unchanged, it returns `undefined`, so the field is left out of the payload.
 
 ## Relationships
-
-- **`src/modules/products/composables/use-release-date-confirm.ts`** — Consumes these helpers (or the same "day-moved?" semantics) to gate the buyer-impact preview before a save is dispatched.
-- **`src/modules/products/views/ProductEdit.vue`** — Calls `dayChange` when assembling the PATCH payload so an untouched release date is never resent (and therefore never triggers a buyer notification).
-- **`src/modules/products/tests/release-date.spec.ts`** — Unit-tests both exports, including the `null`/`undefined`/`''` equivalence and the `undefined`-omits-from-patch contract.
+- `src/modules/products/composables/use-release-date-confirm.ts`, `src/modules/products/index.ts` and `src/modules/products/views/ProductEdit.vue` are listed as graph neighbors. The file content doesn't show how they use these helpers or how the module is exported.
+- `src/modules/products/tests/release-date.spec.ts` is the spec for these helpers.
 
 ## Notes
-
-- `null`, `undefined`, and `''` are all treated as "no date set." Do not introduce a `Date` object or a `YYYY-MM-DD HH:mm:ss` value here; the module contract is day-string-only.
-- `dayChange` returning `undefined` is intentional: the PATCH builder skips `undefined` keys, so the field is left untouched server-side. Returning `''` is the explicit "clear it" signal.
-- The module deliberately does **not** count affected buyers. That concern lives server-side (`release-date-impact`); the only client-side question answered here is "did the string change?"
+- Other fields are resent whole in the PATCH, but a moved promise day notifies buyers who already paid. That is why an untouched day is omitted instead of resent.
+- `null`, `undefined` and `''` all mean "no date", so going from `null` to `''` does not count as a change.
+- Because the comparison is string-based, it assumes both values use the same `YYYY-MM-DD` format.

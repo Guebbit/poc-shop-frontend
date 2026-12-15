@@ -1,36 +1,38 @@
 ---
 source: src/modules/products/tests/product-edit-no-withdrawal.spec.ts
-sha256: 2a44f3e48a3fc8d1ce5be9d32ebbea92e848d2b171c0aa8d4ffad4835d7db251
-signature: ea5d9783af1377258a4560fd3554162756e423f0dff0337c2690ff0eb36fb6ab
-generated_at: 2026-11-10T05:26:51.961346+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8a761f07823e3c8bb01be6355a35dd0d98df520777c26689b99eda0e2059fe65
+context_sha256: 92684128e10dc7bb96c4ed854696ab26fc9baea8f876178473953b93940a8fe6
+generated_at: 2026-12-14T12:26:37.365874+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-edit-no-withdrawal.spec.ts
 
 ## Purpose
-
-Verifies that the `ProductEdit` form correctly round-trips the `noWithdrawal` flag (EU Art. 16): it is hydrated from the admin record and re-sent on every PATCH. The outgoing body is validated against the generated contract schema (`UpdateProductByIdBody`) so that any drift between what the form sends and what the API expects fails here.
+Vitest spec proving that the product edit form (`ProductEdit.vue`) round-trips the `noWithdrawal` flag (EU Art. 16). The flag is hydrated from the admin record and sent on every PATCH. The sent body is validated against the API contract's own body schema, so drift in what the form sends fails here.
 
 ## Key elements
-
-- **`mountHydrated(adminRecord)`** – Mounts `ProductEdit` with a mocked `orvalMutator`, resolves locales then the admin record on a controlled schedule (via `deferred`), and returns the wrapper in a fully hydrated, tab-open state.
-- **`lastPatch()`** – Finds the most recent `orvalMutator` call whose `method` is exactly `'PATCH'` (uppercase, as the generated client sends it) and returns its config.
-- **`contractRequest(schemas.UpdateProductByIdBody, data)`** – Imported from `orval-fixture-schema.ts`; asserts `data` conforms to the API's request-body schema before checking field values.
-- **`echo(body)`** – Spreads the given fields over a minimal valid product payload so the post-submit reload has a coherent response.
-- **Test 1 – "hydrates an excluded product…"** – Loads a record with `noWithdrawal: true`, submits, then asserts the PATCH body contains `noWithdrawal: true` *via schema validation*.
-- **Test 2 – "sends false for an ordinary product…"** – Loads a record *without* the field, submits, asserts the PATCH body explicitly contains `noWithdrawal: false` (never omitted).
+- **`router`**: a memory-history router that mounts the real module routes under `/:locale`, built with `collectModuleRoutes(enabledModules)`.
+- **`LOCALES_RESPONSE`**: a `GET /locales` answer with one active language, `en`, which is also the fallback.
+- **`deferred<T>()`**: returns a promise plus its `resolve`. It lets the spec land the admin record strictly after the locales response, because otherwise the tab bar never opens.
+- **`echo(body)`**: builds an `aProduct` fixture (`p1`, "Widget", 9.99 EUR) merged with overrides. It serves as the PATCH echo and as the admin record.
+- **`lastPatch()`**: returns the config of the last mocked `orvalMutator` call whose method is `PATCH`. It throws if none was sent.
+- **`mountHydrated(adminRecord)`**: mocks `orvalMutator` per endpoint and mounts `ProductEdit` with `id: 'p1'`, using the router, vuetify and i18n plugins. It resolves locales, flushes, resolves the admin record, flushes, then returns the wrapper.
+- **Tests** (`describe('ProductEdit — noWithdrawal round-trip')`):
+  - With `noWithdrawal: true` on the admin record, the `[data-test=product-no-withdrawal-field]` field exists. After submit, the PATCH body validates against `schemas.UpdateProductByIdBody` and contains `noWithdrawal: true`.
+  - For an ordinary product, the PATCH body has `noWithdrawal === false`. The flag is never omitted.
 
 ## Relationships
-
-- **`src/modules/products/views/ProductEdit.vue`** – The component under test; imported and mounted directly with `props: { id: 'p1' }`.
-- **`src/infrastructure/http/index.ts`** – Provides `orvalMutator`, which this spec mocks to intercept outgoing HTTP calls; the test then inspects the mock's call history to read the PATCH body.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Imports `parseOrvalFixture` (decodes wire fixtures into objects) and `contractRequest` (validates a payload against a generated schema).
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope to register enabled modules so `collectModuleRoutes` can build the router.
+- **`src/infrastructure/http/index.ts`**: the module is mocked so that `orvalMutator` becomes a mock function. All HTTP behaviour (`/locales`, `GET /products/p1`, `PATCH`) is simulated through it.
+- **`src/modules/products/views/ProductEdit.vue`**: the component under test.
+- **`src/modules/products/tests/product-fixtures.ts`**: provides `aProduct`, used to build admin and echo records.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at import time to wire the modules into the core.
+- **`tests/support/unit/fixtures-locales.ts`**: provides `aLanguage()` for the locales response.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates the mocked responses against the contract. `contractRequest` validates the outgoing PATCH body against a schema.
 
 ## Notes
-
-- Mounting and sequencing mirror `product-edit-tax-class.spec.ts`; the `deferred` helper and the "locales-before-admin-record" ordering are shared with `product-edit-locale-race.spec.ts` for the same reason (tab bar won't open otherwise).
-- The spec asserts the form **always** sends `noWithdrawal` (true or false) and never omits it — the second test exists specifically to guard against a conditional-include regression.
-- `lastPatch` uses `findLast` with a strict `=== 'PATCH'` comparison because the generated Orval client upper-cases method names, whereas `parseOrvalFixture`'s internal lookup is case-insensitive.
-- References "Q10's answer" in a comment regarding why only PATCH (never PUT) is exercised.
+- The mounting and sequencing mirror `product-edit-tax-class.spec.ts`. `deferred` is the same helper used in `product-edit-locale-race.spec.ts`.
+- `lastPatch` matches the uppercase `'PATCH'` method string that the generated client sends. It does not match case-insensitively the way `parseOrvalFixture` does.
+- The form is expected to always send PATCH, never PUT.
+- `beforeEach` resets the Pinia store and the `orvalMutator` mock, loads the `en` locale, and navigates to `/en/products/p1/edit`.
+- Any request that is neither `/locales`, `GET /products/p1` nor `PATCH` resolves to `undefined`.

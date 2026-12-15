@@ -1,31 +1,32 @@
 ---
 source: src/modules/observability/tests/e2e/admin.visual.cy.ts
-sha256: 3d64dc621ceb41901fbbd5cd06777e21862f5a1393cff69019b83311ce8bea4f
-signature: 3d64dc621ceb41901fbbd5cd06777e21862f5a1393cff69019b83311ce8bea4f
-generated_at: 2026-11-10T04:54:30.152534+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2abe62ec1c0695802db033182a5c2a20ab79f0db0313d4d9cb4bd31372b0ff1d
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T11:47:24.169226+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/e2e/admin.visual.cy.ts
 
 ## Purpose
-
-Declares the visual-regression screen list for the admin dashboard. It calls the shared `sweepVisual` helper with a single route entry so that a baseline PNG is captured (or compared) for `/en/admin`. It exists so the observability module's own UI is covered by the project-wide visual suite while keeping its snapshot local to the module.
+Cypress visual-regression spec for the observability module's own screen, the admin dashboard. It's the screen list for the `admin` suite. The sweep logic lives in a shared helper, and this file only declares which pages to photograph and what to mask. Baselines are stored in `__snapshots__/` next to the file, so deleting the module also deletes its PNGs.
 
 ## Key elements
-
-- **`sweepVisual('admin', [...], 'admin')`** — the sole top-level call. Registers one screen entry:
-  - `name: 'admin-dashboard'` — identifier used in snapshot file names.
-  - `route: '/en/admin'` — the URL the test navigates to.
-  - `readySelector: '#admin-page'` — the element that must exist before the screenshot is taken.
-  - `redact: [...]` — CSS selectors (two rules) that mask dynamic content (backend process clock, uptime, request/error counters, latency KPI cards 5–10) so they don't cause spurious diffs.
+- `sweepVisual('admin', [...], 'admin')` is the only call. It registers the suite named `admin`, with one screen entry and a trailing `'admin'` argument. The file doesn't say what that argument means.
+- Screen entry `admin-dashboard`:
+  - `route: '/en/admin'`
+  - `readySelector: '#admin-page'`, the element that marks the page as loaded.
+  - `redact`: selectors masked because their values change on every run:
+    - the clock, via `span.text-sm.opacity-muted`
+    - the large figures in KPI cards 5 and up (`.v-card:nth-child(n+5)`)
+    - the `dd` values for outbox pending, outbox dead, database queries, database errors and requests in flight
+  - `redactIfPresent`: `[data-test=job-row] dd`. A fresh demo has no job runs, so these rows may not exist.
+- Status cards 1-4 are deliberately left unmasked and stay photographed.
 
 ## Relationships
-
-- **`tests/support/e2e/visual-sweep.ts`** — provides `sweepVisual`, the generic engine that navigates, waits for the ready selector, applies redactions, and performs the screenshot comparison/update. This file supplies only the screen configuration; all mechanics live in the support module.
+- Imports `sweepVisual` from `tests/support/e2e/visual-sweep.ts`, which does the capture and comparison. This file supplies only the data.
 
 ## Notes
-
-- **Not in `npm run complete`.** Run via `npm run test:e2e:visual`; re-record with `npm run test:e2e:visual:update` only after inspecting the diff image.
-- **Baselines are co-located** in `__snapshots__/` next to this file. Deleting the module deletes its PNGs automatically—no orphaned baselines in a central folder.
-- The redaction selectors target `nth-child(n+5)` KPI cards and muted `span.text-sm` text; if the admin layout changes those positions, the redaction rules must be updated in lockstep or the baseline will go stale for reasons unrelated to real regressions.
+- It isn't part of `npm run complete`. Run it with `npm run test:e2e:visual`.
+- Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image. Re-recording blindly makes the suite worthless.
+- If the dashboard markup changes (card order, `data-test` attributes, the `text-2xl` class), the selectors are likely to need updating. The `nth-child(n+5)` and `p[class*="text-2xl"]` selectors depend on the current layout.

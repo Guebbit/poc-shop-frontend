@@ -1,32 +1,36 @@
 ---
 source: src/modules/users/tests/schemas.spec.ts
-sha256: 8f4a87366d20df6efa614da98a3ca3efa2fd031a31379b34a6b9a7e167cd2955
-signature: faa1ccc7baeb54a9389458309da59460082cbb5a2b03d2efcd9b4c1b389d4875
-generated_at: 2026-11-10T06:07:26.281891+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8f4a87366d20df6efa614da98a3ca3efa2fd031a31379b34a6b9a7e167cd2955
+context_sha256: 6c3c8b18c7070e01e18dea8542648f343efc951279527b91ea76456bd2c9d9b2
+generated_at: 2026-12-14T13:08:45.610074+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/schemas.spec.ts
 
 ## Purpose
-
-Vitest suite that validates the structural rules (lengths, required fields, nullability) of the user schemas in `../schemas.ts`. It asserts boundary behaviour against contract constants from `@api/schemas` and confirms that no character-class composition rules are enforced on passwords. Message-content assertions live separately in `schemas-i18n.spec.ts`.
+Vitest unit tests for the user form's validation rules in `src/modules/users/schemas.ts` (email, username, password). Length bounds are imported from `@api/schemas` rather than hard-coded, so a contract change moves the tests with the form. The file's header says error message text belongs to a separate spec (`schemas-i18n.spec.ts`), so this file covers only the rules.
 
 ## Key elements
-
-- **`validUser`** – minimal object (`email`, `username` at contract minimum) used as the baseline for single-field mutation tests.
-- **`describe('usersPasswordSchema')`** – verifies `usersPasswordSchema` accepts/rejects at the exact `signupBodyPasswordMin` and `signupBodyPasswordMax` boundaries and accepts all-lowercase, all-digit, and passphrase passwords (no NIST composition rules).
-- **`describe('usersSchema')`** – covers email format rejection, username minimum boundary, `nullish` acceptance for `id`/`imageUrl`/`admin`/`active`/`createdAt`/`updatedAt`, `imageUrl` empty-string rejection, `phone`/`website` null rejection, and required-field enforcement for `email` and `username`.
-- **`describe('usersSchema username bound')`** – confirms rejection of a username exceeding `createUserBodyUsernameMax`.
+- `validUser` — a minimal passing payload (`email: 'a@example.com'`, username of `signupBodyUsernameMin` chars). Tests vary one field away from it.
+- `describe('usersPasswordSchema')`:
+  - Boundary tests for min and max length: exactly the bound passes, one past it fails.
+  - Parameterized test that all-lowercase, all-digit and passphrase passwords are accepted. There are no composition rules (NIST SP 800-63B-4), only length.
+- `describe('usersSchema')`:
+  - Accepts a minimal valid user.
+  - Rejects malformed emails (`not-an-email`, `a@`, `@example.com`, empty, and one containing a space).
+  - Username minimum boundary test.
+  - `id`, `imageUrl`, `admin`, `active`, `createdAt` and `updatedAt` accept both `null` and `undefined` (`nullish`).
+  - An empty `imageUrl` is rejected, and `null` is the only way to clear it.
+  - `phone` and `website` accept `undefined` but reject `null` (optional, not nullable).
+  - `email` and `username` are required.
+- `describe('usersSchema username bound')` — rejects a username longer than `createUserBodyUsernameMax`.
 
 ## Relationships
-
-- **`src/modules/users/schemas.ts`** – the module under test; provides `usersPasswordSchema` and `usersSchema`.
-- **`@api/schemas`** (external contract package) – supplies the boundary constants (`signupBodyPasswordMin`, `signupBodyPasswordMax`, `signupBodyUsernameMin`, `createUserBodyUsernameMax`) so tests track contract changes automatically.
+- Imports `usersPasswordSchema` and `usersSchema` from `../schemas` (`src/modules/users/schemas.ts`), the only code under test.
+- Imports the bound constants `signupBodyPasswordMin`, `signupBodyPasswordMax`, `signupBodyUsernameMin` and `createUserBodyUsernameMax` from `@api/schemas`.
 
 ## Notes
-
-- Fields like `id`, `admin`, `active`, `createdAt`, `updatedAt` use `nullish` (accept both `null` and `undefined`), not `optional` (which would only accept `undefined`), because the API serialises unset fields as `null`.
-- `phone` and `website` are the inverse: `optional` but **not** `nullable` — `undefined` is valid, `null` is rejected.
-- `imageUrl` has a special rule: empty string `''` is rejected; the only way to clear it is `null`.
-- All boundary assertions are parametric against `@api/schemas` constants; no magic numbers appear in the test file.
+- `nullish` is used instead of `optional` because the API returns `null` for unset fields. A schema accepting only `undefined` would reject its own GET response.
+- The username minimum uses the signup contract constant (`signupBodyUsernameMin`), but the maximum uses the create-user one (`createUserBodyUsernameMax`).
+- Assertions check only `.success`, not error contents.

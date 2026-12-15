@@ -1,33 +1,40 @@
 ---
 source: src/ui/types.ts
-sha256: 3e57c12c0b75478ffe05e0a434f6012331e51c7683b96cbc693ab28b63df2b4a
-signature: 9744c8abba469981ca2301af707036622ce0f7a8238cb3714f2537b051241e86
-generated_at: 2026-11-10T06:33:31.027260+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f18b10351d8c874fcb7d94d97f58114890d568b2d39e44c56ecf9918363a8737
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:33:04.109551+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/types.ts
 
 ## Purpose
-
-A types-only module (`@module`) that defines the shared colour-name vocabulary and a small UI-row shape used across organisms and molecules. It exists so that template `color` props, `--v-theme-*` variables, and script-side status maps all resolve against one canonical set of valid Vuetify colour strings, giving `vue-tsc` a way to reject typos that no template-level lint rule could catch.
+Shared UI-layer types used across organisms and molecules. It lives apart from any one component so neither side of the union has to import the other. It holds the theme-colour typing, the accent type, the row shape for detail cards, and a small filter-type helper.
 
 ## Key elements
-
-- **`VariationLevel`** (internal) — Literal union `1 | 2`; the lighten/darken steps Vuetify generates per colour family.
-- **`BaseThemeColor`** (internal) — Every declared key of `light.colors` excluding `on-*` pairs, plus `VUETIFY_DEFAULT_COLORS` entries.
-- **`VariationColor`** (internal) — Template-literal type producing names like `primary-darken-1`, `tertiary-lighten-2`.
-- **`ThemeColor`** (exported) — Union of `BaseThemeColor`, `VariationColor`, and every `on-*` counterpart; the complete set of strings a template or script may pass to a Vuetify `color` prop.
-- **`ThemeAccent`** (exported) — `Extract<ThemeColor, 'primary' | 'secondary' | 'tertiary'>`; the three accent keys organisms use for their `variant`/`accent` prop.
-- **`DetailFieldRow`** (exported interface) — Shape for one labelled row in a `RecordAsideCard`: `label`, optional `value`, optional `icon` (Vue `Component`), optional `test` hook.
+- `ThemeColor`: every colour name a template may pass to a Vuetify `color` prop or a `--v-theme-*` variable. It is built from three parts:
+  - the base colours: declared `light.colors` keys that aren't `on-*`, plus `VUETIFY_DEFAULT_COLORS`;
+  - the generated variants: `<family>-lighten|darken-<1|2>`, using `VARIATION_FAMILIES`;
+  - the `on-*` text colour for each of those.
+- `ThemeAccent`: `'primary' | 'secondary' | 'tertiary'`, extracted from `ThemeColor`. It is the single type for accent props, so adding a fourth accent means one edit.
+- `DetailFieldRow`: one labelled row of a record summary card (`RecordAsideCard`). Fields:
+  - `label`: already translated, and also the row key, so it must be unique within a card;
+  - `value?`: `string | number | null`, and an empty value renders the dash placeholder;
+  - `icon?`: a Vue `Component`;
+  - `test?`: a test hook.
+- `AllOptional<T>`: resolves to `T` if every field is optional, otherwise `never`.
+- `VariationLevel`, `BaseThemeColor`, `VariationColor`: internal, not exported. They are the building blocks of `ThemeColor`.
 
 ## Relationships
-
-No graph neighbors recorded for this file.
+- It imports `light`, `VARIATION_FAMILIES` and `VUETIFY_DEFAULT_COLORS` from `@/ui/vuetify/theme` as types only, so the theme file is the source of truth for the colour names.
+- It imports `Component` from `vue`.
+- It has no graph neighbours listed. The comments name these users:
+  - `CardInfo` and `Home` use `ThemeAccent` as a `variant` prop;
+  - `CardMaterialStat` and `ItemDetailLayout` use it as an `accent` prop;
+  - `RecordAsideCard` uses `DetailFieldRow`;
+  - list pages use `AllOptional` for their filter types.
 
 ## Notes
-
-- The file is **types only** — no runtime exports. Consumers use `import type { … } from '@/ui/types'`.
-- `VariationLevel` is deliberately unexported; it is an implementation detail of the string-literal construction and is only surfaced through the resulting `ThemeColor` / `VariationColor` strings.
-- The `on-*` text-colour counterparts are part of `ThemeColor` but **not** part of `BaseThemeColor`; code that needs "the colour itself" (e.g. to build a CSS variable) should use `BaseThemeColor` or `VariationColor` to avoid accidentally accepting `on-primary`.
-- `ThemeAccent` is narrower than `ThemeColor` on purpose: it constrains organism-level props to the three semantic accents, not the full palette.
+- The `variations` generator in the theme and `VariationLevel` (`1 | 2`) must stay in step. A step added to `variations` without updating `VariationLevel` fails `tests/cross-cutting/design-tokens.spec.ts`, which compares the names this type builds with the ones Vuetify generates.
+- `ThemeColor` is a type rather than only a lint rule. A status map in a script, such as `{ draft: 'warning' }`, reaches a template through a variable, which template lint rules can't follow. Typing it as `Record<Status, ThemeColor>` makes `vue-tsc` reject typos and Vuetify palette names.
+- `AllOptional` makes "no filters" (`{}`) a valid `T`, which reset and URL hydration rely on. A filter type with a required field resolves to `never`, so the call won't compile.

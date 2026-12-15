@@ -1,40 +1,34 @@
 ---
 source: src/modules/shop/shop.ts
-sha256: 2f64a988a7046cc01b5180d950cea689aef0187da6044f5f4b671ba2238625ac
-signature: 903f574cc73b8a426dd280bdfc1581cf718071ab57739bf3eff5b6c09f3e10d9
-generated_at: 2026-11-10T05:45:00.983825+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2f64a988a7046cc01b5180d950cea689aef0187da6044f5f4b671ba2238625ac
+context_sha256: 517428b12f46217423f32706b70b71374e284dac13bf7ca6522a56660a4f52d3
+generated_at: 2026-12-14T12:44:20.186830+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/shop.ts
 
 ## Purpose
-
-Module-level holder for the shop's static settings (currency, shipping countries, time zone, backorder promise), fetched once from `GET /shop` and exposed as Vue reactive read-only views. It exists so that price-input sizing, address-form validation, and backorder labeling all draw from a single shared source rather than each component re-fetching.
+Holds the shop's own settings (currency, ship-to countries, time zone, backorder promise), read once from `GET /shop` via `getShop()` and kept in module-level Vue refs. It is the shop-level source of truth for things like the currency a price input is sized from before any resource carries its own. It does not cover who operates the site; that comes from `GET /config` (`operator`) and is read by the core.
 
 ## Key elements
-
-- **`shop`** (ref) — the raw loaded `Shop` record; `undefined` until loaded.
-- **`loading`** (module-local) — deduplicates concurrent/repeated `loadShop` calls onto one in-flight request.
-- **`shopRecord`** (readonly) — read-only view of the entire record.
-- **`shopCurrency`** (computed) — ISO 4217 code; `''` until known.
-- **`shopMinorUnits`** (computed) — currency decimal places (e.g. JPY → 0); `undefined` until known.
-- **`shipToCountries`** (computed) — allowed ship-to list; `[]` until known (read as "unrestricted" by the address form).
-- **`backorderPromiseDays`** (computed) — days promised when no restock date exists; `undefined` until known.
-- **`shopTimeZone`** (computed) — IANA time-zone string; `''` until known.
-- **`loadShop()`** — fetches once; logs and swallows failures (resolves `undefined`), resets the in-flight slot so a retry is possible. Never rejects.
-- **`resetShop()`** — clears both `shop` and `loading`; intended for test isolation.
+- `loadShop()`: loads the shop once. Concurrent and repeated callers share a single in-flight or settled promise. It resolves with the `Shop` record, or `undefined` on failure, and never rejects.
+- `shopRecord`: read-only view of the whole record. It is `undefined` until loaded.
+- `shopCurrency`: computed ISO 4217 code, or `''` while unknown. It deliberately has no default, because a guessed `EUR` would give wrong prices.
+- `shopMinorUnits`: computed decimal places of the currency (EUR 2, JPY 0, KWD 3), or `undefined` while unknown. Only price inputs need it.
+- `shipToCountries`: computed list of countries the shop ships physical orders to. It is `[]` while unknown, which the address form reads as "unrestricted".
+- `backorderPromiseDays`: computed days promised when a backorder has no restock date, or `undefined`.
+- `shopTimeZone`: computed IANA time zone (e.g. `Europe/Rome`), or `''` while unknown.
+- `resetShop()`: clears the record and the cached promise. It exists for tests.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — imports `logger` to record failures inside `loadShop`'s catch block.
-- **`src/modules/shop/index.ts`** — barrel re-export of this module's public API to the rest of the app.
-- **`src/modules/shop/module.ts`** — Vue feature module that wires this file into the component tree.
-- **`src/modules/shop/tests/shop.spec.ts`** — spec file; relies on `resetShop` to clear shared module state between cases.
+- Calls `getShop` from `@api` and uses the `Shop` type from `@types`.
+- Imports `logger` from `src/infrastructure/utils/logger.ts` and uses it to log load failures, prefixed `[Shop]`.
+- `src/modules/shop/tests/reset-shop.ts` and `src/modules/shop/tests/shop.spec.ts` are the test-side neighbors. `resetShop` is there so tests, which share this module's state across cases, can start clean.
+- `src/modules/shop/index.ts` and `src/modules/shop/module.ts` are the module's other files in the dependency graph. Their contents are not shown here.
 
 ## Notes
-
-- "Shop" here is a site-wide setting, **not** a Shopify product/catalog concept. Do not conflate with a `Shop` resource that carries per-item fields.
-- Unknown currency/timezone intentionally resolve to `''` (not a guessed default like `EUR`) so that a missing value is visible rather than silently wrong.
-- `loading` is set back to `undefined` on failure, making the next `loadShop()` call a genuine retry — the endpoint is public, so a failure is assumed to be transient/network.
-- Module state is process-wide; any test that mutates or asserts shop values must call `resetShop` in `beforeEach` (or equivalent) to avoid cross-case leakage.
+- Callers that need a value to render should await `loadShop()`. Callers that only label a figure can read the computed refs, which are empty until the load finishes.
+- A failed load is logged, leaves the state empty, and clears the cached promise, so the next `loadShop()` call retries. The comments attribute failure to the network, since the endpoint is public.
+- A successful load stays cached for the life of the module, until `resetShop()` is called.
+- Promised backorder days arrive already resolved on the shop's calendar, so `shopTimeZone` is not needed to interpret them. It only names which calendar a day belongs to.

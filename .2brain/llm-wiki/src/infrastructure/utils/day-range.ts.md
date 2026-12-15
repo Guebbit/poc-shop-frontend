@@ -1,32 +1,25 @@
 ---
 source: src/infrastructure/utils/day-range.ts
-sha256: 4d9bce43a6a51a9843676e3c25a6f059dc716f82ec0c11f2058f9c46038c85ee
-signature: 65f564c64e59cff71e08185dd0fe54bba3ab18d4b17665ff4fe8338579dad828
-generated_at: 2026-11-10T03:10:59.184033+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f43beac95d04843228f0cdb8c6d4c0087226d45a0c396dc28ce804e4b8b41ab3
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:02:16.126298+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/day-range.ts
 
 ## Purpose
-
-Converts a calendar-day string (`YYYY-MM-DD`) into the first or last UTC instant of that day, providing the inclusive lower/upper bounds needed by the staff-list `…From` / `…To` filters (orders, payments). Pure, dependency-free utility.
+Converts a calendar day string (`YYYY-MM-DD`, as held by a date input or carried in the URL) into the first or last instant of that day. It exists to feed the staff lists' `…From` / `…To` filters, which take instants that are inclusive at both ends. The functions are pure.
 
 ## Key elements
-
-- **`DAY_PATTERN`** (private) — regex that validates a `YYYY-MM-DD` string before parsing.
-- **`atTime`** (private) — parses a day string, constructs a local `Date` at the supplied time-of-day, and returns `undefined` for malformed or impossible dates (e.g. `2026-02-30`). Guards against `Date`'s silent month-rollover by re-checking month and day.
-- **`startOfDayInstant(day)`** (export) — returns the ISO 8601 UTC string for 00:00:00.000 of the given day, or `undefined`.
-- **`endOfDayInstant(day)`** (export) — returns the ISO 8601 UTC string for 23:59:59.999 of the given day, or `undefined`.
-
-Both exports accept `string | undefined` (an empty/blank input yields `undefined`) and produce an *instant* rather than a date, because the downstream API filters compare instants inclusive at both ends.
+- `startOfDayInstant(day)`: returns the ISO 8601 UTC string for local `00:00:00.000` of the given day, or `undefined` if there is no such day.
+- `endOfDayInstant(day)`: returns the ISO 8601 UTC string for local `23:59:59.999` of the given day, or `undefined` if there is no such day.
+- `atTime` (private): validates the day against `DAY_PATTERN` (`/^(\d{4})-(\d{2})-(\d{2})$/`), builds a local-time `Date`, and returns it or `undefined`.
 
 ## Relationships
-
-No graph neighbors — this module is a leaf utility with no imports and no recorded dependents in the dependency graph.
+No graph neighbors. The file has no imports and is self-contained.
 
 ## Notes
-
-- "Day" means the browser's local timezone (the viewer's). The module doc notes that the shop's days and the viewer's days differ only for a viewer far from the shop; the stats pages indicate which zone applies.
-- `atTime` intentionally rejects impossible calendar days by re-reading the rolled-back month/day from the `Date` object, since `new Date(2026, 1, 30)` silently becomes March 2.
-- The returned strings are UTC ISO 8601 (`.toISOString()`), while the time components (00:00 / 23:59:59.999) are interpreted in the viewer's local zone — the resulting instant shifts with the viewer's offset.
+- Days are interpreted in the **browser's local time zone**, not the server's. The file's own docs say the two differ only for a viewer far from the server.
+- Invalid input (`undefined`, an empty string, a malformed string, or an impossible date such as `2026-02-30`) yields `undefined`. `atTime` detects impossible dates by checking that the month and day of the constructed `Date` still match the input, since `Date` otherwise rolls them over into the next month.
+- The end bound is the last millisecond of the day (`23:59:59.999`), not midnight of the next day.

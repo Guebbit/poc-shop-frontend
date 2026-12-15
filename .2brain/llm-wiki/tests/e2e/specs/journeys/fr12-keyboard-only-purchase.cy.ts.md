@@ -1,41 +1,44 @@
 ---
 source: tests/e2e/specs/journeys/fr12-keyboard-only-purchase.cy.ts
-sha256: 7e4a1810ecdac18ab09687a5e88bebb91f13d8369859007ba0b710afc1ecfee0
-signature: 197f85dc2097a4ae60998f9d5692154d61eadee574ee48720189792716839866
-generated_at: 2026-11-10T07:04:17.721849+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 69c4473f89a733e743189832009462a981109291aaf7535edef8940b9add3174
+context_sha256: d8b9626616ea46ebd1eae07a317de0a5e193c9a12864429e89e82fb2369904fe
+generated_at: 2026-12-14T14:03:17.309832+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr12-keyboard-only-purchase.cy.ts
 
 ## Purpose
-
-End-to-end Cypress test proving that a full purchase lifecycle—browse, add to cart, choose shipping, fill the address dialog, pay, cancel, and confirm refund—can be completed without a single mouse interaction. It validates keyboard-only reachability (Tab / Shift+Tab / Enter / Space / Arrow / Escape) and the two dialog focus contracts: a dialog traps focus while open and returns it to the trigger on Escape.
+A Cypress end-to-end journey (FR12) that completes a whole purchase without the mouse. It goes from the header's Products link to a canceled and refunded order. Every control is reached with Tab or Shift+Tab and worked with Enter, Space, arrow keys or Escape. It proves that each control is reachable by keyboard. It also proves the two dialog contracts: a dialog takes focus in, keeps it inside, and returns it to the opener on Escape. The file declares `requires-module: account, cart, orders, payments, products`.
 
 ## Key elements
-
-- **`MAX_PRESSES`** (60) – upper bound on Tab presses before `focusVia` throws, preventing infinite loops.
-- **`Target`** (type) – `() => Cypress.Chainable<JQuery>`; a re-queryable selector so the element is re-located after every re-render.
-- **`describeFocus(element)`** – returns a short human-readable label (`tag[data-test|href|class]`) for failure trails.
-- **`focusVia(label, target)`** – the core keyboard walker: repeatedly presses Tab or Shift+Tab (decided via `compareDocumentPosition`) until `document.activeElement` is the target; collects a focus trail for diagnostics.
-- **`enterOn(selector)`** – convenience wrapper: `focusVia` + `realPress('Enter')`.
-- **`focusIsIn(selector)`** – asserts the active element is a descendant of the dialog's `.v-overlay__content` wrapper (Vuetify focuses the overlay box, not the card directly).
-- **`describe('FR12 …')` block** – single test that:
-  1. Empties `secondShopper`'s address book via API (so the address dialog is not suppressed).
-  2. Signs in, Tabs to Products, picks the narrowest category chip, opens the product card, adds to cart.
-  3. Selects a shipping method that requires an address (Space), opens/fills/closes the address dialog (keys + Arrow into the country list).
-  4. Selects a card payment, places the order, picks a "Card that pays" option via ArrowDown, submits, asserts "Succeeded".
-  5. Opens the cancel dialog, verifies focus stays inside (4 Tab presses), closes on Escape, re-opens, confirms, asserts "Refunded" after reload.
+- `MAX_PRESSES` (60): the most key presses allowed to reach one control.
+- `Target`: a type for a function that returns a Cypress chainable yielding the target element.
+- `describeFocus(element)`: describes the focused element (tag plus `data-test`, `href` or class) for failure trails.
+- `focusVia(label, target)`: the core helper.
+  - It looks the target up again on every press, because the page re-renders.
+  - It presses Tab if the control comes later in the document and Shift+Tab if it comes earlier, using `cy.realPress`.
+  - It throws with the recent focus trail after more than `MAX_PRESSES` presses.
+  - The control itself must be the focused element, not a wrapper.
+- `enterOn(selector)`: reaches the first visible match with `focusVia`, then presses Enter.
+- `focusIsIn(selector)`: asserts that focus is inside the `.v-overlay__content` ancestor of the dialog selector.
+- The single test, `buys, pays for and cancels an order without the mouse`, runs these steps:
+  1. Empty the `secondUser` address book through the API, log in, and open Products from the header nav.
+  2. Open the narrowest category chip of `product.rich`, expanding "Show all" if present, then open the product card.
+  3. Add to cart, then open the cart from the pinned bar button.
+  4. Choose the standard shipping method with Space.
+  5. Open the address dialog and check focus entry and Escape return. Reopen it, fill the fields with `realType`, pick Italy with ArrowDown and Enter, and save.
+  6. Choose the card payment method, then press Place order.
+  7. Choose "Card that pays" from the select with Home and ArrowDown, then submit and expect "Succeeded".
+  8. Open the cancel dialog and check that Tab keeps focus inside it. Escape returns focus to `order-cancel`. Reopen it, confirm, and expect payment status "Refunded" after a reload.
 
 ## Relationships
-
-- **`src/modules/locales/tests/languages-list-actions.spec.ts`** – Both specs exercise the same locale-prefixed route structure (`/en/…`). This journey test navigates exclusively through `/en`-prefixed paths and asserts on them; the languages-list-actions spec validates the switcher UI that changes that prefix. A regression in locale route registration or the active-locale context would surface failures in both files simultaneously.
+The listed neighbor, `src/modules/locales/tests/languages-list-actions.spec.ts`, is not imported or referenced by this file. The page content shows no direct interaction with it. The spec relies on the app's `data-test` selectors and on the API endpoints it calls (`/account/addresses`, `/cart/items`).
 
 ## Notes
-
-- The test intentionally signs in "the ordinary way" (form click/type) to isolate the keyboard-only assertion to everything *after* authentication.
-- `focusVia` uses a **cast** (`element as HTMLElement`) rather than `instanceof HTMLElement` because the active element lives in an iframe's document; `instanceof` would throw across realms.
-- The address dialog is only reachable when the shopper's address book is **empty**; the test deletes all seeded addresses via `cy.apiAs('secondShopper', 'DELETE', …)` before the UI flow.
-- Vuetify overlay nuance: on dialog open, focus lands on `.v-overlay__content` (the card's *parent*), so `focusIsIn` walks up to that class before checking containment.
-- The country selector requires the option list to be *visible* before pressing ArrowDown; the test waits for `.v-overlay--active [role=option]` to be visible to avoid a mid-animation focus failure.
-- The refund assertion reloads the page and uses a 20 s timeout because the refund is an async payment-module side-effect of the cancel, not an immediate DOM update.
+- Sign-in is the only step that uses the ordinary flow, because the form is not what the story tests.
+- The seeded address book is emptied through the API so that the checkout offers the address dialog.
+- `describeFocus` casts to `HTMLElement` instead of using `instanceof`, because the app runs in another window's document.
+- The test waits for the country options to be visible before pressing ArrowDown, because a list that is still fading in cannot take focus.
+- The payment select comment says Vuetify 4.3 opens on the selected item, which is why the test presses Home first and then counts down.
+- The refund arrives a beat after the cancel, since the payments module answers it. The test therefore reloads and waits up to 20 s for "Refunded".

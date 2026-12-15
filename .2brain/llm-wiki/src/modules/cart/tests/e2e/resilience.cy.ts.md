@@ -1,29 +1,26 @@
 ---
 source: src/modules/cart/tests/e2e/resilience.cy.ts
-sha256: 7121de78dbddaff668ebf48193d90192d741ce66021e0d0da30342e04f43a65a
-signature: 7121de78dbddaff668ebf48193d90192d741ce66021e0d0da30342e04f43a65a
-generated_at: 2026-11-10T04:05:03.575358+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7121de78dbddaff668ebf48193d90192d741ce66021e0d0da30342e04f43a65a
+context_sha256: b16aed7059b08b112c54efd3bf21ba0f56b1376d27ca88139961362ec28725fa
+generated_at: 2026-12-14T10:57:44.886375+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/e2e/resilience.cy.ts
 
 ## Purpose
-
-Cart-specific slice of the shell-wide resilience sweep. It verifies that the `/en/cart` route renders without unexpected console errors and stays within the viewport, in two states: empty and holding one line item. It intentionally asserts **no** prices or values so that layout/logic bugs surface even when value-focused specs pass.
+Cypress e2e spec that covers the cart's share of the shell's resilience sweep (`tests/e2e/specs/resilience.cy.ts`). It checks that the cart route renders, logs nothing unexpected, and fits the viewport, first with an empty cart and then with one line in it. It deliberately asserts no values (such as prices). A page can log a TypeError or overflow the screen while every value-specific spec still passes.
 
 ## Key elements
-
-- **`describe('the cart renders whatever it holds')`** — top-level suite; each test first clears the cart via `DELETE /cart/items` and logs in as `'user'`.
-- **Test: "serves an empty cart quietly and inside the viewport"** — clears the cart, then calls `assertRouteIsHealthy('/en/cart', '#cart-page')`.
-- **Test: "serves a cart holding a line quietly and inside the viewport"** — clears the cart, adds one in-stock product (`cy.subjectId('product.inStock')`) via `POST /cart/items`, calls `assertRouteIsHealthy`, and confirms a single `[data-test=cart-item]` node exists.
+- `describe('the cart renders whatever it holds')`: the single suite.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then logs in with `cy.loginAs('user')`.
+- Empty-cart test: clears the cart with `cy.apiAs('user', 'DELETE', '/cart/items')`, then calls `assertRouteIsHealthy('/en/cart', '#cart-page')`.
+- Cart-with-a-line test: clears the cart, then resolves `cy.subjectId('product.inStock')` and POSTs `{ productId, quantity: 1 }` to `/cart/items`. It then runs the same health check and asserts that `[data-test=cart-item]` has length 1.
 
 ## Relationships
-
-- **`tests/support/e2e/resilience.ts`** — provides the shared `assertRouteIsHealthy` helper (console-error check + viewport-fit check) imported and used by both tests in this file.
+- Imports `assertRouteIsHealthy` from `tests/support/e2e/resilience.ts`. That helper performs the actual render, console and viewport checks. This file only prepares cart state and supplies the route (`/en/cart`) and the root selector (`#cart-page`).
+- Relies on custom Cypress commands (`restore`, `loginAs`, `apiAs`, `subjectId`) defined elsewhere in the test support code.
 
 ## Notes
-
-- The file deliberately avoids asserting any price, quantity, or product name. This is a design choice documented in the header comment: a page can emit a `TypeError` or push content off-screen while every value-naming spec remains green.
-- `cy.subjectId('product.inStock')` is a project fixture lookup (not a standard Cypress command); the exact product is irrelevant to this test's contract.
-- Tests run against `/en/cart` with the `#cart-page` root selector — keep both in sync if the route or container id changes.
+- The only value-like assertion is the line count of 1 in the second test. It confirms the seeded line actually rendered.
+- Both tests clear the cart first, so they do not depend on each other or on prior state.

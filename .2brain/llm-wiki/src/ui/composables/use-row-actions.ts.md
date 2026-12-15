@@ -1,34 +1,31 @@
 ---
 source: src/ui/composables/use-row-actions.ts
-sha256: 192f6d63a153eb53bb448556cc37859a6e9c0bea269782b6f7aa08e5e6a01f60
-signature: cdd582b7535a4de43a870b33c1fc8f54e8e903741e9e9297becdcaa6c378071d
-generated_at: 2026-11-10T06:25:05.443551+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e8dbe32b39265c153b992534d18836bceebf94d3dc7c478ac5729adea1fb88ff
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
+generated_at: 2026-12-14T13:26:20.275150+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-row-actions.ts
 
 ## Purpose
-
-Provides a single composable (`useRowActions`) that standardises the post-write pipeline for any row action in a list (delete, restore, revoke, status change): clear the list's blocking alert → execute the write → toast a success message → optionally run a follow-up (e.g. reload) → funnel any failure back into that alert. A second variant adds a confirm-dialog gate before the write runs.
+Provides a single pipeline for the writes a list row offers (delete, restore, revoke, a status move). It clears the list's blocking alert, runs the write, toasts the success, optionally reloads, and routes any failure into that same alert. A confirmed variant asks the viewer first and runs nothing on a "no".
 
 ## Key elements
-
-- **`RowActionErrorSink`** (interface) — the `report` / `clear` pair supplied by the caller. Decouples this composable from the observability layer so `ui` never imports infrastructure reporting directly.
-- **`RowActionRequest`** (interface) — describes one write: the `action` promise, the pre-translated `success` toast string, and an optional `afterwards` callback.
-- **`ConfirmedRowActionRequest`** (interface) — extends `RowActionRequest` with a `confirm` question string for destructive actions.
-- **`UseRowActionsReturn`** (interface) — the shape of the composable's return value: `run` and `runConfirmed`.
-- **`useRowActions(sink)`** (exported const) — the composable itself.
-  - `run(request)` — clears the alert, awaits `action()`, fires `addMessage(success)`, calls `afterwards?.()`, and catches any error into `sink.report`. Never rethrows.
-  - `runConfirmed(request)` — wrapped in `singleFlight` so a second call while the first is still pending (dialog open or write in-flight) is a no-op. On a "no" from the dialog, nothing runs.
+- `useRowActions(sink)`: composable that binds the pipeline to one list's blocking alert and returns `{ run, runConfirmed }`.
+- `RowActionErrorSink`: `{ report, clear }` pair, which is the caller's `useBlockingError()`. `report` shows the failure in the alert. `clear` empties the alert before the next attempt.
+- `RowActionRequest`: `{ action, success, afterwards? }`. `action` is the write, `success` is an already-translated toast, and `afterwards` runs after the toast (e.g. a reload when a filter may no longer match the row).
+- `ConfirmedRowActionRequest`: extends `RowActionRequest` with `confirm` (the already-translated question) and an optional `link` (type taken from `DialogRequest['link']`).
+- `run(request)`: calls `sink.clear()`, then runs `action`, shows the toast via `addMessage`, then runs `afterwards`. The returned promise always settles. Failures go to `sink.report` and are never rethrown.
+- `runConfirmed(request)`: opens the dialog store's `confirm` with `color: 'error'` (plus `link` if given). It calls `run` only if the viewer accepts. It is wrapped in `singleFlight`, so a call made while an earlier one is still asking or writing does nothing and returns `undefined`.
+- `UseRowActionsReturn`: the return type.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — not directly imported here. The dependency-graph edge exists because the caller's implementation of `RowActionErrorSink.report` is where error reporting (and ultimately logging) is performed. This file stays in the `ui` tier and delegates all reporting to the injected sink, satisfying the project's eslint tier rules that forbid `ui` from reaching into observability.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not import it. Logging happens on the caller's side, inside the `report` implementation passed as the sink.
+- Other imports (`useNotificationsStore` from `@guebbit/vue-toolkit` for the toast, plus the dialog store and `singleFlight` helper) are not among its graph neighbors.
 
 ## Notes
-
-- The composable is stateless per list instance but is **bound to one alert sink** at call time; each list view creates its own via `useRowActions(sink)`.
-- `runConfirmed` is guarded by `singleFlight` — only the first in-flight call proceeds; subsequent calls while the dialog or write is still active resolve to `undefined` and do nothing.
-- All user-facing strings (`success`, `confirm`) are expected to arrive **already translated**; this file performs no i18n.
-- `afterwards` runs *after* the success toast, making it the right slot for a filtered-reload that depends on the write having committed.
+- The `ui` tier may not reach observability, per the `eslint.config.ts` tier rules. This is why the alert is injected as a `report`/`clear` pair rather than imported.
+- `success` and `confirm` must already be translated, since the composable does no i18n.
+- `run` is not single-flighted. Only `runConfirmed` is.
+- The sink's `clear()` runs only when the write actually starts. If the viewer declines the confirmation, the alert is left untouched.

@@ -1,34 +1,32 @@
 ---
 source: tests/cross-cutting/mutation-safe-imports.spec.ts
-sha256: ef687f88760a6a776b00f8b848b28e9a9062d364d2da167636f2d64470f77d52
-signature: ed09af85fb6400a4566a07d146260e6e615aaf00bfefba5acecbc72d1b3b97d8
-generated_at: 2026-11-10T06:39:27.034724+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:39:01.971612+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/mutation-safe-imports.spec.ts
 
 ## Purpose
-
-Static guard that verifies every dynamic-import specifier (template-literal `import(…)` and `import.meta.glob(…)`) inside Stryker's `mutate` scope carries a `Stryker disable` directive. Without it, Stryker's template-literal mutator would corrupt the specifier string, the instrumented build would fail to transform, and the mutation dry-run would die with a sandbox-path error that misleads readers into thinking the setup is broken rather than a specific line is unguarded.
+A static guard test that makes sure every import specifier Stryker's `StringLiteral` mutator could break is protected by a `Stryker disable` directive. Without it, an unguarded `` import(`...${x}`) `` or `import.meta.glob(...)` inside the mutation scope would only show up as a confusing dry-run failure in `npm run test:mutation` (`ERR_LOAD_URL` or a parse error naming a file that exists), before any mutant is tested.
 
 ## Key elements
-
-- **`readMutateScope()`** – Reads `stryker.config.json`, resolves the `mutate` globs (honouring `!` exclusions) via `globSync`, returns a sorted file list.
-- **`UNSAFE_SPECIFIERS`** – Two regexes: `import.meta.glob\s*\(` and a dynamic `import(` preceded by optional block comments followed by a backtick. The block-comment body uses a `(?:(?!\*/)[\S\s])*` lookahead form to avoid exponential backtracking (CodeQL js/redos).
-- **`withoutLineComments(source)`** – Blanks `//` to end-of-line while preserving line count and column offsets, so the scanner never matches code inside a comment.
-- **`isGuarded(lines, line)`** – Walks upward from the line (1-based) through contiguous comment lines (`//`, `*`, `/*`) looking for the text `Stryker disable`; stops at the first non-comment line.
-- **`findSpecifiers(file)`** – Returns `{ file, line, kind, guarded }` for every unsafe specifier found in one file.
-- **Two tests** – (1) A self-check asserting the scanner actually finds at least one `import.meta.glob` and one dynamic-import-template match (prevents a silently-passing broken regex). (2) Asserts the unguarded list is empty, printing `file:line (kind)` for each violation.
+- `PROJECT_ROOT`: `process.cwd()`. It is used instead of `import.meta.url` because Vite serves the module under vitest, so that URL is not a `file:` URL.
+- `readMutateScope()`: reads `stryker.config.json`'s `mutate` array. It treats `!`-prefixed entries as exclusions and returns the sorted glob matches (`globSync`). The scope comes from the config, so widening `mutate` widens this sweep too.
+- `withoutLineComments(source)`: blanks `//` comments but keeps line and column positions. Comments that merely talk about these shapes are not matched.
+- `UNSAFE_SPECIFIERS`: two regexes.
+  - `import.meta.glob(`.
+  - `import(` followed by a template literal. This allows leading block-comment hints and wrapped lines. The comment body uses a per-character lookahead to avoid ReDoS (CodeQL js/redos).
+- `isGuarded(lines, line)`: walks upward through the contiguous comment lines (`//`, `*`, `/*`) directly above the specifier. It returns true if any of them contains `Stryker disable`, and false at the first non-comment line.
+- `findSpecifiers(file)`: returns each match as a `Specifier` (`file`, `line`, `kind`, `guarded`).
+- `mutateScope` and `specifiers`: computed once at module load across all files in scope.
+- Tests:
+  - A sanity test asserts that at least one `import.meta.glob` and one dynamic-import-template specifier are found, so a broken matcher cannot pass silently.
+  - The main test asserts that no specifier is unguarded. Failures are listed as `file:line (kind)`.
 
 ## Relationships
-
-No graph neighbors. The file is a leaf: it imports only `node:fs`, `node:path`, and `vitest`. At runtime it reads `stryker.config.json` (for the `mutate` scope) and the source files within that scope (to scan for specifiers), but neither appears in the dependency graph.
+It has no dependency-graph neighbors and does not import any project modules. At runtime it only reads files from disk: `stryker.config.json` and the source files its `mutate` globs match.
 
 ## Notes
-
-- Uses `process.cwd()` instead of `import.meta.url` because under Vitest/Vite the module is served over HTTP, not from a `file:` URL.
-- `withoutLineComments` is deliberately naive: it does not account for `//` inside string or template literals. Acceptable here because the patterns being scanned are unlikely to appear inside such strings in this codebase, and the self-check test would catch a regression.
-- The directive block must be **contiguous**: `isGuarded` stops walking at the first non-comment line, so a blank line between the comment and the code breaks the association.
-- The `Stryker disable` text match is case-sensitive and must appear within the contiguous comment block immediately above the specifier line.
-- Widening the `mutate` array in `stryker.config.json` automatically widens this check in the same commit, since the scope is read from the config rather than hardcoded.
+- Plain string `import('./x')` is deliberately not checked, because Stryker already skips strings whose parent is an `import()` call.
+- A multi-line explanation above the code is fine, but the comment block must be contiguous and end on the line right before the specifier, because Babel attaches the directive as a leading comment.
+- The failure message lists exact lines because the mutation run it protects only reports a sandbox path.

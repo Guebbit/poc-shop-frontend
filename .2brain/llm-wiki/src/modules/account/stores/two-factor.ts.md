@@ -1,50 +1,56 @@
 ---
 source: src/modules/account/stores/two-factor.ts
-sha256: cb6590299b7a9f59bfad9528b4e4b166b7ac429d7c321cdd64de2c4519e041c4
-signature: bbfa3fde68a75882e85a94fd7e0a40696060d4863077d270a7de641805d127a2
-generated_at: 2026-11-10T03:28:36.744090+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 688b2b8540302e5224efea4502c6a535e924f20512fa775a9489b9aba3b9e819
+context_sha256: 42384867fc611313fda80a8834335fda493a132a1ae1a11938c18e953eb1c70f
+generated_at: 2026-12-14T10:17:55.075628+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/two-factor.ts
 
 ## Purpose
-
-Single Pinia store (Composition API) covering every 2FA surface on the account: the armed/available method status, the enrollment machine (setup → confirm → backup codes), and the login-time challenge (send → submit). It exists as one store rather than three because enrollment and the login challenge share the same `GET /account/2fa` endpoint and the same server-driven resend cooldown.
+Pinia store (Composition API) `account-two-factor` that covers every 2FA surface in the account module: the account's armed and available methods, the enrollment flow (setup → confirm → backup codes), and the login-time challenge (send → submit). It also holds the server-driven `resendAfter` cooldown in one place, because both the login challenge and the enrollment panel need it.
 
 ## Key elements
-
-- **`useAccountTwoFactorStore`** — the store, exposed via `defineStore('account-two-factor', …)`.
-- **`status`** (`ref<TwoFactorStatus | undefined>`) — armed methods, addable methods, backup-code count. `undefined` until `fetchStatus` resolves.
-- **`challenge`** (`ref<LoginChallenge | undefined>`) — the live login-time challenge handed off by `auth.ts`'s `login()` mfa branch. Absent outside the 2FA login step; for OAuth-originated challenges both `challenge` and `remember` are absent (token rides in an httpOnly cookie).
-- **`delivery` / `resendAvailableAt`** — last code delivery and its epoch-ms deadline.
-- **`secondsUntilResend`** — countdown from the server's `resendAfter`, driven by `useCountdown(resendAvailableAt)`.
-- **`trackDelivery(next)`** — records a delivery and (re)starts the cooldown.
-- **`applyResendCooldown(promise)`** — `.catch` wrapper that, on a `TWO_FACTOR_RESEND_TOO_SOON` 429, sets `resendAvailableAt` from the 429's own `retryAfter`, then rethrows.
-- **`fetchStatus()`** — `GET /account/2fa`; populates `status`.
-- **`setupMethod(method, code?)`** — begins (or restarts) enrollment; wraps in `applyResendCooldown`; caller holds the TOTP secret locally.
-- **`sendMethodCode(method)`** — sends a code for an already-armed delivered method; starts cooldown.
-- **`confirmMethod(method, code)`** — arms the pending method; refetches status afterward.
-- **`removeMethod(method, code)`** / **`disableAll(code)`** — drop one / all armed methods; refetch status.
-- **`regenerateBackupCodes(code)`** — mints a fresh set of ten codes; caller holds them locally for the one-time reveal.
-- **`sendLoginCode` / `submitLoginCode`** (truncated) — login-challenge send and submit; `submitLoginCode` forwards the `remember` flag captured at form time.
+- `useAccountTwoFactorStore` – the exported store. It is built on `useStructureRestApi` (resource key `account-two-factor`) and uses `fetchAny` for its calls.
+- `LoginChallenge` (internal interface) – the login-time challenge: `challenge?`, `expiresAt`, `methods`, `defaultMethod?` and `remember?`.
+  - `remember` carries the login form's "remember me" choice across the two steps, because an `MfaChallenge` response has no such field. `submitLoginCode` sends it on `LoginTwoFactorRequest`.
+  - `challenge` and `remember` are both absent for an OAuth-originated challenge (see `beginOAuthChallenge`). There the token travels in an httpOnly cookie and OAuth has no "remember me" checkbox.
+- State refs:
+  - `status` – a `TwoFactorStatus`, `undefined` until `fetchStatus` resolves once.
+  - `challenge` – the live login challenge.
+  - `delivery` – the most recent code delivery, whether from login or enrollment.
+  - `resendAvailableAt` – the epoch-ms time the cooldown counts down to.
+- `secondsUntilResend` – the remaining seconds, from `useCountdown(resendAvailableAt)`.
+- `trackDelivery` – stores a delivery and restarts the cooldown from its `resendAfter`.
+- `applyResendCooldown` – wraps a promise. On a `TWO_FACTOR_RESEND_TOO_SOON` 429 it starts the cooldown from the error's own `retryAfter` (via `getRetryAfter`), then rethrows.
+- `fetchStatus` – loads the status through `apiGetTwoFactorStatus`. It uses request tickets so a stale answer never overwrites a newer one.
+- `refetchProfileThen` (module-level helper) – re-fetches the profile (`fetchProfile(true)`), then returns the write's value.
+- `refetchStatusThen` – refreshes status and profile after a write. A failed refresh is toasted via `notifyErrorMessages` and never rejects, so the write's result is still returned.
+- `setupMethod(method, code?)` – begins or restarts enrollment of a method.
+  - It tracks a delivery if the response includes one.
+  - It returns the setup payload, which can contain the TOTP secret. The secret is not cached in the store; the caller (`TwoFactorEnroll.vue`) keeps it in a component-local ref.
+- `sendMethodCode(method)` – mails a code for an already-armed delivered method and tracks the delivery.
+- Confirm, remove, disable, regenerate-backup-codes and the login-time send/submit actions are imported from `@api`. The visible part of the file is cut off before they are defined, so their exact shapes are not documented here.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — `login()`'s `mfa` branch writes into this store's `challenge`; the `LoginOutcome` type is imported from this file.
-- **`src/modules/account/views/Login.vue`** — origin of the non-OAuth challenge; supplies the `remember` checkbox value that is carried into `LoginChallenge.remember`.
-- **`src/modules/account/views/OAuthCallback.vue`** — origin of the OAuth challenge (no `challenge`/`remember` fields; token is an httpOnly cookie).
-- **`src/modules/account/views/TwoFactorChallenge.vue`** — renders `challenge`, calls `sendLoginCode` / `submitLoginCode`.
-- **`src/modules/account/components/TwoFactorEnroll.vue`** — drives the enrollment machine (`setupMethod`, `confirmMethod`, `sendMethodCode`); holds TOTP secret and one-time backup codes in component-local refs.
-- **`src/modules/account/components/ProfileTwoFactor.vue`** — displays `status`, triggers `removeMethod` / `disableAll` / `regenerateBackupCodes`.
-- **`src/modules/account/composables/use-countdown.ts`** — provides the `useCountdown` primitive that powers `secondsUntilResend`.
-- **`src/modules/account/stores/profile.ts`** / **`src/modules/account/stores/deletion-restore.ts`** — imported for account-context lookups (profile data, deletion-restore window).
-- **`src/modules/account/tests/two-factor-store.spec.ts`** / **`src/modules/account/tests/two-factor-challenge-view.spec.ts`** — unit tests for the store and the challenge view.
+- **Account stores**
+  - `profile.ts`: `fetchProfile(true)` runs after every write.
+  - `credential.ts`, `deletion-restore.ts`: imported by this file. The visible part does not show how they are used.
+  - `auth.ts`: supplies the `LoginOutcome` type. Its `login()` `mfa` branch hands off the challenge held here.
+- **Composables**
+  - `use-countdown.ts`: provides `useCountdown`, which ticks the resend cooldown.
+- **Infrastructure and API** (not graph neighbors)
+  - `@/infrastructure/session` – the viewer id used in request keys.
+  - `@api` – the 2FA endpoints.
+  - `@/infrastructure/utils/request-ticket` – request ordering.
+  - `@/infrastructure/utils/use-reset-on-viewer-change` – imported; its use is not visible in the shown part.
+- **Consumers**: neighbors in `components/` and `views/` are `ProfileTwoFactor.vue`, `ReauthDialog.vue`, `TwoFactorEnroll.vue`, `Login.vue`, `OAuthCallback.vue` and `TwoFactorChallenge.vue`. The page does not detail what each one calls.
+- **Tests**: `two-factor-store.spec.ts`, `two-factor-challenge-view.spec.ts` and `oauth-callback-view.spec.ts`.
 
 ## Notes
-
-- **All writes use `{ forced: true }`** on `fetchAny` to bypass the toolkit's 1-hour keyed-read cache. Without it, a second setup/remove/regenerate in one page load would resolve from cache and never hit the API.
-- **Secrets are never persisted in store state.** The TOTP `secret`/`otpauthUri` from `setupMethod` and the one-time backup codes from `confirmMethod` / `regenerateBackupCodes` are returned to the caller, which holds them in a component-local ref (same idiom as `api-keys`/`webhooks`).
-- **The resend cooldown is always server-driven.** It is seeded either from a successful delivery's `resendAfter` or from a 429's `retryAfter` header — never a client-invented constant — so it cannot disagree with the rate limiter.
-- **`applyResendCooldown` only wraps `setupMethod` and `sendLoginCode`**, the two calls that can produce a `TWO_FACTOR_RESEND_TOO_SOON` 429.
-- **`confirmMethod` and `removeMethod`/`disableAll`/`regenerateBackupCodes` all refetch `status` after the write**, so the store's `status` never lags what the server just changed.
+- The cooldown always comes from the server (`resendAfter` or a 429's `retryAfter`), never from a client-invented value.
+- Every keyed `fetchAny` here is a write that only borrows a key for its loading flag. Each uses `forced: true`, because the toolkit caches keyed reads for an hour and would otherwise skip the API on repeat calls.
+- Request keys include the viewer id (or `'guest'`).
+- Every write re-reads the profile, since writes drop the `/account` ETag tag.
+- The store follows the `src/modules/account/stores/sessions.ts` pattern: plain refs, with actions that re-read from the server instead of patching state locally.

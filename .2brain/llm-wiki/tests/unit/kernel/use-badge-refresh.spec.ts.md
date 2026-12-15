@@ -1,33 +1,36 @@
 ---
 source: tests/unit/kernel/use-badge-refresh.spec.ts
-sha256: a881e28c04c603f8999aeceb0a839a0a2ea047f414c25367fbeacf90ff5d76b2
-signature: 7ec78bfd9a5ddcb1c06650d268b7b45f223a0e55e6223c634cee048ef3be448f
-generated_at: 2026-11-10T08:10:56.614415+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a881e28c04c603f8999aeceb0a839a0a2ea047f414c25367fbeacf90ff5d76b2
+context_sha256: af3ff07f125859afe0072879b9a2353d7d613c3309518e0de17285f9f4122cdc
+generated_at: 2026-12-14T14:54:51.164197+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/use-badge-refresh.spec.ts
 
 ## Purpose
-
-Unit tests for the `useBadgeRefresh` kernel composable. Verifies which events trigger a forced vs. normal badge read, when no read is attempted, how sign-out clears state, and that repeated read failures preserve the badge count while notifying the user only once.
+Unit tests for the `useBadgeRefresh` composable (`src/kernel/use-badge-refresh.ts`). They pin down when a staff badge re-reads its count: which triggers force a read, which ask a normal read, which ask nothing, when the state is cleared, and how read failures are handled.
 
 ## Key elements
-
-- **`start(id?)`** — Shared setup helper. Creates a reactive `readerId`, mocks `read` (forced boolean arg) and `clear`, mounts the badge via `mountBadge`, returns the host plus the refs/mocks for assertions.
-- **`ring(id, code)`** — Inserts a persistent notification row into the `useNotificationsStore` (from `@guebbit/vue-toolkit`) with inbox-source metadata, simulating what the real inbox does.
-- **`describe('the badge triggers')`** — Eight cases covering: initial forced read (or none when no reader), re-read on reader switch, clear-on-sign-out, normal read on route push, normal read on tab visibility change, forced read on staff notice code vs. ignored buyer message, unmount stops all listeners, and failure resilience (count kept, single error toast across multiple failed reads).
-- **`wireModulesIntoCore()`** — Called once at module scope to register module wiring before any test runs.
+- `start(id)`: helper that mounts a host through `mountBadge` with `useBadgeRefresh({ readerId, read, clear })`. `read` and `clear` are `vi.fn` mocks and `readerId` is a `ref`. Passing `null` starts with no reader. It returns the host plus `readerId`, `read` and `clear`.
+- `ring(id, code)`: adds a persistent bell row to the toolkit `useNotificationsStore` with `meta.source: 'inbox'` and `meta.notification: { id, code }`, mimicking the inbox.
+- `describe('the badge triggers')` covers these behaviors:
+  - Start-up: one forced read (`read(true)`) for a present reader, and no read for nobody.
+  - Reader change: a different reader id triggers another forced read.
+  - Sign-out (reader becomes `undefined`): `clear` is called once and no new read happens.
+  - Route change: a normal read (`read(false)`), but none when there is no reader.
+  - Tab visibility: becoming visible triggers a normal read, hiding triggers none.
+  - Notices: a staff code (`shop-tasks.staff.low-stock`) forces a read. A buyer code (`shop-tasks.fulfillment-delayed`) is ignored.
+  - Teardown: after `wrapper.unmount()` the composable no longer reacts to visibility changes.
+  - Failure: when `read` keeps rejecting, the reader id is unchanged and exactly one message lands in the notifications `history` across repeated failures. `read` is still called each time (3 calls).
 
 ## Relationships
-
-- **`tests/support/unit/badge-host.ts`** — Provides `mountBadge` (mounts a minimal host that invokes the composable and returns a handle to the Vue wrapper and router) and `setVisibility` (simulates the browser tab becoming visible or hidden to trigger the visibility watcher).
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore`, which registers the module-level wiring the composable depends on before tests execute.
-- **`tests/cross-cutting/badge-name.spec.ts`, `tests/cross-cutting/form-idiom.spec.ts`** — Peer test files sharing the same support layer (`badge-host.ts`, `wire-modules.ts`); no direct import from this file.
+- `tests/support/unit/badge-host.ts`: supplies `mountBadge` (mounts the composable with a router, returning `router` and `wrapper`) and `setVisibility` (switches the tab between hidden and visible).
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before any test runs.
+- `tests/cross-cutting/badge-name.spec.ts` and `tests/cross-cutting/form-idiom.spec.ts`: listed as graph neighbors. This file makes no direct use of them.
+- `@guebbit/vue-toolkit`: provides `useNotificationsStore` and `EToastType`.
 
 ## Notes
-
-- `wireModulesIntoCore()` is called **once** at the top level, not inside `beforeEach`; the Pinia store is recreated per test.
-- The `start()` helper resolves `null` reader to `undefined` for the reactive ref — the composable treats both as "no one present."
-- The failure test (`read.mockRejectedValue`) pushes two routes to generate three total read attempts (initial + two), then asserts exactly **one** entry in `messages.history` and that `readerId` is unchanged — i.e., a failure must not clear the badge or crash the watcher.
-- `ring()` uses `EToastType.PRIMARY` with `persistent: true` and a negative duration (`-1`), mirroring how the real inbox persists notifications for the badge to pick up.
+- Each test gets a fresh Pinia via `setActivePinia(createPinia())` in `beforeEach`.
+- The buyer-versus-staff distinction rests solely on the notification `code` string. The test does not show how the composable decides this.
+- `start` is called twice in one test where "nobody" is checked alongside a present reader. These are separate hosts.

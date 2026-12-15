@@ -1,39 +1,35 @@
 ---
 source: tests/support/e2e/journey.ts
-sha256: 8b2badc89c8dc217ae26e30ac7ce44753a28194214fb37e11924cb98933088d4
-signature: 44da321bd564bffb08d77dc6424615b63f66a0c17dd4e001c62fb5560fa2de75
-generated_at: 2026-11-10T07:32:07.869356+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a28eca0432955db082d3f5f36f842485381726d3f6f127d49effa57f699e966e
+context_sha256: 5c58b000af856c5bb056df8b25cf3d290cf0ac3dbef191e20e97d0c9ef9621b8
+generated_at: 2026-12-14T14:27:35.031774+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/journey.ts
 
 ## Purpose
-
-Defines the custom Cypress commands that a "journey" spec (one long `it` walking an entire user story) is built from: naming phases, moving the demo backend's clock, running background jobs, and small browser-side aids. It exists so that a failure in a 30-step journey reports *which step* broke, and so that time-sensitive or background-job logic can be exercised deterministically.
+Cypress custom commands for long "journey" specs: naming phases of a story so failures say where they happened, and moving the demo backend's clock (plus optionally the browser's). It also holds two small browser helpers (clipboard grant, `window.open` stub).
 
 ## Key elements
-
-- **`cy.step(name)`** — Logs a bold phase name and sets `currentStep`; the name is later stamped onto any failure message via the `Cypress.on('fail')` hook. Uses `cy.then` to assign `currentStep` so Cypress's queue semantics keep each step name correct.
-- **`cy.travel(ms)`** — `POST`s to the demo backend's `/__test/clock` to advance server time, then calls `cy.task('forgetAdminTokens')` so stale staff sessions are re-authenticated on next use. Rejects if `liveProfile` is true.
-- **`cy.runJob(name)`** — `POST`s to `/__test/jobs/:name` on the demo backend. On 404 it fetches `GET /__test/jobs` and lists the available names in the error. Yields `{ job, result }`.
-- **`cy.travelEverywhere(ms)`** — Calls `cy.travel(ms)` first, then advances (or installs on first use) a Date-only `cy.clock` so the browser's `Date`-based logic moves with the server.
-- **`cy.grantClipboard()`** — Grants `clipboardReadWrite` + `clipboardSanitizedWrite` via the Chrome DevTools Protocol (`Browser.grantPermissions`), scoped to the `baseUrl` origin. Chromium-family browsers only; call after `cy.visit()`.
-- **`cy.stubWindowOpen()`** — Replaces `window.open` on the current window with a sinon stub aliased `@windowOpen`. Must be called again after a full page reload.
-- **`Cypress.on('fail')`** — Prefixes the error message with the current step name (via `prefixWithStep`) before re-throwing.
-- **`beforeEach` hooks** — Reset `currentStep` and `browserClock` so state never leaks between tests.
+- `cy.step(name)`: logs a bold `STEP` line and records the name as the current step. The assignment is queued via `cy.then` (`enterStep`) so it happens when the command runs, not when the queue is built.
+- `Cypress.on('fail')` handler: prefixes the error message with the current step via `prefixWithStep`, then rethrows (otherwise the failure would be swallowed). The stack is left unchanged.
+- `cy.travel(ms)`: `POST {apiUrl}/__test/clock` with `{ advanceMs: ms }`, then runs the `forgetAdminTokens` task so staff sessions kept for the admin-token cache are re-created on next use. It throws when `liveProfile` is `true`.
+- `cy.runJob(name)`: `POST {apiUrl}/__test/jobs/:name` and yields `{ job, result }`. On a 404 it fetches `GET /__test/jobs` (`listedJobs`) and throws an error listing the available jobs. Any other non-200 fails the assertion. It throws when `liveProfile` is `true`.
+- `cy.travelEverywhere(ms)`: calls `cy.travel` first, then moves a Date-only browser clock. The first call installs it with `cy.clock(Date.now() + ms, ['Date'])`, and later calls `tick(ms)` it.
+- `cy.grantClipboard()`: grants `clipboardReadWrite` and `clipboardSanitizedWrite` for the `baseUrl` origin via CDP (`Browser.grantPermissions` through `Cypress.automation`). It needs a Chromium-family browser and must run after `cy.visit()`.
+- `cy.stubWindowOpen()`: stubs `win.open` on the current window with the alias `@windowOpen`.
+- A `declare global` block adds all of these to `Cypress.Chainable`, with the doc comments.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — Imports `asStub`, a typing shim that makes a `.then()` callback returning nothing produce `Chainable<void>` instead of the default "subject unchanged" inference. Every command in this file is wrapped with it.
-- **`scripts/e2e/step-prefix.ts`** — Imports `prefixWithStep`, used inside the `Cypress.on('fail')` handler to prepend `[step: <name>]` to the failure message.
-- **`tests/support/e2e/e2e.ts`** — The broader E2E support entry point that loads this file (along with other support files) into every spec's run context.
+- `tests/support/stub.ts`: supplies `asStub`, which wraps each command implementation so that its return type fits the command's declared type.
+- `scripts/e2e/step-prefix.ts`: supplies `prefixWithStep`, which builds the `[step: <name>]` failure prefix.
+- `tests/support/e2e/e2e.ts`: a neighbor in the graph. The file itself does not show how the two connect (likely this support file is loaded from there).
+- `docs/reference/tests-e2e.md`: the reference documentation for these e2e tests.
 
 ## Notes
-
-- `cy.step` must use `cy.then` (not a plain assignment) to set `currentStep`; Cypress queues all commands before executing them, so a direct assignment would leave every step labelled with the *last* name.
-- `cy.travel` does **not** move the browser's own clock. Use `cy.travelEverywhere` or `cy.clock` separately when the page computes deadlines client-side.
-- A `travel` or `travelEverywhere` jump past one day invalidates a `loginAs` session; a staff/admin session also expires after 30 minutes idle. Re-sign in after any long jump.
-- `cy.grantClipboard` is CDP-based and requires a Chromium-family browser; it must come after `cy.visit()` so the origin is resolvable.
-- `cy.stubWindowOpen` lives on the *current* `window` object; a full navigation or reload replaces it.
-- `runJob` name convention: colons in declared job names are written as hyphens (`sweep:reservations` → `sweep-reservations`).
+- The demo-only commands (`travel`, `runJob`, `travelEverywhere`) should be preceded by a demo-only guard in the test, as their docs state.
+- The server clock only moves forward. A jump past a day ends a `loginAs` session, and staff or admin sessions end after 30 minutes idle. TTL indexes never move. The clock alone does not run jobs, so trigger the reacting job separately (for example with `cy.runJob`).
+- `travelEverywhere` moves only `Date` in the browser, not timers. To make the page start on the fake clock, install it before `cy.visit`.
+- Two `beforeEach` hooks reset `currentStep` and `browserClock`, so state does not leak between tests.
+- `cy.log` output does not reach CI terminal output. This is why the step name is placed in the failure message.

@@ -1,34 +1,48 @@
 ---
 source: src/modules/observability/tests/admin-overview-tab.spec.ts
-sha256: 04c2cf70b5f1b3d79cdbf995a4c9edd8328364d0245ac174fbc979b20b42ae40
-signature: 93bc97c9530825400fadaa9f932aa1851edd6a24db61656ea1d2c34eeff28bb1
-generated_at: 2026-11-10T04:53:14.466069+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d215f33b9f3e33d95fcb3bf8cbae67b0cb4290169b7b18caa880d3287d95b0d0
+context_sha256: 556c56aa1a9bc3a8c0045a4b50e9ce0cf252d36b2e838c0ccce293d103a60e70
+generated_at: 2026-12-14T11:46:35.482271+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/admin-overview-tab.spec.ts
 
 ## Purpose
-
-Unit tests for the **parked-jobs (queues) section** of `AdminOverviewTab.vue`. The suite is intentionally scoped to that one card; every other KPI on the tab is a pure function of props not exercised here.
+Vitest unit spec for `AdminOverviewTab.vue`. It covers only the parts of the tab that are read directly from the health and metrics payloads, not derived from a status. These are the parked-jobs card, the Jobs and Outbox cards, the database and in-flight rows in System, the locale-formatted error-rate KPI, and the Totals card filled by modules' `figures`. The module doc comment says the tab's other KPIs and sections are pure functions of props that this suite doesn't exercise.
 
 ## Key elements
-
-- **`aHealth(queues)`** — factory that returns a minimal valid `ObservabilityHealth` object with every field fixed except `queues`, so tests can focus on queue rendering.
-- **`mountTab(health?)`** — mounts `AdminOverviewTab.vue` via `@vue/test-utils` with the `vuetify` and `i18n` plugins; accepts an optional health snapshot (defaults to `undefined`).
-- **`beforeEach(() => loadLocale('en'))`** — ensures the English locale is loaded before each test.
-- **`describe('AdminOverviewTab — parked jobs')`** — three cases:
-  - Empty `queues` array → zero `[data-test=parked-queue-row]` elements.
-  - `health` is `undefined` (not yet loaded) → zero parked-queue rows.
-  - Two queues (`worker.email.send` parked 0, `worker.image.digest` parked 3) → two rows, each showing the correct name and parked count.
+- `aHealth(queues)`: builds a minimal `ObservabilityHealth` with fixed values and caller-supplied `queues`.
+- `healthWith(jobs, outbox?)`: `aHealth([])` with the given `jobs` and `outbox`.
+- `aMetrics()`: `ObservabilityMetricsSummary` with a 2.5% error rate (5 errors out of 200 requests).
+- `withFigures(figures?)`: `aMetrics()` plus a `figures` array.
+- `mountTab`, `mountBoth` and `mountMetrics`: mount `AdminOverviewTab` with the Vuetify and i18n plugins. They take health only, health plus metrics, or metrics only.
+- `beforeEach(() => loadLocale('en'))`: resets the locale to English for every test.
+- Test groups, each selecting elements by `data-test` attributes:
+  - **parked jobs** (`parked-queue-row`): no rows when `queues` is empty or `undefined`. Otherwise one row per queue, showing its name and parked count.
+  - **error rate**: `it.each` over `en` (`2.5%`) and `it` (`2,5%`).
+  - **totals other modules add** (`figure-row`):
+    - The "Totals" heading and rows are hidden when `figures` is absent or empty.
+    - A value of `0` renders as `0`.
+    - A figure with no value shows "Unavailable" with the `.text-warning` class.
+    - A key with no label renders as its raw key.
+  - **scheduled jobs** (`job-row`, `jobs-empty`):
+    - An empty list shows "No scheduled run recorded yet".
+    - Each job shows its last success, formatted with `formatDateTime`, or "Never succeeded".
+    - `lastError` renders in `.text-warning`.
+  - **outbox** (`outbox-pending`, `outbox-dead`):
+    - Both counts are shown, and only the dead count is warned about, and only when it is above zero.
+    - The card is absent when the server sends no `outbox`.
+  - **database and requests in flight** (`database-queries`, `database-errors`, `requests-in-flight`):
+    - Database errors above zero get `.text-warning`.
+    - A counter the server didn't send is left out.
 
 ## Relationships
-
-- **`src/modules/observability/components/AdminOverviewTab.vue`** — the component under test; this spec mounts it and asserts on its DOM output for the queues section.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore()`, called once at module scope to register shared module dependencies so the component resolves correctly in the Vitest environment.
+- Mounts and tests `src/modules/observability/components/AdminOverviewTab.vue`, passing `health`, `metrics` and `loading` props.
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` once at module load, before any test mounts the component.
+- Also imports `i18n`, `loadLocale`, `vuetify` and `formatDateTime`, and takes its types from `@types`.
 
 ## Notes
-
-- The spec uses `data-test=parked-queue-row` attributes as the query selector; there is no dedicated CSS class contract.
-- `wireModulesIntoCore()` is invoked at the top level (not inside `beforeEach`), so it runs once per test-file import rather than per test.
-- The `aHealth` factory hard-codes `status: 'ok'` and `environment: 'test'`; tests that need other statuses must spread or override those fields.
+- The figures tests merge an `en` message under `figure.sample.read` in `beforeEach`. That way the spec doesn't name a real module that contributes totals.
+- The error-rate test loads each locale itself, and the outer `beforeEach` resets to `en` before each test.
+- Some tests assert exact `text()` strings such as `'Sample total0'` and `'stranger.count9'`, which depend on the row markup.

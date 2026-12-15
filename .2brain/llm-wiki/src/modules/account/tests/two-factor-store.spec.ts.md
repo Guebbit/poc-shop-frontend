@@ -1,43 +1,47 @@
 ---
 source: src/modules/account/tests/two-factor-store.spec.ts
-sha256: 75a97790c12914f68adcb2cd6c3989ef32796674b15275806b7932bd4fdade7b
-signature: cbd7816eed493bd55903db8d424b64993c0c2c61957878e1d40658f324f31ee1
-generated_at: 2026-11-10T03:43:16.649410+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 35583febbc5bfc0f04c8ac95eb31a79676a2d7d9042522cce37bf7f2569af1c9
+context_sha256: 06e4fe70128315e8dd94242bc2f5032bf9450af436d1166e3c76aa4a633455d6
+generated_at: 2026-12-14T10:32:45.075689+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/two-factor-store.spec.ts
 
 ## Purpose
-
-Unit tests for the `useAccountTwoFactorStore` Pinia store, covering the enrollment machine (setup → confirm → backup codes), the login-time challenge flow, the `resendAfter` countdown, 429 rejection handling, and the guarantee that every write operation hits the transport each time (no client-side caching). Only the HTTP transport is mocked; the store logic under test runs for real.
+Unit tests for `useAccountTwoFactorStore()`. They cover the enrollment machine (setup → confirm → backup codes), the login-time challenge (send → submit, adopting the session on success), the `resendAfter` countdown, and a 429 that surfaces untouched so the view can branch on it. Only the HTTP transport is mocked, following the same pattern as `sessions.spec.ts` and `auth-session.spec.ts`.
 
 ## Key elements
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a mock. It looks up a canned response by `"METHOD /url"` in the `responses` map. A `{ __reject }` entry makes the call reject. Any other entry resolves through `parseOrvalFixture(method, url, entry)`.
+- **`responses`**: the per-test canned-response map. `beforeEach` resets it with `GET /account/2fa` (`STATUS_OFF`) and `GET /account` (an `accountView` for user `u1`/`ada`).
+- **`RejectWith` / `isRejectWith`**: the rejection marker and its type guard.
+- **`requestedUrls()`**: returns the URLs the mocked transport has seen, in call order.
+- **`gateNextCall()`**: holds the next transport call open so a loading flag can be read mid-flight. It returns a release function.
+- **`STATUS_OFF`**: the status answer for an account with two-factor disabled.
+- **`beforeEach`**: sets a fresh Pinia and clears the mocks.
+- **`describe` blocks visible**:
+  - `fetchStatus` loads `store.status`.
+  - `the enrollment machine` covers `setupMethod`, `confirmMethod`, `clearSetup`, `regenerateBackupCodes`, `removeMethod` and `disableAll`.
 
-- **`RejectWith` / `isRejectWith`** — A marker interface and type guard: a canned response entry shaped `{ __reject: unknown }` tells the mocked transport to reject (e.g. 429, 400) instead of resolve.
-- **`responses`** — A `Record<string, unknown>` keyed by `` `${METHOD} ${url}` `` (e.g. `POST /account/2fa/methods/email/setup`). Set in `beforeEach` and overridden per-test to script the API.
-- **`vi.mock('@/infrastructure/http')`** — Replaces `orvalMutator` with a stub that looks up `responses` by the outgoing request's method + URL, returning either a parsed fixture (`parseOrvalFixture`) or a `Promise.reject`.
-- **`requestedUrls()`** — Collects the `url` from every `orvalMutator` call in order; used to assert call sequencing and absence of caching.
-- **`STATUS_OFF`** — The default canned response for `GET /account/2fa` (two-factor disabled), needed because the session store fetches it for every identified viewer.
-- **`gateNextCall()`** — Holds the next transport call behind an unresolved promise so a test can read a loading flag mid-flight, then release.
-- **`describe('fetchStatus')`** — Verifies basic status loading.
-- **`describe('the enrollment machine')`** — Covers: setup (delivered vs. non-delivered methods, resend countdown start), confirm (first factor returns backup codes + refreshes status; second factor does not), `clearSetup`, 429 rejection with `retryAfter` seeding the cooldown, 400 rejection leaving cooldown untouched, `regenerateBackupCodes`, `removeMethod`, `disableAll`, and post-write status refetch.
-- **`describe('every write reaches the API each time')`** — Repeats setup, confirm, remove, regenerate, and disable calls and asserts the transport saw each one (no store-level memoization).
+## Behaviors asserted (enrollment machine)
+- A device method (e.g. `totp`) resolves with the secret and otpauth URI. The store never caches them: `store` has no `setup` property and `delivery` is undefined.
+- A delivered method (e.g. `email`) resolves with the payload and also sets `store.delivery` and starts `secondsUntilResend` above 0. `clearSetup` resets the countdown to 0.
+- Confirming the first factor resolves with backup codes and refreshes status. The store has no `confirmed` property. Confirming a second factor returns no `backupCodes`, only `backupCodesRemaining`.
+- A 429 `TWO_FACTOR_RESEND_TOO_SOON` rejection still reaches the caller, but first starts the cooldown from `details.retryAfter`. A rejection without `retryAfter` leaves the cooldown at 0.
+- When the status refetch fails after a successful `confirmMethod`, `regenerateBackupCodes`, `removeMethod` or `disableAll`, the call still resolves. This stops a retry from minting a second set of codes.
 
 ## Relationships
-
-- **`src/modules/account/stores/two-factor.ts`** — The store under test; all assertions target its state and method returns.
-- **`src/modules/account/stores/deletion-restore.ts`** — Imported (`useAccountDeletionRestoreStore`); likely exercised indirectly when session/account-view wiring triggers deletion-restore checks.
-- **`src/infrastructure/http/index.ts`** — Its `orvalMutator` export is the sole transport mock target; no other HTTP layer is stubbed.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level to register DI providers so the store's internal dependencies resolve in tests.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Provides `parseOrvalFixture` (validates canned entries against Orval-generated schemas) and `contractRequest` (helper for building request fixtures).
-- **`tests/support/unit/fixtures.ts`** — `aProblem()` builds RFC 7807 problem objects used as rejection payloads (429, 400 cases).
-- **`tests/support/unit/account-view.ts`** — `accountView` helper for setting up the account/session context that the store depends on.
+- **`src/modules/account/stores/two-factor.ts`**: the store under test, `useAccountTwoFactorStore`.
+- **`src/modules/account/stores/credential.ts`** and **`src/modules/account/stores/deletion-restore.ts`**: imported alongside it (`useCredentialStore`, `useAccountDeletionRestoreStore`). The visible portion doesn't show how they are used.
+- **`src/infrastructure/http/index.ts`**: `orvalMutator` is mocked here, and the mock is used to assert request URLs.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at load time.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates canned responses against the contract. `contractRequest` is also imported.
+- **`tests/support/unit/fixtures.ts`**: `aProblem(status, errors)` builds API error envelopes.
+- **`tests/support/unit/account-view.ts`**: `accountView(...)` builds the profile response.
+- **`tests/support/stub.ts`**: provides `asStub`.
 
 ## Notes
-
-- The mock key format is strictly `` `${METHOD.toUpperCase()} ${url}` ``; a mismatch in casing or path will cause an unhandled `undefined` response.
-- Every test that logs a user in must provide a `GET /account/2fa` entry in `responses`, because the session store fetches it unconditionally for identified viewers.
-- The 429 test asserts the countdown starts from the server's `retryAfter` value (12 s) even though the call was *rejected*—the cooldown must seed on failure, not only on success.
-- `gateNextCall` temporarily swaps the mock implementation once; it will interfere with other in-flight assertions if misused.
-- The file follows the same transport-only mocking pattern as `sessions.spec.ts` and `auth-session.spec.ts` (noted in the module doc comment).
+- Rejections are plain objects, matching what `onResponseReject` produces. An ESLint disable on `Promise.reject` is there on purpose.
+- Tests return promises (`.then` chains) rather than using `async`/`await`.
+- Responses go through `parseOrvalFixture`, so fixtures must satisfy the generated API schema (`@api/schemas`).
+- The session store (`useSessionStore`) fetches the 2FA rules for every identified viewer, so specs that log someone in need an answer for `GET /account/2fa`.

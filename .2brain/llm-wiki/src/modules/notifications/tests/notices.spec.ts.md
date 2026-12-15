@@ -1,37 +1,41 @@
 ---
 source: src/modules/notifications/tests/notices.spec.ts
-sha256: 33e6ddf11edff8cb735570d7cb7e3f3a198532192a1f82410acbb20380206efe
-signature: 5969520a91003ec55723d8ecd2ed74021dca941a44f00e66e982a6dc5cae59e9
-generated_at: 2026-11-10T04:49:19.222923+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:42:19.526438+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/tests/notices.spec.ts
 
 ## Purpose
-
-Vitest spec for the `foundationNotices` registry. It asserts, for each of the six staff-facing notice codes, which dictionary entry `describe` reaches and which route/params `target` links to — using a stub translator so assertions are on key structure, not English wording.
+Vitest spec for the core's six notification codes (`coreNotices`), exercised through the registry's `NoticeContext`. It checks which dictionary entry each code reaches via `describe`, and which route, params or path it links to via `target`. A stub translator prints `key|name=value…`, so assertions check the entry reached rather than English wording. The module doc says "five notice codes", but the test and its list name six.
 
 ## Key elements
-
-- **`context`** — A fixed `NoticeContext` stub whose `translate` prints `key|name=value|…` in insertion order, making the reached dictionary entry and its named args directly assertable.
-- **`entryOf(notice)`** — Looks up `foundationNotices[notice.code]`; throws if the code is undeclared.
-- **`opened(params)`** / **`dead(eventName)`** — Small factories that build a `Notification` row with a fixed `taskId`/`aggregateId` and variable `kind`, `category`, or `eventName`.
-- **`said(notice)`** — Shorthand for `entryOf(notice).describe(notice, context)`.
-- **`describe("the foundation declares exactly its six codes")`** — Asserts the exact, sorted key set of `foundationNotices`.
-- **`describe("a webhook switched off")`** — Verifies `describe` emits the bare key (no named args) and `target` routes to `WebhookTarget` with the subscription id.
-- **`describe("a dead event")`** — Checks `describe` names the parked event; `it.each` table maps ~11 event names to their expected target route (`UserTarget`, `OrderTarget`, `ProductTarget`, `ExampleTarget`); a second `it.each` confirms four events with no surviving record or unknown family assert `toBeUndefined()` for their target.
-- **`describe("a task notice")`** — Covers `task-opened`, `task-overdue`, `task-due-soon`, `task-assigned`: category naming for contact messages, "unknown" fallback for unrecognised kinds/categories, shared `TaskDetail` target, and the `work` param override that returns `{ path }` instead of `{ route, params }`.
+- `context`: a stub `NoticeContext` with `preferred: ['en']`. Its `translate` returns `key|name=value|…` in the order the values were given. `formatDate` appends `!` and `formatDay` appends `#`.
+- `entryOf(notice)`: looks up `coreNotices[notice.code]` and throws if the code isn't declared.
+- `opened({kind, category?})`: builds a stub `task-opened` row with `taskId: 't1'`.
+- `dead(eventName)`: builds a stub `outbox-dead` row with `aggregateId: 'x1'`.
+- `said(notice)`: shorthand for `entryOf(notice).describe(notice, context)`.
+- Test groups:
+  - **Declared codes:** `coreNotices` has exactly `outbox-dead`, `task-assigned`, `task-due-soon`, `task-opened`, `task-overdue` and `webhook-disabled`, all under `notifications.staff.`.
+  - **Webhook disabled:** `describe` gives `…|ref=s1`. `target` gives route `WebhookTarget` with `{id: 's1'}`.
+  - **Dead event:**
+    - `describe` gives `event=…|ref=…`.
+    - `target` resolves through routes registered with `registerEventTargets`. The route is chosen by event family (`user.updated` → `UserTarget`, and so on) and gets `{id: 'x1'}`.
+    - `target` is expected to be `toBeUndefined` when no family is registered, when the family is mapped to `false` (`user.erased`, `product.deleted`), for unknown families, and for `constructor.x`.
+    - A family registered in the test (`thing` → `ThingTarget`) is honoured, so there is no built-in table.
+  - **Task notices:**
+    - A contact task is described as `task-kind.contact · task-category.<category>`. A missing or unrecognised category becomes `task-category.none`.
+    - A system kind such as `export_failed` shows only `task-kind.…` and ignores any category.
+    - An unrecognised kind becomes `task-kind.unknown`.
+    - `task-overdue`, `task-due-soon` and `task-assigned` are described like the opener (`what=task-kind…|ref=t2`) and target `TaskDetail`.
+    - If `task-opened` has a `work` param such as `tasks?tab=open`, `target` returns `{ path: 'tasks?tab=open' }`, query kept. Otherwise it returns the `TaskDetail` route.
 
 ## Relationships
-
-- **`src/modules/notifications/notices.ts`** — Source under test. Provides `foundationNotices`, the object whose entries expose `.describe()` and `.target()`.
-- **`@types`** — Supplies the `Notification` type used to shape test fixtures.
-- **`@/kernel/registry`** — Supplies the `NoticeContext` type for the stub translator.
+- `../notices`: provides `coreNotices`, the code-to-entry map under test.
+- `../notice-registry`: provides the `NoticeContext` type that `context` implements. Each entry exposes `describe` and an optional `target`.
+- `tests/support/stub.ts`: provides `asStub`, which casts partial objects to `Notification` rows.
 
 ## Notes
-
-- The stub translator is the critical indirection: tests never assert on rendered English, only on the dictionary key and its named-argument shape. Changing a translation string won't break these tests.
-- `target` can return two shapes — `{ route, params }` (router link) or `{ path }` (direct path, used when a `work` param overrides the default task page). Callers must handle both.
-- The "unknown kind/category" cases (`from_the_future`) exist to pin the forward-compatibility contract: an unrecognised value degrades to `task-kind.unknown` / `task-category.none` rather than leaking the raw string.
-- The file uses `it.each` for event-family routing; adding a new event family requires a new row there.
+- The dead-event `beforeEach` calls `registerEventTargets` (imported from `@/kernel/record-routes.ts`) to set up the family-to-route map. Some tests then call `registerEventTargets({})` or `registerEventTargets({ thing: … })`, which replaces the registration. The next test's `beforeEach` restores the baseline.
+- The `beforeEach` registration is commented as standing in for what owning modules declare. Those modules' own specs cover their declarations.
+- The `constructor.x` case guards against the lookup falling through to inherited object properties.

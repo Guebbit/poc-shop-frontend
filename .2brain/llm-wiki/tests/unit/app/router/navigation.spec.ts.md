@@ -1,33 +1,32 @@
 ---
 source: tests/unit/app/router/navigation.spec.ts
-sha256: 5380fb3a4127adc6beb20e3720fd2ca7bdff8fce1ab6ec2c12286c88e81eb4ca
-signature: f01b4909460ed26876c799829a2aa18ffe3dc923a9ccf6a3c8755e94074d740e
-generated_at: 2026-11-10T07:49:50.646663+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 47ae39231306f9b9df9a5c150ecaae17ca4fd7a92a391d094b5d1fe688ee5f2a
+context_sha256: 3d0d447f0f51a40ca441e3c78ab9505e1d50054ff882c8e4a49d7f872b93a0ea
+generated_at: 2026-12-14T14:40:04.223108+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/router/navigation.spec.ts
 
 ## Purpose
-
-Unit tests for the four navigation helpers exported by `@/app/router/navigation`: `loginContinueTo`, `signUpContinueTo`, `returnPathOf`, and `signInLocation`. The suite exists to pin the error-page branch (a visitor should not be bounced back to the error they just recovered from) and the `params: undefined` contract that keeps vue-router from mis-resolving locale-less route names.
+Unit tests for the helpers in `src/app/router/navigation.ts`. The file exists mainly to pin the `loginContinueTo` branch that was previously exercised only incidentally by guard specs: a visitor sent to login should be returned to their target, except when that target is an error page.
 
 ## Key elements
-
-- **`describe('loginContinueTo')`** — Verifies that a normal target is stored as `query.continue`, that an error-path target (`includes('error')` anywhere in the path) drops the `continue` key, and that a missing locale yields `params: undefined` rather than `{}`.
-- **`describe('signUpContinueTo')`** — Mirrors the login tests for the `Signup` route name; also covers the `undefined` target case for both login and signup.
-- **`describe('returnPathOf')`** — Asserts the path the app bar's auth links should remember: the page itself on ordinary routes, `undefined` on Home or a bare auth page, the `continue` value on an auth page that arrived with one, and `undefined` when `continue` is an array (repeated param).
-- **`describe('signInLocation')`** — Guards against a build where the sign-in route is absent. Uses a minimal `routerWith` stub that exposes only `hasRoute`. Confirms the fallback points to `Home` with the locale (or `undefined` params when no locale is supplied).
-- **`SIGN_IN_ROUTE_NAME`** (imported) — The route-name string the `signInLocation` guard checks; owned by the account module, not type-checked.
-- **`routerWith(names)`** (local helper) — Builds a one-method router stub (`hasRoute`) for `signInLocation` tests.
+- **`loginContinueTo`** – builds a `Login` route location with `params: { locale }` and `query: { continue }`.
+  - Omits `continue` for any path containing `error`. The check is `includes`, so nested paths like `/en/admin/error/500` are covered, and a test guards against tightening it to `startsWith`.
+  - With no locale, `params` is `undefined` rather than `{}`, because an empty params object makes vue-router resolve a locale-less `Login` that the `/:locale` parent cannot match.
+- **`signUpContinueTo`** – the same behaviour for the `Signup` route, including omitting `continue` for error pages and for `undefined` targets.
+- **`returnPathOf`** – picks the path the app bar's auth links should remember.
+  - An ordinary route returns its `fullPath`.
+  - `Home` returns `undefined`.
+  - `Login` and `Signup` return their own `continue` query, or `undefined` if it is absent or an array (a repeated param). This stops one auth link from remembering its sibling.
+- **`signInLocation`** – returns `loginContinueTo(...)` if the router has `SIGN_IN_ROUTE_NAME`. Otherwise it returns a `Home` location, with `params` omitted when there is no locale.
+- **`readLocaleParameter`** – returns the `:locale` param. Returns `undefined` when it is missing or an array.
+- **`routerWith(names)`** – local test helper that stubs a router exposing only `hasRoute`.
 
 ## Relationships
-
-- **`src/modules/shop-tasks/tests/notices.spec.ts`** — Appears as a graph neighbor but no direct import, shared fixture, or runtime coupling is visible in this file. The relationship is likely a shared dependency on the `@/app/router/navigation` module or a test-utility convention; no interaction is exercisable from the source shown here.
+`src/modules/shop-tasks/tests/notices.spec.ts` is listed as a graph neighbor. This file shows no direct import of it or interaction with it. The only import is `@/app/router/navigation`.
 
 ## Notes
-
-- The error-page check is `path.includes('error')`, **not** `startsWith`. A dedicated test (`/en/admin/error/500`) pins this so a future tightening to `startsWith` would be caught.
-- `params: undefined` is deliberate, not an oversight: an empty `{}` object causes vue-router to attempt a locale-less `Login` resolution, which the `/:locale` parent cannot match.
-- `signUpContinueTo` and `loginContinueTo` share the same error-page branch logic but produce different `name` values (`'Signup'` vs `'Login'`); both are tested independently to prevent accidental coupling.
-- The `signInLocation` stub only implements `hasRoute`; any future code that calls additional router methods in the fallback path will break these tests, which is the intended guard.
+- The route name `Login` is owned by the account module and is not type-checked. The `signInLocation` fallback keeps the shell working in a build without a sign-in route. Without it, a 401 would push to an unresolvable route and abort the navigation.
+- Tests use `toEqual`, so a key explicitly set to `undefined` (such as `params`) is treated as equal to a missing key.

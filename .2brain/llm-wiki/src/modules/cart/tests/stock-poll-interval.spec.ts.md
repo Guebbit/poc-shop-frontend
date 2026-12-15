@@ -1,26 +1,34 @@
 ---
 source: src/modules/cart/tests/stock-poll-interval.spec.ts
-sha256: 71b230342ad0b807476f0ed4c15778503952a671b29adeab54e8efb310108790
-signature: 71b230342ad0b807476f0ed4c15778503952a671b29adeab54e8efb310108790
-generated_at: 2026-11-10T04:09:40.778580+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 71b230342ad0b807476f0ed4c15778503952a671b29adeab54e8efb310108790
+context_sha256: 40b35c7d5363beb0115634bc1a535ed25c8fd95f7b9734a3508a8bb779e475c0
+generated_at: 2026-12-14T11:04:53.955470+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/stock-poll-interval.spec.ts
 
 ## Purpose
-Vitest spec for `stockPollIntervalMs`, which converts the `VITE_CART_STOCK_POLL_SECONDS` env-var string into a millisecond value. The contract under test: a positive whole number (seconds) yields `seconds × 1000`; every other spelling yields `undefined` (poll disabled). The file exists to pin that strict parsing boundary against regressions.
+Vitest spec that pins down how `VITE_CART_STOCK_POLL_SECONDS` is interpreted by `stockPollIntervalMs`. A positive whole number of seconds enables the cart stock poll (returned as milliseconds). Any other value, however spelled, leaves it off (`undefined`).
 
 ## Key elements
-- **`describe('stockPollIntervalMs')`** – top-level suite grouping all cases around the single function under test.
-- **Positive-case table (`it.each`)** – asserts that `'1'`, `'30'`, `' 5 '` (whitespace-padded), and `'2147483'` produce `1000`, `30_000`, `5000`, and `2_147_483_000` ms respectively.
-- **Negative-case table (`it.each`)** – asserts that 14 "off" inputs (unset, empty string, whitespace, zero, negative, fractional, non-numeric, suffixed unit, `Infinity`, `NaN`, hex, exponent form, explicit `+` sign, and a value described as "too long for a timer, which would fire at once") all return `undefined`.
+- `describe('stockPollIntervalMs')`, with two parameterized `it.each` tables:
+  - **Accepted values:** `'1'` → 1000, `'30'` → 30_000, `' 5 '` → 5000 (surrounding whitespace is tolerated), `'2147483'` → 2_147_483_000.
+  - **Rejected values (return `undefined`):**
+    - unset, empty, and blank strings
+    - `'0'` and `'-5'`
+    - fractional (`'2.5'`)
+    - non-numeric text (`'often'`, `'30s'`)
+    - `'Infinity'` and `'NaN'`
+    - hexadecimal (`'0x10'`)
+    - exponent form (`'1e1'`)
+    - explicitly signed (`'+5'`)
+    - `'2147484'`, which is too large for a timer (the test name notes it would fire at once)
 
 ## Relationships
-- **`src/modules/cart/domain/index.ts`** – the test imports `stockPollIntervalMs` from `'../domain'`, which resolves to this barrel re-export.
-- **`src/modules/cart/domain/stock-poll.ts`** – the likely implementation module behind the barrel export; this spec is the primary (and only visible) test guarding its parsing behavior.
+- Imports `stockPollIntervalMs` from `../domain` (`src/modules/cart/domain/index.ts`). That index is the public entry point, and the function is presumably implemented in the neighbor `src/modules/cart/domain/stock-poll.ts`.
+- The spec only exercises the function. It does not read the environment variable itself, so the function takes the raw string as input.
 
 ## Notes
-- The upper-bound positive case (`'2147483'` → 2 147 483 000 ms) is immediately followed by a negative case (`'2147484'`) that the test labels as "too long for a timer, which would fire at once." Any change to that threshold must update both tables.
-- Whitespace trimming is exercised explicitly (`' 5 '`) but the implementation is not required to trim on the negative side (e.g., `'   '` is treated as blank → off).
-- The env-var name `VITE_CART_STOCK_POLL_SECONDS` is documented in the module JSDoc but is not referenced by the test itself; the test calls the pure function directly with string arguments.
+- The upper bound is 2,147,483 seconds. Its millisecond value, 2,147,483,000, stays below the 32-bit signed limit of 2,147,483,647 ms, which is the usual `setTimeout` maximum. One second more is rejected.
+- Only plain decimal digit strings, optionally padded with whitespace, are valid.

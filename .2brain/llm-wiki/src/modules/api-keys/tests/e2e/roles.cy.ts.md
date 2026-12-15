@@ -1,30 +1,25 @@
 ---
 source: src/modules/api-keys/tests/e2e/roles.cy.ts
-sha256: 31f7139c6addc7e751e3aa881317864f4fe986f6668eaef691e5e064092f87db
-signature: 31f7139c6addc7e751e3aa881317864f4fe986f6668eaef691e5e064092f87db
-generated_at: 2026-11-10T03:51:02.818164+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 31f7139c6addc7e751e3aa881317864f4fe986f6668eaef691e5e064092f87db
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T10:45:34.901081+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-End-to-end test case list for the API-keys module. It registers which pages and routes each persona should be allowed to open, delegating the actual page-walking and permission-assertion logic to the shared `sweepRoles` helper. Lives inside the module so that removing the module removes its sweep test automatically.
+Cypress e2e spec that checks who may open the API key pages. Each persona visits the pages listed here, and the browser's behavior must match what that persona's own permission rules say. It lives inside the `api-keys` module so that deleting the module also deletes its role sweep.
 
 ## Key elements
-
-- **`sweepRoles` call** — the sole statement; passes `'api-keys'` as the module label and an array of two route descriptors:
-  - **`keys`** — the list page (`/en/api-keys`); permission tuple `['read', 'ApiKey']`; includes `menuHref` (navigation entry) and `pageRoot` (`#api-keys-list-page`).
-  - **`key create`** — the create form (`/en/api-keys/create`); permission tuple `['create', 'ApiKey']`; `pageRoot` (`#api-key-create-page`).
-- No exports; the file is a side-effect-only script (marked `@module` in the JSDoc header).
+- `sweepRoles('api-keys', [...])`: the only call in the file. It is imported from the shared helper and receives the module name and a list of cases.
+- Case `keys`: route `/en/api-keys`. Permission is `['read', 'ApiKey']`. It also gives `menuHref: '/en/api-keys'` and `pageRoot: '#api-keys-list-page'`.
+- Case `key create`: route `/en/api-keys/create`. Permission is `['create', 'ApiKey']`. It gives `pageRoot: '#api-key-create-page'` and no `menuHref`.
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** — provides the `sweepRoles` function that this file calls. All page-navigation, button-clicking, and permission-assertion logic lives in that helper; this file only supplies the route/permission data.
+- Imports `sweepRoles` from `tests/support/e2e/role-sweep.ts`. That helper holds the sweep logic, and this file only supplies the case list (per the module doc comment).
 
 ## Notes
-
-- The `can` array is a `[action, resource]` tuple (e.g. `['read', 'ApiKey']`). The sweep helper interprets it to decide whether a persona may interact with the page.
-- `menuHref` is optional; its presence on `keys` means the sweep will also verify the navigation menu link is visible/hidden per persona. Absent on `key create` because that route is not a top-level menu item.
-- Adding a new API-keys page or permission means adding one more object to the array here—no other test file changes are required.
+- The case fields appear to mean: `can` is the action and subject pair to check, `menuHref` is a menu link to check, and `pageRoot` is the selector of the page's root element. The file itself does not define these semantics. They are implemented in `role-sweep.ts`.
+- Routes are hard-coded with the `/en` locale prefix.
+- Only the `keys` case declares a `menuHref`, so only that case has a menu link to check.

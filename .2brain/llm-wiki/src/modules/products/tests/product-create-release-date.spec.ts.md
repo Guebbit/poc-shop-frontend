@@ -1,34 +1,34 @@
 ---
 source: src/modules/products/tests/product-create-release-date.spec.ts
-sha256: 843f78a84dfabacace0ff58b8746177c70979123f67ae57b01abf7040d6f3b04
-signature: 1c8d68c271ee67fb9959f1141d792cf7726a6a65e11a5c1036f83db26ffd7f12
-generated_at: 2026-11-10T05:25:47.341485+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e927cb55924db085795cb8b9e87b3ad082d113248286b3ef14b4ed28f1d22886
+context_sha256: 163f5ecc4a5d82844d305d0bf05a3f26536c9d8fc45e7c8dc4e434848f71171b
+generated_at: 2026-12-14T12:25:46.358955+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-create-release-date.spec.ts
 
 ## Purpose
-
-Unit test for the `ProductCreate` form's release-date field. It verifies two contract behaviors on submit: an entered date is sent as the bare `YYYY-MM-DD` string (no time, no zone), and an empty field results in the `releaseDate` key being absent from the POST body entirely (the create contract accepts no `null`).
+Vitest spec for the product create form's release date. It checks two behaviors: a day the user enters is sent in the POST body as the plain `YYYY-MM-DD` string, and an empty field leaves the `releaseDate` key out of the body. The module doc gives the reason: a create has nothing to clear, and the contract's create body takes no `null`.
 
 ## Key elements
-
-- **`lastPost()`** — Scans the mocked `orvalMutator` call history with `findLast` for the last call whose config has `method === 'POST'`; throws if none. Returns the call's config object (including `data`).
-- **`mountCreate()`** — Mounts `ProductCreate` with the shared memory-history `router`, `vuetify`, and `i18n` plugins.
-- **`submitCreate(releaseDate?)`** — Drives the form end-to-end: sets title, optionally sets the release-date input, triggers `form` submit, flushes promises, and returns the captured POST `data`.
-- **`beforeEach`** — Resets and re-implements the `orvalMutator` mock (responding to `GET /locales` and `POST /products` via `parseOrvalFixture`), activates a fresh Pinia, and navigates the router to `/en/products/new`.
-- **`describe` / `it` blocks** — Two assertions: entered date round-trips as a plain string; empty field yields `undefined` for `releaseDate`.
+- `router`: a memory-history router mounted under `/:locale`. It uses the real module routes from `collectModuleRoutes(enabledModules)`.
+- `LOCALES_RESPONSE`: the stubbed `GET /locales` answer. It has one active language (`aLanguage()`), with `en` as both default and fallback.
+- `lastPost()`: returns the config of the most recent `orvalMutator` call whose `method` is `POST`. It throws `no POST was sent` if there is none.
+- `beforeEach`: resets the Pinia store and the `orvalMutator` mock. The mock answers `/locales` and `POST` requests with fixtures run through `parseOrvalFixture`. The `POST` answer is `aProduct({ id: 'p2', title: 'New', price: '1.00' })`, parsed against `/products`. Any other call resolves to `undefined`. The hook then loads the `en` locale and routes to `/en/products/new`.
+- `mountCreate()`: mounts `ProductCreate` with the real router, Vuetify and i18n.
+- `submitCreate(releaseDate?)`: mounts the form and flushes promises. It types `New` into the title field, then types the release date if one was given. It submits the form and returns the `data` of the last POST.
+- Tests: `'sends an entered day as the plain day, with no time and no zone'` enters `2027-03-15` and expects `data.releaseDate` to be exactly `'2027-03-15'`. `'leaves the key out when the field is empty'` expects `data.releaseDate` to be `undefined`.
 
 ## Relationships
-
-- **`src/modules/products/views/ProductCreate.vue`** — The component under test; this file mounts it and interacts with its DOM.
-- **`src/infrastructure/http/index.ts`** — This file imports `orvalMutator` from it. The test intercepts that import so no real HTTP occurs, then inspects the recorded call arguments to assert on the POST body.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level to register enabled module routes before the router is built.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` is used inside the mock implementation to shape `GET /locales` and `POST /products` responses through the generated schema validator.
+- `src/modules/products/views/ProductCreate.vue`: the component under test. The spec drives its `[data-test=translation-title-field]` and `[data-test=product-release-date-field]` inputs and its `form`.
+- `src/infrastructure/http/index.ts`: `orvalMutator` is replaced with a mock for `@/infrastructure/http`. The spec inspects its calls to see what the form sent.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs at import time to register the modules.
+- `tests/support/unit/fixtures-locales.ts`: provides `aLanguage()` for the locales response.
+- `src/modules/products/tests/product-fixtures.ts`: provides `aProduct()` for the mocked POST response.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` parses the mocked `GET /locales` and `POST /products` responses, keyed by method and path.
 
 ## Notes
-
-- The file deliberately avoids sending `null` for an empty release date; the assertion is `toBeUndefined()`, reflecting that the create contract has no `null` option for that field.
-- `lastPost` uses `findLast` rather than `find` because earlier calls (e.g. `GET /locales`) also pass through `orvalMutator`; the test needs the *last* POST specifically.
-- Triple `flushPromises()` is used after mount and after submit to let Pinia state, router guards, and Vuetify render cycles settle—reducing flakiness without waiting on real timers.
+- The mock matches the method as uppercase `'POST'`, because the generated client sends methods in uppercase.
+- `submitCreate` flushes promises several times before and after interaction. The form needs that time to settle after mount and after submit.
+- The spec imports the support files with relative paths and explicit `.ts` extensions. App code is imported through the `@/` alias.

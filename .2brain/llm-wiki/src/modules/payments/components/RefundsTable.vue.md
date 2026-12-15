@@ -1,43 +1,47 @@
 ---
 source: src/modules/payments/components/RefundsTable.vue
-sha256: 274b8ce29ca86540c9dfcf0674aa4758bc24c93a871143d417af4099d7c5d9e5
-signature: 01e549393ec11bb58e0f7b8914bfbf02919c605e0e01639d1f279272d886546d
-generated_at: 2026-11-10T05:10:17.849705+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0194586d16a9be0758cf6c385a27360c759038bb0be7c1c69b67a47dd14ac42a
+context_sha256: 5c71ea0a7d274bac0aabe6a051c1cb9c92e79f80094bb69952137d9050de5e08
+generated_at: 2026-12-14T12:09:50.862252+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/RefundsTable.vue
 
 ## Purpose
-
-The "Refunds" tab of the payments list. Renders a read-only, paginated table of every refund (across all payments) with status, reason, amount, and provider reference. Supports filtering by status, reason, order ID, and creation date range. Refunds are never mutated here—settlement lives on the parent payment.
+The "Refunds" tab of the payments module. It lists one row per refund across all payments (`GET /payments/refunds`, newest first) with filtering and pagination. It is read-only: a refund is opened and settled on its payment. A failed refund shows the server's closed `failureReason`, which is staff-only data. The raw provider text stays in server logs.
 
 ## Key elements
-
-- **Named component block** (`export default { name: 'RefundsTable' }`) — separate `<script>` block required because `<script setup>` cannot set a component name (needed for `<KeepAlive>` / devtools).
-- **`RefundFilters`** — local interface describing the editable filter shape (`status`, `reason`, `orderId`, `createdFrom`, `createdTo`).
-- **`usePagedTable`** — supplies `page`, `pageTotal`, and `load`; delegates the actual fetch to `store.fetchRefundsPage`, normalising date bounds via `startOfDayInstant` / `endOfDayInstant` and trimming `orderId`.
-- **`useListUrlState`** (prefix `refunds`) — keeps filters + page in the URL query string so state survives navigation.
-- **`useListSearch`** — wires `handleSearch` (apply from page 1) and `handleReset` (clear all, reload), calling `syncUrl` on apply.
-- **`statusOptions` / `reasonOptions`** — computed arrays for the Vuetify `<v-select>`s, each leading with an "any" (`null`) entry.
-- **`statusChoice` / `reasonChoice`** — `useAnyFilterChoice` bridges so the select's `null`/value model maps onto the `filters` ref.
-- **`headers`** — computed `CoreDataTableHeader<RefundListItem>[]` defining the seven visible columns.
-- **`orderLink`** (`useOrderLink`) — returns a route or `null`; the template renders a `<router-link>` only when a route exists.
-- **`STATUS_COLORS`** — `satisfies Record<TRefundStatus, ThemeColor>` mapping to Vuetify semantic colours; the `satisfies` keyword enforces exhaustiveness at compile time.
+- **Named script block**: a plain `<script>` exports `name: 'RefundsTable'`. This gives the SFC a stable name for devtools and `<KeepAlive>`, because `<script setup>` can't declare one.
+- **`filters`**: a `ref<RefundFilters>` holding `status`, `reason`, `orderId`, `createdFrom` and `createdTo`.
+- **`usePagedTable(refundsTotal, fn)`**: provides `page`, `pageTotal`, `loadFailed` and `load`. The fetch callback calls `store.fetchRefundsPage` with the current filters.
+  - `orderId` is trimmed, and an empty value becomes `undefined`.
+  - Dates are converted with `startOfDayInstant` and `endOfDayInstant`.
+- **`useListUrlState`**: syncs the filters and page to the URL under the `refunds` prefix. It exposes `sync` as `syncUrl`.
+- **`useListSearch`**: provides `handleSearch` and `handleReset`. Both reset to the first page, call `load`, and call `syncUrl` through `onApplied`.
+- **`statusOptions` / `reasonOptions`**: i18n-labelled select options, with an "any" entry (`value: null`) first.
+- **`statusChoice` / `reasonChoice`**: models built with `useAnyFilterChoice` that bind the selects to `filters`.
+- **`headers`**: columns for date, amount, status, reason, settled, provider ref and order. The order column is `synthetic`.
+- **`orderLink`**: from `useOrderLink()`. It returns an order's page link, or nothing when the build has no `orders` module.
+- **`STATUS_COLORS`**: maps refund status to a theme colour (pending → warning, succeeded → success, failed → error). It uses `satisfies Record<TRefundStatus, ThemeColor>`, so a new contract status fails the type check.
+- **Template**:
+  - A filter form with a status select, a reason select, an order-ID text field and two date fields, plus `ListSearchActions`.
+  - A load-failed empty state with a retry button.
+  - A plain empty state.
+  - A `DataTable` with per-column slots.
+  - `ListPagination`.
 
 ## Relationships
-
-- **`use-paged-table.ts`** — consumed for `page`, `pageTotal`, and the `load` callback that the search/reset handlers and `<ListPagination>` drive.
-- **`store.ts` (`usePaymentsStore`)** — source of `refundsPage`, `refundsTotal`, `loading`, and the `fetchRefundsPage` action called inside the `usePagedTable` loader.
-- **`PaymentsList.vue`** — parent view that mounts this component as a tab; both tabs share the same query-string namespace, which is why this table uses the `refunds-` URL prefix to avoid clobbering the payments tab's params.
-- **`payments-tables.spec.ts`** — integration/unit tests that exercise this component's filtering, rendering, and empty-state behaviour.
+- `src/modules/payments/composables/use-paged-table.ts`: supplies the page, total-page count, load-failure flag and `load` used here.
+- `src/modules/payments/store.ts`: `usePaymentsStore` supplies `refundsPage`, `refundsTotal` and `loading` (via `storeToRefs`) and the `fetchRefundsPage` action.
+- `src/modules/payments/enums.ts`: `RefundStatus` and `RefundReason` supply the select options and the URL-state allowed values.
+- `src/modules/payments/views/PaymentsList.vue`: the payments list view. The `refunds-` URL prefix exists because the payments tab keeps its own state in the same query string.
+- `src/modules/payments/tests/payments-tables.spec.ts`: the spec for the payments tables. The `data-test` attributes in this component, such as `payments-refunds` and `refund-row`, are the likely hooks.
+- `src/modules/payments/index.ts`: the module's entry point. The file itself doesn't show how it uses this component.
+- Shared UI and infrastructure (outside the payments graph neighbors): `DataTable`, `ListEmptyState`, `ListPagination`, `ListSearchActions`, `useListSearch`, `useListUrlState`, `useAnyFilterChoice`, the formatters and day-range utils, and the order-link helper `useOrderLink`.
 
 ## Notes
-
-- **Dual script blocks are intentional.** The non-`setup` block exists solely to attach a stable `name`; removing it breaks `<KeepAlive>` and devtools identification.
-- **URL-prefix collision.** The `refunds-` prefix on every query param is a hard requirement—dropping it would overwrite the payments tab's state in the same `?` string.
-- **`failureReason` is staff-only data.** The server exposes a closed enum value; the raw provider error text never leaves the server logs. The template translates the enum key and shows it as a secondary line under the status chip.
-- **`orderId` filter** is trimmed before the API call (`filters.value.orderId?.trim() || undefined`) to prevent whitespace-only values.
-- **Date fields** are sent as full-instant boundaries (`startOfDayInstant` / `endOfDayInstant`), not raw `YYYY-MM-DD` strings, so the server receives unambiguous UTC instants.
-- **`orderLink` is optional.** If the build ships without the `orders` module, `orderLink(orderId)` returns `null` and the cell degrades to a plain `<span>`.
-- **`EMPTY_VALUE`** (from `@/infrastructure/utils/formatters.ts`) is rendered in place of a missing `providerRefundRef` rather than leaving the cell blank.
+- The load-failed state shows only when `loadFailed` is true, the page is empty and nothing is loading. Otherwise an empty page shows the plain empty state.
+- A status cell can also show the failure reason (`failure-reason-<reason>`) and a "reversed on" date when `reversedAt` is set.
+- Order IDs render as `router-link` only when `orderLink` returns a target. Otherwise they render as plain text.
+- `providerRefundRef` falls back to `EMPTY_VALUE` when it is null or undefined.

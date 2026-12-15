@@ -1,36 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/op38-two-staff-edit-one-product.cy.ts
-sha256: fd1085458c4cdfe94328c3ef3d0d96b1527fac3c1f085a549f114236cabc08de
-signature: fd78c8f6b1fb8ca8d0108a2234b1474db81f639abb0ade885d0cb3edb564b1af
-generated_at: 2026-11-10T07:18:04.414319+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:16:41.608813+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op38-two-staff-edit-one-product.cy.ts
 
 ## Purpose
-
-E2E test for the OP38 journey: verifying that an optimistic-concurrency guard (`If-Match` → `412`) prevents a lost update when two staff members edit the same product. It confirms the stale editor is refused, shown the conflict message, offered a "reload latest" action, and can then save on top of the admin's newer price.
+Cypress end-to-end journey "OP38 · Two staff edit one product". It verifies that a lost update does not happen when an editor saves a stale product edit form after an admin has changed the price. The server refuses the stale save, the UI offers the latest version, and the editor can then save on top of it. The file is tagged `// requires-module: products`.
 
 ## Key elements
-
-- **`ADMIN_PRICE` / `EDITOR_PRICE`** — string constants (`'123.45'`, `'77.70'`) used as the two competing price values.
-- **`publicPrice(id)`** — fetches a product's price via `GET /products/:id` on the `apiUrl` Cypress env, returning a `Cypress.Chainable<string>`. All price assertions go through this (never the form).
-- **`describe('OP38 · Two staff edit one product')`** — single test:
-  1. Editor opens the edit form (hydrated check on the price input).
-  2. Admin patches the price via API (`cy.apiAs`).
-  3. Editor submits → expects `412`, visible error, visible "reload latest" button, and that the public price is still the admin's.
-  4. Editor clicks "reload latest" → form now shows admin's price.
-  5. Editor types own price and saves → expects `200` and the public price updates.
+- `ADMIN_PRICE` (`'123.45'`): the price the admin sets while the editor's form is open.
+- `EDITOR_PRICE` (`'77.70'`): the price the editor tries to save.
+- `publicPrice(id)`: helper that reads the product's price from `${apiUrl}/products/${id}` (via `cy.env(['apiUrl'])` and `cy.request`) and yields it. All assertions on prices use this instead of reading the form.
+- `describe('OP38 · …')` with a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- One `it` that runs the whole story in steps:
+  1. The editor logs in (`cy.loginAs('editor')`), opens `/en/products/{id}/edit`, and waits until the price field is populated.
+  2. The admin PATCHes the price through `cy.apiAs('admin', …)`, and the test confirms it through the public API.
+  3. The editor types a different price and submits. The test expects a 412 on the PATCH, a visible `product-edit-submit-error`, a `product-edit-reload-latest` control, and no success message. The API price must still be the admin's.
+  4. Clicking reload-latest puts the admin's price in the form and removes the reload control.
+  5. The editor re-enters their price and submits again. The test expects a 200, "Product updated successfully", and the API price now equal to `EDITOR_PRICE`.
 
 ## Relationships
-
-No dependency-graph neighbors are recorded for this file.
+This file has no graph neighbors and imports nothing. It uses Cypress custom commands (`cy.env`, `cy.restore`, `cy.subjectId`, `cy.loginAs`, `cy.apiAs`, `cy.step`) and the app's `data-test` selectors in the product edit form, but these are not defined here and are not tracked as dependencies.
 
 ## Notes
-
-- The test reads every price back from the **API** (`publicPrice`), never from the form, to verify server-side truth.
-- `cy.restore()` in `beforeEach` resets fixtures; the page is visited twice around it to get a clean state.
-- The `cy.intercept` alias `@editorSave` is set **before** the first submit and reused for the second submit; the test relies on the intercept matching by URL pattern, not by a one-shot registration.
-- The test assumes the `product.inStock` subject exists in the fixture set restored by `cy.restore()`.
-- All UI locators use `data-test` attributes; no selectors are derived from visible text (except the success/failure message assertions).
+- The refusal depends on the edit form sending the version it was opened on (`If-Match`), and on the server answering 412 to a stale one. The test waits for the price field to be non-empty so the form is hydrated and carries its version before the admin's change.
+- The same `@editorSave` intercept alias is registered once and reused for both the refused (412) and the successful (200) save.
+- The subject product is resolved with `cy.subjectId('product.inStock')`.
+- The form is submitted with `cy.get('form').first().submit()`, not by clicking a button.

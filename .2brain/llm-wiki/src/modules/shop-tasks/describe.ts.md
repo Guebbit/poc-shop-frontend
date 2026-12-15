@@ -1,37 +1,32 @@
 ---
 source: src/modules/shop-tasks/describe.ts
-sha256: ab1642251bfb603cb983ef350b5474901e7f0d980bee5f48dc6e562b3da49a2b
-signature: b76f99c32d9eda9a6b24b6cdfeb923978c216418fdbe540a34ffc1f91e3a6748
-generated_at: 2026-11-10T05:42:24.611232+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 234e8236c463254dc500e8762d2dc4c4060faa1d28eef68f869f8e7c42480784
+context_sha256: 8f3407fa9a1c389d3afdf5779198aa62067e73a66c6462e40b71189081e31653
+generated_at: 2026-12-14T12:40:59.380574+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop-tasks/describe.ts
 
 ## Purpose
-
-Pure formatting functions that turn a shop-task notification (a code plus its `params`) into a localized sentence. The caller supplies the translate function and the reader's preferred languages via `NoticeContext`; the server itself stores no text, only the code and the data the sentence needs.
+Builds the user-facing notification sentences for shop-task notifications. The server stores only a code plus the facts needed (`params`). This module turns those into text. It is pure: the caller passes in the translate function and the reader's languages (via `NoticeContext`). Product names arrive as `titles` (a locale-to-name map copied at write time), because a notification can outlive its product.
 
 ## Key elements
-
-- **`ShopNotice<TCode>`** — type alias that extracts the specific `Notification` variant for a given shop-task code, so each builder's `params` are correctly typed.
-- **`productName(titles, context)`** — resolves a product name from the `titles` locale-map: first match in `preferred` wins, then any non-empty value, then a generic "unknown product" translation.
-- **`describeProduct(notice, context)`** — single-product notices (cart-line-removed, wishlist-item-removed, stock-alert); substitutes the product name into the code's template.
-- **`describeMergeRefused(notice, context)`** — guest-cart merge refusal; renders each refused line ("name × qty") joined by `; `, or a bare sentence when no lines are listed.
-- **`describePreorder(notice, context)`** — fulfillment-delayed notice; picks dated vs. undated key, joins multiple titles with `, `, and formats dates via `formatDay`.
-- **`describeHeld(notice, context)`** — fulfillment-held notice; appends the shop's free-form message sentence if present.
-- **`describeLost(notice, context)`** — shipment-lost notice; assembles up to three parts (reason, owed-amount + date, shop message) joined by spaces, skipping any that are absent.
-- **`HELD_KEYS`, `LOST_KEYS`** — literal key maps kept in source so a dead-key / unused-translation scanner can see them.
+- `ShopNotice<TCode>`: type that narrows the `Notification` union to the variant for one code, so each builder's `params` are typed per code.
+- `productName(titles, { preferred, translate })`: picks the first non-empty title in the reader's preferred locales. Otherwise it uses any non-empty title. If the map is empty, it falls back to the `shop-tasks.unknown-product` dictionary key.
+- `describeProduct`: one sentence naming a single product. It covers `cart-line-removed`, `wishlist-item-removed` and `stock-alert`, and translates `notice.code` with `{ name }`.
+- `describeMergeRefused`: for `cart-merge-refused`. Each refused line is rendered through the `shop-tasks.refused-line` key (`name`, `requested`) and the lines are joined with `"; "`. With no lines it uses the `cart-merge-refused-bare` key.
+- `describePreorder`: for `fulfillment-delayed`. It uses the dated or `-undated` key depending on whether `expectedAt` is set, and passes the order number, titles joined with `", "`, and the agreed and expected dates formatted by `formatDay`.
+- `describeHeld`: for `fulfillment-held`. It picks the sentence by `params.notice` (`check_address` or `delayed`) and appends the shop's message line when `params.message` is present.
+- `describeLost`: for `shipment-lost`. It joins, with spaces, the lost or damaged sentence (by `params.reason`), an optional "owed" line (only when both `owed` and `expectedAt` are present), and an optional shop message.
+- `HELD_KEYS`, `LOST_KEYS`: dictionary-key tables for the hold and lost notices.
 
 ## Relationships
-
-- **`src/kernel/registry.ts`** — imports the `NoticeContext` type (provides `preferred`, `translate`, `formatDay`) that every `describe*` function destructures.
-- **`src/modules/shop-tasks/notices.ts`** — sibling module in the same directory; presumably the dispatcher/router that selects which `describe*` function to call for a given notification code.
-- **`src/modules/shop-tasks/tests/notices.spec.ts`** — test suite that exercises the notice pipeline, including the output of these describe functions.
+- Imports `NoticeContext` from `@/modules/notifications`, and `Notification` and `ProductTitles` from `@types`. The notification registry layer presumably consumes these builders through `notice-registry.ts`, but that wiring is not visible in this file.
+- `src/modules/shop-tasks/notices.ts` and `src/modules/shop-tasks/index.ts` are graph neighbors of this file. Its builders are the kind of functions they would wire up. `src/modules/shop-tasks/tests/notices.spec.ts` covers notice behavior.
 
 ## Notes
-
-- All functions are pure: no I/O, no module-level state. The translate and date-format capabilities are injected via `context`, making them trivially testable.
-- `productName` silently falls back to *any* locale if none of the reader's `preferred` languages have a title — only a fully empty map triggers the "unknown product" key.
-- `describeLost` and `describeHeld` use `.filter(...).join(' ')` to assemble variable-length sentences; the order of parts is fixed (reason → owed → message) and the language's word order is handled by the dictionary template, not by JS string concatenation.
-- The `HELD_KEYS` / `LOST_KEYS` constants exist specifically so a static "unused translation key" check can confirm every key is referenced; don't inline the strings.
+- Translation keys in `HELD_KEYS` and `LOST_KEYS` are deliberately written as literal strings, so the unused-key check can find them. Avoid building these keys dynamically.
+- Line layout for refused merges is a dictionary entry, because word order depends on the language.
+- Holds never state a reason, because the server does not send one.
+- `productName` checks `Boolean` on preferred matches but `!== ''` on the fallback, so both treat an empty string as no name.

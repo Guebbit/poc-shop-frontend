@@ -1,44 +1,44 @@
 ---
 source: src/modules/account/tests/password-breach-hint.spec.ts
-sha256: 966575a2b3d896a078cf9bdddad2b73e580c9f691a0342932a79074b93638776
-signature: 7ce37de1d2a4136e64c8be7ca4224ea523ef6a173a601b840a78d153731a7b4b
-generated_at: 2026-11-10T03:36:42.780448+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f936e0b60108eec6bb3a7ba6d4ba9624fd19f9b11643f0683e51e675a9f24900
+context_sha256: 1dee2b07bcba2bfa544426513375ea1c009d41755ed637bb1eeef4e462da7fac
+generated_at: 2026-12-14T10:25:14.317083+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/password-breach-hint.spec.ts
 
 ## Purpose
-
-Integration test that mounts the three real forms `usePasswordBreachCheck` is wired into (ProfilePasswordChange, PasswordResetConfirm, Signup) to verify the **wiring** — that the breach warning appears, clears, and never blocks submission. It does not test the composable's debounce logic in isolation; that is covered by `use-password-breach-check.spec.ts`.
+Integration-style Vitest spec that mounts the three real forms wired to `usePasswordBreachCheck` (`ProfilePasswordChange`, `PasswordResetConfirm`, `Signup`). It verifies the *wiring* of the breach hint into each form, not the debounce logic itself, which is covered by `use-password-breach-check.spec.ts`. Fake timers are used because the debounce delay is real, and waiting for it would make the suite slow and flaky.
 
 ## Key elements
-
-- **`DELAY`** (500 ms) — the amount fake timers are advanced to let the debounced check fire.
-- **`router`** — a `createMemoryHistory` router carrying the real module routes, shared by the two page-level mounts.
-- **`responses`** — mutable per-test record mapping `"METHOD /path"` to the fixture payload returned by the mocked HTTP layer.
-- **Mocked `orvalMutator`** — replaces the real HTTP mutator with a fn that resolves `parseOrvalFixture` against `responses`.
-- **`checkCallCount()`** — helper that counts how many times the mutator was invoked for `POST /account/password/check`.
-- **`mountPasswordChangeForm()`** — mounts `ProfilePasswordChange` (no router needed).
-- **`mountPasswordResetPage()`** — mounts `PasswordResetConfirm` with router, vuetify, i18n.
-- **`mountSignupPage()`** — mounts `Signup` with router, vuetify, i18n; stubs `RouterLink` and `HumanCheck`.
-- **`beforeEach` / `afterEach`** — enables fake timers, resets Pinia, resets config, sets default `breached: false` response, loads the `en` locale; restores real timers after each test.
-- **Three `describe` blocks** — one per form, each asserting warning visibility, debounce collapse (keystroke burst → 1 request), and (for ProfilePasswordChange) that submit still succeeds despite a breached flag.
+- `DELAY` (500 ms): how far fake timers advance so the debounced check fires.
+- `router`: memory-history router with the real module routes (`collectModuleRoutes(enabledModules)`) nested under `/:locale`.
+- `responses`: per-test map of `"METHOD url"` to canned response body. It is reset in `beforeEach` to `{ 'POST /account/password/check': { breached: false } }`.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock that looks up `responses[key]` and passes it through `parseOrvalFixture`.
+- `checkCallCount()`: counts `orvalMutator` calls to `/account/password/check`.
+- `mountPasswordChangeForm`, `mountPasswordResetPage`, `mountSignupPage`: mount helpers. The change form needs no router. The signup helper stubs `RouterLink`.
+- Test cases:
+  - **ProfilePasswordChange**:
+    - The warning appears after the debounce settles on a breached password, with exactly one request.
+    - A burst of keystrokes collapses into a single request.
+    - The submit is never blocked. A strong-but-breached password still shows the warning, and `POST /account/password` is still called with no `password-change-error` shown.
+  - **PasswordResetConfirm**: the warning appears for a breached password and clears once a clean one is entered.
+  - **Signup**: the warning appears for a breached password.
+- All assertions use the `[data-test=password-breach-warning]` selector.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — the `orvalMutator` export is the sole HTTP seam; the suite intercepts its calls to verify the check endpoint is hit and inspects the call log for `POST /account/password` to confirm submit still fires.
-- **`src/modules/account/components/ProfilePasswordChange.vue`** — the primary component under test; the suite drives its toggle, password inputs, and form submit.
-- **`src/modules/account/views/PasswordResetConfirm.vue`** — mounted through the shared router; the suite verifies warn-then-clear on password re-entry.
-- **`src/modules/account/views/Signup.vue`** — mounted through the shared router with `RouterLink`/`HumanCheck` stubbed; the suite verifies the breach warning appears on the password field.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` shapes the raw `responses` payload into the Orval-expected response object returned by the mocked mutator.
-- **`tests/support/unit/config-answer.ts`** — `configAnswer()` supplies the `GET /config` body required by the Signup page's initial render.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module scope to register enabled modules so `collectModuleRoutes` can build the router's route table.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, so no real HTTP happens. Tests inspect its calls.
+- `ProfilePasswordChange.vue`, `PasswordResetConfirm.vue`, `Signup.vue`: the components under test, mounted with Vuetify and i18n (plus the router for the latter two).
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates and shapes mocked responses per method and URL.
+- `tests/support/unit/account-view.ts`: `accountView(...)` builds the `GET /account` fixture.
+- `tests/support/unit/config-answer.ts`: `configAnswer()` builds the `GET /config` fixture for Signup.
 
 ## Notes
-
-- **Advisory-only contract:** the ProfilePasswordChange suite explicitly asserts that a strong-but-breached password still results in a successful `POST /account/password`. The breach hint must never gate submission.
-- **Fake timers, not real waits:** the 500 ms delay is advanced via `vi.advanceTimersByTimeAsync`; no real `setTimeout` ever elapses.
-- **Module-scope side effect:** `wireModulesIntoCore()` runs once at import time, outside any `describe`; it mutates global module registry state for the whole process.
-- **Signup stubs are deliberate:** `RouterLink` is stubbed because the module-only router doesn't register app-level static-page routes; `HumanCheck` is stubbed because its config-fetch logic belongs to `human-check.spec.ts`, not here.
-- **Debounce isolation boundary:** this file asserts *that* the composable fires (one call after a keystroke burst) but does not assert *when* or *how* the debounce window works — that is the composable spec's responsibility.
+- `beforeEach` uses fake timers, clears mocks, sets a fresh Pinia, calls `resetConfig()`, and loads the `en` locale.
+- Time is advanced with `vi.advanceTimersByTimeAsync(DELAY)` followed by `flushPromises`.
+- Tests use promise chains, not `async`/`await`.
+- The "never blocks submit" test uses `Password1!` so the form's own strength validation (`usersPasswordSchema` length bounds) passes. This isolates the advisory breach check from strength validation.
+- The router must be navigated to `/en/password-reset-confirm` or `/en/signup` before mounting those pages.
+- `RouterLink` is stubbed in Signup because app-level static-page routes aren't registered in this module-only router.

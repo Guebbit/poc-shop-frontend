@@ -1,33 +1,30 @@
 ---
 source: src/modules/payments/components/TestCardPicker.vue
-sha256: b232f43d7c4bf29bd645defc2f1ab8563c8fcd16f445ac3042e82ee7e612ae28
-signature: d9709f6c5cb256e5d023c4eecd9d9c952c31b7e06e9fdcc8a473b7498dbacb09
-generated_at: 2026-11-10T05:10:35.697089+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b232f43d7c4bf29bd645defc2f1ab8563c8fcd16f445ac3042e82ee7e612ae28
+context_sha256: 720bee0e050f668f9a49d6e55bd0136aa8c3c464b16a1f8ebb5ab2a1df72b442
+generated_at: 2026-12-14T12:09:58.702094+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/TestCardPicker.vue
 
 ## Purpose
-
-A dev/e2e-only `<v-select>` that lets a user (or test script) pick one of the fake payment provider's well-known test-card references (`pm_card_visa`, `pm_card_declined`, etc.) instead of integrating a real PSP widget. It is dynamically imported by `PaymentPanel` behind a dev/test environment guard that the production build folds to `false`, so this chunk and its `pm_card_*` literals are never emitted to clients.
+A dropdown that lets a developer or e2e test pick one of the fake payment provider's test cards. It is a development-only seam. `PaymentPanel` loads it through a dynamic import behind `import.meta.env.DEV || VITE_TEST_CARDS`. The production build folds that condition to `false`, so the chunk and its `pm_card_*` references are never emitted. A live provider would mount its own widget in this spot and return an opaque reference of its own.
 
 ## Key elements
-
-- **`TEST_CARDS`** – `as const` array of the four method-reference strings the fake provider recognises (visa, declined, auth-required, processing).
-- **`DEFAULT_TEST_CARD`** – `'pm_card_visa'`; the value written into the model on mount if it is still empty.
-- **`paymentMethodRef`** – `defineModel<string>()` (required two-way binding). The parent owns the value; this component only seeds the default in `onMounted`.
-- **`disabled`** – optional prop; locks the select while a payment request is in flight.
-- **Local i18n (`useI18n({ useScope: 'local', messages })`)** – EN/IT labels and per-card descriptions defined inline in this file so they never enter the app-wide locale bundles.
-- **`<template>`** – a single Vuetify `<v-select>` bound to the model, with a `data-test="payment-method-select"` hook for e2e selectors.
+- **Named component block** (plain `<script>`): sets `name: 'TestCardPicker'` for devtools and `<KeepAlive>`. `<script setup>` cannot declare a name itself.
+- `TEST_CARDS`: the four references the fake provider recognises: `pm_card_visa`, `pm_card_declined`, `pm_card_authentication_required` and `pm_card_processing`. Each is labelled by the path it demonstrates.
+- `DEFAULT_TEST_CARD`: `pm_card_visa`, the card that simply pays.
+- `paymentMethodRef` (`defineModel<string>`, required): the chosen reference, bound with `v-model`. On mount, if the value is empty, the picker sets it to `DEFAULT_TEST_CARD`.
+- `disabled` prop (optional boolean): locks the select while a payment call is in flight.
+- `t` (local `useI18n`): translates labels from messages defined in this file, in `en` and `it`. They cover `label`, `hint` and one entry per card.
+- **Template**: a `v-select` that maps `TEST_CARDS` to `{ value, title: t(value) }` items. It uses `persistent-hint`, `data-test="payment-method-select"` and the `mb-3` class.
 
 ## Relationships
-
-- **`src/modules/payments/components/PaymentPanel.vue`** – sole consumer. It dynamically imports this file behind a dev/test environment guard, passes the chosen card reference back via the `paymentMethodRef` model, and toggles the `disabled` prop during an in-flight payment call.
+- `PaymentPanel.vue`: the consumer. It dynamically imports this component behind the dev/`VITE_TEST_CARDS` flag, so the panel needs no `pm_card_*` literal. The picker fills in the default itself.
+- `index.ts`: the payments module entry. This file does not use it directly. The module's own locale files are mentioned only as the place the labels are deliberately not stored.
 
 ## Notes
-
-- **Production safety depends on the dynamic-import guard.** If the import is ever made static or the condition removed, `pm_card_*` strings would leak into a shipped bundle.
-- **Component name lives in a separate `<script>` block** (not `<script setup>`), which is the Vue 3 idiom for giving an SFC a stable `name` usable by `<KeepAlive>` and devtools.
-- **The default card is assigned in `onMounted`, not as the model's initial value**, deliberately so no `pm_card_*` literal appears in the panel's render scope.
-- **i18n messages are file-local** (`useScope: 'local'`). Do not move them into the module's shared locale files, which are shipped in every production build.
+- The test-card labels live in the component's local i18n scope. They stay out of the module's shared locale files, which every production bundle ships.
+- The model starts empty and the picker applies the default on mount. This keeps the `pm_card_*` literal out of the shipped panel.
+- The `data-test="payment-method-select"` attribute is the hook for e2e tests.

@@ -1,35 +1,32 @@
 ---
 source: src/modules/shop-tasks/composables/use-shop-work-feed.ts
-sha256: 18c352cd76a81e909d8445b193292128108267009f8276268c205a21fda1c52c
-signature: 853f9bd88b43920ffbd39926e645076794b0f78208a8c2f69f2d1cc39cadc223
-generated_at: 2026-11-10T05:42:13.560647+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:40:45.825050+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop-tasks/composables/use-shop-work-feed.ts
 
 ## Purpose
-
-A one-shot composable that wires the kernel's badge-refresh mechanism to the shop-tasks summary endpoint. It runs for the lifetime of the shell component that calls it, feeding work-count badges to any viewer who holds at least one relevant permission and doing nothing for everyone else.
+Feeds the kernel's work counts (the badge numbers) for the lifetime of the shell. If the current viewer may open any of the counted screens, the summary is loaded on the shared refresh triggers. Otherwise nothing is fetched and no request is made.
 
 ## Key elements
-
-- **`useShopWorkFeed()`** (exported) — The sole export. Called once from an app-bar component. It:
-  - Computes `readerId`: resolves to the current viewer's id if they hold *any* of `display:Order`, `display:Payment`, `read:Return`, or `read:StockLevel`; otherwise `undefined`.
-  - Registers a badge-refresh subscription via `useBadgeRefresh`, passing:
-    - `readerId` (the computed gate),
-    - `read` → delegates to the shop-tasks store's `loadSummary(forced)` method,
-    - `clear` → calls `clearWorkCounts` to reset badge state.
+- `useShopWorkFeed(): void`: the module's only export. Call it once, from the component this module puts in the app bar.
+  - It builds a computed `readerId`. This is `session.viewer?.id` if the session passes at least one of these checks, and `undefined` otherwise:
+    - `can('display', 'Order')`
+    - `can('display', 'Payment')`
+    - `can('read', 'Return')`
+    - `can('read', 'StockLevel')`
+  - It passes `readerId` to `useBadgeRefresh` along with two callbacks:
+    - `read: (forced) => store.loadSummary(forced)`
+    - `clear: clearWorkCounts`
 
 ## Relationships
-
-- **`src/kernel/work-counts.ts`** — Imports `clearWorkCounts`, which is passed as the `clear` callback so the kernel can reset badge counts when the feed stops.
-- **`src/modules/shop-tasks/store.ts`** — Imports `useShopTasksStore`; the `read` callback calls into this store to fetch the summary data, making it the data-fetching layer for the badge feed.
-- **`src/modules/shop-tasks/components/ShopWorkFeed.vue`** — The expected caller of `useShopWorkFeed()`; per the module doc-comment it is mounted in the app bar.
-- **`src/modules/shop-tasks/tests/work-feed.spec.ts`** — Unit/integration tests exercising this composable's gating and refresh behavior.
+- `src/kernel/work-counts.ts`: provides `clearWorkCounts`, which is used as the `clear` callback.
+- `src/modules/shop-tasks/store.ts`: `useShopTasksStore().loadSummary(forced)` does the actual read.
+- `src/modules/shop-tasks/components/ShopWorkFeed.vue`: the app-bar component this module provides. Per the doc comment, it is where the composable is meant to be called.
+- `src/modules/shop-tasks/index.ts` and `src/modules/shop-tasks/tests/work-feed.spec.ts` are graph neighbors. The file's content shows no direct interaction with either.
 
 ## Notes
-
-- Intended to be invoked **exactly once** from the app-bar component; calling it multiple times would create duplicate refresh subscriptions.
-- The permission check is a simple OR of four `session.can` calls and is deliberately kept in sync with the route guards of the five shop-tasks screens. Keep them in lockstep when permissions change.
-- When `readerId` is `undefined` (no relevant permission), `useBadgeRefresh` is expected to short-circuit and issue no network request—no badge, no poll.
+- The permission checks mirror the gates on the five screens' routes (per the inline comment). Holding none of them means there is no badge to feed.
+- `readerId` is reactive. What `useBadgeRefresh` (imported from `@/kernel/use-badge-refresh.ts`) does when it changes is not visible in this file. The `clear` callback is presumably for when there is no reader, but that is inferred.
+- The permission checks and viewer id come from `useSessionStore` (imported from `@/infrastructure/session.ts`).

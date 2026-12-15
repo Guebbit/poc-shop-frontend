@@ -1,42 +1,47 @@
 ---
 source: src/modules/delivery/components/ShipmentRow.vue
-sha256: 0d35dcb9221740fb269fccbc8567cd981b1a43a9dcd55bb9c55bb759182c2ded
-signature: b9da5993be9aefaffad372654aa1d86cd0c49273c60892a090742b811f88b3ac
-generated_at: 2026-11-10T04:16:46.153211+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:09:32.408564+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/components/ShipmentRow.vue
 
 ## Purpose
-
-Renders a single shipment (parcel) inside its parent fulfillment-order card: number, status chip, tracking code, line items, ship/deliver dates, and any lost-parcel details. It also exposes the staff action controls that the server's `actions` object allows — inline tracking-code correction, mark-delivered, and report-lost.
+Renders one shipment inside a fulfillment order's card. It shows the shipment's number, status, tracking code, lines, dates, and lost-parcel details. It also offers the staff controls that the shipment's own `actions` flags allow: correct the tracking code inline, mark it delivered, or report it lost or damaged. Controls come from the server-provided `actions`, and the component does not re-derive those rules.
 
 ## Key elements
-
-- **`props.shipment` / `props.orderAddress`** — The `Shipment` object and the order-level destination line (used to detect a redirected parcel).
-- **`redirectedFrom` (computed)** — Shows the parcel's actual destination only when it differs from `orderAddress`; otherwise `undefined` and the line is hidden.
-- **`trackingDraft` (ref)** — Local editable copy of `trackingCode`; the save button is enabled only when the trimmed value differs from the original.
-- **`run(move, success)`** — Shared wrapper for all mutations: clears row error → calls the store action → toasts + emits `'moved'` on success, or calls `reportRowError` on failure.
-- **`saveTracking` / `markDelivered`** — Thin handlers that call `deliveryStore.editTracking` / `deliveryStore.deliver` through `run`.
-- **`offerDeliver` (computed)** — Reads `shipment.actions.deliver`; gates the mark-delivered button.
-- **`lostOpen` (ref) + `ReportLostDialog`** — Opens the dialog for report-lost; the dialog's `@reported` event bubbles up as `'moved'`.
-- **`rowError` / `reportRowError` / `clearRowError`** — Per-row blocked-state from `useBlockingError`; rendered via `<InlineErrorAlert>` so a failure stays visually next to the shipment.
-- **`STATUS_COLOR`** — Maps `shipped`/`delivered`/`lost` to v-chip color tokens.
-- **`emit('moved')`** — Informs the owning page (FulfillmentOrderCard) to re-fetch the order after any successful mutation.
+- **Props**: `shipment: Shipment`, and optional `orderAddress` (the order's shipping address as one line).
+- **Emit `moved`**: fired after a write succeeds, so the owning page can re-read the order.
+- **`redirectedFrom`** (computed): the formatted shipment destination, shown only when it differs from `orderAddress`. It is rendered as the "sent to" line.
+- **`trackingDraft`** (ref): text of the tracking field, seeded once from `shipment.trackingCode`.
+- **`trackingChanged`** (computed): true when the trimmed draft is non-empty and differs from the current code. It gates the save button.
+- **`run(move, success)`**: shared write wrapper. It clears the row error, calls the store, toasts the success message, and emits `moved`. On failure it calls `reportRowError`.
+- **`saveTracking`**: calls `deliveryStore.editTracking(id, trimmedDraft)`.
+- **`markDelivered`**: calls `deliveryStore.deliver(id)`.
+- **`offerDeliver`** (computed): reads `shipment.actions.deliver`.
+- **`lostOpen`** (ref): controls the `ReportLostDialog`.
+- **`STATUS_COLOR`**: maps `shipped`, `delivered` and `lost` to chip colours `info`, `success` and `error`.
+- **Template sections**:
+  - a header with number, status chip, an "awaiting tracking" chip and the tracking code;
+  - the line items;
+  - shipped and delivered dates;
+  - a lost block (reason, reported date, buyer message, and staff note);
+  - the tracking edit form (`actions.update`);
+  - the deliver button;
+  - the report-lost button (`actions.markLost`);
+  - an `InlineErrorAlert`.
 
 ## Relationships
-
-- **`store.ts` (delivery store)** — Source of `editTracking`, `deliver`, and the shared `loading` flag that disables all buttons to prevent concurrent mutations.
-- **`FulfillmentOrderCard.vue`** — Parent container; passes `shipment` and `orderAddress`, listens for the `'moved'` event to refresh.
-- **`ReportLostDialog.vue`** — Child dialog opened by the report-lost button; communicates back via `v-model` (open state) and `@reported`.
-- **`shipment-row.spec.ts`** — Unit-test suite for this component's rendering and interaction logic.
-- **`logger.ts`** — Not directly imported here; no runtime interaction.
+- **`src/modules/delivery/store.ts`**: `useDeliveryStore` (imported as `../store.ts`) supplies `editTracking`, `deliver` and the `loading` flag. `loading` disables the buttons so calls cannot race.
+- **`src/modules/delivery/components/ReportLostDialog.vue`**: embedded with `v-model="lostOpen"` and the `shipment`. Its `reported` event is re-emitted as `moved`.
+- **`src/modules/delivery/components/FulfillmentOrderCard.vue`**: the parent that hosts this row, per the module doc. It presumably supplies `orderAddress` and handles `moved`, but that wiring is not visible here.
+- **`src/modules/delivery/tests/shipment-row.spec.ts`**: tests this component. The `data-test` attributes on the elements are the hooks they would use.
+- **`src/modules/delivery/index.ts`** and **`src/infrastructure/utils/logger.ts`**: listed as graph neighbors, but this file does not import them directly.
+- Other imports: `useBlockingError`, `formatAddressLine` and `formatDateTime` from infrastructure utils; `InlineErrorAlert` from the UI molecules; `useNotificationsStore` from `@guebbit/vue-toolkit`; `vue-i18n`; and `pinia`.
 
 ## Notes
-
-- All action visibility is driven by `shipment.actions` (server-provided). The component never re-derives which buttons to show from status alone.
-- The `loading` ref is **shared** across the entire delivery store, not per-shipment; while any mutation is in flight every button in every row is disabled.
-- `trackingDraft` is initialized from the prop but is **not** reactively synced back — if the parent re-renders with a new `trackingCode` while the user is mid-edit, the draft is stale. Relies on the parent emitting a refresh via `'moved'` before the user can interact again.
-- `data-test` attributes are present on every interactive/assertable element for end-to-end and component tests.
-- The component is a `<li>` — it must be rendered inside an `<ul>` (as the parent card does).
+- `trackingDraft` is read once from the prop and is not re-synced if `shipment.trackingCode` changes later. An eslint-disable comment marks this as intentional.
+- Errors (a lost race, a refusal) are shown in the row's own `InlineErrorAlert` rather than as toasts. Successes are toasted.
+- The lost message is shown to everyone who sees the row. The lost note appears in a dimmed style and is described in the module doc as staff-only. Nothing in this file gates it by role, so any such filtering must come from the data.
+- The module doc says the arrival button appears only while the server reports every unit still open. This is expressed solely through `actions.deliver`.
+- All user-facing text uses `shipment-row.*` i18n keys.

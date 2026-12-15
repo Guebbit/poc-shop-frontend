@@ -1,27 +1,32 @@
 ---
 source: src/ui/molecules/ItemDetailField.vue
-sha256: 1f80a71d932ab5c406611803950ea0c2a59f5a98b9fd1c806202d416c64090f0
-signature: cc111fbfee8631042a557ec73cbe4e7771f65efdf27a4ed8c7728bfa5c23bf18
-generated_at: 2026-11-10T06:27:38.104249+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:28:21.917985+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/ItemDetailField.vue
 
 ## Purpose
-
-Atomic, read-only presentational component that renders a single label/value pair for use inside detail pages. It standardises the visual treatment of one row (icon tile + label + value) so that detail views only compose these fields rather than duplicating layout markup.
+A read-only Vue component that detail pages use to show one label/value pair. It renders an accent-colored icon tile beside an uppercase label and its value. The tile color follows the page accent (`--detail-accent`), which the parent view sets.
 
 ## Key elements
+- **Props** (`defineProps`):
+  - `label: string`: the field label.
+  - `value?: string | number | null`: the value to show.
+  - `icon?: Component`: an icon component, such as a `lucide-vue-next` import. It is not an emoji or glyph string, so it renders as a sized, `aria-hidden` SVG.
+  - `fullWidth?: boolean`: adds `col-span-full` so the field spans the whole parent grid.
+- **`displayValue`** (computed): returns `EMPTY_VALUE` when `value` is `undefined`, `null` or `''`. Otherwise it returns `String(value)`.
+- **Template**:
+  - The root is a rounded, bordered card laid out as a grid with the `grid-cols-term` class.
+  - The icon tile is `aria-hidden` and renders the icon at size 20 only when `icon` is provided.
+  - The label is shown in a `<p>`, and the value sits in a `<div>` with a default `<slot>` whose fallback content is `displayValue`.
 
-- **`props`** — `label` (string), `value` (string | number | null), `icon` (Vue `Component`), `fullWidth` (boolean). The value prop is the single source of truth for what is displayed.
-- **`displayValue` (computed)** — Stringifies `props.value`; returns the shared `EMPTY_VALUE` sentinel (imported from `@/infrastructure/utils/formatters.ts`) when the value is `undefined`, `null`, or `''`.
-- **Template** — An `<article>` with a 12×12 accent tile (icon rendered at size 20, `aria-hidden`) and a text block. The value area is wrapped in a default **slot**, so callers can override the rendered value with arbitrary markup. `fullWidth` toggles `col-span-full` on the article for grid layouts.
+## Relationships
+- No dependency-graph neighbors are listed, so no interactions with other graph files are documented here.
+- Parent detail views are expected to provide the `--detail-accent` CSS variable. The tile gradient and icon color use the `detail-accent` color from it.
 
 ## Notes
-
-- The `icon` prop must be a Vue component (a `lucide-vue-next` import), **not** an emoji or glyph string. The JSDoc explicitly documents this to prevent regressions to font-dependent characters.
-- The icon tile is purely decorative (`aria-hidden="true"`); screen-reader access to the field comes from the `label` paragraph.
-- Because the value is in a slot, consumers that override the slot are responsible for handling the empty-value case themselves — `displayValue` only guards the default fallback.
-- The accent colour is read from the `--detail-accent` CSS custom property (set by the parent view) via Tailwind's `from-detail-accent` / `text-detail-accent` utilities.
-- `grid-cols-term` is a project-level grid-template utility; the component assumes it exists in the consuming view's Tailwind config.
+- `EMPTY_VALUE` comes from `@/infrastructure/utils/formatters.ts` and is the placeholder shown when a value is missing.
+- The default slot overrides the displayed value. Slot content is rendered as-is and does not get the `EMPTY_VALUE` fallback.
+- `0` is a valid value and renders as `"0"`, because only `undefined`, `null` and `''` count as empty.
+- The value container uses `wrap-anywhere`, and the text column uses `min-w-0`, so long values wrap instead of overflowing.

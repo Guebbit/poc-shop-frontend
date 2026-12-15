@@ -1,37 +1,37 @@
 ---
 source: src/modules/webhooks/routes.ts
-sha256: feff0bcc6016c68bcbde5c7b04be5117af97a4e2d410702e5e71121efe870dc5
-signature: feff0bcc6016c68bcbde5c7b04be5117af97a4e2d410702e5e71121efe870dc5
-generated_at: 2026-11-10T06:13:09.188958+00:00
-model: ollama:qwen3.8:27b
+source_sha256: feff0bcc6016c68bcbde5c7b04be5117af97a4e2d410702e5e71121efe870dc5
+context_sha256: 6a18b17d1c719ebfed606aaa4238cbc8b5d47ada0250603b15a1106dbf5880fe
+generated_at: 2026-12-14T13:14:16.434993+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/routes.ts
 
 ## Purpose
-
-Declares the Vue Router route table for the webhooks module. Each record pairs a URL path with a lazy-loaded view component and a `meta` permission rule, allowing the global router guard to enforce fine-grained access (read vs. create vs. update) on a per-route basis.
+Route table for the webhooks module. Each record pairs a path with a lazy-loaded view and the access rule the router guard checks. Permissions are per action, so a role that can only read reaches the list and detail screens but not create or edit.
 
 ## Key elements
+- **Default export**: an array of `RouteRecordRaw` (checked with `satisfies RouteRecordRaw[]`). It is "mounted under the app's module registry".
+- **Routes** (all use `meta.access: 'auth'`):
 
-- **`default` (exported array, `RouteRecordRaw[]`)** — Five route records:
-  - `WebhooksList` (`webhooks/subscriptions`) — list view; requires `read WebhookSubscription`.
-  - `WebhookCreate` (`webhooks/subscriptions/create`) — new-subscription form; requires `create WebhookSubscription`.
-  - `WebhookTarget` (`webhooks/subscriptions/:id`) — detail view; requires `read`; passes the route param as a component prop (`props: true`).
-  - `WebhookEdit` (`webhooks/subscriptions/:id/edit`) — edit form; requires `update`; also uses `props: true`.
-  - `WebhookDeliveries` (`webhooks/deliveries`) — delivery log; requires `read`.
-- **`meta.can`** — Two-element `[verb, resource]` tuple consumed by the router guard to check permissions before the view is rendered.
-- **`meta.title`** — i18n key (e.g. `webhooks-list-page.page-title`) used by the app shell for page-title rendering.
-- **`meta.access: 'auth'`** — Flags every route as requiring an authenticated session (checked before the `can` rule).
-- **`component: () => import('./views/*.vue')`** — All five views are lazy-loaded code-split chunks.
+| Name | Path | `can` rule | View |
+|---|---|---|---|
+| `WebhooksList` | `webhooks/subscriptions` | `read` `WebhookSubscription` | `WebhooksList.vue` |
+| `WebhookCreate` | `webhooks/subscriptions/create` | `create` `WebhookSubscription` | `WebhookCreate.vue` |
+| `WebhookTarget` | `webhooks/subscriptions/:id` | `read` `WebhookSubscription` | `WebhookTarget.vue` (`props: true`) |
+| `WebhookEdit` | `webhooks/subscriptions/:id/edit` | `update` `WebhookSubscription` | `WebhookEdit.vue` (`props: true`) |
+| `WebhookDeliveries` | `webhooks/deliveries` | `read` `WebhookSubscription` | `WebhookDeliveries.vue` |
+
+- **`meta.title`**: an i18n key for each page, such as `webhooks-list-page.page-title`.
+- **`component`**: each view is loaded with a dynamic `import()` from `./views/`.
 
 ## Relationships
-
-- **`src/modules/webhooks/module.ts`** — Imports this file's default export and registers the routes with the app-level module/router registry. This file is purely declarative; `module.ts` is the integration point.
-- **`src/modules/webhooks/tests/routes.spec.ts`** — Unit-tests the route table (paths, names, meta rules, component references) to guard against permission or path regressions.
+- `src/modules/webhooks/module.ts` is the module definition in the same folder. It is presumably where this route table is registered, but that wiring is not visible in this file.
+- `src/modules/webhooks/tests/routes.spec.ts` is the spec for this file.
 
 ## Notes
-
-- The `can` tuples use the exact resource name `WebhookSubscription` even on the deliveries route. A read-only role can reach both `WebhooksList` and `WebhookDeliveries` but is blocked from `WebhookCreate` / `WebhookEdit`.
-- Only the two detail-level routes (`WebhookTarget`, `WebhookEdit`) set `props: true`; the list and create routes do not need route params passed as props.
-- The array is annotated with `satisfies RouteRecordRaw[]` (not a type alias), so the inferred literal types of each record are preserved for tooling while still being assignable to the router's expected shape.
+- The paths have no leading slash, so they are relative to wherever the module registry mounts them.
+- The deliveries screen is guarded by `read` on `WebhookSubscription`. No separate delivery resource is used.
+- `webhooks/subscriptions/create` is declared before `webhooks/subscriptions/:id`. This keeps the literal path ahead of the dynamic one.
+- The `:id` routes set `props: true`, so the route param is passed to the view as a prop.

@@ -1,36 +1,44 @@
 ---
 source: src/modules/returns/components/RecordWithdrawalDialog.vue
-sha256: ba1f56074fc111adf0f4ff62fb490cc4380d02c04011f9d7e46ce57f73382302
-signature: ba1f56074fc111adf0f4ff62fb490cc4380d02c04011f9d7e46ce57f73382302
-generated_at: 2026-11-10T05:35:57.728265+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1bf113f9495ffd4c92b3a51c7b84d907e212e45e7485f0312ccbcd880a1fe626
+context_sha256: ebea3946a34cdc3090f1c1a1b4b9d7ba47b1763a2b9a28d28a284eef8eadfa04
+generated_at: 2026-12-14T12:34:06.602114+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/components/RecordWithdrawalDialog.vue
 
 ## Purpose
-
-A staff-facing dialog for recording a buyer's withdrawal that was communicated off-platform (phone, email, or letter). It captures the date the buyer sent the withdrawal and the channel used, then calls the returns store to create the return with `reason: 'withdrawal'`. It exists so staff can log withdrawals that the buyer never triggered through the in-app button, with the server judging the return window on the buyer's stated date rather than the recording date.
+A staff-facing dialog for recording a withdrawal that a buyer stated by phone, email or letter. Staff enter the day the buyer sent it and the channel. The dialog then opens a return with `reason: 'withdrawal'` (`POST /returns`) through the returns store. Per the module doc, the server judges the withdrawal window on the stated day, so a late-read withdrawal that was sent in time is still accepted. The doc also says the http layer's step-up asks for the password first, because this is a legal record that, before dispatch, also cancels and refunds the order.
 
 ## Key elements
-
-- **Props / Emits / Model** — `orderId` (string), `recorded` event (tells the parent to re-fetch the order), and a required `v-model` boolean `isOpen` controlling visibility.
-- **`schema` (zod)** — Validates `requestedAt` (non-empty, not in the future, via `isStatedInTime`) and `statedVia` (must match a known channel, via `isStatementChannel`).
-- **`useStructureFormValidation`** — Manages form state, per-field errors, submit gating, and locale-driven revalidation. On invalid submit it toasts a generic "fix errors" message.
-- **`useBlockingError`** — A dialog-level error slot for unhandled server rejections (closed window, missing key, lost race), displayed inline next to the confirm button via `InlineErrorAlert`.
-- **`watch(isOpen)`** — Resets the form and clears the blocking error every time the dialog opens.
-- **`submit()`** — On valid form data: narrows `statedVia` to a `STATEMENT_CHANNELS` entry, converts the local date string to ISO via `localToIso`, calls `openReturn`, toasts success, closes the dialog, and emits `recorded`. On failure, routes mapped errors to field errors and unmapped ones to the blocking error.
+- **Props / model / emit**
+  - `orderId` prop: the order the buyer withdrew from.
+  - `v-model` (`isOpen`, required boolean): whether the dialog is open.
+  - `recorded` event: emitted after success so the owning page can re-read the order.
+- **`schema`**: a zod schema with two required fields.
+  - `requestedAt` must be non-empty and pass `isStatedInTime`.
+  - `statedVia` must pass `isStatementChannel`.
+  - Error messages are i18n strings.
+- **`useStructureFormValidation`**: provides `form`, `formErrors`, `showFormErrors`, `handleSubmit`, `applyServerErrors` and `resetForm`. It re-validates when `locale` changes. On invalid input it shows a `generic.fix-errors` toast.
+- **`useBlockingError`**: holds `recordError`, which is shown in an `InlineErrorAlert` next to the confirm button.
+- **`watch(isOpen)`**: each time the dialog opens, it resets the form and clears the blocking error.
+- **`submit`**: runs `handleSubmit`.
+  - It narrows `statedVia` to a known channel from `STATEMENT_CHANNELS` and converts `requestedAt` with `localToIso`.
+  - It calls `openReturn({ orderId, reason: 'withdrawal', requestedAt, statedVia })`.
+  - On success it shows a success toast, closes the dialog and emits `recorded`.
+  - On failure it calls `applyServerErrors`. Errors it can't map to a field go to `reportRecordError`.
+- **Template**: a `DialogShell` (width `DIALOG_MAX_WIDTH.form`) holding a title, a lead paragraph and a `novalidate` form. The form has `StatedAtFields`, the inline error, a cancel button and an error-coloured submit button. Submit is disabled while the store's `loading` is true. The root element has `data-test` hooks such as `record-withdrawal-dialog`, `record-withdrawal-form` and `record-withdrawal-confirm`.
 
 ## Relationships
-
-- **`src/modules/returns/store.ts`** — Consumes `useReturnsStore`: calls `openReturn` to create the withdrawal and reads `loading` to disable the submit button during the in-flight request.
-- **`src/modules/returns/domain/statement.ts`** — Imports `STATEMENT_CHANNELS` (channel list for narrowing), `isStatedInTime` and `isStatementChannel` (validation predicates in the zod schema), and `localToIso` (date conversion before the API call).
-- **`src/modules/returns/components/StatedAtFields.vue`** — Rendered inside the form; its `requested-at` and `stated-via` v-models are bound to the form's reactive state, and it receives per-field error arrays as props when `showFormErrors` is true.
-- **`src/modules/returns/tests/record-withdrawal-dialog.spec.ts`** — Unit test suite for this component.
+- `src/modules/returns/store.ts`: `useReturnsStore` supplies `openReturn` and the `loading` flag, which guards against a double submit.
+- `src/modules/returns/domain/statement.ts`: supplies `STATEMENT_CHANNELS`, `isStatedInTime`, `isStatementChannel` and `localToIso`.
+- `src/modules/returns/components/StatedAtFields.vue`: renders the date and channel inputs. It is used with `with-channel` and `date-required`, and it receives the validation errors only when `showFormErrors` is true.
+- `src/modules/returns/tests/record-withdrawal-dialog.spec.ts`: the spec for this component.
+- Shared UI and infrastructure: `DialogShell`, `InlineErrorAlert`, `use-blocking-error` and `dialog-width`.
+- `@guebbit/vue-toolkit`: supplies the notifications store and the form validation.
 
 ## Notes
-
-- The dialog is explicitly for **staff recording** a withdrawal the buyer sent externally; it is not the buyer's own in-app withdrawal button. The server treats both paths identically once the request is made.
-- `localToIso` is applied at submit time, not in the form model — the form holds a local date string, the API gets an ISO timestamp.
-- Double-submission is guarded by the `loading` ref from the store, not by a local flag.
-- The `channel` variable is narrowed from the zod-validated string to a known `STATEMENT_CHANNELS` entry; if the narrowing fails (shouldn't happen after validation) the promise resolves silently rather than throwing.
+- Password step-up is not handled in this file. The module doc attributes it to the http layer.
+- Late-arriving server errors that don't map to a form field are shown inline in the dialog and don't close it.
+- The `if (!channel || !stated) return Promise.resolve()` guard exists only to narrow types for the request. The schema has already rejected those cases.

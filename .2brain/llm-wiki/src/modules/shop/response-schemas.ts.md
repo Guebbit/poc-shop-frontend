@@ -1,27 +1,24 @@
 ---
 source: src/modules/shop/response-schemas.ts
-sha256: d4a43b637165243416fbe7597115696f9e76d5fed4457af9f77fa368167780f4
-signature: 3413a54f6a4cfb293274f15c5ce2c630427584255cae5f8d22523f5c7cc8ece6
-generated_at: 2026-11-10T05:44:49.588719+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f2d59359e1395c4798a7cb1cb76f704f93d2dc3d8b9036b6fd6f9f221fe5966a
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:43:58.250061+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/response-schemas.ts
 
 ## Purpose
-
-Registers the response-envelope schema for the shop module's single endpoint (`GET /shop`). It plugs the shop's response validation into the global response-schema map so that responses are validated against the OpenAPI-derived schemas, with the module tag `"shop"` as the selector.
+Declares the response-schema rows for the `shop` module. Its only operation is `GET /shop`, which the generated route table, built from `openapi.yaml`'s `x-module` stamps, attributes to the `shop` backend. The rows are used to validate response envelopes.
 
 ## Key elements
-
-- **`shopResponseSchemas: ResponseSchemaRoute[]`** — The sole export. Built by calling `routesForModules(schemas, ['shop'])`, which filters the full API schema set down to routes stamped with `x-module: shop`. Consumed by the module-manifest registration layer to activate response validation for the shop backend.
+- `shopResponseSchemas: ResponseSchemaRoute[]` is the module's only export. It is built by calling `routesForModules(schemas, ['shop'])`, which selects the routes stamped for the `shop` module from the `@api/schemas` namespace.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports `@api/schemas` (the schema collection) and `@/infrastructure/http/response-schema-map` (the `routesForModules` helper and the `ResponseSchemaRoute` type), but those files do not list this file as a neighbor in the dependency graph.
+- Imports `* as schemas` from `@api/schemas`, which supplies the schema definitions.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. That module does the filtering by module name.
+- The doc comment says the export is registered through the module manifest. The manifest isn't part of this file, and no graph neighbors are listed.
 
 ## Notes
-
-- The module docblock states that **deleting this folder disables shop response validation entirely** — registration is purely by presence, not by an explicit toggle elsewhere.
-- The module is intentionally minimal: exactly one operation (`GET /shop`) is attributed to the `shop` backend tag in `openapi.yaml` via `x-module` stamps (referenced in `contracts/rest/routes.ts`).
-- This file contains no logic of its own; it is a one-line binding between the shared schema registry and the shop module tag.
+- Registration goes through the module manifest. Deleting the `shop` folder therefore also turns off response validation for these routes.
+- The route set comes from the generated table and the `x-module` stamps in `openapi.yaml`. Nothing is listed by hand here, so changing which operations belong to `shop` means editing the OpenAPI spec, not this file.

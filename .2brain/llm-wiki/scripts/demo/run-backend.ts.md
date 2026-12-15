@@ -1,34 +1,35 @@
 ---
 source: scripts/demo/run-backend.ts
-sha256: ead8f95d88019b5579efa761040149fc9be68bfb1b3bf13dde0a927fcd90d592
-signature: ca6167fc7701cfe69b430741a0a4c6fb79f89b9c6375abf7e7da9b88a5ac2eec
-generated_at: 2026-11-10T02:29:18.148936+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1c984ca6e3aaaacfcaf381ec8a2ec4c414e8bac371977e3e0e905de162e990e2
+context_sha256: 0be8f9de506f63808753580011a2f825e27a72d4f69113960c90114340585471
+generated_at: 2026-12-14T09:33:03.093352+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/demo/run-backend.ts
 
 ## Purpose
-
-Thin exec wrapper that boots the paired backend's demo profile as `npm run backend:demo`. It exists because `start-server-and-test` (and a human) need a single, already-resolved command to spawn a backend, while the actual command to run is owned by `BACKEND_DEMO_COMMAND` (which may differ between the two paired backends). It also manages a scratch directory for the backend's in-memory Mongo and forwards lifecycle signals so cleanup runs.
+A thin CLI wrapper (`npm run backend:demo`) that boots the paired backend's demo profile from this repo. It exists so `start-server-and-test` (or a human) has a single command with the backend path already resolved, using the same sibling-checkout resolution as `check-spec-identity`, so both always agree on which API the suite targets.
 
 ## Key elements
-
-- **`SINGLE_PROCESS_DEMO_PORT`** (3100) — the fixed port every single-process e2e script (serial, visual, dev, spec) uses for its throwaway backend. Deliberately not :3000 (conventional dev port) and below the sharded pool base (3101+).
-- **`boot(argv)`** — creates a scratch directory, spawns the backend command with a curated `env` (pinned ports, frontend URL, webhook-sink URL, optional antibot flag), forwards SIGTERM/SIGINT to the child, and mirrors the child's exit code on close.
-- **Idle path** — when `resolveBackendDemoCommand()` returns nothing (no `BACKEND_DEMO_COMMAND`), the script logs a message and idles indefinitely so `start-server-and-test` treats it as "server alive" rather than "server crashed."
-- **`process.loadEnvFile()`** — loads `.env` into `process.env` before command resolution; a missing file is silently ignored (CI passes the variable directly).
+- **`process.loadEnvFile()`** (top-level, in try/catch): loads `.env` into `process.env` before the command is resolved, because `BACKEND_DEMO_COMMAND` usually lives there. A missing `.env` is ignored (CI passes the variable directly).
+- **`boot(argv)`**: the main action.
+  - Creates a scratch directory and sets it as `TMPDIR` for the child.
+  - Spawns the command with `stdio: 'inherit'` and a customised env (see Notes).
+  - Forwards `SIGTERM`/`SIGINT` to the child so the backend can shut down cleanly.
+  - On the child's `close`, removes the scratch directory and exits with the child's code (`code ?? 1`).
+- **`demoCommand`**: result of `resolveBackendDemoCommand()`. If set, `boot` runs it. If unset, the script logs that nothing is being booted and idles on a 60s `setInterval`.
 
 ## Relationships
-
-- **`scripts/pairing/paired-backend-path.ts`** — imports `resolveBackendDemoCommand()`; this is the single source of truth for *which* backend to boot, shared with `check-spec-identity` so the two can never disagree.
-- **`scripts/demo/scratch-directory.ts`** — imports `createDemoScratchDirectory` / `removeDemoScratchDirectory` to give the in-memory Mongo a dedicated tmpdir instead of polluting the machine's `/tmp`.
-- **`scripts/e2e/antibot-backend.ts`** — imports `wantsAntibotBackend` and `ANTIBOT_BACKEND_ENV`; the `--antibot` flag on the CLI enables the human-challenge provider env vars.
-- **`scripts/e2e/webhook-sink.ts`** — imports `SINGLE_PROCESS_SINK_PORT` and `sinkUrlForPort` to wire the backend's `NODE_WEBHOOK_DEMO_SINK_URL` to the Cypress-hosted sink.
+- `scripts/pairing/paired-backend-path.ts`: `resolveBackendDemoCommand` decides which command boots which backend.
+- `scripts/demo/scratch-directory.ts`: `createDemoScratchDirectory` / `removeDemoScratchDirectory` manage the per-run `TMPDIR`. This keeps the backend's in-memory Mongo off the machine's `/tmp`.
+- `scripts/e2e/ports.ts`: `backendPort()` supplies the pinned backend port, `webhookSinkPort()` supplies the sink port, and `appOriginEnvironment()` supplies the frontend origin env.
+- `scripts/e2e/webhook-sink.ts`: `sinkUrlForPort` builds `NODE_WEBHOOK_DEMO_SINK_URL`, the receiver Cypress hosts beside the backend.
+- `scripts/e2e/antibot-backend.ts`: `wantsAntibotBackend` checks for an `--antibot` flag, and `ANTIBOT_BACKEND_ENV` is merged into the child env when it is present.
+- `scripts/e2e/run-shards.ts`: not imported. It loads `.env` the same way, forwards the same port variables, and sets `NODE_DEMO` per shard backend. This file mirrors it for the non-sharded case.
 
 ## Notes
-
-- **Idling is load-bearing.** If `BACKEND_DEMO_COMMAND` is unset the script must *not* exit; `start-server-and-test` reads an immediate exit as "server died" and aborts before ever probing the backend someone already has running.
-- **`NODE_FRONTEND_URL` is hardcoded to :8085**, matching `cypress.config.ts`'s `baseUrl`, not the backend's own `.env` default of :8080. Without this, OAuth callbacks and emailed links redirect to a port nothing is listening on.
-- **Both `NODE_PORT` and `SERVER_PORT` are set** to 3100 — the former for the Node twin's `demo` script, the latter for Laravel's `artisan serve`. This mirrors what `run-shards.ts` already does for the sharded case.
-- **`NODE_DEMO=true`** is set for symmetry with `run-shards.ts`'s per-shard backends; nothing in this file reads it.
+- **Port is pinned** to `E2E_BACKEND_PORT` via both `NODE_PORT` (Node backend) and `SERVER_PORT` (Laravel `artisan serve`), never an inherited `NODE_PORT`. `start-server-and-test`'s readiness probe is a bare `GET`, so a different backend already on :3000 could answer first and the suite would run against an unseeded backend. The `package.json` `test:e2e:*` scripts point `CYPRESS_apiUrl` and their readiness probes at the same port.
+- Other injected env: `NODE_DEMO=true` (kept symmetric with `run-shards.ts`, not read here) and the app-origin variables from `appOriginEnvironment()`. The app origin is on `E2E_APP_PORT`, so OAuth callbacks, emailed links and CORS point at it.
+- With `BACKEND_DEMO_COMMAND` unset, the script deliberately idles instead of exiting. `start-server-and-test` treats an exited start command as a dead server and would abort before waiting on a backend that is already running. The wait then either succeeds or times out.
+- The `process.exit` in the close handler is deliberate (eslint-disabled): the exit code is the CLI's interface.

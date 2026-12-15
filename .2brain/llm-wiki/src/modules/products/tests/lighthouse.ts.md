@@ -1,31 +1,25 @@
 ---
 source: src/modules/products/tests/lighthouse.ts
-sha256: dd6dea3a80837b83719c9a470bad5fe89803a9979df24d663e5791929b13d124
-signature: b8b3ef881cd49ccff63e2caf2de5157c82dd0445ec45a97e6dae725d2792cbe1
-generated_at: 2026-11-10T05:24:27.807631+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c71b52c875a2cbaf4f6780c1d7ee80dbd3387dabd67fcd684eedc46f0526eec7
+context_sha256: 7acb346f551453fdaf19874c58a3af0448cc79e306b90ebd9f959488e31c1cf3
+generated_at: 2026-12-14T12:24:30.461318+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/lighthouse.ts
 
 ## Purpose
-
-Declares the Lighthouse SEO/performance test cases contributed by the products module — the public catalogue list page and a public product detail page. These are the routes that must be crawlable and pass Lighthouse audits in CI or local runs.
+Declares the Lighthouse audit cases contributed by the products module: the product list and a single product page. Both are public and crawlable. The module doc comment points to `docs/understand/tours.md#cases-live-with-modules` for how cases are run.
 
 ## Key elements
-
-- **`lighthouseCases`** (`readonly LighthouseCase[]`) — The exported array of cases for this module:
-  - `products/catalogue` → `/en/products`
-  - `products/detail` → `/en/products/{subject:product.rich}` (dynamic route, parameterized by product identity)
-  - Both are flagged `seo: true`, indicating they are public and expected to be indexable.
-- **`LighthouseCase`** (imported type) — The shape each entry must satisfy, defined in the shared test-support module.
+- `lighthouseCases` (exported, `readonly LighthouseCase[]`): the module's case list. It has two entries:
+  - `products/catalogue`: route `/en/products`, `seo: true`.
+  - `products/detail`: route `/en/products/{subject:product.rich}`, `seo: true`.
 
 ## Relationships
-
-- **`tests/support/lighthouse/case.ts`** — Provides the `LighthouseCase` type that structures each entry in `lighthouseCases`. This file is a *consumer* of that type; no runtime coupling beyond the type import.
+- Imports the `LighthouseCase` type (type-only) from `tests/support/lighthouse/case.ts`. That type defines the shape of each entry (`name`, `route`, `seo`).
 
 ## Notes
-
-- The route `{subject:product.rich}` is a parameterized pattern, not a literal path. Tooling that executes these cases must resolve the placeholder to a concrete product before hitting the page.
-- Execution procedure lives in `docs/tools/lighthouse.md#cases-live-with-modules`; this file only *declares* cases and contains no run logic.
-- The array is typed `readonly` — treat it as a constant catalog, not a mutable list.
+- The detail route contains a `{subject:product.rich}` placeholder instead of a concrete product ID. This file doesn't show how it is resolved, so check the Lighthouse support code and docs for that.
+- Each case is named `<module>/<case>`.
+- Routes are hard-coded to the `/en` locale.

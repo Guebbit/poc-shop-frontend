@@ -1,34 +1,42 @@
 ---
 source: scripts/contracts/generate-route-table.ts
-sha256: d37f225bbe168d4e410d1ee39b37eb7d58b3e7bcbcaa510918edb4810573266e
-signature: ea87c83818e356874895b7ac5829ecb72c1150ff9b35f60138fb2b7ee74874c7
-generated_at: 2026-11-10T02:25:25.098861+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dcfe4762c2c371054c4321c7b65b28db294a8cc7fadb28547ef87980aa6af0e2
+context_sha256: 3e329361d3f0c4b5be7e634db3ce9be5efc4b7f8ac1766f4d0dc9107669589aa
+generated_at: 2026-12-14T09:30:52.654604+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-route-table.ts
 
 ## Purpose
+A build-time script (run with `tsx`) that reads `openapi.yaml` and writes a TypeScript file containing a response-schema route table: one row per operation with an `operationId`. According to its header comments, the table is consumed by `src/infrastructure/http/response-schema-map.ts` and by each module's own `response-schemas.ts`. It deliberately does not import `@api/schemas`. Schema names stay plain strings, so the table can be used before the large zod chunk has loaded.
 
-Code generator that reads the bundled `openapi.yaml` and emits a route-table file (one row per operation) containing the HTTP method, an anchored URL regex, the `@api/schemas` export name for the response body, the body-schema name, the owning `x-module`, a `noRefresh` flag, and `REDIRECT_QUERY_ENUMS`. It exists so `response-schema-map.ts` and each module's `response-schemas.ts` can resolve their routes *before* the ~350 KB zod schema chunk is loaded.
+Usage: `tsx scripts/contracts/generate-route-table.ts --out <path>`
 
 ## Key elements
-
-- **`segmentToPatternSource` / `pathToPatternSource`** — Convert an OpenAPI path template into a fully-anchored (`^…$`) regex source; `{param}` → `[^/]+`, literal segments get their metacharacters escaped.
-- **`schemaNameFor` / `bodySchemaNameFor`** — Derive the `@api/schemas` export name via orval's convention (`PascalCase(operationId)` + `"Response"` / `"Body"`). Body name is `undefined` when no JSON content type is declared.
-- **`collectRedirectEnums`** — Harvests `x-redirect-query` enums from every response into a flat `operationId → param → string[]` map.
-- **`rows` + sort** — One entry per operation with an `operationId`; sorted by `paramCount` ascending, then alphabetically, so fewer-param (more literal) paths precede param siblings at the same depth.
-- **`renderRow` / `output`** — Renders the final TypeScript file: the `GeneratedRoute` interface, the `ROUTES` array, and the `REDIRECT_QUERY_ENUMS` const.
-- **`--check` mode** — Compares generated text against the committed file; exits 1 on mismatch (the standard generator contract).
+- **`ROOT` / `INPUT` / `OUTPUT`**: the repo root, `openapi.yaml` at that root, and the target path taken from `--out` via `requiredPath('out', ROOT)`.
+- **`segmentToPatternSource` / `pathToPatternSource`**: convert an OpenAPI path template into a fully anchored (`^…$`) regex source. Each `{param}` becomes `[^/]+`, literal text is regex-escaped, and segments are joined with `\/`.
+- **`schemaNameFor`**: builds `PascalCase(operationId) + 'Response'`, following orval's naming rule.
+- **`bodySchemaNameFor`**: builds `PascalCase(operationId) + 'Body'`, but only when the operation declares a JSON request body. Otherwise it returns `undefined`.
+- **`collectRedirectEnums`**: gathers each response's `x-redirect-query` enums into `redirectEnums`, keyed by operation id and then by query parameter.
+- **Row building loop**: walks every path and every HTTP method, skips operations without an `operationId`, and builds a `Row` with these fields:
+  - `method`
+  - `patternSource`
+  - `paramCount`
+  - `schemaName`
+  - `bodySchemaName`
+  - `moduleName` (from `x-module`)
+  - `noRefresh` (true only when `x-no-refresh` is `true`)
+- **Sorting**: orders rows by `paramCount` ascending, then `patternSource`, then `method`.
+- **Generated output**: the written file exports the `GeneratedRoute` interface, the `ROUTES` array, and `REDIRECT_QUERY_ENUMS` (declared `as const`). It begins with a "DO NOT EDIT" header that names `npm run gen:api` as the regeneration command.
 
 ## Relationships
-
-- **`contracts/rest/routes.ts`** — The `--out` target for the generated file. `routes.ts` imports the exported `ROUTES` array and `REDIRECT_QUERY_ENUMS` to drive route matching and redirect validation.
-- **`github/workflows/ci.yml`** — Invokes this script with `--check` in CI to fail the build if the committed route table has drifted from what `openapi.yaml` currently declares.
+- **`scripts/cli.ts`**: supplies `requiredPath`, which this script uses to resolve the `--out` argument. This is its only imported local dependency.
 
 ## Notes
-
-- **No `@api/schemas` import by design.** `schemaName` and `bodySchemaName` are bare strings; they are resolved against the real namespace only after that namespace is imported elsewhere. Importing the schemas here would pull the full zod chunk into the route-table's load path.
-- **Sort order is load-bearing.** `find()` on `ROUTES` returns the first match, so at a given method the literal path (fewer `{param}` segments) must appear before its param-sibling. Re-sorting without preserving this order silently breaks matching (e.g. `/products/facets` vs `/products/{id}`).
-- **`bodySchemaName` is conditional.** It is `undefined` for operations that only send multipart or have no body at all; consumers must handle the optional case.
-- **ESM context.** The script uses `import.meta.url` (not `__dirname`) to resolve paths; it is invoked via `tsx`.
+- **Sort order matters.** Anchoring stops a `[^/]+` segment from matching a literal segment at a different depth. It does not stop that at the same depth: `/products/{id}` also matches `/products/facets`. Consumers use `find()`, so the first matching row wins. Sorting rows with fewer `{param}` segments first lets the more literal route win.
+- **Deterministic output.** The alphabetical tie-breakers keep regenerated diffs stable.
+- **Run-on-import.** The script does all its work at module top level. Importing it parses the YAML and writes the output file.
+- **Duplicated naming logic.** `bodySchemaNameFor` repeats the capitalisation logic from `schemaNameFor` instead of calling it.
+- **Regex literal output.** Patterns are written as `/…/` literals, which is why `/` is always escaped as `\/`.
+- **`module` may be `undefined`.** This happens for the few system endpoints that no module owns.

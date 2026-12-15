@@ -1,34 +1,51 @@
 ---
 source: src/modules/cart/tests/guest-cart.spec.ts
-sha256: 47c99945c169bec4823fd00cac21cbda18096227a668ef06bac1b2718a3817e3
-signature: 737b71f9b2b73a395c671d0e58ffbb8aa1b604230b11d34e8cc7fc62988878e5
-generated_at: 2026-11-10T04:07:17.855420+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 47c99945c169bec4823fd00cac21cbda18096227a668ef06bac1b2718a3817e3
+context_sha256: 859445dabb0ef2f5f1e9f143e67ac13713c613095eaba2dc0e81a43b846aec77
+generated_at: 2026-12-14T11:03:15.890314+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/guest-cart.spec.ts
 
 ## Purpose
-Vitest spec for the guest cart domain logic. It pins down the mutation rules (add, set, remove, subtract), the clamping behaviour, the defensive `parseGuestCart` reader for untrusted storage, and verifies that the domain's two caps mirror the values generated into the API contract.
+Vitest unit tests for the guest cart's pure domain rules: adding to a line, the two caps that mirror the server's merge call, quantity clamping, subtracting already-sent lines, and defensively parsing untrusted stored data.
 
 ## Key elements
-- **`FULL`** – helper constant: a cart at exactly `MAX_GUEST_LINES` distinct products, each qty 1. Used as the "full cart" fixture.
-- **`describe('the caps')`** – asserts `MAX_GUEST_LINES` / `MAX_GUEST_LINE_QUANTITY` equal the `mergeCartBodyLinesMax` / `mergeCartBodyLinesItemQuantityMax` exported by `@api/schemas`.
-- **`describe('addGuestLine')`** – covers creating a new line, growing an existing one, immutability of the input array, clamping to the per-line cap, refusing a new product at full capacity, and still growing an existing line in a full cart.
-- **`describe('setGuestLineQuantity')`** – exact set, floor at 1 (zero/negative → 1), cap at `MAX_GUEST_LINE_QUANTITY`, fractional flooring, and no-op for an unknown product.
-- **`describe('removeGuestLines')`** – drops named products, preserves order of survivors, no-op for missing ids.
-- **`describe('subtractGuestLines')`** – models the post-send reconciliation: drops fully-sent lines, keeps only post-send additions, drops lines lowered below sent qty, leaves unrelated lines untouched, is immutable, and no-ops on an empty send list.
-- **`describe('guestCartQuantity')`** – sums quantities across lines; zero for empty cart.
-- **`describe('parseGuestCart')`** – the most extensive suite: round-trips valid data, treats non-array input as `[]`, filters malformed lines (wrong type, missing fields, bad id shape/length, qty out of range, fractional qty), deduplicates by product id, and caps the result at `MAX_GUEST_LINES`.
+- **`FULL`**: fixture holding `MAX_GUEST_LINES` distinct one-unit lines (`p0`, `p1`, …), used to test the full-cart cases.
+- **`the caps`**: asserts `MAX_GUEST_LINES` and `MAX_GUEST_LINE_QUANTITY` equal `mergeCartBodyLinesMax` and `mergeCartBodyLinesItemQuantityMax` from the generated `@api/schemas` contract.
+- **`addGuestLine`**:
+  - starts a new line, or sums into an existing one (like `POST /cart/items`);
+  - caps a line at the max quantity;
+  - returns `undefined` for a new product when the cart is full, but still grows an existing line in a full cart;
+  - does not mutate its input.
+- **`setGuestLineQuantity`**:
+  - sets exactly one line;
+  - clamps to a minimum of 1 (zero and negatives do not remove) and a maximum of the line cap;
+  - floors fractions (2.9 → 2);
+  - leaves the cart unchanged for an unknown product.
+- **`removeGuestLines`**: drops the named products, keeps the order of the rest, and is a no-op for absent ids.
+- **`subtractGuestLines`**:
+  - removes sent quantities from the cart;
+  - drops lines that were fully sent or lowered below what was sent;
+  - keeps units added after sending and lines never sent;
+  - does not mutate its input;
+  - sending nothing changes nothing.
+- **`guestCartQuantity`**: sums units across lines (not the line count), and is 0 for an empty cart.
+- **`parseGuestCart`**:
+  - returns the saved lines as-is when valid;
+  - returns `[]` for any non-array input;
+  - drops malformed lines individually and keeps the valid ones;
+  - accepts a quantity equal to the max and rejects one above it;
+  - accepts a 64-character product id;
+  - merges duplicate product ids by summing;
+  - truncates to `MAX_GUEST_LINES`.
 
 ## Relationships
-- **`src/modules/cart/domain/index.ts`** – barrel re-export; this spec imports every public function and the `GuestCartLine` type from this path.
-- **`src/modules/cart/domain/guest-cart.ts`** – the implementation under test; all `describe` blocks exercise its exports.
-- **`@api/schemas`** (external to the graph neighbors) – supplies `mergeCartBodyLinesMax` and `mergeCartBodyLinesItemQuantityMax`, the generated contract values the caps test compares against.
+- Imports the constants, functions and the `GuestCartLine` type from `../domain` (the barrel `src/modules/cart/domain/index.ts`), which exposes the implementation in `src/modules/cart/domain/guest-cart.ts`. This spec covers that module's behavior.
+- Also imports the generated limits from `@api/schemas` to keep the local caps in sync with the merge-cart contract.
 
 ## Notes
-- The caps test is a *contract mirror* guard: if the API schema changes the max, the domain constants will fail until updated.
-- `parseGuestCart` tests intentionally feed garbage (strings, numbers, `null`, oversized ids, fractional quantities) to document that localStorage is treated as untrusted input.
-- Immutability is asserted explicitly for `addGuestLine` and `subtractGuestLines` but *not* for `setGuestLineQuantity` / `removeGuestLines`, so do not assume those are pure.
-- `setGuestLineQuantity` floors fractional input (2.9 → 2) rather than rounding; the test locks this in.
-- The `it.each` block for non-list inputs uses `%j` formatting – adding a new case requires matching the `[storedValue]` tuple shape.
+- `parseGuestCart` rejects bad product ids (an empty id, `'bad id!'`, or one longer than 64 characters), non-integer or non-positive quantities, and string quantities.
+- The tests do not state the exact id pattern beyond these examples.
+- `setGuestLineQuantity` clamps rather than removing; removal goes through `removeGuestLines`.

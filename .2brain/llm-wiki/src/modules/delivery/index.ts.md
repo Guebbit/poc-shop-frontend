@@ -1,30 +1,39 @@
 ---
 source: src/modules/delivery/index.ts
-sha256: 81913896d6ddf68038c2dcbc7585903804c2c5c8082c5d966c44c33e814f2aa9
-signature: 81913896d6ddf68038c2dcbc7585903804c2c5c8082c5d966c44c33e814f2aa9
-generated_at: 2026-11-10T04:18:01.076300+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bf6c44edf114c6601134d8d8e39d835081985e05a147654b7e3e444d4e0f21f2
+context_sha256: bf95979ec842c2f24c35cce1f0f89d31dd98ded64c7f787661a7db9163ffbc78
+generated_at: 2026-12-14T11:10:33.578769+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/index.ts
 
 ## Purpose
-
-Public barrel for the delivery module. It re-exports exactly four Vue components and one read-only composable, and nothing else. Consumers (cart, orders, the preorder board in `inventory`) import from this single path rather than reaching into subdirectories.
+Public barrel for the delivery module. It defines everything a sibling module may import from delivery: enums, the store, a composable, domain exports, and the shared Vue components. Its header comment says unused exports are deliberately allowed, because a missing export would lead the next author to copy the logic.
 
 ## Key elements
-
-- **`ShippingSelector`** — component; mounted by cart context, fetches its own shipping-rate state.
-- **`ShipmentPanel`** — component; mounted by orders context, fetches its own parcel state.
-- **`ShippingMethodName`** — presentational component (display name for a shipping method).
-- **`PreorderFulfillmentTable`** — read-only component; the second tab of the preorder board page.
-- **`usePreorderSummaries`** — read-only composable; supplies state counts to the product table on the preorder board. Neither this composable nor `PreorderFulfillmentTable` performs writes.
+- `export * from './enums'`: delivery enums.
+- `export * from './store'`: the delivery store.
+- `export * from './composables/use-preorder-summaries'`: the preorder summaries composable.
+- `export * from './domain'`: the domain layer's public exports.
+- Re-exported components, each as a named export of the component's default export:
+  - `FulfillmentOrderCard`
+  - `HoldDialog`
+  - `PreorderFulfillmentTable`
+  - `ReportLostDialog`
+  - `ShipItemsDialog`
+  - `ShipmentPanel`
+  - `ShipmentRow`
+  - `ShippingMethodName`
+  - `ShippingSelector`
 
 ## Relationships
-
-This file is the sole public entry point for all five neighbors listed below; each is a direct `export { default as … }` or named re-export from this barrel. No other file in the delivery module is exposed externally.
+The file contains only re-exports, and every graph neighbor is re-exported from it.
+- `src/modules/delivery/enums.ts`, `src/modules/delivery/store.ts`, `src/modules/delivery/composables/use-preorder-summaries.ts` and `src/modules/delivery/domain/index.ts` are re-exported with `export *`.
+- Each of the nine `src/modules/delivery/components/*.vue` files is re-exported as a named export.
 
 ## Notes
-
-- The delivery **store is deliberately not exported** here. The rationale (per the file header): if a store were also published, consumers would have a second, wider path to the same data, and the wider path always wins. Components fetch their own state, so callers never need to know what a shipping rate is.
-- The public surface is intentionally minimal: four components + one composable. Adding a new export here is a deliberate API decision, not a convenience re-export.
+- The header lists what is never published: views, routes, the manifest, `response-schemas.ts` and locales.
+- `schemas.ts` is also left out unless a sibling imports it. It pulls the generated Zod contract into the entry chunk, which `tests/cross-cutting/entry-chunk-budget.spec.ts` budgets.
+- The governing rule is documented in `docs/understand/strategic-ddd.md` §5.
+- Because the file uses `export *`, anything newly exported from `enums`, `store`, the composable or `domain` becomes public automatically. New components need an explicit line here.

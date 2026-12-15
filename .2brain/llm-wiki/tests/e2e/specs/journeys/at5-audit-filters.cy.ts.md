@@ -1,36 +1,41 @@
 ---
 source: tests/e2e/specs/journeys/at5-audit-filters.cy.ts
-sha256: 4b254a0409729cbfb95de60a07212c49739a22198e5d59acaa3c62fb28de797d
-signature: 327c16c90b0707e72faeb73eded6afb67c198d9a7cc9a487c4b50dc39be18f3b
-generated_at: 2026-11-10T06:50:54.552516+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a50036d2e160444727c0dc68913ccec23fe6c4a2422077de8eaf0a6dafba5c41
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:50:48.419439+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at5-audit-filters.cy.ts
 
 ## Purpose
-
-E2E story that verifies every filter on the shop's audit page (action, actor, outcome, since, and reset) correctly narrows or restores the audit trail. It seeds one known success action (admin cancels an order) and one known failure (a refused login), then asserts each filter isolates exactly the rows that should match.
+Cypress end-to-end journey "AT5" that checks each filter on the `/en/audit` page. It creates one known audit action (an admin edits a user's phone) and one failed login. It then verifies that each filter narrows the trail correctly and that reset restores it. The file declares `requires-module: account, observability, users`. Assertions read the row cells directly, because the page has no other handle.
 
 ## Key elements
-
-- **`UserLike`** – minimal interface (`id: string`) for reading a user's id from an API response.
-- **`search()`** – clicks `[data-test=search-submit]` and calls `cy.settleNetwork()` so subsequent assertions run after the list re-renders.
-- **`beforeEach`** – visits `/en` and calls `cy.restore()` to reset database state before each run.
-- **Single `it` block** – the entire test. It:
-  1. Seeds a success row by cancelling `order.awaitingTransfer` via `cy.apiAs`.
-  2. Seeds a failure row by POSTing a deliberately wrong password to `/account/login`.
-  3. Logs in as admin, looks up the admin's `id` via `/users/search`.
-  4. Visits `/en/audit` and then, in sequence, applies each filter, asserts row content, and resets.
+- `UserLike`: a minimal `{ id: string }` interface for the `/users/search` response items.
+- `search()`: a local helper that clicks `[data-test=search-submit]` and then calls `cy.settleNetwork()`.
+- A single `describe`/`it` block. Its `beforeEach` visits `/en` and calls `cy.restore()`.
+- Setup in the test:
+  - It looks up the customer's id through `POST /users/search` as admin.
+  - It sends `PATCH /users/:id` with a new phone number.
+  - It calls `auditHas(userId, 'admin.user.updated')` to wait for the audit row.
+  - It sends a `/account/login` request with a wrong password, which should produce a `failure` row.
+  - It logs in as admin and looks up the admin's id.
+- Steps, in order, each using `cy.step`:
+  - **action:** every row contains `admin.user.updated`.
+  - **actor:** every row contains the admin's id.
+  - **outcome:** `Failure` rows all contain "failure", and `Success` rows never do.
+  - **credential:** the key `sk_nosuchkey` leaves no rows, and reset brings them back.
+  - **since:** `2099-01-01T00:00` leaves no rows.
+  - **until:** `2020-01-01T00:00` leaves no rows, with `since` cleared first.
+  - **reset:** the rows return.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. The `requires-module` comment at the top declares a logical dependency on the `account`, `observability`, `orders`, and `users` modules.
+- Imports `auditHas` from `tests/support/e2e/steps.ts` and uses it to wait for the audit write after the PATCH.
 
 ## Notes
-
-- All row assertions read `$row.text()` directly; the audit rows have no per-cell `data-test` attributes, so the test relies on substring matching within the full row text.
-- The `since` filter test uses `2099-01-01T00:00`—a far-future timestamp—so the result is deterministically empty without needing to know the current date.
-- The failed-login seed uses `failOnStatusCode: false` because a 401/403 is the expected response that creates the audit `failure` row.
-- `cy.trackNetwork()` is called immediately before `cy.visit('/en/audit')` and before `cy.settleNetwork()`, ensuring the initial page-load requests are captured for the settle wait.
-- Each filter step ends with a reset click (`[data-test=search-reset]`) so the next filter starts from the unfiltered list.
+- The test also calls custom Cypress commands that are not defined in this file (`cy.restore`, `cy.accountOf`, `cy.apiAs`, `cy.loginAs`, `cy.env`, `cy.trackNetwork`, `cy.settleNetwork`, `cy.step`, `cy.pickOption`).
+- The credential filter is only checked for the empty case. The comment says the key's own rows are covered in `in7-a-key-has-limits`.
+- Elements are selected by `data-test` attributes (`filter-action`, `filter-actor`, `filter-outcome`, `filter-credential`, `filter-since`, `filter-until`, `search-submit`, `search-reset`, `list-row`).
+- The failed login uses `failOnStatusCode: false` and takes `apiUrl` from `cy.env`.
+- The `@all` alias stores the initial row count, but nothing later reads it.

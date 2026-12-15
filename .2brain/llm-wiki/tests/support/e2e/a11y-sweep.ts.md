@@ -1,40 +1,49 @@
 ---
 source: tests/support/e2e/a11y-sweep.ts
-sha256: 6f28930aa95c3568463176d268144ab49120ed0b733d9014e75826ea0453d317
-signature: 246f0b7cd93adb36f193049b4078e9005565f884138cfd3dd68f7264137ba027
-generated_at: 2026-11-10T07:26:11.363020+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:24:28.205684+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/a11y-sweep.ts
 
 ## Purpose
-
-Shared helper that runs one accessibility and layout sweep across a set of routes at a given authentication level. It lives in `tests/support/` so that every module's `a11y.cy.ts` spec can import it without re-implementing the audit loop, while remaining free of any domain-specific route list — callers supply their own routes, keeping coverage co-located with the module that owns them.
+Shared Cypress helper that runs one axe accessibility sweep over a set of routes at a single authentication level. Each module's e2e spec supplies its own routes, so a deleted module takes its a11y coverage with it instead of leaving orphaned routes in a central list. The file deliberately names no domain; it owns only the sweep mechanics. A cross-cutting a11y-coverage spec checks that every route in each module's `routes.ts` is visited by some sweep.
 
 ## Key elements
-
-- **`A11ySweepCase`** (exported interface) — one audited state of one route: `name`, `route`, optional `prepare` (Cypress commands run after load, before axe), optional `theme: 'dark'`, optional `viewport`, optional `layout` (narrows the layout matrix or opts into single-element checks).
-- **`A11ySweepRoute`** (exported type) — re-export of `SweepRoute`; a path string or a function that resolves one at runtime.
-- **`sweepA11y`** (exported function) — the main entry point. Accepts a label, an array of terse `[name, route]` tuples or full `A11ySweepCase` objects, and an optional `E2ERole`. In audit mode it creates one `it()` per case; in capture mode it creates one `it()` per planned shot.
-- **`auditAt`** (internal) — runs `cy.checkLayout`, `cy.checkTargetComfort` (phone widths), `cy.checkPageA11y` (phone only), `cy.checkTouchReachable`, and a text-mode overflow/clipped re-check at the given viewport size.
-- **`sweepLayout`** (internal) — iterates over the viewport matrix (or a single pinned size), resizing in place via `applyViewport` to preserve `prepare` state.
-- **`captureA11y`** / **`captureShot`** (internal) — capture-mode path: expands cases into planned shots via `expandCaptureCases`, then photographs each shot with `cy.captureDesign`.
-- **`MATRIX_ORDER`** — canonical viewport order: desktop → tablet → phone-landscape → phone → phone-small.
-- **`TOUCH_SCAN_SIZE`** — `'phone-small'`; the touch-reach scan runs once at this size (or at a case's pinned touch viewport).
+- `A11ySweepCase`: one audited state of one route. Fields:
+  - `name`: what a failure reports.
+  - `route`: a path with the locale prefix, or a function resolved inside the test (for example to carry a record id).
+  - `prepare`: puts the page in a state before axe runs.
+  - `theme`: `'dark'`, switched through the toggle.
+  - `viewport`: a named size from the layout matrix.
+  - `layout`: `LayoutCaseOptions` that narrow the matrix or allow single elements.
+- `A11ySweepRoute`: alias of `SweepRoute` (a path, or a way to find one once the backend can be asked).
+- `A11ySweepEntry` and `toCase`: allow the terse `[name, route]` tuple as well as a full case, and expand the tuple into a case.
+- `MATRIX_ORDER`: the sizes walked after the first: desktop, tablet, phone-landscape, phone, phone-small.
+- `auditAt(case, size)`: runs `cy.checkLayout` at a size, plus:
+  - `checkTargetComfort` at phone and phone-small.
+  - `checkFocusWalk` at phone-small only.
+  - `checkPageA11y` at phone.
+  - `checkTouchReachable` where `isTouchScanned` allows it.
+  - A text-mode layout re-check (`overflow` and `clipped` only) when `TEXT_MODE_AT[size]` is set.
+- `sweepLayout(case, first)`: resizes in place across the sizes the case covers, or only the loaded size when the case pins a `viewport`. It reuses the page state `prepare` built.
+- `captureShot` / `captureA11y`: capture mode. It emits one `it()` per planned shot, expanded from `capture-matrix`, and calls `cy.captureDesign()` instead of auditing.
+- The exported sweep function (its signature is cut off in the visible source) takes a label and routes, `[human name, path]` pairs or cases.
 
 ## Relationships
-
-- **`scripts/e2e/layout-findings.ts`** — provides `sizesFor`, `TEXT_MODE_AT`, `assertCaseOptions`, and the `LayoutCaseOptions` type; defines the layout matrix this sweep walks.
-- **`scripts/e2e/viewports.ts`** — provides `VIEWPORTS` (width/touch metadata per size) and `ViewportName`; used for narrow-width checks and the `isNarrow` guard.
-- **`scripts/audit/design-manual/scripts/capture-matrix.ts`** — provides `expandCaptureCases`, `moduleOfSpec`, `withLocale`, `PlannedShot`, and `DEFAULT_LOCALE`; drives the capture-mode shot expansion.
-- **Module a11y specs** — `src/modules/account/tests/e2e/a11y.cy.ts`, `src/modules/api-keys/tests/e2e/a11y.cy.ts`, `src/modules/cart/tests/e2e/a11y.cy.ts`, `src/modules/example/tests/e2e/a11y.cy.ts`, `src/modules/inventory/tests/e2e/a11y.cy.ts`, `src/modules/locales/tests/e2e/a11y.cy.ts`, `src/modules/observability/tests/e2e/a11y.cy.ts`, `src/modules/orders/tests/e2e/a11y.cy.ts`, `src/modules/payments/tests/e2e/a11y.cy.ts`, `src/modules/products/tests/e2e/a11y.cy.ts`, `src/modules/returns/tests/e2e/a11y.cy.ts`, `src/modules/stats/tests/e2e/a11y.cy.ts` — the sole consumers. Each imports `sweepA11y` and `A11ySweepCase` and passes its own route list. No module is named inside this file.
+- `scripts/e2e/layout-findings.ts`: supplies `assertCaseOptions`, `sizesFor`, `TEXT_MODE_AT` and `LayoutCaseOptions`.
+- `scripts/e2e/viewports.ts`: supplies `VIEWPORTS` and `ViewportName`. Widths and touch flags decide which checks run.
+- `scripts/audit/design-manual/scripts/capture-matrix.ts`: supplies `expandCaptureCases`, `moduleOfSpec`, `withLocale`, `PlannedShot` and `DEFAULT_LOCALE`. It decides which sizes, themes and locales a case becomes in capture mode.
+- The module a11y specs (`src/modules/*/tests/e2e/a11y.cy.ts`, `src/modules/addresses/tests/e2e/address-dialog-a11y.cy.ts`) are the callers. Each passes its own routes to this sweep.
+- `src/modules/locales/tests/use-dictionary-aggregation.spec.ts` is also a graph neighbor. The visible source does not show how it interacts with this file.
+- Sibling support files imported here: `apply-viewport`, `commands`, `layout-checks`, `sweep-state` and `../scenario-description` (for `E2ERole`). Also `src/ui/vuetify/breakpoints` (for `BREAKPOINTS`).
 
 ## Notes
-
-- **Gate is intentionally narrow.** `cy.checkPageA11y` fails on `serious` and `critical` axe impact only; advisory and minor findings are still written to `reports/a11y/` but do not fail the run.
-- **No central route list.** The file deliberately avoids importing any module's routes. A separate spec (`tests/cross-cutting/a11y-coverage.spec.ts`) cross-checks that every declared route is visited by some sweep.
-- **Resize, not reload.** `sweepLayout` resizes the viewport in place after `prepare` has run so the prepared UI state (open drawers, form errors, etc.) is preserved across sizes.
-- **`prepare` timing.** The `prepare` callback is enqueued *after* the content wait and *before* axe, so it sets up interactive states that only exist post-action.
-- **Capture mode is opt-in.** The `E2E_DESIGN_CAPTURE` env var (exposed as `designCaptureLocales` in the Cypress config) switches the entire spec to photographing; with it unset, behavior is identical to a normal audit run.
-- **Theme assertion in capture mode.** `captureShot` asserts the Vuetify theme class is present before calling `cy.captureDesign`, because the default theme depends on the visitor's stored preference or OS setting.
+- Only `serious` and `critical` axe findings fail a run (see `cy.checkPageA11y()`). All findings are written to `reports/a11y/`.
+- `viewport`, `theme` and `prepare` are applied after the content wait and before axe.
+- Capture mode is enabled with `E2E_DESIGN_CAPTURE=true` (`expose.designCapture`). It is read when the spec is collected, because the matrix decides how many `it()`s exist. It skips axe, the layout matrix and the touch scan.
+- Capture locales come from `Cypress.expose('designCaptureLocales')` as a comma-separated string, falling back to `DEFAULT_LOCALE`.
+- Each capture shot asserts the `.v-theme--<theme>` class, so it never records the host's preferred theme.
+- The touch scan runs once, at `phone-small`, for matrix cases. Cases pinned to a touch viewport are scanned at that viewport.
+- Resizing in place is used instead of reloading because it keeps the state `prepare` built. The file's comment says nothing in `src/` reads the width at mount.
+- Dark theme is switched through the UI toggle, not by setting Vuetify's theme directly, so the sweep only audits states a visitor can reach.

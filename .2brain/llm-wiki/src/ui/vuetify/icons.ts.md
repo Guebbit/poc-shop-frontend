@@ -1,29 +1,26 @@
 ---
 source: src/ui/vuetify/icons.ts
-sha256: d3bf5be3738d32b7962a9c9c99f90bd0744c2f645b79cac6f28f103196804864
-signature: 403e83c0f2ae7c1c90a72c633346f5e4ae2d9c9e56eb3b182538c417abf1ad44
-generated_at: 2026-11-10T06:33:52.211920+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 54b385d78a94ed7752bc44f9350c37ed109a54d8c4e8c59780e6b6fc1674c643
+context_sha256: 0a1df6cc43422f30ff78adfe5322ac5ded5fb61fa62be1d02747e11e2604dc9b
+generated_at: 2026-12-14T13:33:29.963635+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/icons.ts
 
 ## Purpose
-
-Wires **lucide-vue-next** into Vuetify as its icon system, providing the alias map Vuetify internals look up and the render function Vuetify calls to produce icon vnodes. This keeps the app on a single icon library (already used in views) and avoids adding the `@mdi/font` icon-font payload.
+Makes lucide (`lucide-vue-next`) the icon system for Vuetify. It keeps the app on one icon library and avoids shipping the `@mdi/font` icon-font payload. Vuetify's internal icon names resolve to lucide components, and views can also pass lucide components directly to any `icon` prop.
 
 ## Key elements
-
-- **`lucideAliases: IconAliases`** — Maps every internal icon name Vuetify components reference (e.g. `collapse`, `checkboxOn`, `sortAsc`, hotkey glyphs like `ctrl`/`alt`) to a specific `lucide-vue-next` component.
-- **`lucideIconSet: IconSet`** — The object Vuetify consumes as its icon set. Its single `component` function receives `IconProps`, reads `props.icon` (the resolved lucide component), and returns `h(component, { size: '1.25em', strokeWidth: 2 })`.
+- **`lucideAliases: IconAliases`** maps each internal Vuetify icon name to a lucide component. It covers:
+  - Standard Vuetify aliases such as `collapse`, `complete`, `cancel`, `close`, `delete`, `clear`, `success`, `info`, `warning`, `error`, `prev`, `next`, the checkbox and radio states, `sortAsc`/`sortDesc`, `expand`, `menu`, `dropdown`, `rating*`, `loading`, `first`/`last`, `unfold`, `file`, `calendar`, `clock`, `treeview*`, `eyeDropper` and `upload`.
+  - Extra aliases for hotkey glyphs (used by `v-hotkey` and similar): `color`, `command`, `ctrl`, `space`, `shift`, `alt`, `enter`, `arrowup`, `arrowdown`, `arrowleft`, `arrowright` and `backspace`.
+- **`lucideIconSet: IconSet`** is an object with a single `component` render function. It takes `IconProps` and returns `h(props.icon, { size: '1.25em', strokeWidth: 2 })`. This sizes lucide icons relative to the surrounding text so they match Vuetify's default icon-font metrics.
 
 ## Relationships
-
-- **`src/ui/vuetify/index.ts`** — Imports `lucideAliases` and `lucideIconSet` and registers them in Vuetify's configuration (`icons: { aliases, set }`), making them available to every Vuetify component in the app.
+- `src/ui/vuetify/index.ts` is the neighboring module in the dependency graph. It is the Vuetify setup entry point, and this file supplies the alias map and icon set for it to register as Vuetify's icon configuration.
 
 ## Notes
-
-- `size: '1.25em'` and `strokeWidth: 2` are deliberate: they match Vuetify's default icon-font metrics so lucide icons sit at the same visual weight as the rest of the UI.
-- Both `success` and `error` map to `CircleAlert`; there is no distinct "error" glyph in this set.
-- `ratingEmpty` and `ratingFull` both map to `Star` (full vs. empty is presumably handled by Vuetify's opacity/color, not by a different component).
-- Hotkey aliases (`ctrl`, `alt`, `space`, `enter`, etc.) exist solely for `v-hotkey`-style components; they are not used by standard Vuetify widgets.
+- `lucideIconSet.component` throws a `TypeError` if `props.icon` is not a function. Strings and arrays are valid `IconValue`s in Vuetify, but this set rejects them. Only components, either resolved from `lucideAliases` or passed directly, work.
+- Several aliases share one icon, so they look identical: `cancel`, `close`, `delete` and `clear` all use `X`, and `warning` and `error` both use `CircleAlert`. `ratingEmpty` and `ratingFull` both use `Star`, so rating states aren't distinguished by glyph. `ctrl` uses `ChevronUp`.
+- To add an alias, import the lucide icon and add a key to `lucideAliases`.

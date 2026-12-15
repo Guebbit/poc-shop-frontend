@@ -1,37 +1,34 @@
 ---
 source: tests/unit/scripts/mutation/overlay.spec.ts
-sha256: d97f80b6e141f83111365f914061fd00a8400c0a2803ca68d24252264536493e
-signature: aaf77ff667d94ab4a830a8b1b52ef2fa52a5b7029c886c87e9c22e0aff03a1d6
-generated_at: 2026-11-10T08:22:16.926179+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d97f80b6e141f83111365f914061fd00a8400c0a2803ca68d24252264536493e
+context_sha256: e4c404172e0da1cb1ed1ee4dbcfc0ba30706572c78b604d5263e9661f433160f
+generated_at: 2026-12-14T15:05:56.774000+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/mutation/overlay.spec.ts
 
 ## Purpose
-
-Vitest spec for `scripts/mutation/overlay.ts`. It verifies that `overlayReport` correctly merges a partial mutation run over a full report on disk (preserving per-file mutants, disambiguating test ids, and guaranteeing unique mutant ids) and that `renderHtml` splices a report JSON into a Stryker viewer page with the expected escaping.
+Vitest unit tests for `scripts/mutation/overlay.ts`, which lays a partial Stryker mutation run over the whole report on disk. The tests use small hand-built Stryker reports that mimic the real report shape.
 
 ## Key elements
-
-- **`mutant(id, status, coveredBy?)`** – builds a single mutant object shaped like a Stryker report entry (fixed `mutatorName`, fixed location).
-- **`reportOf(files, tests?)`** – assembles a minimal `StrykerReport` with the given file/mutant pairs and an optional list of tests under one constant test file.
-- **`mutantsOf(merged, file)`** – shortcut to `merged.files[file].mutants` for readable assertions.
-- **`testName(merged, id)`** – looks up a test name by id within the merged report's single test file.
-- **`describe('overlayReport')`** – three tests:
-  - Partial-run files replace whole-report files; untouched files are carried through.
-  - Mutants in each file keep pointing at their *own* report's test even when both reports reuse the same numeric test id.
-  - Mutant ids remain globally unique after the merge.
-- **`describe('renderHtml')`** – two tests:
-  - The report JSON replaces the placeholder, and `</script>` inside string values is escaped as `"<"+"/script>"` (matching Stryker's own convention).
-  - A template that lacks the `app.report` anchor causes a thrown error mentioning `app.report`.
+- `TEST_FILE` — a constant naming the single test file path that holds the tests of every fixture report.
+- `mutant(id, status, coveredBy)` — builds a `ConditionalExpression` mutant with a fixed location.
+- `reportOf(files, tests)` — builds a `StrykerReport` (schema `1.0`) from `[file, mutants]` pairs and `[id, name]` tests.
+- `mutantsOf(merged, file)` — returns the mutants of one file in the merged report.
+- `testName(merged, id)` — resolves a test id to its name in the merged report.
+- `describe('overlayReport')` tests:
+  - Files the partial run measured come from the partial report. All other files come from the whole report.
+  - A mutant keeps pointing at its own test when both reports used test id `0`.
+  - Mutant ids are unique after the merge, although both reports numbered from `0`.
+- `describe('renderHtml')` tests:
+  - The report is swapped into the `app.report = ...` line of Stryker's HTML template. It is escaped so `</script>` becomes `<"+"/script>`, and the old report is removed.
+  - It throws an error matching `/app\.report/` when the template has no such line, which would mean a Stryker upgrade changed the page.
 
 ## Relationships
-
-- **`scripts/mutation/overlay.ts`** – the module under test. This file imports `overlayReport`, `renderHtml`, and the `StrykerReport` type from it. All assertions exercise the public behavior of those two functions.
+- Imports `overlayReport`, `renderHtml` and the `StrykerReport` type from `scripts/mutation/overlay.ts`, the only module under test.
+- `src/modules/shop-tasks/tests/notices.spec.ts` is a graph neighbor. The file content shows no direct interaction with it.
 
 ## Notes
-
-- Fixtures are hand-built and intentionally minimal; they do not mirror a real Stryker output file (no `config`, no per-test `location` beyond a synthetic line number).
-- The `renderHtml` escape assertion is coupled to Stryker's internal `</script>` workaround (`"<"+"/script>"`). If Stryker changes that convention, this test will fail even though the merge logic is correct.
-- The `mutant` helper hard-codes `mutatorName: 'ConditionalExpression'` and a `1:1–1:9` location; no test asserts on those fields, so they are purely structural.
+- The tests rely on id collisions: both reports deliberately start mutant and test ids at `0`. They check that the merge remaps ids rather than trusting them.
+- The `renderHtml` template is a minimal three-line `<script>` snippet, and the expected output keeps its 6-space indentation.

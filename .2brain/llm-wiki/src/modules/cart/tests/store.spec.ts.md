@@ -1,38 +1,44 @@
 ---
 source: src/modules/cart/tests/store.spec.ts
-sha256: 05e201af488174a130c9068f036bcff646ff6eab471e41eda2aadac4910c2fd6
-signature: 289def49afb11851353e0ad169125108c6fc0178ef7eff6d03b8a8f685f4505f
-generated_at: 2026-11-10T04:12:04.539975+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 267ad60297c5487fdb19855317b222c7cb8c0dc72d9825e646a63cc801da73f8
+context_sha256: e9383df6bf8e4942c02151a06423bef32c30888f27918afceee58625276f74eb
+generated_at: 2026-12-14T11:06:23.915272+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/store.spec.ts
 
 ## Purpose
-
-Vitest unit tests for `useCartStore`, verifying that every store action stores the API payload verbatim, that derived getters (`badgeQuantity`, `cartItems`, `cartSummary`, `cartShipping`) behave correctly in both the unfetched and post-fetch states, and that error semantics (401 vs. 500 on summary, rejection envelopes on checkout) match the contract described in the module's header comment.
+Vitest unit tests for `useCartStore` (`../store`). The cart store owns real state: each action replaces the local cart with the payload the API returned. The file guards three rules stated in its header: `clearCart()` uses its own bodyless `DELETE /cart/items` URL, separate from `removeCartItem`'s `DELETE /cart/items/:productId`. The summary getters must survive an unfetched cart. Checkout must report both outcomes, because the backend emits `checkout_completed` and `checkout_failed` and the funnel is built across the two repos.
 
 ## Key elements
-
-- **`RESPONSES`** — module-level object holding every canned API response, each wrapped in `contractBody` or `contractResponse` so a fixture that drifts from its generated schema fails the whole file at import time.
-- **`CART` / `EMPTY_CART` / `ORDER`** — the canonical fixture payloads (one line, two units, EUR) and their zero-state counterpart.
-- **`cartTotalling(totalPrice)`** — builds a `GetCartResponse` answer with a parameterised total, used by tests that assert on a specific `totalPrice`.
-- **`apiFailure(status)` / `apiFailure409()`** — produce the API's rejection envelope via `aProblem` (not an `Error`), matching what `onResponseReject` emits in production.
-- **`signInAs(id?)`** — sets `useSessionStore().viewer` directly and returns `nextTick()`, so watcher-driven side-effects settle before assertions run.
-- **`lastIdempotencyKey()`** — inspects the most recent `apiCheckout` mock call to read the `Idempotency-Key` header the store sent.
-- **`vi.mock('@api', …)`** — replaces every cart/catalogue API function with a `vi.fn` that resolves to the corresponding `RESPONSES` entry; `getProductById` is parameterised by product id.
-- **`describe` blocks** — one per store action (`fetchSummary`, `fetchCart`, `addCartItem`, `updateCartItem`, `removeCartItem`, `clearCart`, `setShippingMethod`, checkout/reorder) plus an initial-state block and a `before anything is fetched` block.
+- **Fixtures**
+  - `CART`: one line (`p1`, quantity 2) with EUR summary and a `standard` shipping option.
+  - `EMPTY_CART`: the cart after its last line is removed.
+  - `ORDER`: built with `anOrder(...)` from `CART`.
+  - `aProduct(id, requiresShipping)`: a catalogue product payload.
+  - `cartTotalling(totalPrice)`: a `GET /cart` answer with a given total.
+- **`RESPONSES`**: canned answers for every mocked endpoint (cart, summary, added, updated, removed, cleared, checkedOut, reordered, shippingSet, product). Each is validated once against its generated orval response schema (`contractBody` / `contractResponse`), so a fixture that drifts from the contract fails the whole file.
+- **`vi.mock('@api', …)`**: replaces the API client functions (`getCart`, `getCartSummary`, `addCartItem`, `updateCartItemByProductId`, `deleteCartItemByProductId`, `clearCart`, `setCartShippingMethod`, `checkout`, `reorder`, `getProductById`) with `vi.fn` defaults resolving to `RESPONSES`.
+- **`apiFailure(status)` / `apiFailure409()`**: reject with the `aProblem` error envelope, not an `Error`. `apiFailure409` returns the problem rather than a rejected promise.
+- **`lastIdempotencyKey()`**: reads the `Idempotency-Key` header off the latest `apiCheckout` call.
+- **`signInAs(id?)`**: sets the session store's `viewer` directly (or signs out when `id` is `undefined`) and awaits `nextTick`, since the store's watcher reads `viewer.id`.
+- **`describe('useCartStore')`**: `beforeEach` sets a fresh Pinia and clears mocks. The visible cases cover:
+  - `fetchSummary`: seeds `badgeQuantity` (units, not lines) and `badgeMoney`. A 401 reads as "no cart", leaving the badge empty. Any other failure, such as a 500, rejects.
+  - The state before any fetch: `cart`, `cartSummary` and `cartShipping` are undefined and `cartItems` is `[]`.
+  - `fetchCart`: stores the payload and derives items and summary from it.
+  - `addCartItem`: sends the product and the quantity to add, then replaces the local cart.
+  - "what stock did to a write": `lineWarnings` keeps a stock warning per product until that line is written again. A background `fetchCart` doesn't wipe it, and removing the line clears it.
+  - `updateCartItem`: starts with the product in the path and only the quantity sent. Further cases follow in the rest of the file.
 
 ## Relationships
-
-- **`src/modules/cart/store.ts`** — the system under test; every `describe` block exercises one action or getter exported from this store.
-- **`tests/support/unit/orval-fixture-schema.ts`** — provides `contractBody` and `contractResponse`, which validate each fixture against its Orval-generated response schema at module scope.
-- **`tests/support/unit/fixtures.ts`** — provides `anOrder` (used to build `ORDER`) and `aProblem` (used by `apiFailure`/`apiFailure409`) to keep error-envelope shape consistent with other test files.
-- **`tests/support/unit/async-answers.ts`** — exports the `Answer<T>` type used in `contractBody`/`contractResponse` generics and the `answered` helper for composing async mock return values.
+- **`src/modules/cart/store.ts`**: the system under test (`useCartStore`).
+- **`src/modules/cart/tests/cart-fixtures.ts`**: provides `anOrder`, used to build `ORDER`.
+- **`tests/support/unit/orval-fixture-schema.ts`**: provides `contractBody` and `contractResponse` for schema-checking fixtures against `@api/schemas`.
+- **`tests/support/unit/fixtures.ts`**: provides `aProblem` for the error envelope.
+- **`tests/support/unit/async-answers.ts`**: provides the `answered` helper and the `Answer` type, used to type mocked API answers.
 
 ## Notes
-
-- All fixtures are schema-validated **once at module load**, not per test. A broken schema or a drifted fixture causes the entire spec file to fail on import — a deliberate fail-fast choice documented in the `RESPONSES` JSDoc.
-- `apiFailure` deliberately rejects with a plain object (not `Error`), annotated with an `eslint-disable` comment: this mirrors the real rejection contract where `onResponseReject` passes through the API's problem envelope built by `aProblem`.
-- The header comment documents two non-obvious API design decisions the tests intentionally lock in: `clearCart` is bodyless `DELETE /cart/items` (distinct from `DELETE /cart/items/:id`), and `updateCartItem` replaces the *entire* local cart from the recalculated response rather than patching a single line.
-- `beforeEach` resets Pinia (`setActivePinia(createPinia())`) and clears all mocks, so each test starts from a pristine store with no residual state.
+- The API client's rejection contract is an error envelope, not an `Error`. This is why `apiFailure` carries an eslint-disable for `prefer-promise-reject-errors`.
+- Fixtures go through schema validation at module load, so a contract change breaks the whole file rather than one test.
+- Tests return promises (`.then` chains) instead of using `async/await`.

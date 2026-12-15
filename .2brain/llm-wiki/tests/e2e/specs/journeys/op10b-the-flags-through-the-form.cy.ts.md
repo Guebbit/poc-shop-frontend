@@ -1,33 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/op10b-the-flags-through-the-form.cy.ts
-sha256: b4ea2585ecf0f34ffb7cbdec4a439c5220d7236e626621ea6ac4bf0e22cc2afe
-signature: 52881d0e190fdb4a4c05c31c6f6813aa20a22c2f9dcdca6480a088da09439f0f
-generated_at: 2026-11-10T07:11:53.455858+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f477560d0fdbe248ecd3b62188a2759970c2ed03e0a55e8a476bf871651e24f7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:10:31.872806+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op10b-the-flags-through-the-form.cy.ts
 
 ## Purpose
-
-End-to-end Cypress spec (journey OP10b) that verifies product flags—`requiresShipping`, `noWithdrawal`, `purchasable`—survive the create-and-edit form round-trip, and that taking a product off sale from the edit form is reflected in the staff list's sale-status filter and in the guest-facing product page.
+A Cypress end-to-end journey (OP10b) checking that product flags survive the product form. An editor creates one product that doesn't require shipping and one with no right of withdrawal, then confirms that the API and the edit form both show the flags. A third product is taken off sale through the edit form, and the spec checks how that shows up in the staff list and for a guest. The checkout side of these flags belongs to a separate journey (CU10).
 
 ## Key elements
-
-- **`FlagsLike`** (interface) — the minimal product shape the spec reads back from the API (`id`, `requiresShipping?`, `noWithdrawal?`, `purchasable?`).
-- **`unique()`** — returns a timestamp + random-suffix string so two specs running against the same backend don't collide on product titles.
-- **`createWithFlag(title, flag)`** — navigates to the product-create form, fills title/price, clicks the given flag's checkbox (`requires-shipping` or `no-withdrawal`), uploads a fixture image, submits, and resolves the new product's `id` from the URL.
-- **`describe` / `it` block** — a single test that uses `cy.step` to demarcate three scenarios: (1) create with `requiresShipping=false`, verify API + edit form; (2) create with `noWithdrawal=true`, verify API + edit form; (3) toggle `purchasable` off via the edit form, then confirm the staff filter finds it and a guest sees it listed but not add-to-cart-enabled.
-- **`beforeEach`** — visits `/en`, calls `cy.restore()`, revisits `/en` (snapshot-restore pattern for a clean backend state per test).
+- `FlagsLike` — the slice of a product the spec reads: `id`, `requiresShipping`, `noWithdrawal`, `purchasable`.
+- `unique()` — returns a timestamp plus a random suffix, so titles don't collide when specs share a backend.
+- `createWithFlag(title, flag)` — visits `/en/products/create`, fills the English title, sets the price to `12.00`, and clicks the `requires-shipping` or `no-withdrawal` switch. It then uploads `tests/e2e/fixtures/sample-image.png`, submits the form, and yields the new product id parsed from the URL path.
+- The `describe` block has one `it`, split into `cy.step` stages:
+  1. **Digital product.** Created with `requires-shipping` flipped. The API shows `requiresShipping=false` and `noWithdrawal=false`. The edit form shows the weight field and both switches unchecked.
+  2. **No-withdrawal product.** The API shows `noWithdrawal=true` and `requiresShipping=true`. The edit form shows the `no-withdrawal` switch checked.
+  3. **Off-sale product.** Made with `cy.createProduct`, then `purchasable` is unchecked in the edit form and the form is submitted. The spec expects "Product updated successfully" and the API reporting `purchasable=false`.
+  4. **Staff list.** `/en/products` is filtered with `filter-purchasable` set to "Off sale" and the title typed into `filter-text`. Exactly one `row-view` should remain.
+  5. **Guest view.** After `cy.logout()`, the product page shows `product-purchasable` and a stock stat reading "Not available right now". There is no `add-to-cart` element.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. The `requires-module` header declares a dependency on the `account` and `products` modules.
+This file has no graph neighbors and no tracked dependencies on other source files. It is a standalone spec that is run by Cypress.
 
 ## Notes
-
-- The spec is written as **one** `it` with `cy.step` dividers rather than multiple `it` blocks, so a failure in any step aborts the remaining steps.
-- `cy.restore()` in `beforeEach` implies the suite relies on a snapshot/restore fixture to reset backend data; running this spec in isolation without the supporting infrastructure will fail.
-- Several interactions use `{ force: true }` (checkbox clicks, file input select) because the elements may be partially obscured by the translation panel or other form UI.
-- The checkout-side behavior of these flags is explicitly out of scope here; it is covered by journey **CU10**.
-- The file path `tests/e2e/fixtures/sample-image.png` is hardcoded as the image upload fixture.
+- The file header declares `// requires-module: account, products`.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again to reset backend state.
+- Switch inputs are clicked or unchecked with `{ force: true }`, and the file input is set with `selectFile(..., { force: true })`.
+- The guest check asserts the stock stat before asserting that `add-to-cart` is absent. That order shows the product data has loaded, so the absence isn't just a page still rendering.
+- The edit-form steps wait for the weight field or a non-empty price field before interacting.

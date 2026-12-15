@@ -1,39 +1,46 @@
 ---
 source: src/modules/inventory/components/StockBoard.vue
-sha256: f893c98c451af3c84130418e5a3df4ed866ff5a3befd3ba398d60ca4c78f98cf
-signature: 9e263610c281c643c164eaf517d92bd6d4cc37137aeede2ad302cc6d3a0001b5
-generated_at: 2026-11-10T04:30:42.986019+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8d80dbc26d9789537d5f07accc4f99554cf31bdc906b30f68031876788268ebb
+context_sha256: d6cf1aa5da395b0a6a7d8fbf94de57ef1760a2604407c5564b40cba1157f184e
+generated_at: 2026-12-14T11:15:18.091293+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/components/StockBoard.vue
 
 ## Purpose
-
-A tab-level table component that displays current shelf counts (on-hand, reserved, available, backorder limit, backordered) one row per product. It provides a "low only" filter, client-side pagination (10 rows), and a per-row action to open the backorder-limit editor. It is designed as a read-mostly admin view, not a data-entry surface.
+The "stock board" tab of the inventory page. It shows current shelf counts, one row per product, with on-hand, reserved, available, backorder limit and backordered figures. It can be filtered to low-availability products only. It reads from the inventory store directly. Its history button only emits an event, because the parent view owns jumping the ledger to that product.
 
 ## Key elements
-
-- **`levelHeaders`** (computed) — Localized column definitions passed to `DataTable`; the final "history" column is synthetic (button cell, no data field).
-- **`loadLevels()`** — Calls `inventoryStore.fetchLevels` with current page, `PAGE_SIZE` (10), and optional `lowOnly` flag; invoked on mount and whenever page or filter changes.
-- **`lowOnly`** (computed get/set) — Boolean switch model backed by the `filters` ref; `undefined`/absent means off.
-- **`editLimit(level)`** — Sets `limitRow` and `limitOpen`, triggering `BackorderLimitDialog` to render.
-- **`emit('history', productId)`** — Informs the parent view that the ledger below should jump to the named product.
-- **`syncUrl`** (from `useListUrlState`) — Keeps `levels-page` and `levels-lowOnly` in the URL so the board state survives navigation without colliding with the ledger's own `movements-*` keys.
-- **`onAmbientError`** (from `useAmbientError`) — Toasts fetch failures; there is no form-level inline error slot here.
-- **`rowActionSize`** (from `useTouchFriendlySize`) — Switches button density between `small` and default based on viewport for WCAG touch-target compliance.
+- **Dual script blocks**: a plain `<script>` sets `name: 'StockBoard'` for devtools and `<KeepAlive>`, because `<script setup>` can't declare a name.
+- **`emit('history', productId)`**: the only declared event. It fires when a row's history button is pressed.
+- **`levels`, `levelsTotal`, `loading`**: taken from `useInventoryStore` via `storeToRefs`.
+- **`levelHeaders`**: a computed list of localized column headers. The last column, `history`, is `synthetic` and has no title.
+- **`levelsPage`, `filters`, `lowOnly`**: page state and the single filter. `lowOnly` is a computed boolean over `filters.lowOnly`. Turning it off resets `filters` to `{}`.
+- **`useListUrlState`**: syncs the page and the `lowOnly` boolean to the URL with the prefix `levels`.
+- **`PAGE_SIZE`**: fixed at 10. `levelsPageTotal` is `ceil(levelsTotal / PAGE_SIZE)`.
+- **`loadLevels` / `loadBoard`**: `loadLevels` calls `inventoryStore.fetchLevels` with the page, page size, and `lowOnly` (sent as `undefined` when off). `loadBoard` clears `loadFailed`, calls `loadLevels`, and on error sets `loadFailed` and calls `onAmbientError`, which shows a toast.
+- **`editLimit(level)`**: stores the row in `limitRow` and opens the backorder-limit dialog.
+- **Watchers and lifecycle**:
+  - `watch(lowOnly, syncUrl)` syncs the URL when the switch changes.
+  - `watch([levelsPage, lowOnly], loadBoard)` reloads when either changes.
+  - `onMounted(loadBoard)` does the first load.
+- **Template**:
+  - A header row with a `v-switch` for low-only and a total-items status.
+  - A `ListEmptyState` with a retry button, shown when the load failed and there are no rows.
+  - A `DataTable` with custom cells for `available`, `backorderLimit` and `history`.
+  - A `BackorderLimitDialog` and a `ListPagination`.
 
 ## Relationships
-
-- **`src/modules/inventory/store.ts`** — Consumes `useInventoryStore`; reads `levels`, `levelsTotal`, `loading` via `storeToRefs` and calls `fetchLevels` for data.
-- **`src/modules/inventory/components/BackorderLimitDialog.vue`** — Conditionally rendered (`v-if="limitRow"`) as a child dialog for editing a single row's backorder limit.
-- **`src/modules/inventory/views/InventoryLedger.vue`** — Parent view that listens for the `history` emit and navigates its own table to the specified product.
-- **`src/modules/inventory/tests/stock-board.spec.ts`** — Unit/integration tests covering this component's rendering, filter, pagination, and emit behavior.
+- **`src/modules/inventory/store.ts`**: `useInventoryStore` supplies `levels`, `levelsTotal` and `loading`, and `fetchLevels` does the loading.
+- **`src/modules/inventory/components/BackorderLimitDialog.vue`**: rendered with `v-model="limitOpen"` and `:level="limitRow"`. It is only mounted once a row has been chosen (`v-if="limitRow"`).
+- **`src/modules/inventory/views/InventoryLedger.vue`**: the parent view. It handles the `history` event to jump the ledger below to that product. The `levels-*` URL prefix keeps this board's keys apart from the ledger's `movements-*` keys on the same screen.
+- **`src/modules/inventory/tests/stock-board.spec.ts`**: the spec for this component. The template carries `data-test` hooks such as `levels-low-only`, `levels-load-failed`, `level-history` and `board-pagination`.
+- **`src/modules/inventory/index.ts`** and **`src/infrastructure/utils/logger.ts`**: they are graph neighbors, but this file's visible code doesn't use either directly.
 
 ## Notes
-
-- The plain `<script>` block exists solely to export `name: 'StockBoard'`, which `<script setup>` cannot declare; it is required for `<KeepAlive>` matching and DevTools display.
-- The backorder-limit edit button is gated by `session.can('update', 'StockLevel')`, so read-only roles (e.g. manager) see the number but no gear icon.
-- URL-state keys are prefixed `levels-` (not a bare name) to avoid clobbering the `movements-*` keys used by the ledger tab on the same screen.
-- `PAGE_SIZE` is deliberately 10 — this is a small admin table, not a scrollable feed.
-- `watch([levelsPage, lowOnly], …)` triggers the data fetch; `watch(lowOnly, syncUrl)` is a *separate* watcher so URL sync does not depend on the fetch completing.
+- The backorder-limit edit button only shows when `session.can('update', 'StockLevel')`. A manager who can only read stock sees the numbers without it.
+- A `null` or `undefined` `backorderLimit` displays as the localized "unlimited" text.
+- The load-failed empty state shows only when the last load failed, nothing is loading, and there are no rows. If a failure happens while rows are already showing, the user only gets the toast.
+- Row action buttons use `useTouchFriendlySize` to get larger touch targets on small screens.
+- Errors are shown as ambient toasts because these background reads have no form to host an inline error.

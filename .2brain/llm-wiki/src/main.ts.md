@@ -1,39 +1,53 @@
 ---
 source: src/main.ts
-sha256: ac70ea09d7ff97fbd06369d3c24353a5f2551f71b073ec687291372543497c3f
-signature: d71babb554177f6275e02415606fe0b93fd927d366b87c8b9897ee2fc0f4ff66
-generated_at: 2026-11-10T03:17:47.906941+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dd4aef62c9258042f2348f55b4542250aa981d7da2d0bb9b73ad37cd9d38b39c
+context_sha256: 11179e1e9fc0f9c99b8bfaffb710e918badd3b57ee7f1037753cf1c58d04b26e
+generated_at: 2026-12-14T10:07:22.187360+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/main.ts
 
 ## Purpose
-
-The composition root and single entry point of the Vue 3 application. It wires infrastructure (Pinia, router, i18n, Vuetify, Vue Query) to module-contributed data (locale dictionaries, notices, response schemas, slots), then boots the app as one sequential promise chain—remote-locale merge → mount → observability → readiness signal—so no step can race the next.
+The composition root and entry point of the Vue app. It wires infrastructure (pinia, router, i18n, vuetify, vue-query) to the data contributed by the enabled modules (locale dictionaries, response schemas, session credential, audit/event targets, slots). It then boots the app as a single promise chain so no step can race the next. The response-schema contract loads lazily after mount instead of joining that chain.
 
 ## Key elements
-
-- **Module-scope wiring** (top-level, before `bootstrapApplication`): calls `registerLocaleContributors` and `registerNotices` so that locale dictionaries and notification-code metadata are available the instant the router's locale guard fires on the very first navigation.
-- **`bootstrapApplication()`** (const, not exported): the entire boot sequence as a `Promise.resolve().then(…).then(…)` chain.
-  - Creates and **activates** Pinia (`setActivePinia`) before any fetch, so the request interceptor can read the session store.
-  - Calls `mergeRemoteLocales()` to add API-discovered languages; never rejects (offline-safe).
-  - `createApp(App)` → installs `pinia`, `router`, `i18n`, `vuetify`, `VueQueryPlugin` → sets `app.config.errorHandler` → provides `SLOTS_KEY` → `app.mount('#app')`.
-  - Post-mount: fire-and-forget `loadResponseSchemas` (only if `shouldValidateResponses()`), `runModuleSetups`, `useSessionStore().loadSessionMode()`, a `watch` on `isAuth` to re-fetch locales on sign-in/out, and `useAnalyticsConsentStore().syncTracker()`.
-  - Resolves on `router.isReady()` and sets `globalThis._appReady = true` for test runners.
-- **Final invocation**: `void bootstrapApplication().catch(…)` — logs fatal init errors via `logger.error`.
-- **CSS/font imports**: `@fontsource/roboto` weights 400/500/700, then `@/styles/main.css` (must come first among CSS to declare `@layer` order), then Vuetify.
+- **Module-scope wiring** (runs on import, before `bootstrapApp`):
+  - `registerLocaleContributors`, `onLocaleLoadError` and `registerLocaleOverrides` hand module-owned locale data down to the i18n runtime.
+  - `registerSessionCredential` declares how a session is proved.
+  - `installHttpInterceptors()` is called before any request.
+  - `registerAuditTargets`, `registerAuditFlags` and `registerEventTargets` register audit and event routing data.
+  - All of the data comes from `collectModule*` functions in `src/kernel/registry.ts`, applied to `enabledModules`.
+- **`HAS_PSEUDO_LOCALE`**: build-time constant, true for dev or when `VITE_I18N_PSEUDO === 'true'`. In production builds it folds to `false`, so the dynamic import of `src/i18n/pseudo.ts` is dropped from the bundle.
+- **`registerPseudoLocale()`**: registers the `en-XA` locale from the bundled English dictionary plus backend overrides. It resolves immediately without the pseudo-locale and never rejects (errors are logged).
+- **`bootstrapApp()`**: the boot chain.
+  1. Creates and activates pinia with `setActivePinia`, before the app exists.
+  2. Registers the pseudo-locale, then runs `mergeRemoteLocales()`.
+  3. Creates the app (`App`, pinia, router, i18n, vuetify, `VueQueryPlugin` with `queryClient`).
+  4. Sets `app.config.errorHandler = handleUncaughtVueError`.
+  5. Provides `SLOTS_KEY` with `collectModuleSlots(enabledModules)`.
+  6. Mounts on `#app`.
+  7. If `shouldValidateResponses()`, lazily calls `loadResponseSchemas(...)` without awaiting it. Failures are logged.
+  8. Calls `runModuleSetups(enabledModules)`, fire-and-forget.
+  9. Calls `forgetQueriesOnViewerChange(router)`.
+  10. Watches `useSessionStore().isAuth` and re-runs `mergeRemoteLocales()` on each change.
+  - The page then goes on to initialise observability (Grafana Faro, Umami), gated on analytics consent. The rest of the chain, including the readiness signal, is not visible in the excerpt.
+- Global CSS imports: Roboto font weights 400/500/700, then `@/styles/main.css`.
 
 ## Relationships
-
-- **`index.html`** — provides the `#app` mount target and loads the script bundle that executes this file.
-- **`src/App.vue`** — the root component passed to `createApp(App)`; this file is its sole consumer.
-- **`src/infrastructure/utils/logger.ts`** — imported and used in two error paths: the top-level `.catch` on `bootstrapApplication` and the `.catch` on the lazy `loadResponseSchemas` call.
+- `src/App.vue`: the root component passed to `createApp`.
+- `src/infrastructure/http/install.ts`: `installHttpInterceptors()` is called at module scope. It is wired here because the interceptors read the session store, so the http tier cannot register them itself without a cycle.
+- `src/infrastructure/utils/logger.ts`: `logger` reports locale-load, pseudo-locale and schema-load failures.
+- `src/modules.ts`: supplies `enabledModules`, which every `collectModule*` call and `runModuleSetups` consume.
+- `docs/reference/src-app.md` and `docs/reference/tests.md`: reference docs that cover this area.
+- `tests/unit/app/development-panel.spec.ts`: a unit test related to this entry point.
 
 ## Notes
-
-- **Pinia activation order matters**: `setActivePinia` is called *before* `createApp` because the boot fetch (remote locales) triggers the request interceptor, which reads the session store. Using `app.use(pinia)` here would leave no active Pinia during that fetch, producing a silent "no languages" error indistinguishable from an unreachable API.
-- **Response schemas are deliberately excluded from the boot chain**: `loadResponseSchemas` is called with `void … .catch(…)` after mount. It loads ~350 KB of Zod schemas used only for response validation; unvalidated calls in the brief pre-load window fail open (same as any unmapped route).
-- **`main.css` import order is contractual**: it must precede Vuetify's CSS to declare the `@layer` order (Vuetify layers → Tailwind utilities).
-- **Module-scope wiring ≠ `bootstrapApplication` scope**: `registerLocaleContributors` and `registerNotices` run at import time, not inside the promise chain, because the first navigation's locale guard executes before the chain's first `.then` resolves.
-- **`_appReady` global**: set only after `router.isReady()` resolves; consumed by Cypress/test-runner scripts, not by application code.
+- **Tier rule.** `infrastructure` is the bottom tier and cannot import `@/modules`. The composition root passes module data down instead.
+- **Module-scope placement.** The locale and session wiring sits at module scope, not inside `bootstrapApp`. The boot-time `/locales` fetch and the router's locale guard on the first navigation would otherwise run before it is installed.
+- **Pinia ordering.** Pinia is activated before the app is created so the request interceptor can read the session store during the boot fetch. Without it the failure is silent: it is caught and misreported as "the API offered no languages".
+- **Mount block.** `createApp` through `mount` is one synchronous block, so the page is never half-built.
+- **Locale ordering.** The pseudo-locale and the remote locale merge both finish before mount. Mounting starts the first navigation, and the locale guard reads `supportedLanguages` there.
+- **Offline behaviour.** `mergeRemoteLocales` never rejects. With the API unreachable, the bundled `src/locales/` languages stand on their own.
+- **Schema lazy-loading.** `@api/schemas` is about 350 KB. Until it loads, responses for the routes that depend on it go unvalidated, because validation fails open for unmapped routes.
+- **Query cache reset.** `forgetQueriesOnViewerChange` is registered before the session watch so it runs first.

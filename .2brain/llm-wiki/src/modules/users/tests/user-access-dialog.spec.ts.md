@@ -1,36 +1,41 @@
 ---
 source: src/modules/users/tests/user-access-dialog.spec.ts
-sha256: 28e55ad888212ef36d90f6e779d9bf521901219d01fb399676ecd2dc29a4ce48
-signature: 8f47a0e908874bc11e37122e9fd9b15be0fbf54501d1243121f31df2dd774b05
-generated_at: 2026-11-10T06:08:01.193805+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bc48a07b9d06e27b912a55e7b04e4e58a08f415fe30403e2f32efaefee852bfe
+context_sha256: c6e784bbcbfee86af7e381a7cd44738a150a829ded8f9402440d8ab851006f38
+generated_at: 2026-12-14T13:09:12.878344+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/user-access-dialog.spec.ts
 
 ## Purpose
-
-Unit tests for `UserAccessDialog.vue`. Covers the full picker → confirm interaction flow, the `skipPicker` entry path used by `UserEdit.vue`, the self-deactivation warning, the shape of the emitted `confirm` payload (only changed fields, `null` for "no role"), and which picker controls are enabled/disabled based on the target row's `actions` and the caller's `grantableRoles`.
+Vitest spec for `UserAccessDialog.vue`. It mounts the component directly with Vuetify's `v-dialog` stubbed to a plain `<div><slot /></div>`, so the content renders whatever the open state. It covers the picker → confirm flow, the skip-picker entry that `UserEdit.vue` uses, the self-deactivation warning, the confirm payload (only changed fields), and which controls the picker enables.
 
 ## Key elements
-
-- **`mountDialog(props)`** — Mounts the component with `modelValue: false`, stubs `VDialog` to a pass-through `<slot />` wrapper, then flips `modelValue` to `true` so the internal `watch(isOpen)` seeds `selectedRole`/`selectedActive`. Returns the opened wrapper.
-- **`beforeEach`** — Resets Pinia, sets `grantableRoles` to `['customer','manager','admin']`, and loads the `en` locale.
-- **`describe('UserAccessDialog')`** — Core flow: initial picker state with disabled Continue, confirm payload contains only changed fields, skip-picker skips to confirm directly, cancel emits `cancel` only, self-deactivation warning appears/disappears based on viewer identity.
-- **`describe('UserAccessDialog — what the picker offers')`** — Verifies role-select and status-switch disabled states driven by `target.actions` (via `ALL_USER_ACTIONS` / `userActionsOf`) and by `grantableRoles` (empty array disables role select; a restricted list limits VSelect `items`).
-- **`disabledOf(wrapper, test)`** — Utility that checks whether a `data-test`-keyed Vuetify field carries the `v-input--disabled` class.
+- `mountDialog(props)` mounts the dialog with `modelValue: false`, then sets it to `true`. This is the same transition `useUserAccessDialog().request()` makes, and the component's `watch(isOpen, ...)` seeds `selectedRole`/`selectedActive` from it. It takes `target` and optional `options`, and returns a promise of the wrapper.
+- `beforeEach` creates a fresh Pinia and sets `useSessionStore().grantableRoles` to `['customer', 'manager', 'admin']`. It also loads the `en` locale.
+- `describe('UserAccessDialog')` covers flow and payload:
+  - The dialog starts on the picker, and Continue is disabled until something changes.
+  - Continue then confirm emits `confirm` with only the changed fields, e.g. `{ role: undefined, active: false }`.
+  - `skipPicker` goes straight to the confirm step, with no role picker and no back button.
+  - A skip-picker confirm emits the chosen role, with an unchanged `active` sent as `undefined`.
+  - A `chosenRole` of `''` ("none") is emitted as `role: null`.
+  - Cancel emits only `cancel`.
+  - `user-access-self-warning` appears only when the signed-in viewer deactivates their own account. It does not appear when deactivating someone else.
+- `disabledOf(wrapper, test)` checks for the `v-input--disabled` class on a `data-test` element.
+- `describe('UserAccessDialog — what the picker offers')` checks how the target's `actions` and the session's `grantableRoles` drive the controls:
+  - The role select follows `assignRole`. This holds for the caller's own account too.
+  - The status switch follows `deactivate` while the user is active.
+  - Empty `grantableRoles` disables the role select.
+  - For a caller who can grant only `support`, the select items are "No staff role (customer)", `support`, and the account's current role `manager`.
 
 ## Relationships
-
-- **`src/modules/users/components/UserAccessDialog.vue`** — The component under test; mounted directly via `mount()`.
-- **`src/modules/users/composables/use-user-access-dialog.ts`** — Imported **type-only** (`UserAccessDialogRequestOptions`, `UserAccessDialogTarget`) to type the `mountDialog` props.
-- **`tests/support/unit/fixtures.ts`** — Provides `ALL_USER_ACTIONS` and `userActionsOf()` to construct realistic `actions` arrays for target fixtures.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level to register DI/wiring before any mount occurs.
+- `UserAccessDialog.vue` is the component under test. It is driven through `data-test` selectors (`user-access-role`, `-active`, `-continue`, `-confirm`, `-back`, `-cancel`, `-self-warning`) and its `confirm`/`cancel` emits.
+- `use-user-access-dialog.ts` supplies only the `UserAccessDialogTarget` and `UserAccessDialogRequestOptions` types. The composable itself is not run.
+- `fixtures-users.ts` supplies `ALL_USER_ACTIONS` and `userActionsOf(...)`, which build the per-row `actions` objects.
+- `wire-modules.ts` provides `wireModulesIntoCore()`, which is called once at module load.
 
 ## Notes
-
-- The `VDialog` stub (`<div><slot /></div>`) bypasses Vuetify's overlay/portal machinery so the dialog body renders synchronously regardless of `modelValue`; the same technique is used in `entries-import-dialog.spec.ts`.
-- The `modelValue` false → true transition in `mountDialog` is deliberate: it triggers the component's `watch(isOpen)` to seed initial `selectedRole`/`selectedActive`, mirroring what `useUserAccessDialog().request()` does in production.
-- "No staff role" is emitted as `role: null`, **not** `role: ''`. The skip-picker test for `chosenRole: ''` asserts this normalization explicitly.
-- Element queries rely on `data-test` attributes rather than Vuetify-generated classes, except for the `disabledOf` helper which reads `v-input--disabled`.
-- The moderator-role test introspects `VSelect` `items` via `findAllComponents({ name: 'VSelect' })` and asserts the exact three-element array (current role included even if not in `grantableRoles`).
+- The `v-dialog` stub technique is shared with `entries-import-dialog.spec.ts`.
+- Tests return promises (`.then` chains) rather than using `async`/`await`.
+- The viewer is set through `useSessionStore().viewer` only in the self-warning and own-role tests.

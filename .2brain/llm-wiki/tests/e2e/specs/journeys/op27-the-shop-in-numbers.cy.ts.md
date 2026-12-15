@@ -1,35 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/op27-the-shop-in-numbers.cy.ts
-sha256: 1f400635b56042e34300cf969a057bb52dd8361155e81a22b2f5d4793f34b67c
-signature: 7834a80258e2436d7d3e6841b089238cf51b6c80b9634616396a71eb15c0ead6
-generated_at: 2026-11-10T07:15:23.030770+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 015643ed500e63cc71ba6a0e90e08d633991a0549c1d3ed49b806a4c79119205
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:14:39.512238+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op27-the-shop-in-numbers.cy.ts
 
 ## Purpose
-
-End-to-end journey spec covering the manager's stats dashboard ("The shop in numbers"). It verifies that a product's sold-count transitions from zero to two after a purchase, that the product row links through to the correct order, that refunds reflect in the totals card, that the revenue table exports a matching CSV, and that week/month regrouping produces the exact bucket count the date range touches. It exists to lock down the stats module's display logic and cross-page navigation in one coherent story.
+Cypress end-to-end journey "OP27 · The shop in numbers". It checks that the manager's stats dashboard reflects a real sale and a real refund: a product shows "sold nothing" until a shopper buys two units and the cash is recorded. After that, the dashboard lists it with two units ordered, links to the product page, and "View orders" leads to that one order. It also covers a refund card, CSV export of revenue, week/month regrouping, and an empty historical period. It requires the modules `account, cart, orders, payments, products, stats`.
 
 ## Key elements
-
-- **`moneyOf(text)`** — Extracts the first cent-precision amount from a stats card's text and returns it as a `number` (commas stripped). Throws if no amount is found.
-- **`applyPeriod(from, to)`** — Types a date range into the `[data-test=stats-from]`/`stats-to` inputs and clicks Apply.
-- **`rowsSettleAt(interval, expected)`** — Picks a Week or Month grouping, clicks Apply, and asserts the revenue table's `<tbody>` settles on exactly `expected` rows (guards against reading a stale pre-refetch row count).
-- **`bucketsTouched(from, to, interval)`** — Pure helper that iterates day-by-day over an inclusive range and counts distinct bucket-start dates (Monday for weeks, 1st for months). Mirrors backend logic in `src/modules/stats/domain/calendar.ts`.
-- **`describe('OP27 · The shop in numbers')`** — Two test cases:
-  - *"moves the product's row with a sale and leads from it to the order"* — full buy → pay → dashboard → product page → "View orders" → single filtered order → empty-period check.
-  - *"shows a refund in the numbers, saves the revenue as a CSV and regroups by week and month"* — refund flow (record → mark returned), refunds-card delta, CSV column/row parity with the table, Week/Month bucket-count assertions, and a zero-sales empty-state check.
+- `moneyOf(text)`: parses the first amount with cents (e.g. `1,234.50`) from a stats card's text into a number. Throws if none is found.
+- `applyPeriod(from, to)`: clears and types the `stats-from`/`stats-to` inputs, then clicks `stats-apply`.
+- `rowsSettleAt(interval, expected)`: picks `Week` or `Month` in `stats-interval`, applies, and asserts the revenue table settles on `expected` rows. The assertion retries because the table refetches after Apply.
+- `bucketsTouched(from, to, interval)`: computes how many week (Monday start) or month (1st) buckets an inclusive date range touches. It mirrors the backend `bucketStart` rules in `src/modules/stats/domain/calendar.ts`.
+- Test 1, "moves the product's row with a sale and leads from it to the order":
+  - Creates a 5000.00 product.
+  - Checks `sold-nothing` as manager.
+  - Has `user` add 2 units, choose `pickup` shipping and check out. `admin` then records a cash payment.
+  - Checks the products-table row shows `2`, follows `product-link`, and clicks `view-orders`. The order list is filtered to the product and has one row, and its view link goes to the order URL.
+  - Applies a period 400 to 370 days back and expects `card-orders` to show `0` and `products-empty` to exist.
+- Test 2, "shows a refund in the numbers, saves the revenue as a CSV and regroups by week and month":
+  - Reads the refunds card as the manager.
+  - Buys and pays for a product, then, as admin, refunds the full payment amount on the order edit page and presses Mark returned.
+  - Asserts the refunds card grew by at least the refunded total.
+  - Downloads `revenue-EUR.csv`, checks its header and that its line count matches the table rows.
+  - Checks week and month grouping against `bucketsTouched`.
+  - Checks the empty far-back period again.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — Provides `checkoutAs` (drives the multi-step checkout API sequence as a given user) and `downloadedText` (waits for and reads a browser download). Both are the only cross-file imports; all other interactions use `cy` commands directly against the running app or its REST API.
+- Imports `checkoutAs` and `downloadedText` from `tests/support/e2e/steps.ts`. `checkoutAs` checks out the named user's cart and returns the order. `downloadedText` reads the downloaded CSV by filename.
 
 ## Notes
-
-- Products are priced at **50 000.00** so they land in the dashboard's top-ten regardless of seed data; shop-wide totals use `at.least` assertions because other live specs sell concurrently. Only the spec's own product row is compared exactly.
-- `beforeEach` calls `cy.restore()` to reset to a known seed state, then revisits `/en`.
-- The `bucketsTouched` helper duplicates the backend `bucketStart` rule (week starts Monday, month on the 1st); if backend calendar logic changes, this helper must be updated in lockstep.
-- Cash refunds open in a **pending** state; the test must call "Mark returned" before the refunds card updates. The UI copy explicitly instructs the admin to hand cash back outside the app.
-- The `requires-module` comment at the top (`account, cart, orders, payments, products, stats`) documents which server-side modules this spec depends on for seeding/setup.
+- Only the journey's own product is compared exactly. Other specs sell and refund too, so shop-wide figures are not compared exactly. The refund card uses an "at least" check, and the product is priced at 5000.00 to stay in the dashboard's top ten.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Cash refunds open as pending, so the test confirms "Mark returned" through the dialog.
+- The far-back-period steps appear in both tests, and test 2 notes that empty-state copy applies only to the `products-empty` block.

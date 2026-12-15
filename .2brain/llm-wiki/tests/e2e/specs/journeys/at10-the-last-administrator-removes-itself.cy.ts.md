@@ -1,35 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/at10-the-last-administrator-removes-itself.cy.ts
-sha256: 86b7567f68f9ba42b5cca494b518c911c012834cc780e61683f2f68369eb742b
-signature: 86b7567f68f9ba42b5cca494b518c911c012834cc780e61683f2f68369eb742b
-generated_at: 2026-11-10T06:49:55.478327+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 919a984254d0531cc96feea91ad53a9aebe4facf77ef07a012b4f3414be532ab
+context_sha256: 8962b51e2f00a5513a690aa856a94325c399e1e75638f9b8eabc05b559409f7c
+generated_at: 2026-12-14T13:49:21.041950+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at10-the-last-administrator-removes-itself.cy.ts
 
 ## Purpose
-
-End-to-end test for the AT10 journey: the shop's sole administrator deactivates their own account through the "manage access" UI. The test verifies that the lock-out is immediate and irreversible through the application — the session drops, login is refused, admin-only pages close to remaining staff, the moderator cannot reassign the `admin` role, and no in-app repair path exists.
+Cypress end-to-end story (AT10) that pins one outcome: when the tenant's only administrator switches its own account off through "manage access", nothing stops it, and nothing in the app can undo it. There is no guard and no repair command by design, because a locked-out tenant is fixed in the database by a technician. The file tests the lock-out and nothing beyond it. It is tagged `// requires-module: account, api-keys, users`.
 
 ## Key elements
-
-- **`beforeEach`** — Visits `/en`, calls `cy.restore()` to reset database state, then re-visits `/en` to clear any stale session.
-- **Single `it` block** — Sequentially exercises five `cy.step` phases:
-  1. Admin unchecks the "active" toggle, confirms the self-lock-out warning, POST to `/users/:id/deactivate` returns 200.
-  2. Navigating to `/en/users` bounces back to `#login-page`.
-  3. Submitting the admin's own credentials shows `[data-test=login-error]` and stays on `/login`.
-  4. Moderator is turned back from `/en/api-keys` (admin-only) and receives **403** when attempting `POST /users/:id/assign-role` with `role: 'admin'`; a GET confirms the customer's role is `undefined`.
-  5. The admin's profile page no longer exposes edit or manage-access controls; moderator's `POST /users/:id/activate` returns **403**; GET confirms `active: false`.
-- **`requires-module: account, api-keys, users`** — Comment declaring which feature modules this spec depends on (used by the test harness for selective runs).
+- `describe('AT10 · The last administrator removes itself')`: holds one `it` journey. Its `beforeEach` visits `/en`, runs `cy.restore()`, then visits `/en` again.
+- Journey steps, each marked with `cy.step`:
+  1. The admin opens `/en/users/<adminId>`, unchecks the active toggle, and clicks continue. A `POST .../deactivate` call is intercepted as `saveAccess`.
+  2. The self-lock-out warning (`user-access-self-warning`) appears. The admin confirms, and the call returns 200.
+  3. Visiting `/en/users` lands on the login page (`#login-page`).
+  4. Logging in with the admin's own credentials fails. `login-error` is shown and the URL stays on `/login`.
+  5. As `moderator`, `/en/api-keys` is turned back (checked with `isTurnedBack`).
+  6. As `moderator`, `POST /users/<customerId>/assign-role` with `role: 'admin'` returns 403. A `GET` of that customer shows no `role`.
+  7. The admin's page shows no edit link (`user-go-to-edit`) and no manage-access control (`user-manage-access`) to the moderator. `POST /users/<adminId>/activate` returns 403, and the admin's `active` is still `false`.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — Supplies `loginDevice` (obtains an authenticated API device/token for a role) and `requestAsDevice` (issues a raw HTTP request with that device's credentials). Both are used for the API-level 403 assertions that the UI cannot express.
-- **`tests/support/e2e/steps.ts`** — Supplies `isTurnedBack(url)`, a helper that visits a URL and asserts the session is not authorized (redirects to login). Used to confirm the moderator is shut out of `/en/api-keys`.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, which signs in as a role to get a device, and `requestAsDevice`, which sends raw API requests with that device. These are used for the 403 assertions.
+- `tests/support/e2e/steps.ts`: provides `isTurnedBack`, which asserts that an admin-only page refuses the current user.
 
 ## Notes
-
-- The test is deliberately **one-directional**: it asserts the absence of repair paths (no edit control, no `activate` endpoint permission) rather than testing a recovery flow. This encodes the product decision that a locked-out shop is fixed out-of-band in the database.
-- `cy.get('…').uncheck({ force: true })` is used because the active-state checkbox may be in a disabled/readonly context after the admin navigates to their own profile; `force` bypasses Cypress's actionability check.
-- `cy.restore()` is a project-specific command (likely defined in the harness or a plugin) that resets the seeded database between tests — not standard Cypress.
+- The test describes the lock-out as intended behavior. A future guard or repair path would make it fail on purpose.
+- The spec also relies on custom Cypress commands defined elsewhere (`cy.restore`, `cy.step`, `cy.accountInRole`, `cy.accountOf`, `cy.loginAs`, `cy.apiAs`).
+- Because the whole story is one `it`, steps depend on the earlier steps: the admin is deactivated first, and the later steps check the state that results.
+- Only a holder of `assign:Role` can hand roles out, and only a role manager can change an account that holds a role. The moderator has neither permission, which is why the 403 responses are expected.

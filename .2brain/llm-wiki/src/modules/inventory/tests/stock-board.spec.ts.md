@@ -1,37 +1,40 @@
 ---
 source: src/modules/inventory/tests/stock-board.spec.ts
-sha256: 5e57b8ccd326d1abe2d91c7ff6f0577a36e171329c933a57245287fb8fbb7466
-signature: f98749a821c868092a249e90d5bcc11181ff30e9ce0853b87eb9b7c63ab7bc6d
-generated_at: 2026-11-10T04:36:05.112322+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 45ddaff415e0104e4435cf0dd56e0baa2aa3410156cb235abdd1e25f9197bc31
+context_sha256: 483700ac2d3b649ad1f79677a92384412d0db9c2b02b84f9d59452761c118fa5
+generated_at: 2026-12-14T11:20:47.464439+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/stock-board.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the `StockBoard` component's backorder (preorder) columns: that limit and outstanding values render, that the limit-edit control is gated behind the `update:StockLevel` ability, and that clicking the control opens `BackorderLimitDialog` bound to the correct row.
+Vitest component spec for `StockBoard.vue`. It covers the preorder (backorder) columns, the permission-gated backorder-limit control, and how the board behaves when loading stock levels fails.
 
 ## Key elements
-
-- **`mountBoard(rows, abilities)`** – Local helper that populates a fresh session (admin role, `test-token`, given ability pairs), spies on `inventory.fetchLevels` to return the supplied `InventoryLevel[]`, builds a memory-history router, and mounts `StockBoard` with Vuetify, i18n, and the router as plugins. Returns the `wrapper`.
-- **`describe('StockBoard preorder columns')`** – Contains three tests:
-  - *Shows limit & outstanding* – Asserts the row text includes the backorder limit (`10`) and outstanding count (`4`), and the header label "Backorder limit" is present.
-  - *Permission gating* – Mounts with `read` only (expects no `[data-test=level-backorder-limit]`), then re-mounts with `read` + `update` (expects the element to exist).
-  - *Dialog opens on the correct row* – With two levels, clicks the second row's button and asserts `BackorderLimitDialog` receives a `level` prop matching `productId: 'p2'`.
-- **`beforeEach`** – Resets Pinia (`createPinia`) and loads the `en` locale.
+- `mountBoard(rows, abilities)`: local helper that does the following:
+  - Signs in a fake admin viewer and sets tenant abilities from `[action, subject]` pairs.
+  - Spies on `inventory.fetchLevels` so it fills `levels` and `levelsTotal` with the given rows.
+  - Mounts `StockBoard` with vuetify, i18n and a memory-history router.
+- `beforeEach`: installs a fresh Pinia and loads the `en` locale.
+- `describe('StockBoard preorder columns')`:
+  - Shows each row's backorder limit and backordered count, plus the "Backorder limit" header text.
+  - Shows the `level-backorder-limit` button only when the viewer has `update` on `StockLevel`. A read-only viewer does not get it.
+  - Clicking the button on the second row opens `BackorderLimitDialog` with `level.productId === 'p2'`.
+- `describe('StockBoard a failed load')`:
+  - If a later read fails (triggered by toggling the `levels-low-only` checkbox), the existing rows stay. No `levels-load-failed` panel appears, because a toast reports the error instead.
+  - If the first load fails and there are no rows, the `levels-load-failed` panel appears. Clicking `levels-load-retry` reads again, and the panel is replaced by the rows (`fetchLevels` called twice).
 
 ## Relationships
-
-- **`src/modules/inventory/components/StockBoard.vue`** – The component under test; mounted directly via `mount(StockBoard, …)`.
-- **`src/modules/inventory/components/BackorderLimitDialog.vue`** – Imported to locate it inside the rendered tree and assert on its `level` prop after a click.
-- **`src/modules/inventory/store.ts`** – `useInventoryStore` is pulled from the active Pinia instance; `fetchLevels` is spied to inject fixture data.
-- **`tests/support/unit/fixtures.ts`** – Provides `aLevel()`, a factory that returns a typed `InventoryLevel` with overridable fields.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module load to register module-level dependencies needed by the components.
+- `src/modules/inventory/components/StockBoard.vue`: the component under test, mounted in every case.
+- `src/modules/inventory/components/BackorderLimitDialog.vue`: found with `findComponent` to check its `level` prop.
+- `src/modules/inventory/store.ts`: `useInventoryStore`; `fetchLevels` is spied on and `levels` / `levelsTotal` are set directly.
+- `src/modules/inventory/tests/inventory-fixtures.ts`: `aLevel()` builds `InventoryLevel` rows, and accepts overrides such as `backorderLimit`, `backordered`, `productId` and `title`.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at module load.
+- `tests/support/unit/fake-session.ts`: `signInForTest()` sets up the session.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module scope**, not inside `beforeEach`; it is assumed idempotent and needs only one call per test-file process.
-- The permission-gating test creates a *second* Pinia instance mid-chain (`setActivePinia(createPinia())`) before mounting the "writer" variant, so the two mounts never share store state.
-- Async handling uses `.then()` chaining over `flushPromises()` rather than `async/await`; adding a new assertion step means appending another `.then` link.
-- The `abilities` parameter is typed as `[string, string][]` (action + subject pairs) matching the session store's ability model; both `tenant`-scoped abilities are used, `platform` is left empty.
+- Assertions use `data-test` selectors: `level-row`, `level-backorder-limit`, `levels-low-only`, `levels-load-failed` and `levels-load-retry`.
+- The permission test calls `setActivePinia(createPinia())` between mounting the reader and the writer. This gives the writer a fresh store and session.
+- The retry test does not use `mountBoard`. It repeats the setup inline so the spy can reject once and then succeed.
+- In the failed-later-read test, the read mock is cleared before it is made to reject, so the call count of 1 covers only the filter-triggered read.

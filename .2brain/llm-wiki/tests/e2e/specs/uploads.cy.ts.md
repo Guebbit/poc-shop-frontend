@@ -1,31 +1,26 @@
 ---
 source: tests/e2e/specs/uploads.cy.ts
-sha256: fc49621c48b907539a5461713984816e099d18051898376bbc085e906ae86c2a
-signature: fcc3128344ac27481fbbafb995a5556c3164c65e8c65d23c1844c06c13a9b6bc
-generated_at: 2026-11-10T07:25:28.172805+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8e4804dd953d0902bff518d2e16408b29c48f4455a802a8139a94efed04e5a4c
+context_sha256: c194cc8f57bff4c4b7369a72fe522c18e4656d3a5868d3088131f949276d0081
+generated_at: 2026-12-14T14:24:01.639392+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/uploads.cy.ts
 
 ## Purpose
-
-End-to-end tests for the two image-upload flows that exist in every deployment regardless of whether the shop module is present: **User create** (avatar via `createUserWithMultipart`) and **Signup** (avatar as a follow-up `PATCH /account`). Product-form upload tests were moved out of this file (to `src/modules/products/tests/e2e/uploads.cy.ts`) so this spec can run against a minimal build.
+Cypress end-to-end spec for image upload in the shell-generic (core) flows: creating a user with an avatar and signing up with a profile image. Both modules ship with every deployment, so this file does not depend on the shop module. The product-related upload specs (product edit/create, live backend) were moved to `src/modules/<name>/tests/e2e/uploads.cy.ts`. The file declares `// requires-module: none`.
 
 ## Key elements
-
-- **`selectSampleImage()`** — Local helper that selects `tests/e2e/fixtures/sample-image.png` into the hidden Vuetify `input[type=file]` (uses `{ force: true }` to bypass the visual-hidden wrapper).
-- **`describe('User create')`** — Logs in as admin, fills the `/en/users/create` form (email, display name, avatar), submits, and asserts the success toast, redirect to `/users/…`, and that the lazy-image `src` matches `UPLOAD_PATH`.
-- **`describe('Signup')`** — Fills `/en/signup` (email, password × 2, avatar, terms checkbox), submits, asserts the user lands on `#home-page`, then navigates to `/en/profile` and verifies the avatar preview `img[alt="Image preview"]` resolves to `UPLOAD_PATH`.
-- **`beforeEach`** — Visits `/en` and calls `cy.restore()` to reset seeded state before each test.
+- `selectSampleImage()`: selects `tests/e2e/fixtures/sample-image.png` into `input[type=file]` with `force: true`, because Vuetify keeps the real input visually hidden.
+- `describe('Image upload')`: `beforeEach` visits `/en` and calls `cy.restore()`.
+- **User create** test: logs in as `admin` via `cy.loginAs`, visits `/en/users/create`, fills in email and the first text input, attaches the image, and submits. It expects the toast "User created successfully" and a URL containing `/users/`. It then polls the detail page's lazy-image `<img>` (excluding the thumbnail) until its `src` matches `UPLOAD_PATH`. This exercises the create branch, which uses a different generated client (`createUserWithMultipart`) and endpoint than update.
+- **Signup** test: fills the signup form (email, matching passwords, image, first checkbox) and submits. It asserts the URL no longer includes `/signup` and `#home-page` exists. It then visits `/en/profile` and polls `img[alt="Image preview"]` until its `src` matches `UPLOAD_PATH`. `POST /account/signup` takes no file, so the avatar goes in a follow-up `PATCH /account`, which this test guards against being skipped.
 
 ## Relationships
-
-- **`tests/support/e2e/images.ts`** — Supplies `pollForImageSource` (retries until a given selector's `src` stabilises) and the `UPLOAD_PATH` constant used in both tests' final assertions. This is the only external dependency of the spec.
+- Imports `pollForImageSource` and `UPLOAD_PATH` from `tests/support/e2e/images.ts`. The spec uses them to poll a selector until the image `src` matches the server-side upload path.
 
 ## Notes
-
-- Multipart success is asserted **on the consequence** (the rendered `<img src>` equals the server-stored path), not via `cy.intercept`. This keeps the assertion transport-agnostic.
-- The Signup flow sends the avatar as a **separate follow-up request** (`PATCH /account`) after `POST /account/signup`; the test explicitly navigates to the profile page to catch a silently-dropped follow-up, since the landing page alone would not reveal the failure.
-- `force: true` is required on `selectFile` and the terms-checkbox `.check()` because Vuetify wraps the native inputs in a visually-hidden element.
-- The file deliberately avoids any dependency on the products/catalogue module; it is safe to run against a build that ships only the user/account foundation.
+- Multipart transport is deliberately not asserted with `cy.intercept`. A preview `src` that becomes a server path proves a `File` part arrived and was stored, so the assertion is on the outcome rather than the transport.
+- Toast and URL checks alone would pass even if the file were dropped. The rendered stored path is the real proof.
+- The shared mechanism behind the upload (`FormImageUpload.vue`, multer, the digest/thumbnail worker) is exercised here only through the user and signup forms.

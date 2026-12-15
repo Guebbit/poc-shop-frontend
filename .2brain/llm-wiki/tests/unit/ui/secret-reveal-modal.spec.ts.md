@@ -1,34 +1,35 @@
 ---
 source: tests/unit/ui/secret-reveal-modal.spec.ts
-sha256: 8f4555f236e46d823fac5fd2c23d1d8b0ce7c806cfaedbd6eb3884b49ae62cec
-signature: 2c5b7bb798e585c457870b9727686103944c7bbc683b9224bb2bced138b87c7e
-generated_at: 2026-11-10T08:28:52.969480+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e79eb8c08cac8dfff773ab411700965fbc0302c343fdecae656327dc5fa62efc
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T15:11:25.034661+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/secret-reveal-modal.spec.ts
 
 ## Purpose
-
-Unit test for `SecretRevealModal.vue` covering the two behaviors that carry actual logic in an otherwise static dialog: the copy-to-clipboard success/failure toast path, and the modal's ownership of its dialog card (visibility tied to the `secret` prop, and unique ARIA ids when multiple instances coexist).
+Vitest unit tests for `SecretRevealModal.vue`, a dialog that shows a one-time secret. The main concern is the copy-to-clipboard button: when `copyToClipboard` resolves `false`, the failure used to be silent, so the visitor believed the secret was copied and could not get it back after the dialog closed. The file also covers the modal's dialog wiring and slot.
 
 ## Key elements
-
-- **`vi.hoisted` block** – creates `addMessageMock` and `copyToClipboardMock` outside the normal top-level evaluation order (see Notes).
-- **`vi.mock('@guebbit/vue-toolkit', …)`** – keeps the real module (including the `EToastType` enum the component branches on) but replaces `useNotificationsStore().addMessage` with `addMessageMock`.
-- **`vi.mock('@guebbit/js-toolkit', …)`** – replaces `copyToClipboard` with `copyToClipboardMock`.
-- **`mountModal(props)`** – mounts the component with the `vuetify` and `i18n` plugins and a `VDialog` stub that renders its slot conditionally on `modelValue`, avoiding Vuetify's teleport-to-`document.body` behavior.
-- **`clickCopy(wrapper)`** – locates the copy button (the only `button[aria-label]` in the template) and triggers a click.
-- **`describe('… copying the secret')`** – two specs asserting the success toast (`copied`) and the failure toast (`secret-reveal-copy-failed` + `EToastType.DANGER`) via `vi.waitFor`.
-- **`describe('… owning its dialog')`** – verifies the card appears when `secret` is set and disappears when cleared; verifies two mounted instances produce distinct `id` values that their `aria-labelledby` attributes reference.
+- **`vi.hoisted` mocks** (`addMessageMock`, `copyToClipboardMock`): created with `vi.hoisted` because `@guebbit/vue-toolkit`'s import graph pulls in `@guebbit/js-toolkit` while the mock factory runs. This can evaluate both factories before a plain top-level `const` would be initialized.
+- **`vi.mock('@guebbit/vue-toolkit')`**: keeps the real module, including the real `EToastType` enum, and replaces `useNotificationsStore` with one that exposes only the `addMessage` spy.
+- **`vi.mock('@guebbit/js-toolkit')`**: keeps the real module and replaces `copyToClipboard` with a spy.
+- **`beforeAll` / `beforeEach`**: `beforeAll` loads the `en` locale. `beforeEach` clears `addMessageMock` and resets `copyToClipboardMock`.
+- **`mountModal(props)`**: mounts the modal with the Vuetify and i18n plugins. `VDialog` is stubbed as a pass-through `<div v-if="modelValue">` so the card renders in place instead of being teleported to `document.body`.
+- **`clickCopy(wrapper)`**: clicks `button[aria-label]`, which is the icon-only copy button.
+- **Copying the secret**:
+  - A clipboard result of `true` toasts `enMessages.generic.copied`.
+  - A result of `false` toasts `enMessages.generic['secret-reveal-copy-failed']` with `EToastType.DANGER`.
+- **Owning its dialog**:
+  - The card, with its `secret-reveal-value` text, shows while `secret` is set and disappears once it is cleared to `undefined`.
+  - Two instances on one page get distinct `.v-card-title` ids, and each dialog's `aria-labelledby` matches those ids.
+- **Extra content**: the default slot renders inside `[data-test=secret-reveal]`. With no slot passed, no extra content appears.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+No graph neighbors are listed, so no relationships to other files in the dependency graph are documented. The file imports the component under test, the Vuetify and i18n setup, the English locale messages, and the two `@guebbit` toolkit packages (partially mocked).
 
 ## Notes
-
-- **`vi.hoisted` is load-bearing.** A plain top-level `const` for the mocks would not yet be assigned when `@guebbit/vue-toolkit`'s mock factory runs (its import graph pulls in `@guebbit/js-toolkit`, whose mock factory can evaluate first). `vi.hoisted` guarantees the mock functions exist before either factory body executes.
-- **`EToastType` stays real.** It is a plain enum the component reads to set toast severity; mocking the whole toolkit package would lose that value. Only `addMessage` is spied so assertions can inspect the severity argument.
-- **VDialog stub.** The real `VDialog` teleports its card into `document.body`, which would escape the `wrapper` returned by `mount`. The stub renders the slot inline, keeping all queries local.
-- **Copy-button selector.** The helper targets `button[aria-label]` specifically because the copy button is the only `<v-btn>` in the modal that carries an `aria-label` (icon button, no visible text). If the component gains another labelled button, the selector will silently match the wrong one.
+- The `VDialog` stub is repeated inline in the two tests that don't use `mountModal`, because `mountModal` only takes `props`.
+- Async assertions use `vi.waitFor` after the click, since the clipboard promise resolves asynchronously.
+- Expected toast text is read from the English locale messages rather than hard-coded, so the tests follow locale changes.

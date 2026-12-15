@@ -1,35 +1,47 @@
 ---
 source: src/modules/returns/views/ReturnTarget.vue
-sha256: 1ae1052a90f512635e08e8ef311dd0586dfcf75f6ef8bb2ff799398190cec10b
-signature: 265a408d5f1ce16fd1083f4ece0f264ebb98929dca327055ec81f053ed605f60
-generated_at: 2026-11-10T05:41:38.340240+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 669e78a9a9978730fd028518d1ddf9870027d8fc2881552cd62926585741ab5b
+context_sha256: 3a96acb88437b0171e2b3e3115cf75ce71259e212efeeaf4eacbfb722164ec42
+generated_at: 2026-12-14T12:40:13.333213+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/views/ReturnTarget.vue
 
 ## Purpose
-
-Detail page for a single return record. Renders the return's reason, status, postage responsibility, dates, line items, remedy/decline info, and — for staff — policy exceptions and available actions. Exists as the "one return" view in the returns module, reached via a route parameter (`id`).
+The detail page for a single return. It shows the return's reason, status, creation time and (once the full record is loaded) postage, request details, remedy, refund, deductions, decline info and line items. Staff also get action controls. It loads the return by route id, forces one fresh read on arrival, and sends the user to the Error page if the record is missing or forbidden.
 
 ## Key elements
-
-- **`ReturnTargetPage`** (named export) — stable component name for devtools and `<KeepAlive>`; required because `<script setup>` cannot declare a `name` itself.
-- **`watchReturn(() => id, { onError })`** — subscribes to the route `id`; selects and fetches the matching return in the store whenever the id changes.
-- **`refresh()`** — calls `fetchReturn(id, { forced: true })`, bypassing the cache. Triggered on mount (to guarantee `actions` is present for list-seeded rows) and after any staff action mutation.
-- **`orderTo`** (computed) — resolves the linked order page via `useOrderLink()`; renders a "View order" button when present.
-- **`onMissingRecord`** — on 404/403, redirects to the shared Error page instead of leaving the component in a placeholder state.
-- **Template** — `ItemDetailLayout` → `ItemDetailHero` (reason, note, id) → `CardDetail` (status chip, postage, created/stated dates, opened-by, policy-exception chips, preferred/final remedy, received date, refund/deduction amounts, decline reason/message, line-item list) → actions slot.
+- **Named script block**: `export default { name: 'ReturnTargetPage' }` gives the SFC a stable name for devtools and `<KeepAlive>`. It sits beside `<script setup>`, which can't declare a name.
+- **`id` prop**: the optional route return id.
+- **`watchReturn(() => id, { onError: onMissingRecord })`**: from the returns store. It selects and fetches the return whenever the id changes.
+- **`currentReturn`**: the selected return, taken from the store via `storeToRefs`. It may be a list-seeded `ReturnListItem`, which is only a preview.
+- **`detail`**: a computed that returns `currentReturn` only when `isWholeReturn` passes. Everything beyond the header, status and created date, including the lines, waits for it.
+- **`refresh`**: calls `fetchReturn(id, { forced: true })` and sends failures to `onMissingRecord`. It runs in `onMounted` and again on the `changed` event from `ReturnStaffActions`.
+- **`orderTo`**: computed from `useOrderLink()` for the return's `orderId`. It is empty when the build ships no order page.
+- **`historyTo`**: from `useHistoryLink`. It links to the audit log filtered on the return, and is hidden without `read:AuditLog` or on builds with no audit log.
+- **Template**: built from `ItemDetailLayout`, `ItemDetailHero`, `CardDetail` and `ItemDetailField`.
+  - The hero title is the translated reason, with a page-title placeholder until a return is loaded. The description is the note and the eyebrow is the return id.
+  - Conditional fields cover:
+    - stated vs. requested date, with the channel when stated
+    - opened-by-staff
+    - policy exceptions
+    - preferred remedy and remedy
+    - received date
+    - refund
+    - handling deduction, shown only when it is greater than 0
+    - decline reason and message
+  - The line list shows each line's `title × quantity` and its total, computed with `multiplyDecimal(unitPrice, quantity)`.
+  - The actions slot holds `ReturnStaffActions`, an order button, a History button and a back-to-list button. Only the start of the back-to-list button is visible here (`routerLinkI18n({ name: 'ReturnsList' })`).
 
 ## Relationships
-
-- **`src/modules/returns/store.ts` (`useReturnsStore`)** — single source of truth. The view destructures `watchReturn`, `fetchReturn`, and the reactive `currentReturn` via `storeToRefs`. All reads and mutations flow through this store.
-- **`src/modules/returns/components/ReturnStaffActions.vue`** — rendered in the `#actions` slot when a return is loaded. Receives the `currentReturn` object as `:item` and emits `changed`, which the parent catches to call `refresh()`.
+- **`src/modules/returns/store.ts`**: `useReturnsStore` supplies `watchReturn`, `fetchReturn` and `currentReturn`.
+- **`src/modules/returns/domain/whole-return.ts`**: `isWholeReturn` tells a full record from a list preview.
+- **`src/modules/returns/components/ReturnStaffActions.vue`**: mounted with `:item="detail"` only on the full record. Its `changed` event triggers `refresh`.
+- **`src/modules/returns/tests/return-target.spec.ts`** and **`src/modules/returns/tests/return-target-history.spec.ts`**: the specs for this page and its History link. The `data-test` attributes in the template (such as `return-status` and `return-history`) are the test hooks.
 
 ## Notes
-
-- **Cache-priming quirk:** the returns list seeds the Pinia cache with rows that lack the `actions` array. Because of this, `onMounted(refresh)` performs one forced fetch to guarantee the detail view always has full data, even if the user navigated from the list.
-- **Money is decimal-string based:** `compareDecimals` and `multiplyDecimal` (from `@/infrastructure/utils/money.ts`) operate on decimal strings, not JS numbers. Do not replace with native arithmetic.
-- **`id` prop is optional:** the component tolerates a missing route param (`id?: string`); `refresh()` short-circuits to `Promise.resolve()` when `id` is falsy.
-- **Staff-gated fields:** policy exceptions and "opened by staff" are visible only when `session.can('read', 'Return')` is true and the respective data is present on the record.
-- **Component name vs. file name:** the registered name is `ReturnTargetPage`, not `ReturnTarget`.
+- The list seeds the cache with items that carry no lines, so the detail read is always made once, forced past the cache.
+- `ReturnStaffActions` reads `item.lines` in its setup, which is why it mounts only when `detail` exists.
+- The policy-exceptions field is gated on `session.can('read', 'Return')`. The comment says only staff see the exceptions a staff-opened return recorded.
+- Missing-record handling comes from `useMissingRecord`. Both the watch and `refresh` use it.

@@ -1,31 +1,27 @@
 ---
 source: tests/unit/app/use-focus-tooltip.spec.ts
-sha256: 79e921dce1ba59dcdaac49dbbc708cf277cd661d2011b8fc327d8301b1499739
-signature: 31614dc7f888053610f3f489fdfba6b5bf5675b994b50c2a297eb923498f895c
-generated_at: 2026-11-10T07:51:45.670708+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:41:23.345144+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/use-focus-tooltip.spec.ts
 
 ## Purpose
-
-Unit tests for the `useFocusTooltip` composable. Verifies three behavioral contracts: the tooltip opens only on keyboard (`:focus-visible`) focus, closes asynchronously *after* the blur task completes (not during it), and exposes a `canHover` flag driven by the `(hover: hover)` media query.
+Unit tests for the `useFocusTooltip` composable (imported as `@/app/components/use-focus-tooltip.ts`). They pin down the behavior of a nav tooltip that opens only on keyboard focus and closes one task after the blur, never inside it. A close inside the blur makes Vuetify hand focus back to the button, which would trap Tab in the top bar.
 
 ## Key elements
-
-- **`focusEvent(focusVisible: boolean)`** — local helper that returns a `FocusEvent` stub whose `target.matches` responds to the `:focus-visible` selector with the given boolean; used to simulate keyboard vs. pointer focus.
-- **"opens on a keyboard focus and stays shut on a pointer focus"** — asserts `tooltipOpen` is `false` for a pointer focus event and `true` for a keyboard focus event.
-- **"closes after the blur has finished, not during it"** — calls `closeTooltip()`, asserts `tooltipOpen` is still `true`, then advances fake timers and asserts it is `false`. Encodes the deferred-close contract.
-- **"lets hover open the tooltip only where the device can hover"** — stubs the global `matchMedia` via `vi.stubGlobal` to confirm `canHover` mirrors the `(hover: hover)` query result; un-stubs at test end.
-- **Fake timers** — `vi.useFakeTimers()` / `vi.useRealTimers()` in `beforeEach`/`afterEach` to control the deferred close.
+- `focusEvent(focusVisible)`: test helper that builds a `FocusEvent` stub whose target is a real `<button>`. The button's `matches` is mocked so that only `:focus-visible` returns the given value.
+- `useFocusTooltip` tests, run with fake timers (`vi.useFakeTimers()` in `beforeEach`, restored in `afterEach`):
+  - Opens on keyboard focus (`:focus-visible`) and stays shut on pointer focus, via `openTooltipOnRealFocus`.
+  - Stays shut when the event target is not an element. `document` has no `matches`.
+  - `closeTooltip()` leaves `tooltipOpen` true until the timers run (`vi.runAllTimers()`), then it becomes false.
+  - `canHover` is true only when `matchMedia('(hover: hover)')` matches. `matchMedia` is stubbed with `vi.stubGlobal` and restored with `vi.unstubAllGlobals()`.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** — provides `asStub<T>()`, a typed helper that marks an object as a stub (used for the `FocusEvent` and `MediaQueryList` fakes in these tests).
+- Uses `asStub` from `tests/support/stub.ts` to cast partial objects to `FocusEvent` and `MediaQueryList` without building full instances.
+- Tests `useFocusTooltip`, which returns `tooltipOpen`, `openTooltipOnRealFocus`, `closeTooltip` and `canHover`. The composable's source is not a graph neighbor of this file.
 
 ## Notes
-
-- The close-deferred test relies on the implementation scheduling the close with `setTimeout` (or equivalent one-macro-task delay); `vi.runAllTimers()` is what actually triggers it. If the implementation changes its deferral mechanism, this test will break silently.
-- The hover test stubs and un-stubs the global `matchMedia` *within* a single `it` block rather than in `afterEach`, so a later test adding its own stub could be affected if this test is reordered.
-- `focusEvent` only implements `matches` for the `:focus-visible` selector; any other selector returns `false`. This is intentional and keeps the stub minimal.
+- The deferred close is checked by asserting the tooltip is still open right after `closeTooltip()`, and closed only after the timers run.
+- The `matchMedia` stubs also provide no-op `addEventListener` and `removeEventListener`, so the composable presumably subscribes to media-query changes.
+- `vi.unstubAllGlobals()` runs at the end of the test body rather than in `afterEach`, so a failing assertion would skip the cleanup.

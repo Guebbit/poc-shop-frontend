@@ -1,34 +1,34 @@
 ---
 source: src/modules/payments/components/TransferInstructionsPanel.vue
-sha256: 5b534e91af81063b3e16d9b816218b5b5e3e08d1e9d55fa9234df428688b3294
-signature: de9fda6e32af8aa4f41d6dea7963a24e39b1c0477bc75d5e61dd46b8d9e5b51f
-generated_at: 2026-11-10T05:10:45.511594+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b534e91af81063b3e16d9b816218b5b5e3e08d1e9d55fa9234df428688b3294
+context_sha256: e2f91a05925798e2398872e61c41dae81572e52061dab9057beef98b3374c243
+generated_at: 2026-12-14T12:10:13.522117+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/TransferInstructionsPanel.vue
 
 ## Purpose
-
-Presentational panel that renders a bank-transfer payment's instructions (beneficiary, IBAN, BIC, reference, deadline). It exists so a customer or staff member can read and copy the exact values needed to execute a bank transfer. All data arrives via a single prop from the payment's `nextAction`; the component performs no data fetching itself.
+A presentational Vue SFC that shows bank-transfer payment instructions: the deadline, beneficiary, IBAN, optional BIC, and a prominently displayed payment reference. All data comes from a single `instructions` prop (the payment's `nextAction`), so the component makes no store calls.
 
 ## Key elements
-
-- **Dual `<script>` blocks** – The plain `<script lang="ts">` block declares `name: 'TransferInstructionsPanel'` for devtools/`<KeepAlive>`; the `<script setup>` block holds all logic.
-- **`instructions` prop** – Typed as `PaymentBankTransferAction`; the sole data source for every rendered field.
-- **`groupedReference` computed** – Splits the raw reference into 4-character blocks joined by spaces (e.g. `RF13 2EY8 H44V JAVZ KX80 JRL`) for display only. The `CopyButton` still copies the ungrouped `instructions.reference`.
-- **`CopyButton` usages** – One for IBAN, one for the reference. Both pass the raw (ungrouped) value to `:text` and supply an i18n `failure-key`.
-- **BIC row** – Conditionally rendered (`v-if="instructions.bic"`); the rest of the fields are always shown.
-- **`data-test` attributes** – Present on every semantically meaningful element (panel, deadline, beneficiary, IBAN, BIC, reference block, both copy buttons) for E2E/unit selectors.
+- **Named `<script>` block**: exports `name: 'TransferInstructionsPanel'`. It sits alongside `<script setup>`, which can't declare a name itself, and gives the component a stable name for devtools and `<KeepAlive>`.
+- **`instructions` prop** (`PaymentBankTransferAction`, required): supplies `beneficiary`, `iban`, `bic` (optional), `reference` and `payBy`.
+- **`groupedReference`** (computed): splits the reference into 4-character blocks separated by spaces (`REFERENCE_GROUP_LENGTH = 4`). It falls back to the raw reference if the match returns nothing.
+- **Template**:
+  - A `v-card` with a title and a deadline line formatted by `formatDateTime(instructions.payBy)`.
+  - A three-column `dl` grid (label, value, copy button) for beneficiary, IBAN and BIC. The BIC row renders only when `instructions.bic` is set. Only the IBAN row has a copy button.
+  - A separate highlighted block for the reference, with the grouped value in large monospace text, a copy button and a hint line.
+- **`CopyButton`** (`src/ui/molecules/CopyButton.vue`): used for the IBAN and the reference. It takes `text`, `label` and `failure-key` (`transfer-instructions-panel.copy-failed`).
+- **`data-test` hooks**: `transfer-instructions-panel`, `transfer-deadline`, `transfer-beneficiary`, `transfer-iban`, `transfer-bic`, `transfer-reference-block`, `transfer-reference`, `transfer-copy-iban`, `transfer-copy-reference`.
 
 ## Relationships
-
-- **`PaymentPanel.vue`** (parent) – Mounts this component while the active payment carries a bank-transfer `nextAction`. The panel supplies the `instructions` object; this component renders it without modification.
-- **`transfer-instructions-panel.spec.ts`** – Unit/E2E spec that exercises the component's rendering paths (presence of BIC row, grouped reference display, copy-button text) by mounting with mock props.
+- **`PaymentPanel.vue`**: mounts this component while the payment has a `nextAction`. The component's doc comment says the API already scopes that action to the payment's own buyer and to staff.
+- **`src/modules/payments/tests/transfer-instructions-panel.spec.ts`**: the spec for this component. It most likely uses the `data-test` attributes above, though the spec's contents aren't shown.
+- **`src/modules/payments/index.ts`**: a module-level neighbor in the dependency graph. The file doesn't show how it is exported.
 
 ## Notes
-
-- **Grouping is display-only.** The 4-char grouping (`REFERENCE_GROUP_LENGTH = 4`) is applied via a regex and a `computed`; the value passed to `CopyButton` is always the raw string. Do not "fix" the copy to use the grouped value—the backend tolerates spaces, but adding them client-side is intentionally avoided.
-- **No store / composable imports.** The component is purely presentational by design; if a future requirement needs data beyond `nextAction`, that logic belongs in `PaymentPanel` or a composable, not here.
-- **Tailwind restriction bypass.** The `dl` grid uses `grid-cols-[auto_1fr_auto]`, which triggers an eslint rule (`no-restricted-classes`); the disable comment is intentional and scoped to that single element.
-- **`wrap-anywhere`** on the reference `<p>` ensures long RF references break mid-token rather than overflowing the card.
+- The copy button for the reference sends the raw, ungrouped `instructions.reference`. Only the displayed text is grouped. The comment says the backend already tolerates spaces, so the component adds none of its own.
+- The reference has its own block instead of a `dl` row because it must reach the bank unchanged. It is shown large and grouped, next to its hint.
+- All user-visible text uses `transfer-instructions-panel.*` i18n keys via `useI18n`.
+- An `eslint-disable-next-line better-tailwindcss/no-restricted-classes` comment allows the custom grid column class on the `dl`. The comment says the layout is used only in this panel.

@@ -1,32 +1,27 @@
 ---
 source: src/modules/orders/tests/reorder-domain.spec.ts
-sha256: 8d70d7bdfcad3a719f74b37a547b012efb4ecd388967cd9fc5e84596bc6c27e1
-signature: 0008ba4c8c24547b30fb2ec7013336944e0dd59d7fbc2120dbfb2bbc80bad856
-generated_at: 2026-11-10T05:04:21.884529+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e03fed7a5f41fa9968d8d4270a8f2fa14b759559dc26de1c94ccde9bfb7d906d
+context_sha256: b838864f79a1eae67b97a2931ec2d796a360b39196b434a39cb0e90b14ee68d4
+generated_at: 2026-12-14T12:01:45.419429+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/reorder-domain.spec.ts
 
 ## Purpose
-
-Vitest spec for the `reorderOutcome` domain function. It verifies that reorder results are correctly bucketed into `gone` (removed) and `capped` (summed) lists, and that product names fall back to IDs when a title is missing.
+Vitest unit tests for `reorderOutcome`, a pure domain function that takes the frozen lines of a past order and the answer to a reorder (a list of `MergeLineResult`). It reports which lines did not land cleanly. Because the function is pure, the cases are plain arrays with no mocks or setup.
 
 ## Key elements
-
-- **`result(productId, reason?)`** — Local helper that builds a minimal `MergeLineResult` with `requested: 1`, `resulting: 1`, `availability: 'in_stock'`. The `reason` field is spread conditionally (`...(reason ? { reason } : {})`) so it is simply absent from the object when no reason is given.
-- **`describe('reorderOutcome')`** — Three test cases:
-  - *names nothing when every line landed, a sum included* — expects both `gone` and `capped` to be empty arrays when no line is truly removed or capped.
-  - *sorts removed and capped lines apart, in the order the answer came* — verifies that `'removed'` reasons populate `gone` and `'capped'` reasons populate `capped`, each preserving the order they appeared in the result array.
-  - *falls back to the id when the frozen line has no title* — confirms that an empty-string `title` causes the product `id` to be used in the output list.
+- `result(productId, reason?)`: local test helper. It builds a `MergeLineResult` with `requested: 1` and `resulting: 1`, and adds `reason` only if one is given.
+- `describe('reorderOutcome')` has three cases:
+  - **Clean landing:** a `'summed'` reason counts as clean. The output is `{ gone: [], capped: [] }`, and the answer order differs from the lines order.
+  - **Sorting:** `'removed'` results go to `gone` and `'capped'` results go to `capped`. Lines with no reason are skipped. Both lists are in the order the answer came, and each entry is the line's product `title`.
+  - **Title fallback:** when the frozen line's `title` is an empty string, the product `id` is used as the name.
 
 ## Relationships
-
-- **`src/modules/orders/domain/index.ts`** — Source of the `reorderOutcome` function under test (imported via the relative `../domain` path).
-- **`@types`** — Provides the `MergeLineResult` type used by the `result` helper and as the return type of `reorderOutcome`.
+- Imports `reorderOutcome` from `../domain`, which resolves to `src/modules/orders/domain/index.ts`. That is the only code under test.
+- Imports the `MergeLineResult` type from `@types`. It is used only to type the helper's `reason` and return value.
 
 ## Notes
-
-- The `result` helper uses a conditional spread (`...(reason ? { reason } : {})`) so that `toEqual` comparisons work without a `reason` key present in the expected object.
-- The reason strings tested (`'removed'`, `'capped'`, `'summed'`) are the canonical values the domain function uses to classify outcomes; the spec does not test any other reason values.
-- The "summed" case in the first test is intentionally included in the result array but does **not** appear in either `gone` or `capped` — it represents a line that was merged into another, not removed or capped.
+- The tests show the input shape: lines are `{ product: { id, title? } }`, and results are matched to lines by `productId`.
+- In the first test, the last line's product (`b`) has no `title` at all. That is fine because nothing is reported for it.

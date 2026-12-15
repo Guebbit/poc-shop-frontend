@@ -1,41 +1,39 @@
 ---
 source: tests/unit/infrastructure/http/http-validate-requests.spec.ts
-sha256: d0a9dd850ba42d1d464ed33cb4e0a1010b3885bd7f14c0b4d201d2a018bfffdb
-signature: fd95b6adf3058947f682784cf7336447497d0e0fbe0e3f0c6ab95249cf59c264
-generated_at: 2026-11-10T07:57:47.921072+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7e96dd96f3a344dd28f161c212cc8e39f8ca58336aec80742e9ab4c38bde5a9b
+context_sha256: 52f3dee6933b35962389244f544c50c682670d4de902a4c75d46279f52d913f3
+generated_at: 2026-12-14T14:45:49.970092+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http-validate-requests.spec.ts
 
 ## Purpose
-
-Unit-tests the request-validation layer of `orvalMutator` (gated by `VITE_VALIDATE_REQUESTS`) against a live MSW server, proving that a skipped `toRequestBody` call is loudly rejected, a conforming body passes through byte-for-byte, and the behavior is correct across dev, PROD report-only, and PROD+throw configurations.
+Unit spec for the request-validation layer of `orvalMutator` (toggled by `VITE_VALIDATE_REQUESTS`), the counterpart of the response-validation layer. It runs the full mutator path against a real HTTP server (MSW) to show that a call site that skipped `toRequestBody` fails loudly, and that a correctly shaped body is sent unchanged. Validation never rewrites a body.
 
 ## Key elements
-
-- **`loadHttp()`** – Resets modules, stubs `VITE_API_URL`, then dynamically imports `@/infrastructure/http`, registers response-schema rows from enabled modules (mirroring `src/main.ts` boot), and returns the http module.
-- **`patchAccount(data)`** – Convenience wrapper that calls `orvalMutator` with `PATCH /account` and the supplied body.
-- **`received`** – Module-level `unknown` set by the MSW handler to capture exactly what hit the wire, so tests can assert the body was (or was not) sent untouched.
-- **`beforeEach`** – Resets Pinia, clears `received`, and registers a `PATCH /account` MSW handler that records the parsed JSON body.
-- **Test cases** (11 `it` blocks):
-  - Validation is off by default under Vitest (partial body passes).
-  - Invalid body is rejected with the offending field named; nothing reaches the network.
-  - Conforming body (`phone: null`) is forwarded exactly as given.
-  - `null` for a field that refuses it is rejected, not silently repaired ("never rewrites").
-  - Explicit `VITE_VALIDATE_REQUESTS=false` disables validation.
-  - PROD report-only (`VITE_CONTRACT_THROW` unset): reports to Faro via `captureException` **and** still sends.
-  - PROD + `VITE_CONTRACT_THROW=true`: throws like dev, never sends.
-  - `FormData` (multipart) bodies are skipped—JSON schema does not describe them.
-  - Routes absent from the schema table fail open (request passes through).
-  - Bodyless calls (e.g. `GET`) are never validated.
+- `API`: origin of the stub API (`http://api.test`).
+- `received`: captures the body the stub `PATCH /account` handler received, so tests can assert it went out untouched (or never went out).
+- `loadHttp()`: resets modules, stubs `VITE_API_URL`, then imports `@/infrastructure/http` and registers the enabled modules' schema rows (`loadResponseSchemas(collectModuleResponseSchemas(enabledModules))`), as `src/main.ts` does at boot. Without these rows no body schema can be resolved.
+- `patchAccount(data)`: sends `PATCH /account` through `orvalMutator`. That operation's body schema (`UpdateAccountBody`) refuses `phone: ''`.
+- `beforeEach`: sets a fresh Pinia, clears `received`, and installs the stub `PATCH /account` handler that records the JSON body.
+- `describe('orvalMutator request validation')` cases:
+  - Off by default under Vitest, so partial bodies pass.
+  - With `VITE_VALIDATE_REQUESTS=true`, a body the contract refuses is rejected with an error naming the field, and nothing is sent.
+  - A conforming body (`phone: null`) is sent exactly as given.
+  - Never rewrites: `username: null` is rejected rather than repaired.
+  - `VITE_VALIDATE_REQUESTS=false` disables validation.
+  - Report-only in PROD: the error goes to the observability store's `captureException` (the Faro report) and the request is still sent.
+  - PROD plus `VITE_CONTRACT_THROW=true` (the e2e build): throws like dev and never sends.
+  - Skips `FormData` (multipart) bodies.
+  - Fails open for a route absent from the schema table.
+  - Bodyless calls (e.g. `GET`) are never checked.
 
 ## Relationships
-
-- **`tests/support/unit/msw-server.ts`** – Imports the shared `server` instance used to register per-test MSW handlers (the `PATCH /account` stub and ad-hoc routes like `/nope`, `/account` GET).
+- `tests/support/unit/msw-server.ts`: supplies the shared MSW `server`. The spec registers per-test handlers on it for `PATCH /account`, `POST /nope` and `GET /account`.
+- `tests/unit/app/development-panel.spec.ts`: no direct interaction is visible in this file.
 
 ## Notes
-
-- `vi.resetModules()` + dynamic `import()` in `loadHttp()` is required because `VITE_*` env vars are read at module-evaluation time; a static import would cache the first env snapshot.
-- The PROD report-only test stubs `VITE_CONTRACT_THROW` to an empty string (falsy) to distinguish it from the PROD+throw test, which sets it to `'true'`.
-- The `eslint-disable` on `expect.stringContaining` is a workaround for Vitest's type treating placeholder matchers as `any`; it is not a real type error.
+- The file starts with a `// requires-module: account` marker, since it depends on the `account` module's schemas.
+- Env flags (`VITE_VALIDATE_REQUESTS`, `PROD`, `VITE_CONTRACT_THROW`) are set with `vi.stubEnv`. `loadHttp()` calls `vi.resetModules()` on each use, so the flags apply to a freshly loaded module.
+- Tests return promises instead of using `async/await`.

@@ -1,33 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/op24-ship-in-two-goes.cy.ts
-sha256: 472484f0f0d8b7b1651fdc697023234f3d3bacc73ff092387f6378959a746758
-signature: cb20ac0e8cd38ae983f07a5e8bf401ec7f09b28ea806900b37cbd3878dae6e6d
-generated_at: 2026-11-10T07:14:49.186612+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:13:57.718918+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op24-ship-in-two-goes.cy.ts
 
 ## Purpose
-
-E2E journey test for the "partial shipment" flow (OP24): an order seeded with one already-shipped unit is completed by the admin shipping the remainder as a second shipment, then delivering each shipment independently. The test verifies that order status, fulfillment status, the customer-facing email sequence, and the withdrawal deadline all transition correctly only after the *last* shipment is delivered.
+A Cypress end-to-end journey (OP24) covering an order shipped in two shipments. It starts from a seeded order with three units, one of which has already shipped. The admin ships the remainder and then marks each shipment delivered separately. The test checks that the order becomes `shipped` only after the last unit leaves, and `delivered` only after the last shipment arrives. The customer's withdrawal deadline appears only at that point. The file header marks it as requiring the modules `account`, `delivery` and `orders`.
 
 ## Key elements
-
-- **`TRACKING_CODE`** (`'TRK-E2E-OP24'`) — constant used for the second shipment's tracking number; asserted in UI, email, and timeline.
-- **`OrderLike`** — minimal interface (`status`, `fulfillmentStatus`, `withdrawUntil?`) describing the order slice the test reads via the API.
-- **`customerSees(orderId, status, fulfillmentStatus)`** — helper that calls `cy.apiAs('user', 'GET', /orders/:id)` and asserts both status fields, giving a single point to check server-side order state.
-- **`describe('OP24 · Ship an order in two goes')`** — single test case with five `cy.step` blocks covering: initial partly-shipped state, second-shipment creation, email verification for tracking, first-delivery (order still "shipped"), second-delivery (order becomes "delivered" + deadline appears), and final customer-view assertions.
+- `TRACKING_CODE` (`'TRK-E2E-OP24'`): the tracking code typed for the second shipment.
+- `OrderLike`: the slice of an order the test reads (`status`, `fulfillmentStatus`, optional `withdrawUntil`).
+- `customerSees(orderId, status, fulfillmentStatus)`: reads `GET /orders/:id` as the `user` and asserts both status words. The test uses it to read the order's state from the API between steps, since the UI follows the server and never counts parcels itself.
+- The `describe` block has a `beforeEach` that visits `/en`, restores the seeded state, and visits `/en` again. It contains one `it` that runs the whole story in `cy.step(...)` sections:
+  1. As admin, open the seeded partially fulfilled order. Expect one fulfillment card, status "Partly shipped", one shipment row, and the API at `processing` / `partially_fulfilled`.
+  2. Call `shipTheOpenGroup(TRACKING_CODE)`. Expect two shipment rows, no `open-ship` button, "Fulfilled", and the API at `shipped` / `shipped`. The "shipped" mail to the customer must mention the tracking code.
+  3. Click the first `mark-delivered` button. The order stays `shipped`. A `delivery.shipment-delivered` mail arrives that does not mention "You may withdraw".
+  4. Click the second `mark-delivered` button. The order becomes `delivered` / `fulfilled`. A delivered mail arrives containing "You may withdraw from the purchase until", and `withdrawUntil` is now a string.
+  5. Log out and log in as the customer. The page shows a shipment count of 2, two shipment rows, the tracking code, no action buttons, two `shipment_shipped` and two `shipment_delivered` timeline entries, and no staff-only timeline entries.
 
 ## Relationships
-
-- **`scripts/e2e/mail-filters.ts`** → imports `byTemplate`, used to filter incoming emails by their template ID before content assertions.
-- **`scripts/e2e/mail-message.ts`** → imports `mailMentions`, used to assert (or deny) that an email body contains a specific string (tracking code, "You may withdraw…").
-- **`tests/support/e2e/steps.ts`** → imports `shipTheOpenGroup`, the reusable UI step that clicks through the admin ship dialog and enters the tracking code.
+- `scripts/e2e/mail-filters.ts`: provides `byTemplate`, used to match the `delivery.shipment-delivered` mail.
+- `scripts/e2e/mail-message.ts`: provides `mailMentions`, used to check mail bodies for the tracking code and the withdrawal wording.
+- `tests/support/e2e/steps.ts`: provides `shipTheOpenGroup`, the step that ships the open group with a tracking code.
 
 ## Notes
-
-- The test relies on a seeded fixture `order.partiallyFulfilled` (3 units, 1 already shipped). Without that seed the "partly shipped" pre-state won't exist.
-- `beforeEach` visits `/en`, calls `cy.restore()` (DB reset), then visits again — the pattern is required so the seeded order is available and the UI re-hydrates.
-- The withdrawal-deadline assertion is the terminal check: it confirms the `withdrawUntil` field is a non-null string *only* after the second delivery, not after the first.
-- All state transitions are asserted via the API (`customerSees`) rather than UI text alone, per the file's stated invariant that "the screen follows the server."
+- Buttons come from the record's own actions, so the test reads order state from the API rather than inferring it from the UI.
+- The mail assertions tell the two delivery mails apart only by whether the withdrawal sentence is present.
+- The test relies on custom Cypress commands (such as `cy.step`, `cy.loginAs` and `cy.emailTo`) that are not defined in this file.

@@ -1,37 +1,40 @@
 ---
 source: src/modules/products/tests/product-create-tax-class.spec.ts
-sha256: c3e6e3fdd073cf786d0213cfe6335ff489931228dde710178dd5e57016172d01
-signature: 373fc7729ef0dbec4e05423499335eb069cbbdba69911c7ca28a3dab3e25c447
-generated_at: 2026-11-10T05:25:59.706713+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b7f9fdca802021228bc84f138ce71434f1f842c6425cd60b0487a92212db1b9d
+context_sha256: 163f5ecc4a5d82844d305d0bf05a3f26536c9d8fc45e7c8dc4e434848f71171b
+generated_at: 2026-12-14T12:25:59.716773+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-create-tax-class.spec.ts
 
 ## Purpose
-
-Unit tests for the `ProductCreate` form that verify two wire-level contracts: (1) when `taxClass` is left at its shop default the key is omitted from the POST body (value stays `undefined`, unlike the edit form which sends explicit `null`), and (2) the create request carries an `Idempotency-Key` header so a network retry cannot duplicate a product.
+Vitest spec for the product create form (`ProductCreate.vue`). It checks two things. First, leaving `taxClass` at the shop default must omit the value from the create payload, unlike the edit form's explicit `null`, and the tax-class field must be visible. Second, the create request is sent with an `Idempotency-Key` header, so a retry cannot create a second product.
 
 ## Key elements
-
-- **`lastPost()`** – Scans the mocked `orvalMutator` call history for the most recent entry whose `config.method === 'POST'` and returns that config object. Throws if no POST was made.
-- **`mountCreate()`** – Mounts `ProductCreate.vue` with the real memory-history router, Vuetify, and i18n plugins.
-- **`beforeEach` hook** – Resets Pinia, mocks `orvalMutator` to return fixture-shaped responses for `GET /locales` and `POST /products` (via `parseOrvalFixture`), loads the `en` locale, and navigates the router to `/en/products/new`.
-- **`describe('ProductCreate — taxClass')`** – Asserts the tax-class field is rendered (`data-test=product-tax-class-field`) and that `lastPost().data.taxClass` is `undefined` after submit.
-- **`describe('ProductCreate — idempotency key')`** – Asserts the POST call's second argument (`headers`) contains an `Idempotency-Key` property.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a spy so no real HTTP occurs.
-- **`wireModulesIntoCore()`** – Registers enabled modules into the kernel for the test environment.
+- `router`: a memory-history router with a `/:locale` parent route (`RouterView`). Its children come from `collectModuleRoutes(enabledModules)`, so the real module routes are used.
+- `LOCALES_RESPONSE`: the canned `GET /locales` answer. It has one language from `aLanguage()`, with `en` as both default and fallback.
+- `lastPost()`: returns the config of the most recent `orvalMutator` call whose `method` is `'POST'`. It throws if no POST was sent.
+- `beforeEach`: resets the pinia store and the `orvalMutator` mock, loads the `en` locale, and navigates to `/en/products/new`. The mock answers:
+  - `/locales` with a parsed `GET /locales` fixture;
+  - any POST with a parsed `POST /products` fixture built from `aProduct({ id: 'p2', title: 'New', price: '1.00' })`;
+  - anything else with `undefined`.
+- `mountCreate()`: mounts `ProductCreate` with the router, Vuetify and i18n plugins.
+- Test `ProductCreate — taxClass`:
+  - Asserts that `[data-test=product-tax-class-field]` exists.
+  - Types "New" into the title field and submits the form.
+  - Asserts that `lastPost().data.taxClass` is `undefined`.
+- Test `ProductCreate — idempotency key`: submits the form the same way and asserts that the POST's second argument (`post?.[1]?.headers`) has an `Idempotency-Key` property.
 
 ## Relationships
-
-- **`src/modules/products/views/ProductCreate.vue`** – The component under test; imported and mounted directly.
-- **`src/infrastructure/http/index.ts`** – Its `orvalMutator` export is the sole HTTP seam; fully mocked here so assertions can inspect request config/headers.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Provides `parseOrvalFixture`, used to shape mock responses into the same structure the generated orval client would emit.
-- **`tests/support/unit/wire-modules.ts`** – Provides `wireModulesIntoCore`, called once at module scope to make the product module's routes/store available to the test router and Pinia.
+- `src/infrastructure/http/index.ts`: the spec replaces this module's `orvalMutator` export with a mock. All HTTP traffic is intercepted and inspected through that mock.
+- `src/modules/products/views/ProductCreate.vue`: the component under test.
+- `src/modules/products/tests/product-fixtures.ts`: supplies `aProduct` for the mocked POST response.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time, before the mock and router are set up.
+- `tests/support/unit/fixtures-locales.ts`: supplies `aLanguage` for the locales response.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture(method, path, data)` parses the mocked responses for `GET /locales` and `POST /products`.
 
 ## Notes
-
-- The tax-class assertion intentionally checks for `undefined` (not `null`). The file header comment clarifies that JSON serialization is what actually drops the key on the wire; the test asserts the JS value that triggers that drop.
-- The orval-generated client sends `method` in **uppercase** (`'POST'`), so both `lastPost()` and the mock implementation match on the uppercase string.
-- Multiple chained `flushPromises()` calls (often three in a row) are needed because the test waits for async locale loading, reactive component updates, and the router to settle.
-- The idempotency-key assertion reads `post?.[1]?.headers` (the **second** argument to `orvalMutator`), not the first config object—consistent with how the generated client passes headers separately.
+- The test asserts `taxClass` is present-but-`undefined` in the payload object. A comment in the file says JSON serialization is what drops the key on the wire.
+- Tests chain `flushPromises` and promises with `.then` instead of using `async/await`.
+- The generated client sends methods in uppercase, so the POST lookup matches `'POST'`.

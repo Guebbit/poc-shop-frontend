@@ -1,31 +1,28 @@
 ---
 source: src/modules/payments/composables/use-row-select.ts
-sha256: 6f0727cce4b83e56e07ae63288301bc43f00ba6c076aa1ade3aa7f258226c5b4
-signature: 98c69d8c078b7519ff99fdba9e456514e5ed5a7369969c7b03ca0ca01bfcd096
-generated_at: 2026-11-10T05:11:53.277787+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6f0727cce4b83e56e07ae63288301bc43f00ba6c076aa1ade3aa7f258226c5b4
+context_sha256: fcea17cdec19873a4c1d1551e56256ba6f01fc726b227a0a6c4608a2b2c02b85
+generated_at: 2026-12-14T12:11:00.866779+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/composables/use-row-select.ts
 
 ## Purpose
-
-Provides a one-shot row-selection model for payments tables. Instead of persisting a selection state, it captures a click, resolves the row, fires a callback, and immediately clears itself—so the same row can be "opened" repeatedly without a lingering highlight.
+Provides a Vue composable for tables whose rows *open* something (for example, a detail view) instead of staying highlighted. The table's selection model is read once, passed on as the matching row, and then cleared. The same row can therefore be selected and opened again.
 
 ## Key elements
-
-- **`useRowSelect<TRow extends { id: string }>(rows, onPick)`** — The sole export. Accepts a reactive row list and a pick handler; returns a `Ref<string | undefined>` meant to be bound as the table component's selection `v-model`.
-- **Internal `selectedId` ref + `watch`** — On each selection change the watcher looks up the matching row by `id`, resets `selectedId` to `undefined` (clearing the highlight), then invokes `onPick` with the resolved row object.
+- **`useRowSelect<TRow extends { id: string }>(rows, onPick)`**: the only export.
+  - `rows`: a `Ref<TRow[]>` holding the rows the table shows.
+  - `onPick`: a callback called with the row whose id was selected.
+  - Returns a `Ref<string | undefined>`, which the caller binds as the table's selection `v-model`.
+- Internal `selectedId` ref: holds the id the table just selected. It is cleared straight away.
 
 ## Relationships
-
-- **`AwaitingTransfersTable.vue`** — Consumes `useRowSelect`; binds the returned ref to its selection prop and passes an `onPick` callback that navigates/opens the awaiting-transfer detail.
-- **`PaymentsTable.vue`** — Same consumption pattern; the `onPick` callback drives the payments detail view.
-
-Both tables rely on the composable to translate a raw selection event into a domain-level "open row" action without managing selection state themselves.
+The neighbor list gives no import or call details for this file. Its only visible contract is the returned ref, meant to be bound as a table's selection `v-model`. The neighbors `AwaitingTransfersTable.vue` and `PaymentsTable.vue` are table components, so they are the likely consumers. `index.ts` is the payments module entry. I can't confirm from this file how any of them use the composable.
 
 ## Notes
-
-- The selection is intentionally ephemeral: the `watch` fires *before* `onPick`, sets `selectedId` back to `undefined` in the same tick, so the table never shows a persistent selected row. If a component also tries to read `selectedId` after `onPick`, it will already be `undefined`.
-- The generic constraint is only `{ id: string }`; the composable performs no other validation on row shape.
-- If no row matches the selected id, `onPick` is simply not called (silent no-op).
+- Row lookup happens when the selection changes. The watcher finds the first row in `rows.value` whose `id` matches.
+- The selection is reset to `undefined` *before* `onPick` runs. Setting it to `undefined` fires the watcher again, but that run returns early.
+- If no row matches the id, the selection is still cleared and `onPick` is not called.
+- Re-selecting the same row works because the ref goes back to `undefined` after each pick.

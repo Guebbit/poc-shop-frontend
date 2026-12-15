@@ -1,37 +1,37 @@
 ---
 source: src/modules/observability/module.ts
-sha256: 5cf017c986e90b76efbf9621d33901f276a5d4ad9a5913d1c3e34e6e53620d27
-signature: 5cf017c986e90b76efbf9621d33901f276a5d4ad9a5913d1c3e34e6e53620d27
-generated_at: 2026-11-10T04:52:13.527097+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 022f71a93f643cf8c56f26cd2c11367a1547d3d613cc91d21fbc01761e4af694
+context_sha256: 3a2fed1512b85dfc97a7f58ff8c50dc0d5bdc77a2634d4a5a64d075e6026f745
+generated_at: 2026-12-14T11:45:28.756533+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/module.ts
 
 ## Purpose
-
-Module manifest that registers the observability domain with the application kernel. It declares the module's routes, navigation entries, response-schema validators, and locale loaders so the kernel's registry can wire them in. It is intentionally the only file in the domain that imports from the kernel, keeping the rest of the module self-contained and trivially removable.
+Module manifest for the observability domain. It default-exports an `AppModule` object that registers this module with the kernel's registry. The object holds the module's routes, nav entries, response-schema loader, locale loaders and one UI slot contribution. It covers an admin ops console (service health, KPIs, the platform's audit log), the site's audit trail, and a realtime SSE playground.
 
 ## Key elements
-
-- **Default export** – an object satisfying `AppModule` with:
-  - `name: 'observability'` – the module's registry key.
-  - `routes` – imported from `./routes.ts`; the module's route table.
-  - `navigation` – three entries, all in the `admin` section, each gated by a different audience:
-    - `RealtimePlayground` (order 30, `Radio` icon) – SSE playground over the metrics stream; platform `operator`-only.
-    - `Admin` (order 40, `LayoutDashboard` icon) – ops console (service health, KPIs, audit log); platform `operator`-only.
-    - `AuditLog` (order 41, `ScrollText` icon) – shop-level audit trail; visible to `manager`/`support`/`moderator`/`admin` via the `read:AuditLog` permission.
-  - `responseSchemas` – lazy `import()` of `./response-schemas` returning `adminResponseSchemas`.
-  - `locales` – lazy `import()` of `./locales/en.json` and `./locales/it.json`, each passed through `dictionary` from the kernel registry.
-- **Icon imports** – `LayoutDashboard`, `Radio`, `ScrollText` from `lucide-vue-next`, used solely for the nav entries above.
+- **Default export** `{ ... } satisfies AppModule`, with `name: 'observability'`.
+- **`routes`**: imported from `./routes` and passed through unchanged.
+- **`navigation`**: three entries, all in the `admin` section.
+  - `RealtimePlayground` (order 30, `Radio` icon).
+  - `Admin` (order 40, `LayoutDashboard` icon).
+  - `AuditLog` (order 41, `ScrollText` icon).
+  - Each uses a `navigation.label-*` i18n key and `plural: 1`.
+- **`responseSchemas`**: lazy `import('./response-schemas')`, which resolves to `adminResponseSchemas`.
+- **`locales`**: lazy `en` and `it` JSON dictionaries, wrapped with `dictionary` from `@/kernel/registry`.
+- **`slots['profile-sections']`**: one `defineAsyncComponent` loading `src/modules/observability/components/ProfileConsultations.vue`. This is the "who opened my data" card.
+- **`devBlocks`**: dev-only documentation blocks, `undefined` when `import.meta.env.DEV` is false. They are "Health and figures" and "Who did what" (the latter tagged `module: 'audit-logs'`). Lines link to routes (`Admin`, `RealtimePlayground`, `AuditLog`, `Profile`) or are marked `serverOnly`.
 
 ## Relationships
-
-- **`src/modules/observability/routes.ts`** – imported as `routes` and placed directly into the `AppModule` manifest. This is the only file-level dependency of this module within the codebase; everything else (icons, kernel types, locale files, schema file) comes from external packages or sibling files that are never imported by any other domain.
+- **`./routes`** (`routes.ts`): supplies the route definitions. The nav entry names (`RealtimePlayground`, `Admin`, `AuditLog`) refer to routes defined there.
+- **`src/modules/account/module.ts`**: this module fills `account`'s `profile-sections` slot. One `devBlocks` line also links to account's `Profile` route through `routeOf: 'account'`. The file's docs say `account` never names this module, and the card reads its own endpoint rather than a store.
+- **`@/kernel/registry`**: provides the `AppModule` type and the `dictionary` helper.
 
 ## Notes
-
-- The module is deliberately **dependency-free** with respect to other domain stores: it reads observability endpoints directly. Dropping the module from the app has zero side effects on the rest of the system — this is a stated design goal so downstream projects can delete it cleanly.
-- The three nav entries exist as separate items (rather than one grouped screen) because each has a different `canAccess` audience; the kernel's nav renderer filters them independently.
-- `responseSchemas` and `locales` are **lazy** (dynamic `import()`), so they are not loaded at app startup unless the kernel explicitly requests them.
-- The doc comment references `docs/modules/observability.md` § "The map" for a broader context map of the subdomain.
+- Access is split by audience. The console and playground are platform-`operator`-only, and the audit trail is `read:AuditLog` (the site `admin`'s). `canAccess` shows each entry to a different audience.
+- The module imports no sibling module and reads the observability and audit-logs endpoints directly. It can therefore be deleted without affecting any other domain. The file's docs call it the first thing a downstream project without an ops dashboard removes.
+- The `devBlocks` text is dropped from production builds because Vite folds `import.meta.env.DEV` to false.
+- The response schemas, locales and profile card are all lazy-loaded to keep them out of the eager entry chunk.
+- The file marks the subdomain as `generic`. More context is in `docs/modules/observability.md`.

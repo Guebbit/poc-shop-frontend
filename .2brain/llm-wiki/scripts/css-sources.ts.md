@@ -1,41 +1,31 @@
 ---
 source: scripts/css-sources.ts
-sha256: c1162504b5e389de36f098d40c84901eb5958c5f92ce47c9b119cde121f56aa6
-signature: c9a1c825d8979e156605f881e607c1f7ad090054b1b9c7f7f520255e30f32d3a
-generated_at: 2026-11-10T02:28:19.427277+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 698d710939fc2a8d68169d3e5e82dc92b05efc1c8785caef974fcaf51016cf5e
+context_sha256: 14af33be60c2549334ddb75dd840ea424b123cc1ca21b00608a8a7968b989c20
+generated_at: 2026-12-14T09:32:47.109097+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/css-sources.ts
 
 ## Purpose
-
-Collects every piece of CSS the app ships with—`main.css`, all SFC `<style>` blocks, and the splash `<style>` in `index.html`—into a uniform `CssSource[]` shape. Each entry records the line on which its CSS begins so that PostCSS node positions can be mapped back to the original file. This module exists as the single data-gathering layer for the stylesheet specs and the CSS-invasiveness audit.
+Collects every piece of CSS the app ships with into a uniform list of `CssSource` records, for the stylesheet specs and the CSS audit. The sources are `src/styles/main.css`, each SFC `<style>` block under `src/` (test folders excluded), and the splash `<style>` in `index.html`. Each source records the file line its CSS starts on, so a PostCSS node line maps back to a line of the real file.
 
 ## Key elements
-
-- **`ROOT`** — `process.cwd()`; all paths in this module are resolved against it.
-- **`MAIN_CSS`** — constant path (`src/styles/main.css`) for the app's one global stylesheet.
-- **`CssSource`** (interface) — a CSS chunk with `file`, `css` text, `firstLine`, `scoped`, and `sfc` flags.
-- **`vueFiles(directory)`** — recursively lists `.vue` files under a directory, skipping any `tests/` subdirectory.
-- **`readRoot(file)`** — `readFileSync` wrapper that resolves paths relative to the repo root.
-- **`sfcStyles(file)`** *(private)* — uses `vue/compiler-sfc` to parse one SFC and return one `CssSource` per `<style>` block.
-- **`cssSources()`** — main public entry: returns `main.css` first, then every SFC style block.
-- **`documentCssSources()`** — extracts inline `<style>` blocks from `index.html` via regex.
-- **`insideTheme(node)`** — walks a PostCSS node's parent chain to determine whether it sits inside an `@theme` / `@theme inline` at-rule.
+- `ROOT` — the repo root, taken from `process.cwd()`. Specs and scripts must run from it.
+- `MAIN_CSS` — the path `src/styles/main.css`, the Tailwind entry stylesheet and the app's one global stylesheet.
+- `CssSource` — interface with `file` (relative to the repo root), `css`, `firstLine`, `scoped` (SFC `<style scoped>`) and `sfc` (any SFC `<style>`).
+- `vueFiles(directory = 'src')` — recursively lists `.vue` files, skipping any directory named `tests`.
+- `readRoot(file)` — reads a repo-relative file as UTF-8.
+- `cssSources()` — returns `main.css` first, then every SFC style block. Each block is parsed with `vue/compiler-sfc` and tagged with `style.loc.start.line`.
+- `documentCssSources()` — extracts the inline `<style>` blocks of `index.html` with a regex. It sets `scoped` and `sfc` to false.
+- `insideTheme(node)` — walks up a PostCSS node's parents and returns `true` if one is an `@theme` at-rule, plain or `inline`.
 
 ## Relationships
-
-- **`scripts/audit/css-invasive/scan.ts`** — consumes `cssSources()` (and likely `documentCssSources()`) to obtain the CSS it audits, and uses `insideTheme` to exclude theme-block contents.
-- **`scripts/tailwind-build.ts`** — references `MAIN_CSS` as the Tailwind entry point it compiles.
-- **`tests/cross-cutting/css-invasiveness.spec.ts`** — calls `cssSources()` / `documentCssSources()` to feed assertions about invasive selectors.
-- **`tests/cross-cutting/design-tokens.spec.ts`** — uses `cssSources()` and `insideTheme` to verify token declarations live inside `@theme` blocks.
-- **`tests/cross-cutting/utility-collisions.spec.ts`** — consumes the collected sources to detect overlapping utility classes.
+The listed neighbors are the stylesheet specs (`css-guidelines`, `css-invasiveness`, `design-md-tokens`, `design-tokens`, `utility-collisions`), the audit's `scripts/audit/css-invasive/scan.ts`, and `scripts/tailwind-build.ts`. Per the module doc, the specs and the audit use this module to collect CSS. The file imports only Node built-ins, `postcss` (types only) and `vue/compiler-sfc`. Nothing in this file shows how each neighbor uses it, or which exports each one imports.
 
 ## Notes
-
-- Scripts and specs **must run from the repo root**; `ROOT` is simply `process.cwd()`.
-- `firstLine` is 1-based and points at the first line of the CSS *as it appears in the file*, not the first line of the file itself. For SFC blocks this is the line after `<style …>`.
-- `documentCssSources` uses a non-greedy regex rather than a DOM parser; it will not handle nested or malformed `<style>` tags.
-- `vueFiles` silently skips any directory named `tests` at any depth, so spec fixtures are never collected.
-- `sfcStyles` is intentionally non-exported; callers should go through `cssSources()` for uniform ordering.
+- `cssSources()` does not include `index.html`. Callers that need the splash CSS must also call `documentCssSources()`.
+- `firstLine` for `main.css` is always 1. For `index.html` it is the line on which the `<style>` tag starts, computed from the text before the match. For SFCs it comes from the compiler's block location.
+- Only directories named exactly `tests` are skipped, and only by `vueFiles`. `main.css` and `index.html` are read at fixed paths.
+- `insideTheme` checks `'name' in node` because PostCSS types `parent` as a generic container.

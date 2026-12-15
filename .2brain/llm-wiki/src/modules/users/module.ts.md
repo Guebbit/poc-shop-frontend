@@ -1,36 +1,35 @@
 ---
 source: src/modules/users/module.ts
-sha256: 01e03879b85b50fa509d6657749cbbebc2cce643baec1206e2ee28b837f99d71
-signature: 01e03879b85b50fa509d6657749cbbebc2cce643baec1206e2ee28b837f99d71
-generated_at: 2026-11-10T06:04:30.542353+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 91034b7ab4680695bac67fd1fcb04bcdf8d12e1265d1b0454fb8bc7b70b80377
+context_sha256: 06d1a7bf6b1737c3e23888721b5dd89c5cd8f6de76b464eee026d8f0586fe231
+generated_at: 2026-12-14T13:05:53.036619+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/module.ts
 
 ## Purpose
-
-Module manifest that registers the **users** admin screens (list, detail, create, edit) into the app's module registry. It wires together the module's routes, a navigation entry (with a live review badge), response schemas, and locale loaders so the kernel can discover and mount the module.
+Module manifest for the `users` module. It registers the module's routes, navigation entry, audit/event link targets, response schemas and locale loaders with the app's module registry (`AppModule` from `@/kernel/registry`). The module covers admin-only user administration: list, detail, create and edit screens. Its doc comment classes it as a `generic` subdomain.
 
 ## Key elements
-
-- **`export default { … } satisfies AppModule`** — the sole export; a plain object conforming to the `AppModule` contract from `@/kernel/registry`.
-- **`routes`** — imported from `./routes` and passed straight through to the registry.
-- **`navigation`** — a single entry for the *UsersList* view (admin section, order 50, `Users` lucide icon). The `badge` property calls `useReviewBadge()` to display a live count of accounts flagged for review.
-- **`responseSchemas`** — lazy-imports `./response-schemas` and re-exports `usersResponseSchemas`.
-- **`locales`** — lazy-imports `en.json` and `it.json`, each run through the shared `dictionary` helper from the registry.
-- **`loadingKeys: ['users']`** — key used by the kernel's loading/i18n system for this module.
+- **Default export**: an object that `satisfies AppModule`, with these fields:
+  - `name: 'users'`.
+  - `routes`: imported from `./routes`.
+  - `loadingKeys: ['users']`.
+  - `navigation`: one entry, `UsersList`. It uses label key `navigation.label-users-list`, `plural: 2`, `order: 50`, `section: 'admin'` and the `Users` icon from `lucide-vue-next`.
+  - `auditTargets: { user: 'UserTarget' }`. This links audit-log entries to the user's staff page.
+  - `eventTargets: { user: 'UserTarget', 'user.erased': false }`. This links bell/event entries to the same page. `user.erased` maps to `false`, so an erased account has no page to link to.
+  - `responseSchemas`: a lazy `import('./response-schemas')` that resolves to `usersResponseSchemas`.
+  - `locales`: lazy loaders for `en` and `it`, each importing its JSON file through `dictionary`.
+  - `devBlocks`: a dev-only block titled "Accounts, by staff" that points to `docs/modules/users.md`. It lists the search/filter/sort/delete/restore/erase flow (route `UsersList`), create with a set-up mail (`UserCreate`), the single-account view (`UsersList`) and a `serverOnly` line about erasure across modules and phone encryption.
 
 ## Relationships
-
-- **`src/modules/users/routes.ts`** — imported and assigned to the manifest's `routes` field; defines the actual path definitions for the admin CRUD screens.
-- **`src/modules/users/composables/use-review-badge.ts`** — imported and invoked inside the navigation `badge` callback to compute the live review count shown on the nav item.
-- **`@/kernel/registry`** (not a listed neighbor) — provides the `AppModule` type and the `dictionary` helper used for locale loading.
-
-No visible interaction with `src/modules/tasks/module.ts`, `src/modules/webhooks/module.ts`, or the test file.
+- `./routes` (`src/modules/users/routes.ts`): supplies the `routes` value. The route names `UsersList`, `UserCreate` and `UserTarget` used in this file belong to the same module.
+- `src/modules/account/module.ts`: the doc comment says the account module reads the users module, for the field rules shared by signup and password forms. The users module depends on nothing, and the dependency does not run the other way.
+- `src/modules/orders/module.ts`: a graph neighbor. This file shows no direct interaction with it.
+- `src/modules/users/tests/record-targets.spec.ts`: a neighbor test. Its content isn't shown. By its name it probably covers the audit and event target mappings.
 
 ## Notes
-
-- The module is **dependency-free** by design: the *account* module reads shared field rules from here, not the other way around. A user record is independent of any session.
-- The review-badge is **live** (recomputed via the composable on every nav render), not a static count.
-- Locale loading is intentionally limited to `en` and `it`; adding a language means adding a new key to the `locales` object.
+- `devBlocks` is set only when `import.meta.env.DEV` is true. Vite folds that to `false` in a build, so the text does not reach production.
+- Response schemas and locales are loaded lazily through dynamic imports, so they are not part of the initial manifest import.
+- The `UsersList` route is used for both the list line and the "one account" line in `devBlocks`.

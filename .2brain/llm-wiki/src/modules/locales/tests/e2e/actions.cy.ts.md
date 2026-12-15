@@ -1,30 +1,36 @@
 ---
 source: src/modules/locales/tests/e2e/actions.cy.ts
-sha256: 2fda35bd5cc5eb066432c45656fc3d735e81d86a647c8a3c2c0d4bfe266b3710
-signature: 2fda35bd5cc5eb066432c45656fc3d735e81d86a647c8a3c2c0d4bfe266b3710
-generated_at: 2026-11-10T04:42:36.528012+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2fda35bd5cc5eb066432c45656fc3d735e81d86a647c8a3c2c0d4bfe266b3710
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T11:26:26.414894+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-E2e test that exercises the failure-and-retry path of the locales (languages) page: when a registration or deletion request is answered with a server fault, the form/row is preserved, an error alert appears, and a subsequent retry succeeds. It delegates all assertion mechanics to the shared `actionTable` runner so the page only declares *what* to set up and *what* to check.
+Cypress e2e spec for the languages (locales) page that covers failure paths. It declares two scenarios, registering a language and deleting one, where the server answers with a fault. It checks that the UI keeps its state, shows an error alert, and lets a retry succeed. It does this by passing the scenarios to the shared `actionTable` runner.
 
 ## Key elements
-
-- **`actionTable('locales', [ … ])`** — Top-level call that registers two scenario objects with the shared runner:
-  - *Failed registration* (`kind: 'dialog'`) — Prepares the language-create form (types tag `de`, name `German`, native name `Deutsch`), triggers save, intercepts `POST **/locales`, then asserts the form dialog stays open, the `language-form-error` alert is visible, and the save control remains interactive.
-  - *Failed delete* (`kind: 'row'`) — Triggers delete on the `ja` row, confirms the app dialog, intercepts `DELETE **/locales/*`, then asserts the row stays listed and the `locales-list-delete-error` alert is visible.
-- Both scenarios use persona `editor` and route `/en/locales`.
+- `actionTable('locales', [...])`: the only call in the file. It takes a group name and a list of scenario configs.
+- **Registration scenario** (`kind: 'dialog'`):
+  - `prepare` opens the create dialog and types tag `de`, name `German` and native name `Deutsch`.
+  - `trigger` clicks `language-save`.
+  - The intercept is `POST **/locales`, operation `/locales`.
+  - The expected alert is `language-form-error`.
+  - The `dialog` selector is `[data-test=language-form]` and the `control` selector is `[data-test=language-save]`.
+  - The scenario name says the dialog and the typed values must survive the failure, and a retry must succeed.
+- **Delete scenario** (`kind: 'row'`):
+  - `trigger` clicks `row-delete` on the `ja` row, then clicks `app-dialog-confirm`.
+  - The intercept is `DELETE **/locales/*`, operation `/locales/{locale}`.
+  - The expected alert is `locales-list-delete-error`.
+  - The `listed` selector is `[data-test=row-delete]`, which checks that the row is still listed.
+- Both scenarios use the `editor` persona and the route `/en/locales`.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — Provides the `actionTable` function imported at the top of this file. The runner interprets each scenario object (prepare, trigger, intercept, kind, alert, dialog/row, control) and performs the fault injection, UI assertions, and retry cycle generically. This file supplies no logic of its own beyond the two scenario declarations.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner supplies the test harness, which covers persona login, route visit, request interception and the failure-then-retry flow. This file supplies only the per-scenario data and the UI steps (`prepare`, `trigger`).
+- The `intercept` fields (`method`, `url`, `operation`) are what the runner uses to fault the matching request.
 
 ## Notes
-
-- The delete scenario is deliberately pinned to the `ja` row (`[data-language=ja]`) so it never targets a live seeded language that other tests may depend on.
-- Selectors follow the `data-test` / `data-language` convention used across the locales UI; no class-name or XPath selectors are used here.
-- The `intercept.operation` field (`/locales` vs `/locales/{locale}`) identifies *which* API call the runner should fault, distinguishing the two scenarios even though both hit the `/en/locales` route.
+- The delete scenario is pinned to the `ja` row. A source comment explains that any other row could be a live seeded language.
+- The meaning of `kind` (`dialog` or `row`) and the exact fault and retry mechanics live in `action-table.ts`, not here.

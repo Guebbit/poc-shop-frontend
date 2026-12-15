@@ -1,28 +1,31 @@
 ---
 source: src/modules/returns/tests/e2e/actions.cy.ts
-sha256: a4d5329ae860a4c8d909eb4dd2938c6480d986f67052d5e4a2a810b151348f08
-signature: a4d5329ae860a4c8d909eb4dd2938c6480d986f67052d5e4a2a810b151348f08
-generated_at: 2026-11-10T05:39:30.566073+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a4d5329ae860a4c8d909eb4dd2938c6480d986f67052d5e4a2a810b151348f08
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T12:37:29.550049+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/tests/e2e/actions.cy.ts
 
 ## Purpose
-End-to-end test for the returns module's failure path: verifies that when a buyer's withdrawal request is answered with a server fault, the withdraw button remains in the DOM and an error alert is displayed. Runs the scenario through the shared `actionTable` harness rather than writing bespoke Cypress steps.
+Cypress end-to-end spec for the returns module's failure path. It feeds one row into the shared `actionTable` runner. The row covers a buyer's withdrawal that gets a server fault. The expected outcome is that the withdraw button stays, an alert is shown, and a retry succeeds.
 
 ## Key elements
-- **`actionTable('returns', [ … ])`** — single registration call that hands one row definition to the shared runner.
-- **Row: `"a failed withdrawal keeps the button and shows the alert, and a retry succeeds"`** — the only test case in this file. It:
-  - Resolves the route via `cy.subjectId('order.paid')` → `/en/orders/:id`.
-  - Triggers the flow by clicking `[data-test=withdraw-button]` then `[data-test=app-dialog-confirm]`.
-  - Intercepts `POST **/returns` (operation `/returns`) to force a failure.
-  - Asserts an alert with message `"The withdrawal failed"` (id `withdraw-error`) and that `[data-test=withdraw-button]` is still listed (i.e., not removed after the error).
+- `actionTable('returns', [...])` is the only call. It registers the returns module's action rows with the shared runner.
+- The single row is named "a failed withdrawal keeps the button and shows the alert, and a retry succeeds". Its fields:
+  - `persona: 'user'` is the actor.
+  - `route` resolves `cy.subjectId('order.paid')` and visits `/en/orders/<id>`.
+  - `trigger` clicks `[data-test=withdraw-button]`, then `[data-test=app-dialog-confirm]`.
+  - `intercept` targets `POST **/returns`, with `operation: '/returns'`.
+  - `kind: 'row'`.
+  - `alert: 'withdraw-error'` and `message: 'The withdrawal failed'` give the expected alert and its text.
+  - `listed: '[data-test=withdraw-button]'` is the element that must still be present after the failure.
 
 ## Relationships
-- **`tests/support/e2e/action-table.ts`** — provides the `actionTable` runner. This file is a consumer: it supplies the module name and row objects; the runner handles the actual intercept-stub, trigger, and assertion sequence. All shared e2e action-table modules follow this same pattern.
+- It imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner owns the actual test logic. This file supplies only declarative row data.
+- The file doesn't show how the runner uses fields such as `intercept`, `kind` or `listed`. Check `action-table.ts` for those semantics.
 
 ## Notes
-- The file is intentionally minimal—one row. If additional failure or edge cases are added to the returns action table, they belong here as extra objects in the same array.
-- `kind: 'row'` distinguishes this from potential `'page'`-level entries; the runner treats them differently.
-- The `intercept` entry keys on both a URL glob (`**/returns`) and an `operation` field (`/returns`); both must match for the stub to activate.
+- The row uses the `order.paid` subject through the custom `cy.subjectId` command. That command is defined elsewhere.
+- Only the failure row is declared here. The module doc says this file holds the module's failure rows.

@@ -1,39 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/ac5-changed-my-mind-about-my-email.cy.ts
-sha256: 5a754a7e70ca7cb5af3ed394633f581766b64e3d3d44cfb2724889e9c4db4671
-signature: b603d0c8e5ea2eeac00f6c7b9e810fb183b2d3cdaeb6eafd24e45a42702fd156
-generated_at: 2026-11-10T06:48:46.570424+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:47:57.126671+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac5-changed-my-mind-about-my-email.cy.ts
 
 ## Purpose
-
-End-to-end journey test for Acceptance Criterion 5 ("I changed my mind about my new email"). It verifies the full lifecycle of a pending email-address change that is never confirmed: resending the link (and invalidating the previous one), canceling the change (killing all outstanding links), the old address remaining usable, and rejection of an address already held by another account. The test seeds the pending state via the `pendingEmail` persona rather than typing through the change request.
+A Cypress end-to-end journey (AC5) for an account with a pending, unconfirmed email change. It checks three behaviours. First, resending the confirmation mail replaces the earlier link, so only the newest link counts. Second, cancelling kills every mailed link and the old address still signs in. Third, an address another account holds is refused in plain words. The file is tagged `// requires-module: account`. It starts from the seeded `pendingEmail` persona, so the pending state is not typed in through the UI.
 
 ## Key elements
-
-- **`ADDRESS_PATTERN`** – Regex used to extract the pending email address from the notice text in the DOM.
-- **`PAST_THE_COOLDOWN_MS` (61 000)** – Server cooldown duration plus 1 s margin; used with `cy.travel` in the demo profile.
-- **`COUNTDOWN_TIMEOUT_MS` (70 000)** – Max wait for the resend button to re-enable in a live backend.
-- **`NOTICE_SUBJECT`** – Subject string ("Your email address is changing") used to filter the mailbox for change notices.
-- **`RESEND`** – `[data-test=pending-email-resend]` selector for the resend button.
-- **`pastTheCooldown()`** – Advances the demo clock (or waits on the button in live mode) so the resend cooldown expires; the page is reloaded to reset the browser-side countdown.
-- **`noticesSent()`** – Returns a `Cypress.Chainable<number>` of how many change-notice emails are in the mailbox.
-- **`pressResend()`** – Asserts the resend button is enabled, then clicks it.
-- **`confirmFromLink(link)`** – Visits a mailed confirmation URL and clicks the confirm submit button.
-- **`describe` / single `it` block** – One long test walking through: notice extraction → resend → cooldown UI → 429 on in-cooldown press → link invalidation on second resend → cancel → old-address sign-in → taken-address rejection.
+- `ADDRESS_PATTERN`: a regex that pulls the pending address out of the notice text, so the test doesn't hardcode it.
+- `PAST_THE_COOLDOWN_MS` (61 s) and `COUNTDOWN_TIMEOUT_MS` (70 s): the resend cooldown plus a margin, and the wait limit for a live run.
+- `NOTICE_SUBJECT`: the English subject of the notice mailed to the old address ("Your email address is changing").
+- `RESEND`: the selector for the pending notice's resend button.
+- `pastTheCooldown()`: lets the cooldown expire.
+  - On the demo backend it calls `cy.travel(...)` and reloads `/en/profile`.
+  - When `liveProfile` is true it waits for the button to become enabled.
+- `noticesSent()`: counts the mailbox subjects that contain `NOTICE_SUBJECT`, using `cy.sentSubjects()`.
+- `pressResend()`: waits for the resend button to be enabled, then clicks it.
+- `confirmFromLink(link)`: visits a mailed link and clicks `email-change-submit`.
+- The single `it` runs these steps in order:
+  1. The profile names the pending address.
+  2. Resend mails only the new address (template `account.verify-request`), and no extra notice goes to the old address.
+  3. The button is disabled and shows "Resend in".
+  4. A press inside the cooldown (after a reload) shows a worded error, not "Too Many", and the countdown resumes.
+  5. After the cooldown, a resend produces a second link, and the first link now fails with `email-change-confirm-error`.
+  6. Cancel removes the notice, and the second link fails as well.
+  7. After logout and login, the old email is still the account's address and no notice shows.
+  8. Typing the `editor` account's email into the change form gives a worded error (not "Conflict") and parks nothing.
 
 ## Relationships
-
-- **`tests/support/e2e/commands.ts`** – Source of `expectMailTemplate` (asserts the received email matches the expected template) and `mailedLinkUrl` (extracts the confirmation URL from the email body). Both are used to verify the mail was sent and to obtain the link for later confirmation steps.
-- **`tests/support/e2e/steps.ts`** – Source of `carriesAnotherLink`, a predicate used as a filter on the second resend mail to confirm it contains a different confirmation token than the first, proving the old link was superseded.
+- `tests/support/e2e/commands.ts`: supplies the `expectMailTemplate` and `mailedLinkUrl` imports. The test also calls custom Cypress commands such as `restore`, `loginAs`, `logout`, `accountOf`, `emailTo`, `sentSubjects`, `skipUnlessMailbox`, `travel` and `step`. The file doesn't show where these are defined.
+- `tests/support/e2e/steps.ts`: supplies `carriesAnotherLink(firstLink)`. It is passed to `cy.emailTo` as the matcher for the second mail, the one whose link differs from the first.
 
 ## Notes
-
-- The test is gated behind `cy.skipUnlessMailbox()`; it will be skipped in CI profiles without a mailbox.
-- `pastTheCooldown` branches on `liveProfile`: the demo profile uses `cy.travel` (a virtual-clock helper) plus a page reload; the live profile simply waits for the button to re-enable, which doubles as an assertion that the countdown is driven by the server's `retryAfter`.
-- The 429-in-cooldown scenario is triggered by reloading the page (which resets the browser countdown) and then pressing resend immediately; the test asserts the error text is present and does **not** contain the literal "Too Many" (the backend returns a friendly message).
-- The single `it` block covers five distinct scenarios sequentially; a failure mid-test means later steps are not executed.
-- `cy.restore()` in `beforeEach` resets the seeded persona state between runs.
+- The test skips itself when there is no mailbox (`cy.skipUnlessMailbox()`).
+- Resend uses its own call, `POST /account/email-change/resend`. A PATCH with the already-parked address is ignored by the backend. The resend mails only the new address, at most once a minute.
+- A freshly loaded page has no countdown, so the in-cooldown press is simulated by reloading. The error then comes from the 429's `retryAfter`.
+- The `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again to reset state.
+- The selectors use `data-test` attributes.

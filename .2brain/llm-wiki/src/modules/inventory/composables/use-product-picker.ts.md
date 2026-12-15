@@ -1,37 +1,34 @@
 ---
 source: src/modules/inventory/composables/use-product-picker.ts
-sha256: 1d5f6b5d0f1b8f988c4100e6d8275349586febc0d721a9da11aee1e54cff9480
-signature: 605214c5e74ba7d8f5d87ac4312d1f1c3a64815637bdd4847f11816bc146a3de
-generated_at: 2026-11-10T04:31:31.481052+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b5240d251173a480f45d95e5f66fac1b6e49d96a4b77812992121a1251126646
+context_sha256: e366729e0d0e314d3f2a8b0ef91ad8d97df1c2bfb3da7019f0f9fbd87508b666
+generated_at: 2026-12-14T11:15:51.977878+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/composables/use-product-picker.ts
 
 ## Purpose
-
-Composable that provides search-as-you-type product options for inventory pickers. It bypasses the products store's `listProducts()` cache (which only holds the first page) and instead calls `POST /products/search` directly, so products beyond the first ~10 items remain selectable.
+Provides search-as-you-type product options for inventory pickers (`StockMovementForm`, `MovementLedger`). It queries `POST /products/search` through `searchProducts` instead of the products store's unpaged `listProducts()` cache, which only holds the first page, so products beyond roughly the first ten were unreachable from a `v-select`.
 
 ## Key elements
-
-- **`ProductPickerOption`** — interface for a single `v-autocomplete` item: `{ value: string; title: string }`.
-- **`useProductPicker()`** — the main composable. Returns:
-  - `query` (`ref<string>`) — bind to the picker's `search` input; a `watch` (immediate) triggers the debounced search.
-  - `options` (`computed<ProductPickerOption[]>`) — the current search page, with the pinned product prepended if it is absent from results.
-  - `pin(id)` — fetches a single product by id (if not already in the current results) so an externally-set `v-model` value stays displayable; passing `undefined` clears the pin.
-- **`useProductPickerPin(getSelected, pin)`** — convenience wrapper that wires `watch(getSelected, pin, { immediate: true })` so a call site can auto-sync its form's bound id to the picker's pin without writing the `watch` manually.
-- **Constants** — `PAGE_SIZE = 20` (rows per search page), `DEBOUNCE_MS = 300` (lodash-es debounce window on `runSearch`).
+- **`ProductPickerOption`**: the `{ value: string; title: string }` shape of one `v-autocomplete` item. `value` is the product id and `title` is the readable name.
+- **`useProductPicker()`**: composable that returns `{ query, options, pin }`.
+  - `query`: a ref to bind to `v-autocomplete`'s `search`. A `watch` on it with `immediate: true` runs a search at creation and on every change, through a debounced `runSearch`.
+  - `options`: a computed list of `ProductPickerOption`. It is the current results page, with the pinned product prepended when the results don't already contain it.
+  - `pin(id)`: keeps an already-selected product displayable. If `id` is falsy or already in the results, it clears the pin. If that id is already pinned, it does nothing. Otherwise it fetches the product with `searchProducts({ id: [id], pageSize: 1 })` and stores it.
+- **`useProductPickerPin(getSelected, pin)`**: helper that calls `watch(getSelected, pin, { immediate: true })`. It keeps the pin in step with a bound `v-model` without a manual `watch` at each call site.
+- **Constants** (module-private): `PAGE_SIZE = 20` and `DEBOUNCE_MS = 300`.
 
 ## Relationships
-
-- **`StockMovementForm.vue`** — primary consumer; binds `query`/`options` to its product `v-autocomplete` and uses `useProductPickerPin` to keep the form's `productId` resolvable.
-- **`MovementLedger.vue`** — secondary consumer of the same picker pattern (see module docstring).
-- **`use-product-picker.spec.ts`** — unit tests covering search debouncing, option mapping, and pin behavior.
-- **`@api` (`searchProducts`)** — the HTTP call backing both the typed search and the single-id pin fetch.
+- Used by `src/modules/inventory/components/StockMovementForm.vue` and `src/modules/inventory/components/MovementLedger.vue`, the two pickers named in the module doc.
+- Calls `searchProducts` from `@api` and uses the `Product` type from `@types`.
+- `src/modules/inventory/index.ts` is a graph neighbor. The file doesn't show how it is exported there.
+- `src/modules/inventory/tests/use-product-picker.spec.ts` covers it.
+- The `pin` docs cite `StockBoard`'s history button as a source of ids that don't come from typing.
 
 ## Notes
-
-- Both search and pin `.catch(() => undefined)` — failures are intentionally swallowed. A failed search leaves the previous page visible; a failed pin simply stays unresolved. Callers are expected to surface real errors at their own submit step.
-- `watch(query, …, { immediate: true })` means the picker fires an initial search (with empty text) as soon as it is created, not only after the first keystroke.
-- `pin` is idempotent for an already-present id: if the id is already in `results` it just clears the pin and does no fetch. A repeated call with the same non-present id also short-circuits (`pinned.value?.id === id`).
-- `options` always maps to `{ value: product.id, title: product.title }` — the `v-autocomplete` `value-key` must be `value`, not `id`.
+- The search is debounced with lodash `debounce` (300 ms). It sends `text: undefined` when the query is empty.
+- Search and pin failures are swallowed with `.catch(() => undefined)`. A failed search leaves the previous page showing. A pinned product that no longer exists stays unresolved.
+- `pin` is not debounced. Its check against `results` uses the current page only, so the pin can later be cleared or re-fetched as the results change.
+- Callers should pass whatever the `v-model` holds, `undefined` included, so the pin gets cleared.

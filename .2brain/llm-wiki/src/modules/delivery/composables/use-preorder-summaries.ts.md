@@ -1,30 +1,26 @@
 ---
 source: src/modules/delivery/composables/use-preorder-summaries.ts
-sha256: 433c623ccd966d7a420608b6e1a098b62b81fa15895eab33aa1539e4ea0550ab
-signature: 0eb18fd2560cbc7dbcf717e3b744576b0d909538c33bb8607ad40cb2ab0324f4
-generated_at: 2026-11-10T04:17:20.471636+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8f8292146402193886f8682b276b186527eb2553b8b390fcf9440753b32d3f1f
+context_sha256: a754159a856a6f3e60cab2e6a249f715d9274dd7e49ada74d8bc536d75a6d517
+generated_at: 2026-12-14T11:10:00.324840+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/composables/use-preorder-summaries.ts
 
 ## Purpose
-
-Narrow read interface for the preorder board's product table. Exposes the delivery store's preorder summaries, loading flag, and re-fetch action to sibling components without granting them the store's full write surface. Exists as a composable rather than a direct store import so consumers get exactly one scoped entry point.
+A composable that exposes the preorder units of every product by state. It feeds the product table of the preorder board, whose data lives in the `delivery` module. It is a composable rather than direct store access so that a consumer gets only the read it needs, not a wider way into the module's write actions.
 
 ## Key elements
-
-- **`usePreorderSummaries()`** *(exported)* — The sole export. Returns:
-  - `summaries` — a `computed` ref mirroring the store's `preorderSummaries` array.
-  - `loading` — reactive loading flag indicating an in-flight fetch.
-  - `load` — direct reference to the store's `fetchPreorderSummaries` action; call it to re-fetch all summaries.
+- `usePreorderSummaries()`: the only export. It returns an object with three members:
+  - `summaries`: a `computed` wrapping the store's `preorderSummaries` ref.
+  - `loading`: the store's `loading` ref, passed through via `storeToRefs`.
+  - `load`: the store's `fetchPreorderSummaries` action, which re-reads all the summaries.
 
 ## Relationships
-
-- **`src/modules/delivery/store.ts`** — Consumes `useDeliveryStore` from this file; pulls `preorderSummaries`, `loading`, and `fetchPreorderSummaries` via `storeToRefs` and direct property access. All data in this composable originates there.
-- **`src/modules/delivery/index.ts`** — Module barrel; this composable is part of the delivery module's public surface and is reachable through that index.
+- `src/modules/delivery/store.ts`: imports `useDeliveryStore` and takes `preorderSummaries`, `loading` and `fetchPreorderSummaries` from it. All state and fetching live there, and this file only reads them.
+- `src/modules/delivery/index.ts`: a graph neighbor of this file. The file content does not show how they interact.
 
 ## Notes
-
-- The JSDoc describes this as *the half* of the preorder board's product table that lives in `delivery` — the complementary half is rendered by a different module, so don't expect the full table data here.
-- Although `load` is technically a mutation trigger, the composable deliberately exposes only that single re-fetch action rather than the store's broader write API. Treat it as read-oriented with a refresh escape hatch.
+- `load` is the store action itself, not a wrapper. Calling it triggers the store's fetch, and nothing here fetches automatically.
+- `summaries` is a read-only `computed`, but `loading` is the raw store ref.

@@ -1,35 +1,47 @@
 ---
 source: tests/e2e/specs/journeys/cu19-transfer-order-paid-by-card.cy.ts
-sha256: 614d5bd876d2c773aa5aa169a2868565387b13cbeb1757a8945bccc22d0d44dd
-signature: 4877b8e5c6518e17fc45eda24eae8c06b25bd9aaf3e074b8dc0e5a03d1379efe
-generated_at: 2026-11-10T06:56:18.594552+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 614d5bd876d2c773aa5aa169a2868565387b13cbeb1757a8945bccc22d0d44dd
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:56:08.687325+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu19-transfer-order-paid-by-card.cy.ts
 
 ## Purpose
-
-End-to-end (Cypress) test for use case **CU19**: a customer begins checkout with bank-transfer payment, sees the transfer instructions, then pays the *same* order by card. The test verifies that the order state is internally consistent after the switch (payment method reads "Card", not "Bank transfer"), the transfer panel disappears, an invoice appears, the admin can locate the paid order by the RF reference, and no offline payment form is offered.
+Cypress end-to-end journey "CU19": a customer checks out by bank transfer, then changes their mind and pays the same order by card. It checks that card payment settles the order, that the order's own payment method becomes card, and that an admin who finds the order by its transfer (RF) reference sees a paid order with no offline-payment form. The file declares `requires-module: account, cart, delivery, inventory, orders, payments, products`. It spends one card confirm, as `user`.
 
 ## Key elements
-
-- **`OrderLike`** (interface) – the minimal order slice the test asserts on via the API (`status`, `paymentMethod`).
-- **`describe('CU19 …')`** – single test suite; `beforeEach` visits `/en`, restores the DB, and revisits.
-- **Single `it('pays a transfer order by card …')`** – the full journey, sequenced with `cy.step()` into four logical phases:
-  1. Checkout by bank transfer (uses `pickup` shipping to skip address entry).
-  2. Card payment offered beside the transfer panel; customer pays with "Card that pays".
-  3. Post-payment assertions on the DOM *and* a direct API call (`cy.apiAs<OrderLike>`) confirming `status: "paid"` and `paymentMethod: "card"`.
-  4. Admin searches by the RF reference, lands on the edit page, and confirms the offline-payment form is absent.
+- `OrderLike` (interface): the slice of an order the test reads (`status`, `paymentMethod`).
+- `describe('CU19 · …')` with a single `it` that runs the whole story in `cy.step` stages.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Stage 1, checkout by transfer:
+  - Logs in as `user`.
+  - Adds `product.rich` to the cart.
+  - Picks the `pickup` shipping method (no address needed) and the `bank_transfer` payment method, then checks out.
+  - Asserts the order page shows the transfer instructions panel, "Bank transfer" as the payment method, and no invoice download.
+- Stage 2, pay by card instead:
+  - Asserts the card form (`payment-method-select`) is offered beside the transfer panel.
+  - Reads the order id from the URL.
+  - Reads the transfer reference with whitespace stripped.
+  - Pays with `cy.payWith('Card that pays')`.
+- Stage 3, paid-order checks:
+  - Payment status shows "Succeeded".
+  - The transfer panel and card form are gone.
+  - The invoice download is present.
+  - The payment method reads "Card".
+  - `GET /orders/:id` via `cy.apiAs` returns `status: 'paid'` and `paymentMethod: 'card'`.
+- Stage 4, admin lookup:
+  - Switches to `admin` and searches the saved reference on `/en/sales/orders`.
+  - Expects a redirect to `/orders/:id/edit`.
+  - Asserts the refund-only button is enabled and the `record-offline-payment-form` is absent.
+  - Revisits the customer order page and confirms "Succeeded" and "Card".
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – supplies `addToCartFromStorefront` to place an item in the cart, and `idFromLocation()` to extract the order ID from the URL after checkout. No other external modules are imported; all remaining interactions go through `cy.*` commands and `data-test` selectors.
+- Imports `addToCartFromStorefront` and `idFromLocation` from `tests/support/e2e/steps.ts`. The first adds the product to the cart from the storefront. The second extracts the order id from the current URL.
 
 ## Notes
-
-- The `requires-module` header comment lists backend modules that must be running: `account, cart, delivery, inventory, orders, payments, products`.
-- The RF reference is read from `[data-test=transfer-reference]` text and whitespace-stripped with `.replaceAll(/\s+/g, '')` before being used in the admin search.
-- The test asserts on **both** the rendered DOM and the API response for the payment method, guarding against a UI/API mismatch.
-- `cy.switchUser('admin')` is used to move from the customer session to the admin session within the same test.
-- The offline-payment form absence is checked on the edit page; the test then re-visits the customer-facing order page to re-confirm the "Card" method is still displayed.
+- The transfer reference is captured before paying, because the transfer panel disappears once the card payment lands.
+- The test checks both the UI and the API for the payment method, so the order's own `paymentMethod` must change to `card`. It must not keep the checkout choice of bank transfer.
+- Selectors use `data-test` attributes, plus the ids `#order-target` and `#order-edit-page`.
+- Besides the imported helpers, the test calls custom Cypress commands (`cy.step`, `cy.restore`, `cy.loginAs`, `cy.switchUser`, `cy.goToCart`, `cy.payWith`, `cy.apiAs`). They are not defined in this file.

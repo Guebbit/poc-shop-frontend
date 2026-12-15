@@ -1,33 +1,31 @@
 ---
 source: src/modules/cart/tests/expected-total.spec.ts
-sha256: 5ee30dbf2774478e88c4603f0d6d5e2cc572c4bc88c92729b404dde9c2d46103
-signature: 5ee30dbf2774478e88c4603f0d6d5e2cc572c4bc88c92729b404dde9c2d46103
-generated_at: 2026-11-10T04:05:25.909447+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5ee30dbf2774478e88c4603f0d6d5e2cc572c4bc88c92729b404dde9c2d46103
+context_sha256: f30f0dc728d91832ce4b14552feeb6658eaf6ba7c344a6d0cfecc355c5ccc3f4
+generated_at: 2026-12-14T11:01:46.029922+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/expected-total.spec.ts
 
 ## Purpose
-
-Vitest spec for `checkoutFingerprint`, the pure function that derives a fingerprint string from a checkout's expected total, cart lines, and shipping selection. It verifies the fingerprint is a stable, distinguishable identifier: equal inputs yield equal outputs, and any meaningful change (total amount, line quantity, shipping method) changes the result.
+Vitest unit tests for `checkoutFingerprint`, the checkout attempt's fingerprint that holds the total the checkout names. The function is pure, so the tests need no component mount and no store. They check that the fingerprint changes when the shown total, the cart lines, or the shipping method change.
 
 ## Key elements
-
-- **`at(amount: string)`** – local helper that calls `checkoutFingerprint({ expectedTotal: { amount, currency: 'EUR' } }, cart)` with a fixed empty cart, isolating the shown-total axis.
-- **"differs when only the shown total differs"** – asserts inequality for two amounts and equality for the same amount.
-- **"reads a bare checkout … as no body, no lines, no shipping"** – confirms `checkoutFingerprint(undefined, undefined)` parses to `{ body: null, lines: [] }`.
-- **"lists the cart lines and the shipping method …"** – confirms a populated cart yields `{ body: null, lines: [['p1', 2], shipping: 'standard' }`.
-- **"differs when a line or the shipping method differs …"** – asserts the fingerprint changes when quantity or shipping selection changes while the body stays `null`.
+- `cart`: a stub `CartResponse` (`items: []`, `shipping: {}`), built with `asStub`.
+- `at(amount)`: helper that calls `checkoutFingerprint` with `{ expectedTotal: { amount, currency: 'EUR' } }` and the stub cart. It returns the fingerprint for a given shown total.
+- Test: **differs when only the shown total differs**. `'19.98'` and `'24.50'` give different fingerprints, and the same amount gives the same fingerprint.
+- Test: **bare checkout**. `checkoutFingerprint(undefined, undefined)` parses as JSON to `{ body: null, lines: [] }`. It has no `shipping` key.
+- Test: **lists lines and shipping**. A cart with `[{ productId: 'p1', quantity: 2 }]` and `shipping.selected = 'standard'` parses to `{ body: null, lines: [['p1', 2]], shipping: 'standard' }`.
+- Test: **differs on line or shipping method**. With the body undefined, changing the quantity or the selected shipping method (`pickup` vs `standard`) changes the fingerprint.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** – the module from which `checkoutFingerprint` is imported (`import { checkoutFingerprint } from '../domain'`).
-- **`src/modules/cart/domain/checkout-attempt.ts`** – the source module that defines `checkoutFingerprint`; the spec's doc comment references it directly.
-- **`tests/support/stub.ts`** – provides `asStub<T>`, used to build minimal `CartResponse` objects for each test case without constructing full fixtures.
+- `src/modules/cart/domain/checkout-attempt.ts`: defines the fingerprint logic under test. The file header names it as the subject.
+- `src/modules/cart/domain/index.ts`: the import path used for `checkoutFingerprint` (`'../domain'`).
+- `tests/support/stub.ts`: supplies `asStub`, which builds partial `CartResponse` objects. It is imported by relative path with a `.ts` extension.
+- `@types`: supplies the `CartResponse` type. It is a type-only import.
 
 ## Notes
-
-- The fingerprint is a **JSON string**; tests use `JSON.parse` to inspect its structure (`body`, `lines`, `shipping` fields).
-- The file is explicitly **pure** (per its doc comment): no DOM mount, no store interaction, so it runs without a browser environment.
-- All tested cases pass `undefined` as the checkout-attempt body, so `body` is always `null` in the parsed fingerprint; the body-differentiation path is not covered here.
+- The fingerprint is a JSON string. The tests parse it to check its shape, with keys `body`, `lines` (pairs of `[productId, quantity]`) and `shipping`.
+- With no shipping method selected, the `shipping` key is absent from the output.
+- The "differs" tests compare only the fingerprint strings. They don't assert the exact JSON for those cases.

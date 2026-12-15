@@ -1,36 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/fr2-back-button-after-paying.cy.ts
-sha256: c6ddf4f722f418f79a80bbf5b306f537e8b9445aaa29c2223c44c9462b933768
-signature: 0e2de7e1af0b46c9789e57ccc7c2840177ccaba0424881e9a362802ff804d8b7
-generated_at: 2026-11-10T07:06:11.471554+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c6ddf4f722f418f79a80bbf5b306f537e8b9445aaa29c2223c44c9462b933768
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:04:50.652387+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr2-back-button-after-paying.cy.ts
 
 ## Purpose
-
-End-to-end Cypress spec for feature requirement FR2: after a customer completes a card payment, pressing the browser Back button lands on an empty cart, Forward returns to the still-paid order page (with no opportunity to pay again), and a reload leaves everything unchanged. It also asserts via the API that exactly one settled payment exists for the order and the order status is `paid`.
+A Cypress end-to-end journey (FR2) that checks what happens when a customer pays by card and then presses Back, Forward, and reloads. After checkout, the cart must not come back, the order page must still show as paid with no way to pay again, and the API must hold exactly one settled payment for the order. It spends one card confirmation of the customer's hourly budget. The file is tagged `requires-module: account, cart, orders, payments, products`.
 
 ## Key elements
-
-- **`PaymentLike`** – minimal interface (`status: string; amount: string`) used to type the payment object read from the API in the final assertion.
-- **`beforeEach`** – visits `/en`, restores fixtures (`cy.restore()`), and clears the user's cart via `DELETE /cart/items` so the test starts with a known-empty cart.
-- **`it('leaves an empty cart, a paid order with no second payment, and the same after a reload')`** – the single test case. Flow:
-  1. Adds one in-stock product to the cart, selects *pickup* shipping, checks out.
-  2. Pays with "Card that pays" and confirms the UI shows `Succeeded` with no re-pay button.
-  3. Navigates Back → verifies cart page is empty (no items, no checkout button, no nav badge).
-  4. Navigates Forward → verifies order page is still `Succeeded` with no payment method selector.
-  5. Reloads → re-verifies the same UI state and, via `cy.apiAs`, confirms the order status is `paid`, the cart is empty, and the order's payment has status `succeeded`.
-- **`cy.step(...)`** – human-readable step labels used throughout the test for report readability.
+- `PaymentLike` is a local interface for the part of a payment the test reads: `status` and `amount`.
+- `describe('FR2 · The Back button after paying')` holds a single test with a `beforeEach`.
+- `beforeEach` visits `/en`, calls `cy.restore()`, empties the user's cart via `DELETE /cart/items`, and visits `/en` again. This guarantees the only cart line is the test's own.
+- The test runs these steps:
+  1. Log in as `user`, add one `product.inStock` through the API, open the cart, choose the `pickup` shipping method (no address needed), and check out.
+  2. Pay with `cy.payWith('Card that pays')` and assert the payment status shows "Succeeded" and the submit button is gone.
+  3. Press Back. The cart page must exist but have no items, no checkout button, and no nav badge on the pinned Cart link.
+  4. Press Forward. The path must be `/en/orders/<orderId>`, the status must still be "Succeeded", and neither the submit button nor the method select may exist.
+  5. Reload and repeat the UI assertions. Then check via the API that the payment status is `succeeded`, the order status is `paid`, and the cart has zero items.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – imports `idFromLocation` (extracts the order ID from the current URL after checkout) and `paymentOfOrder` (fetches the order's payment object as the authenticated user for the API-level assertion).
+Imports two helpers from `tests/support/e2e/steps.ts`:
+- `idFromLocation()` reads the order ID from the current URL after payment.
+- `paymentOfOrder<PaymentLike>('user', orderId)` fetches the order's payment for the final API assertion.
 
 ## Notes
-
-- The leading `// requires-module:` comment declares that this spec depends on the `account`, `cart`, `orders`, `payments`, and `products` modules being available in the test environment.
-- The test spends **one** card confirmation against the customer's hourly budget (noted in the file-level doc comment); it is not idempotent in the payment domain and relies on `cy.restore()` in `beforeEach` to reset state.
-- `pickup` shipping is chosen deliberately because it requires no address, keeping the checkout path minimal.
-- Assertions span both the UI layer (`cy.get(...).should(...)`) and the API layer (`cy.apiAs(...)`) to catch discrepancies between what the browser shows and what the server actually stores.
+- The test also relies on custom Cypress commands (`cy.apiAs`, `cy.loginAs`, `cy.subjectId`, `cy.goToCart`, `cy.payWith`, `cy.step`, `cy.restore`). They are not defined in this file.
+- The test depends on `data-test` selectors (`cart-item`, `cart-checkout`, `payment-status`, `payment-submit`, `payment-method-select`, `shipping-method-pickup`) and on `#order-target` and `#cart-page`.
+- The API assertions use `?.` and `?? []`, so a missing payment, order, or cart items fails the assertion rather than throwing.

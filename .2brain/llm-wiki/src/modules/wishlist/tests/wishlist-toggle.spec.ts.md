@@ -1,38 +1,36 @@
 ---
 source: src/modules/wishlist/tests/wishlist-toggle.spec.ts
-sha256: cf78a8fa8948f89f6aa8e429130419e870e28a7a0504bdf9301accdc73c12bb3
-signature: 57cb0c7ea39935d47beac034ce122d9389144c4cc436478317bbd8b3c7608d04
-generated_at: 2026-11-10T06:21:19.018201+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7e6a158f2a8511e7f92bac0eaed3fd48ea38cee06dccf46a811397f95a3b86e0
+context_sha256: acbebe23c48e26ca3cc590acb8fb59afe1b5fe040641790c164ceaa90ad08f37
+generated_at: 2026-12-14T13:23:42.851408+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/tests/wishlist-toggle.spec.ts
 
 ## Purpose
-
-Unit tests for the `WishlistToggle` component (the product-page "heart"). Verifies that the toggle is hidden for guests, saves/unsaves a product depending on current list state for an authenticated user, and surfaces an inline error when the write fails.
+Vitest unit spec for the wishlist "heart" (`WishlistToggle`), the component the wishlist module contributes to the product page's `product-actions` slot. It checks that the heart is absent for guests, that it saves or unsaves a product depending on the list contents, and that it shows an error state when the write fails.
 
 ## Key elements
-
-- **`PRODUCT`** – Constant `Product` fixture (`id: 'p1'`) passed as the sole prop to the component in every test.
-- **`signIn()`** – Helper that populates the session store with a token and viewer, simulating an authenticated visitor.
-- **`mountToggle(saved: string[])`** – Helper that seeds the wishlist store with the given product IDs, mocks `ensureWishlist` to avoid a real fetch, and mounts `WishlistToggle` with Vuetify and i18n plugins. Returns the store instance and the test-utils wrapper.
-- **`describe('the wishlist heart')`** – Four test cases:
-  - Guest sees no `[data-test=wishlist-toggle]` element.
-  - Authenticated click on an unsaved product calls `addToWishlist('p1')`.
-  - Authenticated click on a saved product calls `removeFromWishlist('p1')` and label reads "Saved".
-  - A rejected `addToWishlist` causes `[data-test=wishlist-toggle-error]` to appear.
+- `wireModulesIntoCore()`: called at module load to register the modules with the core before any test runs.
+- `PRODUCT`: fixture `Product` (`p1`, "Widget", 1.00 EUR) using `NO_PRODUCT_ACTIONS` from the products test fixtures.
+- `signIn()`: calls `signInForTest()`, then sets `useSessionStore().viewer` to a `customer` user.
+- `mountToggle(saved)`: fills `wishlist.items` with the given product ids (all `in_stock`) and stubs `ensureWishlist` to resolve with those items, so no real fetch happens. It mounts `WishlistToggle` with the Vuetify and i18n plugins and returns `{ wishlist, wrapper }`.
+- `beforeEach`: installs a fresh Pinia and loads the `en` locale.
+- Tests in `describe('the wishlist heart')`:
+  - A guest sees nothing: `[data-test=wishlist-toggle]` does not exist.
+  - Clicking when the product is not on the list calls `addToWishlist('p1')`.
+  - Clicking when the product is on the list calls `removeFromWishlist('p1')`, and the button text is then `Saved`.
+  - If `addToWishlist` rejects, `[data-test=wishlist-toggle-error]` appears.
 
 ## Relationships
-
-- **`src/modules/wishlist/components/WishlistToggle.vue`** – The component under test; mounted directly via `mount(WishlistToggle, …)`.
-- **`src/modules/wishlist/store.ts`** – `useWishlistStore` is the Pinia store whose state is seeded and whose `addToWishlist` / `removeFromWishlist` / `ensureWishlist` actions are spied.
-- **`tests/support/unit/fixtures.ts`** – Supplies the `NO_PRODUCT_ACTIONS` constant used in the `PRODUCT` fixture.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope to register modules with the application core before any test runs.
+- `src/modules/wishlist/components/WishlistToggle.vue`: the component under test. The spec relies on its `data-test` hooks `wishlist-toggle` and `wishlist-toggle-error`.
+- `src/modules/wishlist/store.ts`: supplies `useWishlistStore`. The spec seeds `items` and spies on `ensureWishlist`, `addToWishlist` and `removeFromWishlist`.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `tests/support/unit/fake-session.ts`: provides `signInForTest`.
+- `src/modules/cart/tests/guest-cart.property.spec.ts`: no interaction is visible in this file.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module top-level**, not inside `beforeEach`; it is assumed to be idempotent across test files in the same worker.
-- `ensureWishlist` is always mocked with the comment "Decoration on the page, not under test – no transport to answer a real fetch here." Any change to the component that adds a real fetch during mount will break these tests unless the mock is updated.
-- Each test creates a **fresh Pinia** via `setActivePinia(createPinia())` in `beforeEach`, so store state does not leak between cases.
-- The guest test does **not** call `signIn()`; the absence of a token in the session store is what gates visibility.
+- The spec sets up an authenticated session in two steps: `signInForTest()` and then an explicit `session.viewer` assignment.
+- The spec never calls the real wishlist API. All store actions are mocked, so it tests only the component's reaction to them.
+- The `Saved` assertion in the unsave test runs right after the click and without `flushPromises`. The error test does call `flushPromises` before it checks.

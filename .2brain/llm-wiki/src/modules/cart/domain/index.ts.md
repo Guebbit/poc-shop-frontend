@@ -1,30 +1,35 @@
 ---
 source: src/modules/cart/domain/index.ts
-sha256: d2781b1c82f3591cdd76565da1fdb1065adc4c095790e164dd20d64429d8bf72
-signature: d2781b1c82f3591cdd76565da1fdb1065adc4c095790e164dd20d64429d8bf72
-generated_at: 2026-11-10T03:57:38.811299+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 67621b8db6fe876348247e473afcb75928f02e55624cd103d0a4fb52ac080ed8
+context_sha256: e9df2cc3b0cd600f8a78eae58f38e9be97c41c54e17491c8ec1f57a1af340513
+generated_at: 2026-12-14T10:51:12.286854+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/index.ts
 
 ## Purpose
-
-Barrel file for the cart domain layer. It re-exports every public symbol (values, types, and constants) from the sibling domain modules so that consumers can import cart rules from a single path. The file contains no logic of its own; its sole job is to define the domain's public API surface.
+Public barrel for the cart module's domain layer. It re-exports the pure rules and types so callers import from one place. The module doc says this layer is lint-guaranteed free of Vue, Pinia, axios and every tier (see `docs/understand/domain-layer.md`).
 
 ## Key elements
-
-- **Re-exported constants** — `MIN_LINE_QUANTITY`, `MAX_GUEST_LINES`, `MAX_GUEST_LINE_QUANTITY`, `stockPollIntervalMs`: domain-level limits and timing values.
-- **Re-exported functions** — `steppedQuantity`, `classifyCheckoutError`, `checkoutFingerprint`, `emptyCart`, `addGuestLine`, `guestCartQuantity`, `parseGuestCart`, `parseStoredGuestCart`, `parseMergeAttempt`, `removeGuestLines`, `setGuestLineQuantity`, `subtractGuestLines`, `changedMergeLines`, `mergeReportKind`: pure business-rule functions.
-- **Re-exported types** — `ExpectedTotal`, `MergeReportKind`, `MergeReportLine`, `GuestCartLine`, `MergeAttempt`, `CheckoutErrorVerdict`, `CheckoutShortfallLine`, `UnavailableCartLine`: structural types shared across the cart feature.
+- **Quantity rules** (`./quantity`): `MIN_LINE_QUANTITY`, `clampToAvailable`, `steppedQuantity`.
+- **Checkout errors** (`./checkout-errors`): `classifyCheckoutError`, plus the types `CheckoutErrorVerdict`, `CheckoutShortfallLine` and `UnavailableCartLine`.
+- **Checkout attempt** (`./checkout-attempt`): `checkoutFingerprint`.
+- **Empty cart** (`./empty-cart`): `emptyCart`.
+- **Expected total** (`./expected-total`): type `ExpectedTotal`.
+- **Guest cart** (`./guest-cart`):
+  - Constants: `MAX_GUEST_LINES`, `MAX_GUEST_LINE_QUANTITY`.
+  - Line operations: `addGuestLine`, `removeGuestLines`, `setGuestLineQuantity`, `subtractGuestLines`.
+  - Quantity: `guestCartQuantity`.
+  - Parsers: `parseGuestCart`, `parseStoredGuestCart`, `parseMergeAttempt`.
+  - Types: `GuestCartLine`, `MergeAttempt`.
+- **Merge report** (`./merge-report`): `changedMergeLines`, `mergeReportKind`, plus the types `MergeReportKind` and `MergeReportLine`.
+- **Stock poll** (`./stock-poll`): `stockPollIntervalMs`.
 
 ## Relationships
-
-- **Aggregates** the domain submodules it re-exports from: `./quantity`, `./checkout-errors`, `./checkout-attempt`, `./empty-cart`, `./expected-total`, `./guest-cart`, `./merge-report`, `./stock-poll`.
-- **Consumed by** the composables (`use-guest-cart`, `use-line-quantity`, `use-checkout-refusals`, `use-cart-stock-poll`), the Vue components (`GuestCart`, `SignedInCart`, `MergeReportAlert`), and `checkout-attempt-storage.ts`, all of which import cart rules through this barrel rather than reaching into individual submodules.
+- Re-exports from the sibling domain files `quantity.ts`, `checkout-errors.ts`, `checkout-attempt.ts`, `empty-cart.ts`, `expected-total.ts`, `guest-cart.ts` and `merge-report.ts`. It also re-exports from `stock-poll`, which is not in the neighbor list.
+- The cart composables, components and storage listed as neighbors are consumers of this barrel. Their names suggest they use the matching rules, for example `use-guest-cart.ts` with the guest-cart functions and `use-cart-stock-poll.ts` with `stockPollIntervalMs`. Only the dependency edges are visible here, not the exact imports.
 
 ## Notes
-
-- The file header declares the module as lint-guaranteed free of Vue, Pinia, axios, and all other tiers. If a sub-module you add here pulls in a framework import, that lint rule will break.
-- All re-exports are named (no default exports). Add new domain symbols here to make them part of the public cart-domain API.
-- The JSDoc points to `docs/theory/domain-layer.md` for the architectural rationale behind this tier's isolation.
+- The file contains no logic, only re-exports. New domain exports need to be added here to be available from the barrel.
+- Types are exported with `export type`, so they are erased at runtime.

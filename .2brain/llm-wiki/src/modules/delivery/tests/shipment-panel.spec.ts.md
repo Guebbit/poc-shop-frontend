@@ -1,37 +1,40 @@
 ---
 source: src/modules/delivery/tests/shipment-panel.spec.ts
-sha256: 6fefa1442e3226e6dec5c38766d70c6c90e604d21c334b30e6c24e890e82fb49
-signature: 5ec5d8af1a43de692fc9f2403a930f2d2198aa77aa73a31a378b492d052223bf
-generated_at: 2026-11-10T04:20:31.036380+00:00
-model: ollama:qwen3.8:27b
+source_sha256: fd0f2a564cca2549857b2e225ec285b2258acc01b370bd3e3544ac52a4a6ddb7
+context_sha256: 4c5e4705b914a0ec659d32999c7478b602596ec2c9f6c8687129b4c768f09ab6
+generated_at: 2026-12-14T11:12:55.130828+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/shipment-panel.spec.ts
 
 ## Purpose
-
-Unit-test spec for `ShipmentPanel.vue`, the order-page shipping panel. Verifies the panel's own rendering logic (which cards appear, the "arrives in N shipments" line, the order-level "start fulfillment" action, and re-fetching on `orderId` change) while the delivery store's network calls are stubbed. Explicitly out of scope: card-internal buttons (covered by `fulfillment-order-card.spec.ts`) and store-level logic (covered by `store.spec.ts`).
+Vitest spec for `ShipmentPanel.vue`, the shipping section of the order page. It mounts the real panel and the real cards under it, with only the delivery store's fetches stubbed. It covers the panel's own logic: which cards render for the order, the "arrives in N shipments" line, the order-level "start fulfillment" action, and the re-fetch when `orderId` changes. The cards' buttons, the store calls and the backend's eligibility rules are tested elsewhere (`fulfillment-order-card.spec.ts`, `store.spec.ts`, the backend).
 
 ## Key elements
-
-- **`mountPanel(props)`** — local helper that creates a fresh Pinia store, spies on `fetchFulfillmentForOrder` (mock-resolved), mounts `ShipmentPanel` with Vuetify + i18n plugins, and returns `{ wrapper, store }`.
-- **`beforeEach`** — resets to a fresh Pinia instance and loads the `en` locale.
-- **`describe("what the panel lists")`** — empty-state message, one card per fulfillment order with only its own shipments, and rejection of records belonging to a different `orderId`.
-- **`describe('"arrives in N shipments"')`** — the count line appears only when ≥ 2 fulfillment orders exist.
-- **`describe("the start-fulfillment door")`** — the "Mark in progress" button is gated by `canStart`; clicking it calls `store.process`, triggers a re-fetch, and emits `moved`; a rejected `process` surfaces an inline error without emitting `moved`.
-- **`describe("following the order")`** — changing `orderId` via `setProps` causes a re-fetch without remount.
+- `mountPanel(props)` is a helper that takes `orderId` and an optional `canStart`. It spies on `store.fetchFulfillmentForOrder` (mocked to resolve) before mounting, then mounts `ShipmentPanel` with the `vuetify` and `i18n` plugins. It returns `{ wrapper, store }`.
+- `beforeEach` sets a fresh Pinia and loads the `en` locale.
+- `describe('what the panel lists')` has three cases:
+  - An empty state shows `shipment-panel-empty` ("Nothing to ship") and no cards.
+  - One `fulfillment-order-card` renders per fulfillment order, and each card shows only its own shipments (`shipment-row`).
+  - Records whose `orderId` belongs to another order are not shown.
+- `describe('"arrives in N shipments"')` checks that `shipment-count` appears only with two or more fulfillment orders. It then reads "Arrives in 2 shipments".
+- `describe('the start-fulfillment door')` has three cases:
+  - The `mark-started` button shows only when `canStart` is true.
+  - Clicking it calls `store.process('o1')`, re-fetches the fulfillment (two fetch calls in total) and emits `moved` once.
+  - If `process` rejects, the message appears in `shipment-panel-error` and `moved` is not emitted.
+- `describe('following the order')` checks that `setProps({ orderId })` triggers a new `fetchFulfillmentForOrder` call without a remount.
 
 ## Relationships
-
-- **`ShipmentPanel.vue`** — the SUT; mounted directly via `@vue/test-utils`.
-- **`store.ts`** (`useDeliveryStore`) — the Pinia store whose state (`fulfillmentOrders`, `shipments`) is mutated to drive assertions, and whose `fetchFulfillmentForOrder` / `process` methods are spied.
-- **`fixtures.ts`** — supplies `aFulfillmentOrder` and `aShipment` factory functions for realistic test data.
-- **`mounted-vm.ts`** — supplies `nextRenderTick`, a promise that resolves after Vue's render flush so assertions see updated DOM.
-- **`wire-modules.ts`** — supplies `wireModulesIntoCore`, called once at module level to register i18n/module shims before any test runs.
+- `src/modules/delivery/components/ShipmentPanel.vue` is the component under test.
+- `src/modules/delivery/store.ts` supplies `useDeliveryStore`. The spec stubs `fetchFulfillmentForOrder` and `process`, and sets `fulfillmentOrders` and `shipments` directly.
+- `src/modules/delivery/tests/delivery-fixtures.ts` supplies the `aFulfillmentOrder` and `aShipment` builders.
+- `tests/support/unit/wire-modules.ts` provides `wireModulesIntoCore()`, which is called once at module load.
+- `tests/support/unit/mounted-vm.ts` provides `nextRenderTick(wrapper)`, which the spec awaits after store changes.
+- The spec also uses `@/i18n` (`i18n`, `loadLocale`) and `@/ui/vuetify`.
 
 ## Notes
-
-- Spies are set **before** `mount()`; the panel invokes store methods during `setup`, so the spy must already be in place.
-- The store's lists are shared across orders within a single panel instance — the "refuses to show a record left over from another order" test exists to guard against stale-data bleed when `orderId` changes.
-- Tests that need a reactive update call `nextRenderTick(wrapper)` (a microtask/flush helper) rather than `await` or `setTimeout`; the returned promise chains with `.then`.
-- The `canStart` prop on `mountPanel` maps to the `actions.process` flag the panel reads to decide whether to show the start-fulfillment button.
+- Spy on the store's fetch before mounting, because the panel calls it at setup with the reference the store holds at that moment.
+- The store's lists are shared across every order the instance is given, so the panel must filter by `orderId`. This stops a slow response for the previous order from rendering as the current one's.
+- Assertions rely on `data-test` selectors.
+- The `canStart` prop stands in for the `actions.process` flag.

@@ -1,35 +1,33 @@
 ---
 source: src/ui/molecules/ListSearchActions.vue
-sha256: 0f6fa9f0c4bbd55faf2bcf2550ce34c2ad15581e37bae9c78db27a9f197e796d
-signature: 02e21c9ec35282baf9b61eb249043bf5f49f332358aade31a77fbec1e108adbc
-generated_at: 2026-11-10T06:28:21.263682+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0f6fa9f0c4bbd55faf2bcf2550ce34c2ad15581e37bae9c78db27a9f197e796d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:29:09.170829+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/ListSearchActions.vue
 
 ## Purpose
-
-A small button-row component that closes every admin list's filter form: a **Search** submit button, a **Reset** button, and a default slot for page-specific extras (e.g. a Create link or Export). It deliberately uses `type="submit"` on the Search button so the enclosing `<form>`'s own `@submit.prevent` remains the single place a search is triggered.
+The button row that closes every admin list's filter form. It renders a Search submit button and a Reset button, plus a default slot for page-specific additions such as a spacer with a Create link, or an Export button.
 
 ## Key elements
-
 - **Props**
-  - `loading?: boolean` — when true, Search shows its spinner and Reset is disabled.
-  - `hookPrefix?: string` — namespaces the two `data-test` attributes so two rows on one page (tabbed lists) stay distinguishable. Defaults to bare `search-submit` / `search-reset`.
+  - `loading?: boolean`: while true, Search shows its spinner and Reset is disabled. Lists that stay interactive while loading omit it.
+  - `hookPrefix?: string`: namespaces the test hooks. Without it they are `search-submit` and `search-reset`. With it they become `<hookPrefix>-search-submit` and `<hookPrefix>-search-reset`.
 - **Emits**
-  - `reset` — fired when the Reset button is clicked; the parent decides how to clear filters.
-- **`hook(name)` helper** — builds the prefixed test-hook string (`${hookPrefix}-${name}` or just `name`).
-- **Default `<slot />`** — rendered after the two buttons for any page-specific additions.
-- **i18n** — button labels come from `generic.search` and `generic.reset` via `useI18n()`.
-- **Icon** — `Search` from `lucide-vue-next`, 16 px, `aria-hidden`.
+  - `reset`: fired when the Reset button is clicked.
+- **`hook(name)`**: local helper that prepends `hookPrefix-` to a hook name when a prefix is set.
+- **Template**
+  - A flex-wrap row (`mt-4 flex flex-wrap items-center gap-2`) with a primary `v-btn type="submit"` carrying a lucide `Search` icon.
+  - A tonal Reset `v-btn`.
+  - A default `<slot />` after the buttons.
+- **Labels**: come from `t('generic.search')` and `t('generic.reset')` via `vue-i18n`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. It uses `vue-i18n`, `lucide-vue-next` and Vuetify's `v-btn` as external dependencies. It is meant to sit inside a parent `<form>`.
 
 ## Notes
-
-- The Search button does **not** emit its own event; it relies on the native form-submit. Do not add a `@click` handler expecting a separate `search` emit.
-- `hookPrefix` only affects test-hook names, not any emitted event names or prop values.
-- The `loading` prop is optional: lists that keep both buttons live during a request simply omit it.
+- Search does not emit an event. It is a native `type="submit"` button, so it submits the enclosing `<form>`. The form's own `@submit.prevent` remains the single place a search starts, so the component must be placed inside a form.
+- Reset only emits `reset`. The parent is responsible for clearing the filters.
+- Use `hookPrefix` when two rows share a page (for example tabbed lists), so their `data-test` attributes stay unique.

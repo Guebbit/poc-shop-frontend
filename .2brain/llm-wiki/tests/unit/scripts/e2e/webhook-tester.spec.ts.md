@@ -1,31 +1,30 @@
 ---
 source: tests/unit/scripts/e2e/webhook-tester.spec.ts
-sha256: 98da67f33f043397d96a3af6206b9088725a9074124d02b46ae544edbbbac1fd
-signature: bf23444f9eaa74fc79b6d98c4b4f584402790b1bb84d0658ecaf42aa4bed320d
-generated_at: 2026-11-10T08:19:32.946798+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 98da67f33f043397d96a3af6206b9088725a9074124d02b46ae544edbbbac1fd
+context_sha256: 20dd705adbbc1308202ddd084ea276747c1297cb1be9746dada0dc0562e8f1b2
+generated_at: 2026-12-14T15:02:00.552773+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/webhook-tester.spec.ts
 
 ## Purpose
-Unit tests for `readWebhookTester` (the sink-side reader that fetches captured requests from the tester over HTTPS). Spins up a real TLS listener on loopback using the committed test leaf so the reader must negotiate HTTPS and trust only the test CA, then asserts ordering, header casing, missing-session, and error-path behavior.
+Unit spec for `readWebhookTester`, which reads the webhook tester's captured requests back in the sink's shape. It runs against a real HTTPS listener on loopback, using the committed test TLS leaf, so the reader is exercised over actual TLS while trusting only the test CA.
 
 ## Key elements
-- **`fakeTester(status, body)`** — Creates a one-shot `node:https` server on `127.0.0.1:0` with `WEBHOOK_SINK_TLS` certs. Echoes the requested path back in an `X-Asked` response header and returns the origin URL. Used by every test case to stand up a controllable endpoint.
-- **`beforeEach` MSW passthrough rule** — Registers `http.all(/^https:\/\/127\.0\.0\.1:\d+\//, () => passthrough())` on the shared MSW server so the real loopback HTTPS call is not intercepted.
-- **`afterEach`** — Closes the fake server and clears the reference.
-- **`describe('readWebhookTester')`** — Three cases:
-  - 200 with two entries → returns them ordered oldest-first (`captured_at_unix_milli`), with header names lower-cased.
-  - 404 → resolves to `[]`.
-  - 500 → rejects with a message containing the full API path that was requested.
+- `beforeEach` hook: adds an MSW handler that passes through only `https://127.0.0.1:<port>/` requests. The shared MSW server would otherwise refuse them.
+- `fakeTester(status, body)`: starts an `https` server on `127.0.0.1` with an ephemeral port, using `WEBHOOK_SINK_TLS.cert` and `.key`. It answers every request with the given status and JSON body, and echoes the requested URL in an `X-Asked` response header. It resolves to the server's origin.
+- `afterEach` hook: closes the fake server if one is running, then clears it.
+- `describe('readWebhookTester')` cases:
+  - Given `${origin}/session-1`, the reader returns requests oldest first (ordered by `captured_at_unix_milli`). Header names are lower-cased (`webhook-id`), the body is decoded from `request_payload_base64`, and the first entry matches `{ path: '/session-1', body: '{"n":1}' }`.
+  - A 404 answer is read as an empty list (a session the tester hasn't created yet).
+  - Any answer other than 200 or 404 (500 in the test) is rejected. The error message matches `answered 500 for .*/api/session/broken/requests`, so it names the address asked.
 
 ## Relationships
-- **`scripts/e2e/webhook-tester.ts`** — Source of `readWebhookTester`, the function under test.
-- **`scripts/e2e/webhook-tls.ts`** — Source of `WEBHOOK_SINK_TLS` (`cert`, `key`) that configure the fake server's TLS context.
-- **`tests/support/unit/msw-server.ts`** — Provides the shared `server` (MSW instance) that this spec mutates with a scoped passthrough rule in `beforeEach`.
+- `scripts/e2e/webhook-tester.ts`: the module under test; supplies `readWebhookTester`.
+- `scripts/e2e/webhook-tls.ts`: supplies `WEBHOOK_SINK_TLS` (cert and key) for the fake listener.
+- `tests/support/unit/msw-server.ts`: the shared MSW `server`. This spec adds a scoped passthrough handler to it.
 
 ## Notes
-- The MSW passthrough is intentionally scoped to `https://127.0.0.1:\d+/` rather than a blanket `127.0.0.1` exemption; a global exemption would mask accidental loopback calls from other tests (see inline comment).
-- The `X-Asked` header the fake server returns is a test convenience that lets assertions pin the exact API path the reader requested (used implicitly by the 500 error-message regex).
-- Header name casing is an assertion target: the reader is expected to normalise `Webhook-Id` → `webhook-id` before exposing it.
+- The passthrough is limited to the `https://127.0.0.1:<port>/` shape. The comment says a global loopback exemption would hide stray calls.
+- The spec asserts the API path `/api/session/<segment>/requests` only through the error message. The `X-Asked` header is set by the fake server but is not read by any assertion in this file.

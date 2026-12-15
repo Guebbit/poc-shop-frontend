@@ -1,27 +1,25 @@
 ---
 source: src/modules/cart/response-schemas.ts
-sha256: 72deb221bf45ec7b1c369e565334299bc107ae96d610255acb4dc972089cde57
-signature: 083ed4a5cb2f55fbebf6523bfa4f6466cdd9e9174827e320e9090c055823b9d3
-generated_at: 2026-11-10T03:59:28.394165+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ea0e3e35b93461904a4a82679c975730c8d0e5a75d919726df4330c914c431ad
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T10:52:35.519984+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/response-schemas.ts
 
 ## Purpose
-
-Exports the response-envelope schemas for every REST endpoint the `cart` domain calls. The list is generated declaratively from a shared schema registry filtered to the `'cart'` module, so the file itself contains no hand-written route definitions. It plugs into the module-manifest system: creating the folder enables contract validation for cart responses; deleting it disables it.
+Declares the response-schema rows for the `cart` backend module. These are the entries for every operation that the generated route table (built from `openapi.yaml`'s `x-module` stamps) attributes to `cart`. They are used to validate cart response envelopes.
 
 ## Key elements
-
-- **`cartResponseSchemas: ResponseSchemaRoute[]`** — The sole export. Built by calling `routesForModules(schemas, ['cart'])`, which selects only the schema rows tagged with the `cart` module (stamped via `x-module` in `openapi.yaml`).
+- `cartResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['cart'])`, where `schemas` is the full `@api/schemas` namespace. The result contains only the routes stamped as belonging to `cart`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It depends on `@api/schemas` and `@/infrastructure/http/response-schema-map` at import time, but neither appears in the dependency-graph index.
+The graph lists no neighbors, but the file's imports show these dependencies:
+- `@api/schemas` supplies the schema namespace that is filtered down to cart.
+- `@/infrastructure/http/response-schema-map` supplies the `routesForModules` helper and the `ResponseSchemaRoute` type. The type's own docblock holds the two rules every row obeys.
+- The docblock says the export is registered through the cart module manifest. The manifest is not shown here.
 
 ## Notes
-
-- The file is a pure data export with no runtime logic; all behavior lives in `routesForModules` and the schema definitions in `@api/schemas`.
-- The two rules every row must obey are documented in the `ResponseSchemaRoute` type's own docblock (in `@/infrastructure/http/response-schema-map`), not here.
-- The generated operations table (`contracts/rest/routes.ts`) is the source of truth for which operations belong to `cart`; this file merely projects that table into typed schema rows.
+- Registration through the manifest ties validation to the module. Enabling the domain turns cart contract validation on, and deleting the module folder turns it off.
+- The rows come from the generated route table, so the module's route membership is not hand-maintained in this file.

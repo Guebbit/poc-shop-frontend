@@ -1,44 +1,26 @@
 ---
 source: tests/support/e2e/resilience.ts
-sha256: cd50a87cacfbc4dfa717b02e591c5ac6065f5b3b458fe63ab0f96683b25fd076
-signature: 39c7022c860476270b4ad521d114e519dd1fbc4236c936e0b0b33a7a0e94e0fb
-generated_at: 2026-11-10T07:33:54.546758+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:28:20.621736+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/resilience.ts
 
 ## Purpose
-
-Shared resilience assertions for E2E tests. Provides a pair of checks—no unexpected console output and the page fits its viewport—so that every route (central spec or per-module spec) is held to the same bar without duplicating logic or magic values.
+Shared Cypress helpers for two page-agnostic health checks: the page logs no unexpected console output, and it fits its screen (no overflow or clipping). The central resilience spec and each shop module's own resilience spec use them, so every route is held to the same pair of checks without naming specific values. It deliberately uses no random data, since a console spy and a geometry check work against any dataset and generated data would only make failures unreproducible.
 
 ## Key elements
-
-- **`isKnownConsoleNoise(call)`** — Whitelist filter for console output that is known, benign noise (Grafana Faro unreachable-collector error, vue-i18n lazy-load warning). Returns `false` for anything else.
-- **`CONSOLE_CAPTURE_KEY`** — Property name (`__resilienceConsoleCalls`) used to store the captured-calls array directly on the app window. Deliberately a plain property, not a `cy.spy()` alias.
-- **`visitCapturingConsole(path)`** — Visits a route and, in `onBeforeLoad`, wraps `console.error`/`console.warn` to push each call into a `ConsoleCall[]` array attached to the window, while still calling the originals.
-- **`assertNoConsoleNoise()`** — Reads the captured array from the window, filters out known noise, and fails (with the offending calls in the message) if any remain.
-- **`assertFitsTheScreen(label)`** — Calls `cy.checkLayout` for desktop viewport with `overflow` and `clipped` checks; `label` appears in failure output.
-- **`assertRouteIsHealthy(path, pageAnchor)`** — Composite helper: visits with capture, asserts the anchor exists, asserts no console noise, asserts the page fits the screen.
-- **`ConsoleCall`** (interface) — `{ type: 'error' | 'warn'; args: unknown[] }`.
+- `visitCapturingConsole(path)` – wraps `cy.visit`. In `onBeforeLoad` it puts an array on the app window and wraps `console.error` and `console.warn` to record each call (type and args) before passing it through to the original.
+- `assertNoConsoleNoise()` – reads the captured calls from `cy.window()` inside a `should` (so it retries) and fails if any call is not known noise. The failure message includes the JSON of the unexpected calls.
+- `assertFitsTheScreen(label)` – calls `cy.checkLayout(label, { viewport: 'desktop', checks: ['overflow', 'clipped'] })`.
+- `assertRouteIsHealthy(path, pageAnchor)` – the composite: visit with capture, assert `pageAnchor` exists, then assert no console noise and that the page fits the screen.
+- `isKnownConsoleNoise` (internal) – allowlist of ignorable output: Grafana Faro's `console.error` (`args[0]` trimmed equals `'Faro'`), which fires when no collector is reachable under plain `vite dev`, and vue-i18n's `[intlify] Not found ...` lazy-loading warnings.
 
 ## Relationships
-
-Imported by every resilience spec in the repo:
-
-- `tests/e2e/specs/resilience.cy.ts` (central, cross-module spec)
-- `src/modules/cart/tests/e2e/resilience.cy.ts`
-- `src/modules/example/tests/e2e/resilience.cy.ts`
-- `src/modules/inventory/tests/e2e/resilience.cy.ts`
-- `src/modules/orders/tests/e2e/resilience.cy.ts`
-- `src/modules/products/tests/e2e/resilience.cy.ts`
-- `src/modules/tasks/tests/e2e/resilience.cy.ts`
-
-Each spec calls `assertRouteIsHealthy` (or the individual assertions) for its routes. This file is the single source of the noise filter and the capture mechanism.
+- Imported by `tests/e2e/specs/resilience.cy.ts` and by the per-module specs `src/modules/{cart,inventory,notes,orders,products,tasks}/tests/e2e/resilience.cy.ts`.
 
 ## Notes
-
-- **Why a plain window property, not `cy.spy().as()`?** A cold `vite dev` navigation can trigger a dependency-discovery reload that discards the window the spy was registered on. A synchronous array reattached in `onBeforeLoad` has no registration step to lose; worst case it is simply reset to `[]`.
-- **Noise-list discipline:** The `isKnownConsoleNoise` list must stay short and every entry justified. An unexplained addition silently widens what the spec ignores.
-- **No random/faker data:** The assertions are dataset-agnostic by design; generated data would only make a failure harder to reproduce.
-- **`originalError` / `originalWarn` are still called**, so real output still reaches the devtools console during a run.
+- Capture is a plain array property on `win` (`__resilienceConsoleCalls`) rather than a `cy.spy(...).as(...)` alias. A cold `vite dev` first visit can trigger a dependency-discovery reload that discards the window and any spy on it. The array is reattached synchronously in `onBeforeLoad`, so the worst case is an empty array, which cannot cause a false failure.
+- Keep the noise allowlist short and justified. Each entry is something the checks stop watching, and unexplained additions weaken them.
+- Only string first arguments are matched as noise. Anything else counts as unexpected.
+- Layout is checked at the `desktop` viewport only, and only for `overflow` and `clipped`.

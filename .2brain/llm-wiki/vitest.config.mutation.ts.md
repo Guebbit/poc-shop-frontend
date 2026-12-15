@@ -1,33 +1,42 @@
 ---
 source: vitest.config.mutation.ts
-sha256: a63f101a9da3cd03de365d3426ade4486a644ee3c562abd224448e087236c5bc
-signature: 3ee339a55b34b937cf2c29b4200d6e510a3d868d08909d365dddba16e3f6e789
-generated_at: 2026-11-10T08:33:55.815584+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6becf3d6c436a3a767657ac5c79e07e550de232b9d48ff72d862d5f95c567f2e
+context_sha256: 10a7de20b01d94790a4b67fab54e940e5bb4e7790210d3953d66cac24fe097d0
+generated_at: 2026-12-14T15:15:02.060420+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # vitest.config.mutation.ts
 
 ## Purpose
 
-Vitest configuration consumed exclusively by Stryker's Vitest runner (`npm run test:mutation`). It layers a small set of sandbox-compatibility overrides on top of the shared base config so that the dry run and mutant runs succeed inside Stryker's `.stryker-tmp/sandbox-*` copy of the project.
+Vitest config used only by Stryker (`npm run test:mutation`). It is the base `vitest.config.ts` with `test.root` removed and a few test-pool and exclusion overrides. Stryker runs vitest inside a copy of the project at `.stryker-tmp/sandbox-*`, where the base config's `root` would resolve to the sandbox directory. Vitest then tries to load that directory as a module, and the dry run fails with `ERR_LOAD_URL`.
 
 ## Key elements
 
-- **`mutationConfig`** — `mergeConfig(baseConfig, defineConfig({…}))` result; the single source of truth for the mutation run.
-- **`delete mutationConfig.test?.root`** — removes the `root` key *after* merging so Vitest falls back to CWD (the sandbox). Setting `root: undefined` in the override object would be silently ignored by Vite's merge walker.
-- **`maxWorkers: 1` / `fileParallelism: false`** — prevents the worker-pool multiplication that occurs when Stryker's `concurrency` runners each spin up a full Vitest pool; avoids OOM on multi-core machines.
-- **`exclude` array** — appends `dist/`, `.stryker-tmp/`, `reports/`, and three cross-cutting spec files that either read source-as-text (Babel/Stryker instrumentation breaks assertions) or read files absent from the sandbox (`sitemap.md`).
-- **`export default mutationConfig`** — the entry point Stryker's Vitest runner imports.
+- `mutationConfig` (default export): the result of `mergeConfig(baseConfig, defineConfig({...}))`, which Stryker's Vitest runner reads.
+- `delete mutationConfig.test?.root`: runs after the merge. Vitest then falls back to the current working directory, which is the sandbox.
+- `maxWorkers: 1` and `fileParallelism: false`: run one worker per vitest instance, so Stryker's own `concurrency` is the only source of parallelism.
+- `exclude`: spreads `configDefaults.exclude`, then adds `**/dist/**`, `**/.stryker-tmp/**` and `reports/**`. It also lists specs that cannot pass against Stryker's instrumented sandbox sources:
+  - `tests/cross-cutting/mutation-safe-imports.spec.ts`
+  - `tests/cross-cutting/a11y-coverage.spec.ts`
+  - `tests/cross-cutting/entry-chunk-budget.spec.ts`
+  - `tests/unit/scripts/eslint/comment-links.spec.ts`
+  - `tests/cross-cutting/route-name-coupling.spec.ts`
+  - `tests/cross-cutting/module-file-shapes.spec.ts`
 
 ## Relationships
 
-- **`vitest.config.ts`** — imported as `baseConfig`; all shared test setup (transformers, globals, coverage, etc.) lives there. This file is a *thin override* and must not duplicate base settings.
-- **`tsconfig.node.json`** — this file is a Node-side script (no DOM, no JSX) and is compiled under the node tsconfig rather than the browser one.
+- Imports the default export of `vitest.config.ts` as `baseConfig` and merges its overrides on top. Test setup belongs in that file, so the mutation run and the normal run stay the same run.
+- `tsconfig.node.json` is a graph neighbor. The file itself shows no direct interaction with it.
 
 ## Notes
 
-- **`delete` is load-bearing.** Replacing it with `root: undefined` in the `defineConfig` object will appear to fix the problem but actually does nothing—Vite's `mergeConfig` skips `undefined` values, the base `root` survives, and the sandbox dry run crashes with `ERR_LOAD_URL`.
-- **Excluded specs kill zero mutants.** They guard documentation or tooling (a11y sweeps, import directives, sitemap consistency). Dropping them costs no mutation signal; keeping them aborts the run before any mutant is tested.
-- **Keep overrides minimal.** Anything that belongs in the normal Vitest run belongs in `vitest.config.ts`. This file should stay a 2-line-diff override so the two configs never drift.
-- **ESLint suppression** on the `delete` line is intentional: `mergeConfig`'s declared return type is too wide for the optional-chain member access, so the rule is disabled inline rather than widened globally.
+- Use `delete` rather than `root: undefined`. `mergeConfig` skips `undefined` override values, so the base `root` would survive and the change would do nothing.
+- Each excluded spec has a stated reason:
+  - Text-scanning specs read source files as text. In the sandbox those files are instrumented output, so the specs give false failures.
+  - `entry-chunk-budget.spec.ts` busts its byte budget because the sources carry mutation switches.
+  - `comment-links.spec.ts` resolves a path against the repo, and the sandbox is not the repo.
+  - Per the comments, none of these specs kill mutants. `route-name-coupling.spec.ts` is the exception: the run loses it as a killer of route-name mutants.
+- The single-worker setting avoids multiplied process pools. Each Stryker test runner is a full vitest, so per-core pools would multiply (about 90 forks for three runners on a 32-core machine). `coverageAnalysis: "perTest"` leaves nothing for a pool to parallelise within a file.
+- Keep this file a thin override.

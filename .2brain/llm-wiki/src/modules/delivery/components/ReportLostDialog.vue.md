@@ -1,36 +1,44 @@
 ---
 source: src/modules/delivery/components/ReportLostDialog.vue
-sha256: 0926f1948e9425f344f872081e1c72ffea7837a2c9aa3317c7c282056fe6d7d2
-signature: f9cc5a749733a3439a3ba140020933899f880a71103267ce40344588d73c0d2b
-generated_at: 2026-11-10T04:15:34.568599+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 73b71370cb9f09c19977f1e4587a373df63b990037cdcda2307fed533149c0ad
+context_sha256: a73c16de4f83efc8d107ee713301af781e60e5a1bf836a0047cc793bbfc11ba3
+generated_at: 2026-12-14T11:08:38.229673+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/components/ReportLostDialog.vue
 
 ## Purpose
-
-A modal dialog for staff to record that a parcel was lost or damaged in transit. It collects a reason (from the `ShipmentLostReason` enum), an optional internal note for colleagues, and an optional buyer-facing message that gets mailed. On success it closes itself, fires a toast, and emits `reported` so the parent page can refresh.
+A dialog for staff to report a shipment as lost or damaged in transit. It collects a reason, an optional staff-only note, and an optional message that is shown to the buyer and mailed to them. The dialog makes the store call itself and reports the outcome in place, with a toast on success and an inline error on failure.
 
 ## Key elements
-
-- **`isOpen` (`defineModel<boolean>`)** — two-way binding controlling whether the dialog is open.
-- **`reason`** — the selected `ShipmentLostReason`; starts as `undefined` (no default is pre-selected).
-- **`note`** — free-text for internal staff only (max 1 000 chars).
-- **`message`** — buyer-facing text that is mailed and shown on the buyer's order (max 500 chars).
-- **`reasonOptions`** — computed list translating each enum value via i18n keys `report-lost-dialog.reason-{value}`.
-- **`submit()`** — calls `deliveryStore.markLost(shipmentId, payload)`, then toasts success, closes the dialog, and emits `'reported'`. Failures are caught into the local `useBlockingError` state and rendered by `<InlineErrorAlert>`.
-- **`watch(isOpen, …)`** — resets `reason`, `note`, `message`, and clears any previous error each time the dialog opens.
-- **`props.shipment`** — the `Shipment` object whose loss is being recorded; its `id` and `number` are used in the API call and title respectively.
+- **Props**: `shipment: Shipment`, the shipment that did not arrive. Its `id` is sent to the store and its `number` appears in the title.
+- **`v-model`** (`isOpen`): required boolean controlling visibility.
+- **Emit `reported`**: fired after the loss is recorded, so the owning page can re-read the order.
+- **`REASONS` / `reasonOptions`**: built from `Object.values(ShipmentLostReason)`. Titles are translated with `report-lost-dialog.reason-<reason>`.
+- **Form state**:
+  - `reason` starts `undefined`, with no default.
+  - `note` is staff-only, with `maxlength` 1000.
+  - `message` is for the buyer, with `maxlength` 500 and a counter.
+- **`watch(isOpen)`**: resets all three fields and clears the error each time the dialog opens.
+- **`submit()`**:
+  - Does nothing if no reason is chosen.
+  - Calls `deliveryStore.markLost(shipment.id, { reason, note?, message? })`. `note` and `message` are trimmed and omitted if empty.
+  - On success it shows a toast via `addMessage`, closes the dialog and emits `reported`.
+  - On failure it passes the error to `useBlockingError().report`, which is shown by `InlineErrorAlert`.
+- **Template**: a `DialogShell` at `DIALOG_MAX_WIDTH.form` containing a title, a `v-select`, two `v-textarea`s, the error alert, and Cancel and Report buttons. Report is disabled while `loading` is true or no reason is selected.
 
 ## Relationships
-
-- **`src/modules/delivery/store.ts`** — imports `useDeliveryStore` and calls its `markLost` action; also reads the store-level `loading` flag (via `storeToRefs`) to disable the submit button while any delivery call is in flight.
-- **`src/modules/delivery/tests/report-lost-dialog.spec.ts`** — unit-test suite exercising this component's form logic, submission, and error paths.
+- `src/modules/delivery/store.ts`: `useDeliveryStore` supplies `markLost` and the `loading` flag, read via `storeToRefs`.
+- `src/modules/delivery/enums.ts`: `ShipmentLostReason` defines the selectable reasons.
+- `src/modules/delivery/components/ShipmentRow.vue`: listed as a graph neighbor. This file does not import it, and the file shows no usage of it.
+- `src/modules/delivery/index.ts`: listed as a graph neighbor. The file shows no direct interaction with it.
+- `src/modules/delivery/tests/report-lost-dialog.spec.ts`: tests the dialog, using the `data-test` hooks (`report-lost-reason`, `-note`, `-message`, `-error`, `-cancel`, `-submit`).
+- `src/infrastructure/utils/logger.ts`: listed as a neighbor but not imported here, and the file shows no use of it.
+- Other imports (not graph neighbors): the shared UI pieces `DialogShell`, `InlineErrorAlert` and `DIALOG_MAX_WIDTH`, the `useBlockingError` helper, and `useNotificationsStore` from `@guebbit/vue-toolkit` for toasts.
 
 ## Notes
-
-- `reason` is intentionally left `undefined` until the staff member selects one; the submit button is disabled until it has a value.
-- `note` and `message` are sent only when non-empty after trimming — the payload spreads them conditionally.
-- The `loading` flag is store-global (shared across all delivery mutations), not scoped to this dialog.
-- The dialog renders its own error inline via `useBlockingError`; it does **not** rely on the global logger or notification store for failure feedback.
+- The submit button's `loading` flag covers any delivery call in flight, not only this dialog's.
+- The module header states that "damaged" means damaged in transit and never handed over.
+- The staff note and the buyer message are separate fields. Only the buyer message is mailed and shown on the buyer's order.
+- The form uses `novalidate`. The only gate is the disabled submit button plus the guard in `submit()`.

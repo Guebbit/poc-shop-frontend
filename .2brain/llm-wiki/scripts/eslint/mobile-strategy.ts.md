@@ -1,35 +1,35 @@
 ---
 source: scripts/eslint/mobile-strategy.ts
-sha256: bef25a36b368563ba6c927e58a95dd6d9053ae871c1cdc0eb55818434fb96d00
-signature: c6abebc770f30d1c6bf288d3e965d36d64d886ffff788999cbcb394db42b63ff
-generated_at: 2026-11-10T02:40:25.671280+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2d0993c45e00f1919d1025e53b8653cb909fdf9765798621f753302202065d84
+context_sha256: cd7c7e5bd54f1ec24c525ab87667b1d34ea50623b5451d67633b458816260985
+generated_at: 2026-12-14T09:41:16.330747+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/eslint/mobile-strategy.ts
 
 ## Purpose
-
-Defines the `mobile-strategy` ESLint rule for Vue templates. It enforces three phone-specific patterns: dialogs must bind `fullscreen`, data tables must be rendered through a designated wrapper component, and plain `<v-table>` elements must carry a named `v-focusable-scroll` directive so their scroll region is keyboard-reachable.
+Defines the custom ESLint rule `local/mobile-strategy`, which checks Vue templates so that components needing a phone strategy actually carry one. It reports at the element's line, so a new dialog or table fails lint where it is written. Tag names and the single allowed file come from the shared design policy rather than being hard-coded.
 
 ## Key elements
-
-- **`mobileStrategy`** (exported) — The ESLint rule, created via `ESLintUtils.RuleCreator`. Reports at the offending element's line with one of three `messageId`s: `dialogNotFullscreen`, `tableOutsideDataTable`, `scrollWithoutName`. Takes no options.
-- **`hasAttribute(element, name)`** — Checks whether a template element carries a static attribute (`fullscreen`) or a `v-bind` directive (`:fullscreen`).
-- **`directiveNamed(element, name)`** — Locates a `v-<name>` directive on the element (e.g. `v-focusable-scroll`); returns the full `TemplateAttribute` so the caller can also inspect its value.
-- **`checkElement`** (inner) — The per-`VElement` dispatcher: routes to the dialog, table-wrapper, or scroll-name check based on the tag name from the imported policy constant.
-- **`TemplateElement` / `TemplateAttribute`** — Lightweight structural types describing the subset of the `vue-eslint-parser` AST the rule reads.
-- **`MessageIds`** — Union of the three finding identifiers.
+- `mobileStrategy`: the exported rule, built with `ESLintUtils.RuleCreator`. It takes no options, is `type: 'problem'`, and links its docs to `docs/build/design-lint.md#<name>`.
+- Message ids:
+  - `dialogNotFullscreen`: a `<v-dialog>` that does not bind `fullscreen`. The expected fix is `useFullscreenDialog()`.
+  - `tableOutsideDataTable`: a Vuetify data table used anywhere except the `DataTable` wrapper, which owns `mobile-breakpoint`. The message interpolates `{{ owner }}`.
+  - `scrollWithoutName`: a `<v-table>` without a named `v-focusable-scroll`, so its scroll region has no accessible name for keyboard users.
+- `hasAttribute(element, name)`: true if the element sets the attribute statically (`x`) or binds it (`:x` / `v-bind:x`).
+- `directiveNamed(element, name)`: finds the directive `v-<name>` on an element.
+- `TemplateElement` / `TemplateAttribute`: minimal local types for the parts of the `vue-eslint-parser` AST that the rule reads.
+- `create`: reads the `mobileStrategy` section of `DESIGN_POLICY`, decides whether the current file is the table owner, and runs `checkElement` on every `VElement` through `defineTemplateBodyVisitor`.
 
 ## Relationships
-
-- **`scripts/design-policy.ts`** — Provides the `DESIGN_POLICY` constant, whose `mobileStrategy` property supplies all tag names, binding names, directive names, and the single allowed "owner" file path used by this rule. Changing tags or the owner file is done there, not in this rule.
-- **`scripts/eslint/index.ts`** — Aggregates/exports this rule so it can be added to a shared ESLint config or plugin.
-- **`tests/unit/scripts/eslint/mobile-strategy.spec.ts`** — Unit tests exercising the three findings (positive and negative cases) against this rule.
+- `scripts/design-policy.ts`: supplies `DESIGN_POLICY`, from which the rule reads `dialogTag`, `dialogBinding`, `tableTags`, `tableOwner`, `plainTableTag` and `scrollDirective`.
+- `scripts/eslint/index.ts`: the neighbor that exposes the rules. The rule's name implies it is registered as `local/mobile-strategy`, but that registration is not visible in this file.
+- `tests/unit/scripts/eslint/mobile-strategy.spec.ts`: the unit tests for this rule.
 
 ## Notes
-
-- The rule only activates when the parser exposes `defineTemplateBodyVisitor` (i.e. `vue-eslint-parser`). Without it, `create` returns an empty listener and the rule is silently a no-op.
-- `context.filename` is normalized (`\\` → `/`) before the `endsWith` owner check, so it works on Windows paths.
-- The `scrollWithoutName` check requires the directive to have a **value** (`directive?.value == null` triggers the report); a bare `v-focusable-scroll` without an argument is still flagged.
-- The docs URL is auto-generated as `docs/tools/design-lint.md#<rule-name>`; keep that page in sync if message wording changes.
+- The checks in `checkElement` are an `if / else if` chain, so each element gets at most one report.
+- The owner check is `context.filename`, with backslashes normalized to `/`, ending with `policy.tableOwner`. Data tables in that file are exempt from `tableOutsideDataTable`.
+- For `scrollWithoutName`, the directive must be present and have a value. A bare `v-focusable-scroll` with no value is reported.
+- `fullscreen` counts as satisfied however it is written (static, or `:fullscreen` with any expression). The rule does not check that the value comes from `useFullscreenDialog()`.
+- If the parser provides no `defineTemplateBodyVisitor`, for example on a non-Vue file, the rule returns an empty listener and does nothing.

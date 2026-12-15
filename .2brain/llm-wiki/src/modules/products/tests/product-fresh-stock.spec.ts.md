@@ -1,39 +1,42 @@
 ---
 source: src/modules/products/tests/product-fresh-stock.spec.ts
-sha256: f8ede8c16fc8c9b439205763086a7f20f71751fbe4f2c5a1b3826c660bcb53df
-signature: 5e7dd95460948370fbbf25770cb73a4b927a48b457fcae21ebfffd55fe15502d
-generated_at: 2026-11-10T05:28:50.865621+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 008414fa7e25b0f1eacfc83263f1f0ce859db914640aecffab725ca3427b482c
+context_sha256: 8ca7c366098f50e3c43ebc80e243e74c0013c130f46337fd1560bba45fff743b
+generated_at: 2026-12-14T12:28:30.161746+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-fresh-stock.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the product page always refetches fresh stock from the server on mount, even when the Pinia store already holds a cached copy inside its five-minute TTL window. It confirms the page renders the cached value immediately and then swaps in the fresh one, and that calling `invalidateProductsCache` forces the next store read back to the server.
+Integration-style Vitest spec for the product page's stale-while-revalidate behavior. When a product was already read (for example by a list) inside the store's five-minute cache window, opening the page still refetches: the cached copy renders immediately and the fresh response replaces it. The spec also checks that `invalidateProductsCache` ends the window early. It uses the real Pinia store, the real page and the real module routes. Only `@api`'s `getProductById` is mocked.
 
 ## Key elements
-
-- **`serverHolds(available)`** — Builds a mock `getProductById` response (product `p1`, EUR, given `onHand`/`available` count) via `asStub`, returning a resolved promise.
-- **`openPage()`** — Mounts the real `ProductTarget.vue` (id `p1`) with the app router, Vuetify, and i18n plugins.
-- **`shownStock(wrapper)`** — Reads the text of `[data-test=product-stock]` for assertions.
-- **`router`** (module-level) — A real app router built with `createMemoryHistory` and `collectModuleRoutes(enabledModules)`, scoped to the modules this suite enables.
-- **`@api` mock** — Spreads the original module and replaces `getProductById` with a `vi.fn()`, leaving all other API functions untouched.
-- **`describe('opening the product page')`** — Seeds a cache hit (stock 7), then asserts the page shows "7" before the fresh fetch resolves and swaps to "2".
-- **`describe('invalidateProductsCache')`** — Caches once, invalidates, and asserts a second server call is made; also checks that the `queryClient` query cache still has entries under the `['products']` key.
+- `vi.mock('@api', ...)`: keeps the original `@api` exports and replaces `getProductById` with `vi.fn()`.
+- `router`: a memory-history router with a `/:locale` parent route. Its children come from `collectModuleRoutes(enabledModules)`.
+- `serverHolds(title)`: returns a resolved mock response for product `p1`. The response has price `9.99`, currency `EUR` and `NO_PRODUCT_ACTIONS`.
+- `openPage()`: mounts `ProductTarget.vue` with `id: 'p1'` and the router, Vuetify and i18n plugins.
+- `shownTitle(wrapper)`: returns the page's text.
+- `beforeEach`: sets up a fresh Pinia, resets the `getProductById` mock, loads the `en` locale, and navigates to `/en/products/p1`.
+- Test `opening the product page`:
+  - Primes the store with `fetchProduct('p1')` ("Widget").
+  - Mounts the page while the server now answers "Widget v2".
+  - Asserts the page first shows "Widget" and not "Widget v2".
+  - After `flushPromises`, asserts `getProductById` was called twice and the page shows "Widget v2".
+- Test `invalidateProductsCache`:
+  - Asserts a second `fetchProduct` is served from cache (one API call).
+  - After `invalidateProductsCache()`, asserts the next fetch calls the API again (two calls).
+  - Asserts the `['products']` entries still exist in the shared `queryClient` cache.
 
 ## Relationships
-
-- **`src/modules/products/store.ts`** — Source of `useProductsStore` and `invalidateProductsCache`; the tests drive the store's `fetchProduct` to seed cache state and call the invalidation function.
-- **`src/modules/products/views/ProductTarget.vue`** — The component under test; mounted directly via `openPage()`.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module load to register all enabled modules with the kernel/registry so `collectModuleRoutes` can build the router.
-- **`tests/support/stub.ts`** — `asStub` narrows partial mock objects to satisfy the full `getProductById` return type.
-- **`tests/support/unit/fixtures.ts`** — Provides `NO_PRODUCT_ACTIONS`, used in the mock response to keep the product actionless.
-- **`contracts/rest/index.ts`** — Resolved as the `@api` alias; the test imports and mocks `getProductById` from here.
+- `src/modules/products/store.ts`: supplies `useProductsStore` and `invalidateProductsCache`, the units under test.
+- `src/modules/products/views/ProductTarget.vue`: the real page, mounted as `Product`.
+- `src/modules/products/tests/product-fixtures.ts`: provides `NO_PRODUCT_ACTIONS` for the mocked response.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before the mock and router setup.
+- `tests/support/stub.ts`: `asStub` casts the partial response object to the `getProductById` return type.
+- Also imports `queryClient`, `i18n`/`loadLocale`, `vuetify`, `collectModuleRoutes` and `enabledModules` from the app.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module top-level**, before any `beforeEach`, so all route registration and side-effects are already in place when the suite loads.
-- The `beforeEach` navigates to `/en/products/p1` and awaits `router.isReady()` to ensure the route guard chain has settled before each test mounts the page.
-- `loadLocale('en')` is awaited in `beforeEach` to guarantee i18n translations are available for the rendered product page.
-- The `queryClient` (from `@/infrastructure/query-client.ts`) is asserted on in the invalidation test to confirm the QueryClient cache is still populated — a side-effect of the store's internal fetch mechanism.
+- The header says product availability is a separate read, covered by `src/modules/inventory/tests/use-watch-availability.spec.ts`, so it is not tested here.
+- The header also says the shopper's own cart and checkout writes end the window early. This file only tests the explicit `invalidateProductsCache()` call.
+- The tests use promise chains and return the promise rather than using `async`/`await`.

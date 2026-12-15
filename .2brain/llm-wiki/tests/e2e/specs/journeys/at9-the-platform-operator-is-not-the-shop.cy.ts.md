@@ -1,33 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/at9-the-platform-operator-is-not-the-shop.cy.ts
-sha256: 6c237f6b085bdbf216fd4007364d0105d4a03892aa18272f1df0611a69a6e26e
-signature: e428558312cb0a007acb9e97ff792c4f84c24db2b7119fd336a1ce27e7456a01
-generated_at: 2026-11-10T06:52:57.273562+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0f5b1b011346fa47ee3917ba9deaba44d81c5828e4caab2bd0de87384295bebb
+context_sha256: 8962b51e2f00a5513a690aa856a94325c399e1e75638f9b8eabc05b559409f7c
+generated_at: 2026-12-14T13:52:43.867561+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at9-the-platform-operator-is-not-the-shop.cy.ts
 
 ## Purpose
-
-E2E test for story AT9: verifies that the platform operator role is strictly separated from shop roles. The operator sees only platform pages (admin, realtime) and is turned back from shop pages (users, audit, inventory, etc.). Its audit trail hides IP addresses (shown as a digest) and omits protected-role (`role_protected`) refusal rows. The seeded `root`/`admin` account, which holds both roles, can see everything.
+Cypress end-to-end journey "AT9 · The platform operator is not the shop". It checks that the operator role, which has a platform role and no shop membership, gets the platform pages (admin, realtime stream) and none of the shop's customer-facing pages. The seeded `root` is both an administrator and the operator, so it sees both halves. What the operator does inside the shop is covered by a separate `at9b-…` story. The file declares `// requires-module: account, observability, users`.
 
 ## Key elements
-
-- **`AuditRowLike`** — local interface describing the subset of an audit row the test reads (`action`, `actorRole`, `metadata?.reason`).
-- **`IPV4`** — regex used to assert that no raw dotted-quad address appears in the operator's audit rows.
-- **`describe('AT9 · …')`** — the test suite; `beforeEach` resets state via `cy.visit → cy.restore → cy.visit`.
-- **Test 1 — menu & page separation** — signs in as `operator`, asserts the admin menu contains only platform links and excludes shop links; visits `/en/admin` (success) and typed shop URLs (turned back); then switches to `admin` and asserts both halves are visible.
-- **Test 2 — audit trail, realtime, customer view** — creates two incidents (a refused login, a support-role PATCH rejected with `ROLE_MANAGEMENT_REQUIRED`); asserts the operator's audit tab shows the login refusal with no raw IP, shows no `security.forbidden` / `role_protected` rows; connects the realtime playground stream; verifies the operator sees a customer basket and empty orders list but is turned back from `/en/sales/orders`; finally confirms the admin *does* see the protected-role refusal via the audit API.
+- `AuditRowLike`: local interface for an audit row (`action`, `actorRole`, optional `metadata.reason`).
+- `IPV4`: regex for a dotted-quad address. The test uses it to assert the operator's audit view shows no raw IP addresses.
+- `beforeEach`: visits `/en`, restores state, then visits `/en` again.
+- Test 1, "the operator gets the platform pages and none of the shop, and root gets both":
+  - Logs in as `operator`. The admin menu links must include `/en/admin` and `/en/playground/realtime`. They must not include `/users`, `/audit`, `/inventory`, `/products` or `/locales`.
+  - `/en/admin` opens, showing `#admin-page` and the overview tab.
+  - Typing `/en/users` or `/en/audit` by hand is turned back (`isTurnedBack`).
+  - After switching to `admin`, the menu has admin, users and audit, and both `/en/admin` and `/en/users` open.
+- Test 2, "the operator reads the incident trail with no addresses and no protected-role rows":
+  - Creates two incidents: a refused login (`refuseALogin`), and a `support` device sending `PATCH /users/{managerId}` that is refused with 403 `ROLE_MANAGEMENT_REQUIRED`.
+  - As the operator, it opens the admin overview and the audit tab and filters on `auth.login`. Rows must exist and none may contain an IPv4 address.
+  - Filtering on `security.forbidden` must return no rows.
+  - On `/en/playground/realtime` it clicks connect. The status must contain "open" and the feed summary must contain "snapshot".
+  - Switching to `admin`, it polls `GET /audit?target={managerId}&pageSize=100` via `eventually` until a `security.forbidden` row appears with `actorRole` `support` and `metadata.reason` `role_protected`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the shared step helpers `adminMenuLinks`, `eventually`, `isTurnedBack`, `refuseALogin`, and `refusedWith` used throughout the spec.
-- **`tests/support/e2e/harness.ts`** — provides `loginDevice`, used to obtain a support-role device token so the test can trigger the `403 ROLE_MANAGEMENT_REQUIRED` refusal.
+- `tests/support/e2e/steps.ts`: provides the helpers `adminMenuLinks`, `eventually`, `isTurnedBack`, `refuseALogin` and `refusedWith`.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, which returns a device session for `support` so the test can make a direct API call as that role.
 
 ## Notes
-
-- `beforeEach` calls `cy.restore()` (a custom command) to roll back the database between the two tests.
-- The operator is explicitly *not* blocked from the shop as a customer: it can open `/en/orders` and see an empty list, but `/en/sales/orders` (staff-facing) turns it back.
-- The admin-side assertion uses the `eventually` polling helper against `GET /audit?target=…` rather than the UI, because the operator's UI filter would hide that row.
-- `cy.loginAs('operator')` and `cy.switchUser('admin')` are custom commands (not visible in this file) that manage session switching.
+- The page asserts the operator sees audit data with addresses replaced by a digest. The test checks only that no IPv4 pattern appears in the rows.
+- `security.forbidden` rows for protected roles are visible to the administrator but hidden from the operator's trail.
+- The final admin check is wrapped in `eventually`, so it tolerates audit rows that land asynchronously.
+- The test relies on custom Cypress commands (`cy.restore`, `cy.step`, `cy.loginAs`, `cy.switchUser`, `cy.accountInRole`, `cy.apiAs`) that are not defined in this file.

@@ -1,29 +1,27 @@
 ---
 source: src/ui/composables/use-media-query.ts
-sha256: 38ab1d87f637e34b1e10e583e54194c4f8ec9fc8240f8fe2f5798623e086b205
-signature: aced16319cd425e1ad83781d14b07b7aebe4a79b4c3bf4e6ba932824d50b7650
-generated_at: 2026-11-10T06:24:35.351121+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 39d25d12b9553cc6bcafdff0efca31569f31ba90246780980ba80a6192d27af1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:26:01.301453+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-media-query.ts
 
 ## Purpose
-
-Provides a single reactive `useMediaQuery` composable that wraps `window.matchMedia` in a Vue ref. It exists because the project does not depend on `@vueuse/core`, and Vuetify's own `matchMedia` usage is limited to theming—so this is the one sanctioned place for a component to ask the browser about pointer/input modality.
+A small Vue composable that exposes a CSS media query as a reactive, read-only boolean ref, for example `useMediaQuery('(hover: hover)')`. It exists so components have one place to ask the browser about input modality (hover, pointer). Vuetify's `matchMedia` use covers only its theme and width breakpoints, and `@vueuse/core` is not a dependency. The module doc points to `docs/understand/design-system.md` for the rationale.
 
 ## Key elements
-
-- **`useMediaQuery(query: string): Readonly<Ref<boolean>>`** — Creates a `MediaQueryList` via `globalThis.matchMedia(query)`, seeds a reactive `ref` with the initial `matches` value, and registers a `change` listener that syncs the ref. Returns a `readonly` ref so callers cannot mutate it.
-- **`update(event: MediaQueryListEvent)`** (module-private) — Copies `event.matches` into the ref.
-- **Cleanup** — `onScopeDispose` removes the listener when the caller's effect scope is torn down.
+- **`useMediaQuery(query: string): Readonly<Ref<boolean>>`** is the only export.
+  - It calls `matchMedia(query)` and seeds a ref with the current `matches`.
+  - It listens for the list's `change` event and copies `event.matches` into the ref.
+  - It returns `readonly(matches)`, so callers cannot write to it.
+  - It removes the listener through `onScopeDispose`.
 
 ## Relationships
-
-No graph neighbors.
+No graph neighbors. It imports only `onScopeDispose`, `readonly`, `ref` and the `Ref` type from `vue`. It relies on the browser global `matchMedia`.
 
 ## Notes
-
-- The second argument to `onScopeDispose(fn, true)` suppresses the "no active scope" warning so unit tests that call `useMediaQuery` outside a component scope work silently.
-- The module doc explicitly distinguishes input modality (hover, pointer) from viewport width, pointing to `docs/theory/design-system.md`. Treat this composable as a modality tool, not a responsive-breakpoint helper.
-- Uses `globalThis.matchMedia` rather than `window.matchMedia`, which keeps the file testable with a `globalThis` stub.
+- `onScopeDispose` is called with `true` as its second argument. A caller outside an active effect scope, such as a unit test, gets no warning, and its listener is never removed.
+- `matchMedia` is called directly when the composable runs. The code has no guard for environments without `matchMedia`, so a DOM or `matchMedia` stub is needed in tests.
+- Each call creates its own `MediaQueryList` and listener. Nothing is shared or cached between calls.

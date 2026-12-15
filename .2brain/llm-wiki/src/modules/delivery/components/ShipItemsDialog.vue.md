@@ -1,42 +1,36 @@
 ---
 source: src/modules/delivery/components/ShipItemsDialog.vue
-sha256: d82f3ae274891135cab16357185bca5efaa7bec7b67a4861d88bed4dc4839b9b
-signature: 3d4c14b9f81376b83f5dd218d2aa9de88193a6df9077e6e2447c550c6cde27a9
-generated_at: 2026-11-10T04:16:02.222244+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f7ccffe31cfa26bc5d39e5816743489636eade87dabc3fe23e32485cf5cf150c
+context_sha256: db700de5a307bcd0e52dd6c3d886cfddd699653587b898fc755df496223f69e8
+generated_at: 2026-12-14T11:08:55.928162+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/components/ShipItemsDialog.vue
 
 ## Purpose
-
-A modal dialog that lets staff cut (partial-ship) a single fulfillment order. The user picks a quantity per shippable line (default: full remaining) and an optional tracking code, then submits. The dialog owns the store call, reports success as a toast, and surfaces refusals (409/422) inline beside the form.
+A dialog that lets staff cut a shipment from a single fulfillment order. They choose a quantity for each line that can still ship (defaulting to everything remaining) and optionally enter a tracking code. The dialog makes the ship call itself and reports the outcome in place. The server re-checks every limit, so the form only prevents obviously impossible input.
 
 ## Key elements
-
-- **`props.fulfillmentOrder`** – the `FulfillmentOrder` being shipped from; provides the lines and the `actions.ship` permission flag.
-- **`isOpen` (`defineModel<boolean>`)** – two-way v-model controlling dialog visibility; the parent page toggles it.
-- **`quantities` (ref)** – a `Record<string, string>` mapping product id → quantity input. Seeded with each line's `remaining` every time the dialog opens.
-- **`trackingCode` (ref)** – free-text carrier code, optional (omitted from the payload if blank).
-- **`lines` (computed)** – `shippableLines(props.fulfillmentOrder.lines)` filtered to lines that still have stock to ship.
-- **`verdict` (computed)** – calls `readShipLines(order.lines, quantities)` to produce `{ valid, lines }`; drives the inline "invalid" message and the payload.
-- **`canSubmit` (computed)** – `!loading && verdict.valid && order.actions.ship`; gates the submit button.
-- **`watch(isOpen, …)`** – re-seeds `quantities` and clears `trackingCode` / `shipError` whenever the dialog transitions to open (not on mount, so one instance can serve a list).
-- **`submit`** – wrapped in `singleFlight`; calls the delivery store's `ship` action. On success: toast, close dialog, emit `'shipped'`. On failure: feeds `useBlockingError` for inline display.
-- **`useBlockingError`** – local error state (`message`, `report`, `clear`) rendered by `InlineErrorAlert`; keeps 409/422/step-up refusals next to the form instead of a toast.
+- **Props / model / emit**: takes `fulfillmentOrder: FulfillmentOrder`, a required `v-model` boolean (`isOpen`) for open state, and emits `shipped` after a shipment is recorded.
+- **`quantities`**: a `Record<string, string>` of quantity strings keyed by product id.
+- **`trackingCode`**: the carrier's handle on the shipment. The input has `maxlength="100"`.
+- **`lines`** (computed): `shippableLines(fulfillmentOrder.lines)`, which are the lines that can still ship.
+- **`verdict`** (computed): `readShipLines(lines, quantities)`. It reports `valid` and the `lines` payload to send.
+- **`canSubmit`** (computed): true when not `loading`, `verdict.valid` is true and `fulfillmentOrder.actions.ship` is truthy.
+- **`watch(isOpen)`**: on every open, re-seeds each quantity with `String(remaining)`, clears the tracking code and clears any error. It does not run on mount, because one instance may serve a list.
+- **`submit`**: wrapped in `singleFlight`. It clears the error and calls `deliveryStore.ship(id, { lines, trackingCode? })`. The tracking code is trimmed and omitted when empty. On success it shows a toast (`ship-items-dialog.success`), closes the dialog and emits `shipped`. On failure it calls `reportShipError`.
+- **Template**: a `DialogShell` (width `DIALOG_MAX_WIDTH.form`) containing a form. The form has one number `v-text-field` per line (min 0, max `remaining`, with a remaining-quantity hint), an inline "invalid lines" message, the tracking field, an `InlineErrorAlert`, and Cancel and Ship buttons.
+- **`data-test` hooks**: `ship-items-dialog`, `ship-quantity-<productId>`, `ship-lines-invalid`, `ship-tracking-code`, `ship-items-error`, `ship-cancel`, `ship-submit`.
 
 ## Relationships
-
-- **`src/modules/delivery/store.ts`** – the dialog imports `useDeliveryStore` from this file and reads its `loading` ref (via `storeToRefs`) to disable the submit button while a delivery call is in flight. The store is the sole entry point for the ship mutation.
-- **`src/modules/delivery/domain/index.ts`** – re-exports the domain helpers the dialog uses: `shippableLines` (filter to shipable lines) and `readShipLines` (validate quantities + shape the payload).
-- **`src/modules/delivery/domain/ship-lines.ts`** – the concrete implementation behind `shippableLines` and `readShipLines`; the dialog's `lines` and `verdict` computeds depend on its logic.
-- **`FulfillmentOrderCard.vue`** – the owning card component; it renders this dialog, supplies the `fulfillmentOrder` prop, toggles `isOpen`, and listens for the `'shipped'` event to re-fetch the order.
-- **`src/modules/delivery/tests/ship-items-dialog.spec.ts`** – tests exercising this component's form seeding, validation, submit flow, and error display.
+- **`src/modules/delivery/store.ts`**: `useDeliveryStore` supplies `ship()` and the `loading` flag, which is read through `storeToRefs`.
+- **`src/modules/delivery/domain/index.ts`** and **`src/modules/delivery/domain/ship-lines.ts`**: `shippableLines` and `readShipLines` are imported from `../domain` and hold the line filtering and quantity validation logic. This file only consumes them.
+- **`src/modules/delivery/components/FulfillmentOrderCard.vue`** and **`src/modules/delivery/index.ts`**: graph neighbors, but this file does not import them. The visible code only shows that the owning page listens for `shipped` to re-read the order.
+- **`src/modules/delivery/tests/ship-items-dialog.spec.ts`**: the test spec for this component.
+- **Other dependencies**: the `FulfillmentOrder` type (`@types`), `DialogShell`, `InlineErrorAlert`, `useBlockingError`, `singleFlight` and `DIALOG_MAX_WIDTH` come from `@types`, `@/ui` and `@/infrastructure`. Toasts use `useNotificationsStore` from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- Quantities are held as **strings** (bound to `<input type="number">` fields); `readShipLines` in the domain layer is responsible for parsing and validation. Do not assume numeric types in `quantities`.
-- The `watch` fires on every open transition, **not** on component mount. This is intentional: a single dialog instance may be reused across a list of orders.
-- `singleFlight` guarantees at most one in-flight `ship` call regardless of how fast the user clicks; the `loading` ref from the store provides a secondary guard on the button.
-- The server is the authority on shippable limits; the client-side `verdict` check is a UX convenience, not a security boundary.
-- All user-facing strings are routed through `vue-i18n` under the `ship-items-dialog.*` namespace.
+- Errors from the ship call (409, 422, step-up failure) are shown inline next to the form through `useBlockingError`, not as toasts. Only success uses a toast.
+- Submit is protected twice: `canSubmit` disables the button while any delivery call is loading, and `singleFlight` ignores repeat calls while one is in flight.
+- The ship button is also disabled when the order's `actions.ship` is falsy.

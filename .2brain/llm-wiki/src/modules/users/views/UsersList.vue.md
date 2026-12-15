@@ -1,42 +1,47 @@
 ---
 source: src/modules/users/views/UsersList.vue
-sha256: c148d4e54629e7ba7939eeb7b718e7cc77e33f6c23c7009dc295fc99a3daf2b4
-signature: c148d4e54629e7ba7939eeb7b718e7cc77e33f6c23c7009dc295fc99a3daf2b4
-generated_at: 2026-11-10T06:11:35.079082+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eb3e53ede83ea557f79fe256688e680c178cbe181a51a1952a549bae282edc94
+context_sha256: ab2bbde619dc73f7a0abb6aa388450d48876e1b426a2610f235d2ed9686ea28e
+generated_at: 2026-12-14T13:12:00.859489+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/views/UsersList.vue
 
 ## Purpose
-
-Admin-facing users list and search page. It binds the users store's paginated search to a filter form and a `DataTable`, and exposes per-row actions (view, edit, delete, hard-delete, restore) plus a role/permission change dialog. It is the single view an admin lands on to browse and manage accounts.
+Users list/search page (component name `UsersListPage`). It connects the users store's paginated search to a filter form and a `DataTable`. Each row has actions for view, edit, delete, hard-delete, restore and managing access. The file has two script blocks: a plain one that sets the component `name`, and a `<script setup>` with the logic.
 
 ## Key elements
-
-- **`export default { name: 'UsersListPage' }`** — stable component name for `<KeepAlive>` / devtools (required because `<script setup>` cannot declare its own `name`).
-- **Filter models** (`activeChoice`, `holdChoice`, `reviewChoice`, `deletedChoice`) — each wraps a store filter field via `useAnyFilterChoice`; the "all" option maps UI `null` → no filter key, while boolean-only filters (`purchaseHold`, `purchaseHoldReview`) map `null` → `undefined`.
-- **`tableHeaders`** — computed `CoreDataTableHeader<User>[]`; `image` and `actions` are marked `synthetic` (non-sortable, non-field-bound).
-- **`syncUrl`** (`useListUrlState`) — serialises filters, page, and page size into the URL for deep-linking and reload persistence.
-- **`handleSearch` / `handleReset`** (`useListSearch`) — apply or clear filters, reset to page 1, and sync the URL.
-- **`sortBy`** (`useServerSort`) — header sort state stored in `filters.sort`; sortable keys derived from the `UserSortItem` enum.
-- **`rowActionError`** (`useBlockingError`) — shared blocking-error state for destructive row actions (delete / hard-delete / restore); a failed request surfaces an inline alert above the table rather than a toast.
-- **`handleDelete`** — confirm → `deleteUser` → reload list (`search(true)`) so the "All / Deleted" filter reflects server truth.
-- **`confirmScheduledRestore`** — extra warning dialog when restoring an account whose *owner* requested deletion (`purgeAt` set).
-- **`useUserAccessDialog`** — drives the `UserAccessDialog` open/target/options and the promise-returning `request()` used by the row action.
+- **Named script block**: `export default { name: 'UsersListPage' }`. The `<script setup>` block can't declare a name, so this block does.
+- **Store bindings**:
+  - Actions from `useUsersStore()`: `watchSearchUsers`, `applyAccessChange`, `deleteUser`, `hardDeleteUser`, `restoreUser`.
+  - Reactive state via `storeToRefs`: `filters`, `pageItemList`, `selectedUserId`, `pageCurrent`, `pageSize`, `pageTotal`, `loading`.
+- **`useUserAccessDialog()`**: supplies the access dialog's open state, target and options. It also supplies a promise-returning `request()`, plus `confirm` and `cancel`.
+- **Filter models**:
+  - `activeOptions`/`activeChoice` use `null` for "all". The comment explains that `undefined` would make Vuetify post the label.
+  - `deletedOptions`/`deletedChoice` come from `use-deleted-filter-options`.
+  - `activeChoice` and `deletedChoice` write back into `filters`.
+- **`tableHeaders`**: a computed list of localized `CoreDataTableHeader<UserListItem>` columns: image, id, username, email, role, active, createdAt and actions. `image` and `actions` are `synthetic`.
+- **`useListUrlState`**: syncs `filters`, page and page size to the URL. The params are `text`, `id`, `email`, `username`, `active`, `deleted` and `sort`. It returns `sync`, used as `syncUrl`.
+- **`watchSearchUsers({ partial: true, onError })`**: returns `search` and `error` (`searchError`). `partial: true` means list rows are merged over any cached full account and never replace it. Search failures are shown as toasts through `notifyErrorMessages`.
+- **`useListSearch`**: provides `handleSearch` and `handleReset`. Both restart from the first page, and `onApplied` calls `syncUrl`.
+- **`sortableKeys` / `useServerSort`**: `sortFieldsOf(UserSortItem)` limits sorting to the columns the API can order by. `useServerSort` stores the sort in `filters.sort` and calls `handleSearch`.
+- **`useBlockingError` + `useRowActions`**: `rowActionError` is shared by delete and hard-delete, and shown as an alert above the table. `run` and `runConfirmed` are the write pipelines.
+- **`handleDelete(userId, username)`**: a confirmed soft delete via `runConfirmed`. It reloads with `search(true)` afterwards.
+- **`confirmScheduledRestore(item)`**: opens a warning confirm through `useDialogStore()`.
+- **`handleRestore(item)`**: restores a row. It asks for confirmation only when `item.purgeAt` is set, meaning the owner asked for deletion. It reloads afterwards.
+- **`handleManageAccess(item)`**: calls `requestAccessChange` with the row's id, username and role. After the admin confirms, it sends only the changed fields. The rest of this handler is not visible in the provided content.
+- **Other imports**: `useSessionStore`, `useTouchFriendlySize` (`rowActionSize`), `formatDate`/`formatDeadline`, `LazyImage`, `RowDeletedChip`, `ListPagination`, `PageSizeSelect`, `ListSearchActions` and `InlineErrorAlert`.
 
 ## Relationships
-
-- **`src/modules/users/store.ts`** — source of all reactive state (`filters`, `pageItemList`, `loading`, pagination counters) and server actions (`watchSearchUsers`, `applyAccessChange`, `deleteUser`, `hardDeleteUser`, `restoreUser`).
-- **`src/modules/users/composables/use-user-access-dialog.ts`** — encapsulates dialog open/close, target selection, and the async `request()` the row action awaits.
-- **`src/modules/users/components/UserAccessDialog.vue`** — rendered when `accessDialogOpen` is true; receives `target` and `options` from the composable.
-- **`src/modules/users/tests/users-list-view.spec.ts`** — unit/E2E spec covering this view's rendering and interactions.
+- **`src/modules/users/components/UserAccessDialog.vue`**: imported as `UserAccessDialog` for role and active-status changes. The dialog's own note explains why an unchanged `role` must never be sent.
+- **`src/modules/users/composables/use-user-access-dialog.ts`**: provides the dialog state and the promise-based `request()` that `handleManageAccess` awaits.
+- **`src/modules/users/enums.ts`**: `DeletedFilter` defines the allowed `deleted` URL values. `UserSortItem` defines the sortable columns.
+- **`src/modules/users/store.ts`**: `useUsersStore` supplies the search, delete, hard-delete, restore and access-change actions, and the filter and pagination state.
+- **`src/modules/users/tests/users-list-view.spec.ts`**: the spec covering this view.
 
 ## Notes
-
-- The "all" filter row must use `null`, not `undefined`, as its select value — Vuetify treats an `undefined` item value as "display the title text" and would POST the translated label to the API.
-- `purchaseHold` and `purchaseHoldReview` accept only `true` from the API; the "any" row clears them to `undefined` (not `false`).
-- Row-action visibility is governed by the server-provided `item.actions` array (per-admin, per-account permissions), **not** the session store. The session store is consulted only for the page-level "Create user" button (`create:User` permission).
-- The `image` column is `synthetic` even though `imageUrl` exists on the model: a sortable URL column serves no purpose.
-- Soft-delete and hard-delete share one `useBlockingError` instance; a search failure is ambient (table simply hasn't refreshed) and reports via toast instead.
-- After a soft delete the list is re-fetched because the store's optimistic update removes the row, but the active "All / Deleted" filter should still display it with a `RowDeletedChip` badge.
+- Row actions are not decided by the session. Each row carries its own server-provided `actions`, which cover key and rank for that admin and account. The session store is used only for the create button, which needs `create:User`.
+- Failure channels differ. Row write failures (delete, restore, access change) block the list in place through `rowActionError`. Search failures are ambient and show as toasts. The comments point to `docs/understand/request-flow.md`.
+- A soft delete drops the row from local state and then reloads, so the active "deleted" filter matches the server again.
+- The `image` column is `synthetic` even though `imageUrl` is a real field. A sortable column of URLs would offer an ordering nobody wants.

@@ -1,34 +1,50 @@
 ---
 source: src/modules/account/components/ProfileSessions.vue
-sha256: 3dc7c47fa3955d3a80510605410d79bee3a5d1c10c6b4bb99f30a6a5a7f1f45a
-signature: 3dc7c47fa3955d3a80510605410d79bee3a5d1c10c6b4bb99f30a6a5a7f1f45a
-generated_at: 2026-11-10T03:21:38.507155+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 246f628dcc55245be6b988ba586287fbb0fa2e80fd2acf30917f45f68123a5f5
+context_sha256: 9e9e9d5d184e0016e4a56c669039040dbb0769b563155a548c310a5e4a5e86ff
+generated_at: 2026-12-14T10:11:20.122074+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/ProfileSessions.vue
 
 ## Purpose
-Device-sessions panel that lists all live sign-ins, allows revoking a single session or logging out everywhere, and navigates away when the current session is terminated. It exists as a self-contained card component rendered inside the account Profile view.
+Device-sessions panel for the account profile. It lists the visitor's live sign-ins as sessions, lets them revoke each one individually, and offers a "logout everywhere" button. Revoking the current session counts as a logout on the API side, so the component navigates away afterwards.
 
 ## Key elements
-- **`handleRevoke(sessionId, current)`** — Revokes one session via `revokeSession`. Toasts success; if it was the current session, pushes the router to the `Logout` route. On failure, reports into the shared `useBlockingError` instance.
-- **`handleLogoutEverywhere()`** — Wraps a `useDialogStore().confirm(...)` prompt (colour `error`) around `logoutEverywhere()` from the auth store. Navigates to `Home` on success; reports to the shared blocking error on failure. Wrapped in `singleFlight` to prevent double-fires.
-- **`revokingId` (ref)** — Per-row loading flag bound to each revoke button's `:loading`. Deliberately local rather than the store's page-wide loading flag, so unrelated fetches don't spin every button.
-- **`useBlockingError()` (shared instance)** — One alert (`InlineErrorAlert`) sits above the list and is the failure target for *both* revoke and logout-everywhere, since neither action has a dedicated error surface of its own.
-- **`actionSize`** — From `useTouchFriendlySize()`; gives the revoke button a 44 px touch target below the `sm` breakpoint.
-- **`onMounted(fetchSessions)`** — Loads the session list once on mount; this load is ambient (no blocking error, no shared spinner).
-- **`<script>` name block** — Declares `name: 'ProfileSessions'` so `<KeepAlive>` and devtools can identify the component (required because `<script setup>` cannot set `name`).
+- **Named `<script>` block**: exports `name: 'ProfileSessions'`. `<script setup>` cannot declare a name itself, so this gives the component a stable name for devtools and `<KeepAlive>`.
+- **`sessions`**: a ref taken from `useAccountSessionsStore()` via `storeToRefs`. It drives the list.
+- **`fetchSessions`**: runs in `onMounted`. Its loading stays ambient and is not tied to the error alert.
+- **`revokingId`**: a ref holding the id of the row currently being revoked. It drives the per-row `loading` state on the revoke button. The store's page-wide `loading` flag is deliberately not used, because it put every revoke button into a loading state whenever anything on the profile fetched.
+- **`handleRevoke(sessionId, current)`**:
+  - Clears the action error and calls `revokeSession(sessionId, { current })`.
+  - On success it toasts `profile-page.sessions-revoked`. If the session was the current one, it pushes the `Logout` route.
+  - On failure it reports the error through the shared blocking error.
+  - A `finally` clears `revokingId`.
+- **`handleLogoutEverywhere`**: wrapped in `singleFlight`.
+  - It opens `useDialogStore().confirm(...)` with `color: 'error'`.
+  - If the visitor accepts, it calls `logoutEverywhere()` from the auth store and then pushes the `Home` route.
+  - Failures go to the shared blocking error. There is no success toast, since success navigates away.
+- **`useBlockingError()`**: provides `message`, `report` and `clear`, exposed as `sessionsActionError`, `reportSessionsActionError` and `clearSessionsActionError`. One instance is shared by the revoke and logout-everywhere actions and is rendered above the list by `InlineErrorAlert` (`data-test="sessions-action-error"`).
+- **`actionSize`**: from `useTouchFriendlySize()`. The revoke button is compact from `sm` up and larger on small screens.
+- **Template**:
+  - A `v-card` (`data-test="profile-sessions"`) with a title and intro.
+  - A `v-list` of sessions, rendered only when `sessions.length > 0`. Each row shows:
+    - the optional device name, the id, and a "current" chip;
+    - started, last-used (only if `lastUsedAt` is set) and expiry times, formatted with `formatDateTime`;
+    - a revoke button with an `aria-label` that differs for the current session.
+  - A full-width logout-everywhere button.
 
 ## Relationships
-- **`src/modules/account/stores/sessions.ts`** — Source of `fetchSessions`, `revokeSession`, and the reactive `sessions` array (via `storeToRefs`).
-- **`src/modules/account/stores/auth.ts`** — Source of `logoutEverywhere()`.
-- **`src/modules/account/views/Profile.vue`** — Parent view that renders this component as a card within the profile page.
-- **`src/modules/account/tests/confirm-once.spec.ts`** — Tests the single-fire confirmation behaviour of the logout-everywhere dialog (the `singleFlight` wrapper).
-- **`src/modules/account/tests/profile-sessions-last-used.spec.ts`** — Tests the `lastUsedAt` subtitle rendering per session row.
+- **`src/modules/account/stores/sessions.ts`** supplies `sessions`, `fetchSessions` and `revokeSession`.
+- **`src/modules/account/stores/auth.ts`** supplies `logoutEverywhere`.
+- **`src/modules/account/views/Profile.vue`** is a graph neighbor and the likely host page. The file itself only references the `profile-page.*` i18n keys.
+- **`src/infrastructure/utils/logger.ts`** and **`src/modules/account/index.ts`** are listed neighbors, but this file does not import either directly.
+- **`src/modules/account/tests/confirm-once.spec.ts`** and **`src/modules/account/tests/profile-sessions-last-used.spec.ts`** appear to cover the single-flight confirm and the last-used row. The `data-test` hooks (`session-last-used`, `sessions-logout-everywhere` and others) exist in the template.
+- It also imports helpers outside the listed neighbors, such as `useBlockingError`, `formatDateTime`, `singleFlight`, the dialog store, `useTouchFriendlySize`, `InlineErrorAlert` and the notifications store from `@guebbit/vue-toolkit`.
 
 ## Notes
-- Revoking the **current** session is treated by the API as a logout; the component compensates by routing to the `Logout` route rather than leaving the user on a signed-out profile shell.
-- `logoutEverywhere` success does **not** toast (the page is gone after navigation); only failure surfaces an alert.
-- The `v-list` uses `:lines="false"` to lift Vuetify's default one-line clamp on subtitles, since the dates are the primary content of each row.
-- The blocking-error alert is intentionally shared between the two write actions; the read action (`fetchSessions`) is excluded from it. This mirrors the same pattern in `ProductsList.vue` (see `docs/theory/request-flow.md`).
+- Failures from revoking or logging out everywhere show in one inline alert above the list. This follows the same split as `products`' `ProductsList.vue`, and the list stays usable. See `docs/understand/request-flow.md`.
+- The `current` flag passed to `revokeSession` is what triggers the navigation to `Logout` after a successful revoke.
+- Logout-everywhere navigates to `Home`, not `Logout`.
+- `singleFlight` guards the confirm flow against repeated triggers.

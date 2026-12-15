@@ -1,39 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/op4-refund-delivered-order.cy.ts
-sha256: 2c1ea52a74bb7b7f334e83fd64cebed5e5c753e59ffc63e220d70fca4c75d067
-signature: a4cf1d5c3d346aca5cb67abe8fd653a587d965663d328a6939de470e8806de56
-generated_at: 2026-11-10T07:18:29.906751+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2c1ea52a74bb7b7f334e83fd64cebed5e5c753e59ffc63e220d70fca4c75d067
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:17:02.730240+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op4-refund-delivered-order.cy.ts
 
 ## Purpose
-
-End-to-end test for journey OP4: verifying that a moderator can refund the payment on a **delivered** order without changing the order's status. Confirms the UI only offers "refund only" (cancel actions are disabled), the payment transitions to fully refunded, a credit note is issued, the customer sees the refund on their order page, and the customer receives a notification email.
+Cypress end-to-end journey "OP4 · A return: refund a delivered order". It verifies that a moderator can refund the money on an already delivered order without changing the order itself, and that the customer then sees the refund, a credit note, and a refund email. It is tagged `requires-module: account, orders, payments`.
 
 ## Key elements
-
-- **`PaymentLike`** — narrow interface for the payment fields the story asserts on (`status`, `displayStatus`, `amount`, `amountRefunded`).
-- **`OrderLike`** — narrow interface for the order field checked via API (`status`).
-- **`describe('OP4 · A return: refund a delivered order')`** — single test case walking the full refund flow:
-  1. Moderator opens the delivered order → refund-only button enabled, both cancel buttons disabled, payment is `succeeded` with `amountRefunded = 0`.
-  2. Clicks "refund only" → no error, button disables, payment shows `displayStatus = 'refunded'` and `amountRefunded = amount`.
-  3. API check: order status remains `delivered`; exactly one credit note exists.
-  4. Switches to the customer role → order page shows "Refunded" payment status, fulfillment status present, one credit-note row.
-  5. Asserts the customer received the "Your refund has been issued" email.
-- **`beforeEach`** — visits `/en`, calls `cy.restore()`, re-visits to reset app state.
+- `PaymentLike` / `OrderLike`: local interfaces typing only the fields this story reads (payment `displayStatus`, `status`, `amount`, `amountRefunded`; order `status`).
+- `describe('OP4 · …')` with a `beforeEach` that visits `/en`, restores state, then visits `/en` again.
+- The single `it` walks through these steps, using the `order.delivered` subject (a card-paid order):
+  1. As `moderator`, open `/en/orders/{id}/edit`. `button-refund-only` is enabled, while `button-cancel-only` and `button-cancel-and-refund` are disabled. The payment is `succeeded` with nothing refunded.
+  2. Click refund only. No `order-edit-actions-error` appears, the refund button becomes disabled, and the payment shows `displayStatus` `refunded` with `amountRefunded` equal to `amount`.
+  3. Via the API, the order is still `delivered`, and exactly one credit note exists.
+  4. Switch to the `user` and open `/en/orders/{id}`. `payment-status` contains "Refunded", `order-fulfillment-status` exists, and there is one `order-credit-note-row`.
+  5. The customer is mailed "Your refund has been issued".
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the three helpers used throughout the test:
-  - `paymentOfOrder(role, orderId)` — fetches and returns the order's payment for assertions.
-  - `creditNotesOf(role, orderId)` — fetches the list of credit notes for the order.
-  - `orderMailTo(role, orderId, subject)` — asserts a mail with the given subject was sent to the user.
+Imports three helpers from `tests/support/e2e/steps.ts`:
+- `paymentOfOrder`: fetches an order's payment as a given role.
+- `creditNotesOf`: fetches an order's credit notes as a given role.
+- `orderMailTo`: checks that a mail with a given subject went to a user for an order.
 
 ## Notes
-
-- Requires the `account`, `orders`, and `payments` modules (see the `requires-module` comment); the test will fail or skip if any are unavailable.
-- The order fixture is resolved via `cy.subjectId('order.delivered')`, meaning the test depends on a pre-seeded order in that exact state—no setup mutation is performed.
-- The test asserts button *disabled* state for both cancel actions, encoding the business rule that a delivered order is irreversible except for a refund.
-- `cy.switchUser('user')` mid-test changes the authenticated role; all subsequent UI assertions are from the customer's perspective, not the moderator's.
+- The refund moves only money. The page keeps both cancel buttons disabled because a delivered order cannot be canceled.
+- The payment and credit-note checks are in `.should(...)` callbacks, so Cypress retries them until they pass or time out.
+- The spec also relies on custom Cypress commands (`cy.restore`, `cy.subjectId`, `cy.step`, `cy.loginAs`, `cy.switchUser`, `cy.apiAs`) that are not defined in this file.

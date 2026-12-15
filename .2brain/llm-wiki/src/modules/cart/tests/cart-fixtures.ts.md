@@ -1,40 +1,32 @@
 ---
 source: src/modules/cart/tests/cart-fixtures.ts
-sha256: 2181b0ca7caca8f741d4aa22791ad2c4fd8890f294d546180761c03f84f17a8b
-signature: 8961a5ae31e53876725f4622c44d4bc29e0ee7572e49ed55a63768c166e19e19
-generated_at: 2026-11-10T04:00:51.606765+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 42c50ffeec6f9fc483493f2508f8ab026e674fe329693385a18d4e5f6fa6bdf5
+context_sha256: bea8804fbe721217cf3b21ccf1ac599400fd426182fd2e29bcf9e3b85b710cd1
+generated_at: 2026-12-14T10:53:48.148517+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-fixtures.ts
 
 ## Purpose
-
-Typed cart factory for cart test specs. It builds a full `CartResponse` from a list of `[productId, quantity]` lines so that every total, count, and flag is *derived* from the lines rather than hand-copied. Specs that assert "this is the cart the server last answered" compare whole objects produced by this factory, keeping arithmetic in one place.
+Shared typed test fixtures for the cart module's specs. It provides a cart factory for specs that interleave cart answers by hand, and an order factory for what a checkout answers (the `orders` and `wishlist` modules depend on the cart, so they import it from here). Carts are built from their lines, so every total is derived from the lines and specs can compare whole carts instead of hand-copied numbers.
 
 ## Key elements
-
-- **`UNIT_PRICE`** (`'10.00'`) — the fixed per-unit price every fixture line carries; item totals are always `quantity × UNIT_PRICE`.
-- **`aCart(lines, selected?, short?)`** — the sole factory. Accepts:
-  - `lines` – `[productId, quantity]` pairs in list order.
-  - `selected` – shipping method id (`'standard'` | `'pickup'`), `null` (explicit clear → no `selected` key), or omitted (no selection).
-  - `short` – product ids to mark as `insufficient_stock`.
-
-  Returns a `CartResponse` with computed `summary` (itemsTotal, shippingCost, totalPrice, currency `'EUR'`), per-item `availability` / `canIncrease` (capped at `LINE_MAX = 10`), a `shipping` block (options only when items exist; `selected` key only when a string was passed), and `checkoutable` (true iff items exist and none are short).
-- **`LINE_MAX`** (10) – internal constant driving `canIncrease`.
-- **`SHIPPING_OPTIONS`** – two fixed methods (`standard` 5.00 w/ address, `pickup` 0.00); reused by every non-empty cart.
+- `UNIT_PRICE` (`'10.00'`): the price every fixture line carries, so `itemsTotal = units × UNIT_PRICE`.
+- `aCart(lines, selected?, short = [])`: builds a `CartResponse` as `GET /cart` answers it.
+  - `lines` are `[productId, quantity]` pairs, kept in order.
+  - `selected` is the chosen shipping method. `'standard'` adds `5.00` shipping, and anything else, including `null`, adds `0.00`. A string value is also set as `shipping.selected`.
+  - `short` lists product ids that hold one more than can be bought. Those lines get `quantityAvailable: quantity - 1` and `canIncrease: false`, and the cart becomes not `checkoutable`.
+  - The summary is computed with `multiplyDecimal` and `sumDecimals`, with currency `EUR`.
+  - An empty cart has `shipping.required: false`, no shipping options, and `checkoutable: false`.
+- `NO_ORDER_ACTIONS`: an `OrderActions` object with every flag `false` and `overrideStatus: []`, meaning an order the caller can do nothing to.
+- `anOrder(overrides?)`: builds an empty, valid `Order` (id `o1`, user `u1`, status `pending`, all totals `0.00`, `NO_ORDER_ACTIONS`) with `overrides` spread on top. It is built through `contractBody` against the generated `GetOrderByIdResponse` schema, so it parses against that contract.
 
 ## Relationships
-
-All graph neighbors are spec files that import `aCart` (and in some cases `UNIT_PRICE`) to construct expected or actual cart snapshots:
-
-- **Cart-view specs** (`cart-view-double-submit.spec.ts`, `cart-view-interleavings.spec.ts`, `cart-view-shipping-radio.spec.ts`, `cart-view-stale-refusal.spec.ts`) use `aCart` to build the "server-answered" cart they assert against in double-submit, interleaving, shipping-radio, and stale-refusal scenarios.
-- **Store specs** (`store-add-key.spec.ts`, `store-checkout-key.spec.ts`, `store-double-seed.spec.ts`, `store-interleavings.spec.ts`, `store-late-answer.spec.ts`, `store-stale-answer.spec.ts`, `store-stock-poll.spec.ts`) call `aCart` to model server responses for key-based, interleaving, late-answer, stale-answer, and stock-poll flows.
-- **Property & hook specs** (`guest-cart.property.spec.ts`, `use-cart-focus-refresh.spec.ts`, `use-cart-stock-poll.spec.ts`) rely on `aCart` to generate or compare cart states in property-based and hook-level tests.
+- Is consumed by the neighboring cart specs. These cover the cart view (first-read skeleton, line warning, double submit, interleavings, shipping radio, stale refusal), the guest cart property test, idempotent calls, and the store specs (add key, checkout key, double seed, interleavings, late answer, stale answer, stock poll).
 
 ## Notes
-
-- `selected: null` and `selected: undefined` both produce a cart with **no** `selected` key on `shipping`, but `null` is the value the server uses for an explicit "clear" action. Specs that model a clear pass `null` intentionally.
-- `shipping.required` and `shipping.options` are gated on `lines.length > 0`; an empty cart gets `required: false` and an empty options array.
-- `checkoutable` is `false` when *any* line is in `short`, even if others are in stock.
-- Totals are computed via `multiplyDecimal` / `sumDecimals` (string-based decimal math), not `Number` arithmetic — keep it that way if extending the factory.
+- `aCart` does not take a total. Change the lines and the totals follow.
+- The per-line ceiling `LINE_MAX` (10) is private and matches the server's default. `canIncrease` is `quantity < LINE_MAX` and the line is not in `short`.
+- Every line is `availability: 'in_stock'`, even a line in `short`. Shortage is expressed only through `quantityAvailable` and `canIncrease`.
+- Shipping options are the fixed `SHIPPING_OPTIONS`: `standard` at `5.00` (requires an address) and `pickup` at `0.00`.

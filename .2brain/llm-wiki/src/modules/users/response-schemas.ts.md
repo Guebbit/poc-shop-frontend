@@ -1,27 +1,23 @@
 ---
 source: src/modules/users/response-schemas.ts
-sha256: c62cad0ef725b7bcebd097eff08a44302e9fddcf7ce4055ca82c21fb2fc95f0e
-signature: 478b17c45342bcb5956c84269d88808fc9c93413fcb200cb2b8863d93eb6d4d8
-generated_at: 2026-11-10T06:04:37.898174+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4e824097a2c23ccf3278edbc5c1058684b3cb0e0698146ac38d6b2d4fe37da15
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:06:03.049802+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/response-schemas.ts
 
 ## Purpose
-
-Exposes the response-envelope schemas for every HTTP endpoint attributed to the `users` backend domain. It exists so that contract validation can be toggled on/off per domain by simply including or removing this module folder.
+Declares the response-envelope schema rows for the `users` backend module. It covers every operation that the generated route table (generated from `openapi.yaml`'s `x-module` stamps) attributes to `users`. The module manifest registers these rows, so enabling the domain turns its contract validation on and deleting the folder turns it off.
 
 ## Key elements
-
-- **`usersResponseSchemas`** (exported constant, type `ResponseSchemaRoute[]`) — The full list of response-schema route rows for the `users` domain. Built by calling `routesForModules(schemas, ['users'])`, which filters the shared `@api/schemas` registry down to routes stamped with the `users` module.
+- `usersResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built with `routesForModules(schemas, ['users'])`, which selects the rows belonging to the `users` module from the shared `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a leaf: it only imports (`@api/schemas`, `@/infrastructure/http/response-schema-map`) and is expected to be consumed by the module-manifest registration path described in its docblock.
+- `@api/schemas` supplies the schema definitions, imported as a namespace and passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map` supplies the `routesForModules` helper and the `ResponseSchemaRoute` type. The docblock points to `ResponseSchemaRoute`'s own docblock for the two rules every row obeys.
+- The module manifest consumes `usersResponseSchemas`. The manifest isn't in the listed graph neighbors, so this comes from the file's docblock.
 
 ## Notes
-
-- The set of routes is **generated**, not hand-maintained. It derives from `openapi.yaml` `x-module` stamps processed into `contracts/rest/routes.ts`; editing the YAML (or the `users` stamp on an operation) is what changes what appears here.
-- Domain activation is file-presence-driven: deleting `src/modules/users/` removes these schemas from validation, and restoring the folder re-enables them. There is no runtime flag.
-- `ResponseSchemaRoute`'s own docblock (in `response-schema-map.ts`) defines the invariants every row must satisfy; this file does not repeat them.
+- The file contains no hand-written routes. Which rows `users` gets depends on the `x-module` stamps in `openapi.yaml` and the generated table.

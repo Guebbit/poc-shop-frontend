@@ -1,34 +1,29 @@
 ---
 source: scripts/eslint/stylesheet-classes.ts
-sha256: 7398e0804f306da04e9f984cfc1ebf8e28a726f06a1d86a4d5e7c9b8f9b3f183
-signature: d943b2c31a7c8db954b12e203f794d55736d04c02300de5fd18e2741298d16fc
-generated_at: 2026-11-10T02:40:52.307625+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f40b2d03e079a4f453533672a75b5b6623786464cbccdd91a37e5c9d95840ab9
+context_sha256: efdffea724e225abc4f3c663a6462f1f53b279a9d1cf4ed05ca5fec59d217a3f
+generated_at: 2026-12-14T09:41:43.091512+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/eslint/stylesheet-classes.ts
 
 ## Purpose
-
-Reads the project's CSS class definitions from `src/**/*.css` files and Vue SFC `<style>` blocks, splitting them into **global** classes (valid in any file) and **scoped** classes (valid only in the SFC that defines them). This lets the `no-unknown-classes` ESLint rule derive its allow-list from the codebase itself instead of maintaining a hard-coded list.
+Discovers the app's own CSS classes by reading the stylesheets under `src/`, so the `no-unknown-classes` ESLint rule doesn't need a hand-maintained class list. It separates classes into global ones (valid in any file) and scoped ones (valid only in the SFC that defines them), since a scoped class used elsewhere styles nothing.
 
 ## Key elements
-
-- **`StylesheetClasses`** (interface) — the return shape: a `global` `ReadonlySet<string>` and a `scopedByFile` `ReadonlyMap<string, ReadonlySet<string>>` keyed by forward-slash relative path.
-- **`classesOfCss(css)`** (exported) — extracts class names from a CSS string via PostCSS `walkRules` and the `CLASS_SELECTOR` regex. Returns a `Set<string>`.
-- **`readStylesheetClasses(root)`** (exported) — the main entry point. Globs `src/**/*.css` and `src/**/*.vue` under `root`, parses SFCs with `vue/compiler-sfc` `parse` (block-splitting only, no compilation), and returns a `StylesheetClasses` object.
-- **`ignorePatterns(names)`** (exported) — converts an iterable of class names into sorted, anchored, regex-escaped strings (`^name$`) suitable for `no-unknown-classes`' `ignore` option.
-- **`addBlockClasses`** (internal) — routes a single `<style>` block's classes into the global set or the per-file scoped map based on the block's `scoped` flag.
-- **`CLASS_SELECTOR`** (internal regex) — matches `.className` tokens in a selector string, including inside `:deep(.name)`.
+- `StylesheetClasses` (interface): result shape. `global` is a set of class names valid everywhere. `scopedByFile` maps an SFC path (relative to the repo root, forward slashes) to the set of classes scoped to it.
+- `classesOfCss(css)`: parses CSS with postcss, walks every rule (nested ones included), and returns the unique class names found in selectors. This includes classes inside `:deep(...)`.
+- `readStylesheetClasses(root)`: globs `src/**/*.css` (all classes go to `global`) and `src/**/*.vue`. Each SFC is parsed with `vue/compiler-sfc` and its `<style>` blocks are filed through `addBlockClasses`. Returns a `StylesheetClasses`.
+- `ignorePatterns(names)`: converts exact class names into sorted, anchored regex strings (`^name$`), in the format the rule's `ignore` option accepts.
+- Internal: `addBlockClasses` puts classes from non-scoped blocks into `global`. Classes from scoped blocks are merged into the SFC's `scopedByFile` entry, and no entry is created if the block has no classes. `escapeRegex` escapes regex metacharacters in a class name.
 
 ## Relationships
-
-- **`scripts/eslint/design-config.ts`** — consumes `readStylesheetClasses` and `ignorePatterns` to build the `ignore` array passed to the `no-unknown-classes` rule, so the rule's allowed-class list always reflects the current stylesheets.
-- **`tests/unit/scripts/eslint/stylesheet-classes.spec.ts`** — unit tests covering `classesOfCss`, `readStylesheetClasses`, and `ignorePatterns`.
+- `tests/unit/scripts/eslint/stylesheet-classes.spec.ts` is the unit test for this module.
+- `scripts/eslint/design-config.ts` is a dependency-graph neighbor. The file content shows no import between them, so any link is not visible here.
 
 ## Notes
-
-- Scoped classes are keyed by **forward-slash** relative paths (backslashes are normalized). A scoped class used outside its defining SFC styles nothing and will be flagged.
-- `vue/compiler-sfc` `parse` is used only to split an SFC into its `<script>`/`<style>`/`<template>` blocks; no Vue compilation occurs.
-- `CLASS_SELECTOR` is a simple global regex over the raw selector string, not a full CSS selector parser. It correctly picks up classes inside pseudo-selectors like `:deep(.foo)` but will also match any dotted token in the selector text.
-- `ignorePatterns` sorts names alphabetically before escaping and anchoring, producing deterministic output.
+- The class regex `/\.(-?[A-Z_][\w-]*)/gi` is applied to the raw selector text. It matches any `.name` token, and class names starting with a digit are not matched.
+- Only `.css` files and `.vue` files under `src/` are scanned. The comment describes `src/styles/*.css`, but the glob is `src/**/*.css`.
+- `readStylesheetClasses` returns only the scanned set. The caller must pass it to the rule itself, and this module does not wire anything into ESLint.
+- Output of `ignorePatterns` is sorted with `toSorted()`.

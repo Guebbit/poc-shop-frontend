@@ -1,32 +1,37 @@
 ---
 source: tests/e2e/specs/locale.cy.ts
-sha256: cd46d9e997aefe3d6624e7c9470df4e750f8793569c7fd8b50269d90f00ee7e8
-signature: cd46d9e997aefe3d6624e7c9470df4e750f8793569c7fd8b50269d90f00ee7e8
-generated_at: 2026-11-10T07:23:54.929236+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f9e22f94c2ee3a3a66dbc29e562a7865bae9dd3168801cd150520f52933fb23
+context_sha256: 4d12ccdc707161f014ff4cdb5f91eada693a7569d14671d98ba1b0937a34a338
+generated_at: 2026-12-14T14:22:47.552924+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/locale.cy.ts
 
 ## Purpose
-
-Cypress e2e spec that exercises the application's locale layer end-to-end using Italian (`/it`) as the non-English target. Every other spec in the suite visits `/en/…`, so this file is the only place the `:locale` router segment, the `localeChoice` guard, dynamic dictionary imports, `<html lang>` attribute, in-place language switching, and persisted language preferences are actually verified against a second language.
+Cypress end-to-end spec for the locale route prefix (`/:locale/...`). Every other spec visits `/en/…`, where translated and untranslated output look identical, so a broken `loadLocale` would go unnoticed. This spec exercises the locale layer in Italian: the router's `:locale` segment, the `localeChoice` guard, the dynamic dictionary import, and `<html lang>`.
 
 ## Key elements
-
-- **`seedAccount`** (imported from `scenario.ts`) — used in the "saved preference" block to assert the seed user's email disappears after logout, proving the session was truly ended without relying on locale-dependent UI copy.
-- **`describe('Italian locale')`** — four tests covering: home-page rendering + `<html lang>`, Italian page copy vs. English fallback, Italian form labels, Italian validation messages (including the schema-thunk / `revalidateOn` staleness path exercised via the in-app switcher).
-- **`describe('switching the language in place')`** — verifies a `router.replace`–driven switch re-translates the current page, updates `<html lang>`, and moves the URL to the new locale prefix without a full reload.
-- **`describe('the saved preference')`** — asserts that a guest's switch writes no account data (seed user stays English on next login) and that a registered visitor's choice persists across logout/login via `PATCH /account`.
-- **`describe('a locale only the API has')`** — confirms the `es` option appears in the switcher (announced by the API manifest) even though no `src/locales/es.json` exists in this app.
+- **`describe('Italian locale')`**: visits `/it` pages and asserts the following.
+  - The home page renders with `html[lang=it]`.
+  - Legal page copy is Italian ("Note legali").
+  - Login form labels are Italian.
+  - Validation messages are Italian ("Controlla l'indirizzo email"). This covers the schema thunks, since schemas are module constants and a message frozen at import would stay English.
+  - A validation error already on screen is re-translated when the language is switched from `/en/login` through the in-app switcher. This covers the `revalidateOn` staleness fix.
+- **`describe('switching the language in place')`**: on `/en/legal`, uses `[data-test=language-switcher]` and `[data-test=language-option-it]`. It asserts that `lang` changes, the URL moves under `/it`, and the heading changes from "Legal notice" to "Note legali".
+- **`describe('the saved preference')`**: covers where a language choice lives.
+  - A guest's switch writes nothing to any account. A later `loginAs('user')` still lands in `en`.
+  - A registered user's switch persists. After `logout()` and an English login, the user lands in `it` at `/it`. The test comments describe the persistence as a `PATCH /account` on switch, read back from the whoami.
+- **`describe('a locale only the API has')`**: asserts that `language-option-es` is offered in the switcher even though the app has no `es` dictionary. The `es` language arrives through the boot manifest.
+- Imports `seedAccount` and uses it to get the seed user's email.
 
 ## Relationships
-
-- **`tests/support/e2e/scenario.ts`** — sole imported dependency; provides `seedAccount('user')` whose `.email` property serves as a locale-independent assertion target (checked for absence) to confirm the session ended, independent of any translated nav labels.
+- Imports `seedAccount` from `tests/support/e2e/scenario.ts`. It is used to check that the viewer chip (the seed user's email) is gone after logout.
 
 ## Notes
-
-- The staleness test (Italian validation error re-translation) deliberately navigates through the in-app switcher, **not** `cy.visit('/it/login')`; a visit would reload the page, destroy the component instance, and vacuously pass.
-- The "guest writes nothing" test is structured as a negative proof: it logs in as the seed user *after* the guest switch and asserts `lang` is still `en`, relying on the seed user's stored preference.
-- The `es`-locale block is intentionally minimal (switcher offer only). Per-key fallback behaviour for Spanish is tested in `src/modules/products/tests/e2e/locale.cy.ts`, where the seeded demo data actually contains a Spanish override.
-- All `beforeEach` hooks call `cy.restore()` (a custom command) to reset application state between tests.
+- The header declares `// requires-module: none`, so the spec is shell-generic and needs no product module.
+- The spec relies on custom Cypress commands `cy.restore()`, `cy.loginAs()` and `cy.logout()`, which are not defined in this file.
+- The product-specific half (whether `es` activates and falls back per key, using seeded data) lives in `src/modules/<name>/tests/e2e/locale.cy.ts`. It is not in this file.
+- The in-place switch tests use the switcher rather than `cy.visit`. A visit reloads the page and discards the form, whereas the switcher does a `router.replace` on the same route record, so the component instance and its displayed error survive.
+- Logout is confirmed by the viewer chip disappearing, which is locale-independent. Nav labels would change after the language switch.
+- Most `beforeEach` hooks run `cy.visit(...)` followed by `cy.restore()`. The `saved preference` block visits again after the restore.

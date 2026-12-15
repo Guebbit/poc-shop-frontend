@@ -1,30 +1,28 @@
 ---
 source: src/app/views/Error.vue
-sha256: be428b33d49593642e7117e02b88f1a37cf171726c5a6fa73b42de2886147ee8
-signature: 352a291a49a276351153b06b1f7958c4c05596460df4135569d6f7a7e41cd890
-generated_at: 2026-11-10T02:58:54.029904+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eafc6e2021a392da35362ca81a1855367acc338180db6c77a08e8a637653727a
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T09:54:36.705124+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/views/Error.vue
 
 ## Purpose
-
-Generic error page rendered when the router's `onError` handler (in `router/index.ts`) redirects the user here with a status code and a message. It displays the status in the heading, a safely-resolved translated message, and a "back to Home" action.
+Generic error page view. It shows the status and message the router redirected with, and offers a button back to the Home route. The message is only displayed when it is a known i18n key. Anything else is replaced by a generic "something went wrong" message.
 
 ## Key elements
-
-- **Named component block (`export default { name: 'ErrorPage' }`)** — separate `<script>` block that supplies the SFC's name for devtools and `<KeepAlive>`, since `<script setup>` cannot declare one.
-- **`defineProps<{ status?: string; message?: string }>()`** — accepts route params: an HTTP-like status string and a message that is either a known i18n key or free text.
-- **`normalizedMessage` (computed)** — runs `isKnownErrorMessage(message)`; if the message is a recognized key it translates it, otherwise falls back to `GENERIC_ERROR_KEY`. Guarantees the user never sees raw/arbitrary text from a hand-typed URL.
-- **Template** — `PageHeader` with the status, a `v-empty-state` (with a 72 px `SearchX` lucide icon) showing the normalized message, and a primary `v-btn` linking to `Home` via `routerLinkI18n`.
+- **Named script block** (`name: 'ErrorPage'`): gives the SFC a stable name for devtools and `<KeepAlive>`. It sits in a separate `<script>` because `<script setup>` cannot declare a name.
+- **Props** (`status?: string`, `message?: string`): supplied by the route. `message` defaults to `''`.
+- **`normalizedMessage`** (computed): returns `t(message)` if `isKnownErrorMessage(message)` is true. Otherwise it returns `t(GENERIC_ERROR_KEY)`. Raw text is never rendered.
+- **Template**:
+  - `PageHeader` with an `<h1>` of `t('error-page.page-title')` followed by `status`.
+  - A Vuetify `v-empty-state` titled with `normalizedMessage`, using a `SearchX` icon from `lucide-vue-next` as media.
+  - A primary `v-btn` linking to `routerLinkI18n({ name: 'Home' })`, labelled `t('navigation.label-home')` and capitalized with the `capitalize` class.
 
 ## Relationships
-
-No graph neighbors are documented for this file. It does import `PageHeader`, `vue-i18n`, `lucide-vue-next`, `routerLinkI18n`, and the `GENERIC_ERROR_KEY` / `isKnownErrorMessage` helpers, but none of those are tracked as graph neighbors in this wiki.
+This file has no tracked dependency-graph neighbors. It uses `vue-i18n` (`useI18n().t`) to translate the title, message and button label.
 
 ## Notes
-
-- The route's `meta.customHero` flag (set in `router/index.ts`) tells `LayoutDefault` to suppress its own hero section, since this page provides its own richer header with the status code.
-- The `message` prop defaults to `''`, which will fail `isKnownErrorMessage` and always resolve to the generic fallback — safe even if a user hand-types a bogus param into the URL.
-- The two-script-block pattern (plain options + `setup`) is intentional and non-negotiable here: it exists solely to attach `name` to the component while keeping the rest in composition API.
+- The `isKnownErrorMessage` check duplicates the router's normalization on purpose. It guards against a hand-typed URL passing arbitrary `message` text.
+- The `capitalize` class is needed because the dictionary's `navigation.label-home` string is lowercase.

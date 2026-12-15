@@ -1,33 +1,39 @@
 ---
 source: src/modules/webhooks/tests/webhook-target-confirm-once.spec.ts
-sha256: 7535ac292c37d9caf66df994e2224d02c886886e6b34158f77a44193d16dca3b
-signature: 555256e4c83de0acfdb0d926ef206a9fd272b37b575fce13b03144d5de1872a6
-generated_at: 2026-11-10T06:16:54.466971+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7879a3d399c683bcaa053eeead975ef88eb4a0a4421e32871895e4808aac10ab
+context_sha256: 5abf115958838e6685d2f49eae2460280be44cbb8b43eaa2ca12dcf16324edba
+generated_at: 2026-12-14T13:18:43.492944+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/webhook-target-confirm-once.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies `WebhookTarget`'s confirm-then-write controls (remove secret, delete subscription, disable) are idempotent under a double-click race, and that the page's visible actions and secret-status labels track the subscription record's `actions` and `retiringSecrets` fields.
+Vitest spec for the `WebhookTarget` page. It checks that the confirm-then-write controls (remove a signing secret, delete the subscription, pause the subscription) ignore a second press made before the first confirmation resolves. Each control must ask once and write once. A second group of tests checks that the page shows or hides controls according to the subscription record's own `actions` flags.
 
 ## Key elements
-
-- **`SUBSCRIPTION`** – fixture `WebhookSubscription` with two secrets (one retiring), full `actions` set enabled, used to seed the store and mount the page.
-- **`mountPage()`** – helper that seeds the Pinia store, mocks `removeSecret` / `deleteSubscription` / `disableSubscription` / `dialog.confirm`, and mounts `WebhookTarget` with the real router, Vuetify, and i18n. Returns the wrapper plus the spies for assertions.
-- **`describe('a double press …')`** – three tests, each firing two simultaneous `click` events (`Promise.all`) on a different control and asserting `confirm` and the store write were called exactly once.
-- **`describe('what the page offers …')`** – three tests covering: retiring-secret vs. current-secret labels, enable/disable swap plus auto-disabled status when `enabled: false`, and full action hiding when every `actions` flag is `false`.
-- **Router setup** – builds a memory-history router from `collectModuleRoutes(enabledModules)` so the page's internal links resolve without a network.
+- `router`: a memory-history router that mounts the real module routes under `/:locale`. It comes from `collectModuleRoutes(enabledModules)`, so the page's links resolve.
+- `SUBSCRIPTION`: a seeded `WebhookSubscription` fixture. It has two secret IDs, with `sec-1` retiring on `2026-01-02`. All actions are allowed except `enable`.
+- `mountPage()`: seeds the Pinia webhooks store with the subscription. It then does the following:
+  - Stubs `watchSubscription` so the page doesn't load on its own.
+  - Sets `selectedSubscriptionId`.
+  - Spies on `removeSecret`, `deleteSubscription` and `disableSubscription`, each resolving to `undefined`.
+  - Spies on `useDialogStore().confirm`, resolving to `true`.
+  - Mounts `WebhookTarget` with the router, Vuetify and i18n plugins.
+  - Returns `{ wrapper, removeSecret, deleteSubscription, disableSubscription, confirm, store }`.
+- `beforeEach`: creates a fresh Pinia, loads the `en` locale, and navigates to `/en/webhooks/subscriptions/sub-1`.
+- Describe "a double press…": for the secret-remove, delete and disable buttons, the test fires two clicks concurrently via `Promise.all`. It then expects `confirm` and the matching store write to each have been called exactly once. The buttons are found by `data-test` hooks `webhook-secret-remove` (first match), `webhook-delete` and `webhook-disable`.
+- Describe "what the page offers…":
+  - The secret table's `webhook-secret-retires` cells show a date for the superseded secret and "Current" for the newest.
+  - An auto-disabled subscription shows enable instead of disable. `webhook-status` has `data-status="auto-disabled"`, and `webhook-status-intro` mentions "repeated".
+  - When every `actions` flag is false, none of the delete, enable, disable, rotate-secret or secret-remove controls render.
 
 ## Relationships
-
-- **`src/modules/webhooks/views/WebhookTarget.vue`** – the component under test; mounted with `props: { id }` and the spies above.
-- **`src/modules/webhooks/store.ts`** – `useWebhooksStore` provides `addSubscriptionRecord`, `watchSubscription` (mocked), `removeSecret`, `deleteSubscription`, `disableSubscription`, `selectedSubscriptionId`.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope so the Pinia/Pinia plugin wiring that `collectModuleRoutes` and the store depend on is registered before any test runs.
+- `src/modules/webhooks/store.ts` (`useWebhooksStore`): the store is seeded with `addSubscriptionRecord`, and its write and watch methods are spied on, so nothing real is written.
+- `src/modules/webhooks/views/WebhookTarget.vue`: the component under test, exercised through its `data-test` selectors.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load so the module registry is wired before the router and page are built.
 
 ## Notes
-
-- Both clicks are fired via `Promise.all([...])` to simulate a true double-tap before the first `confirm` resolves; the assertion is that the second click is swallowed rather than queued.
-- `watchSubscription` is replaced with a no-op `vi.fn()` so the page's own reactive watch doesn't re-fetch or reset state mid-test.
-- The "hides every write" test asserts on a fixed list of `data-test` attributes; adding a new actionable control to `WebhookTarget` without adding it here will make the test silently pass (it only checks absence of the listed hooks).
+- The concurrent-click pattern only exercises the guard because `confirm` is mocked to resolve asynchronously. The second click lands while the first is still awaiting the answer.
+- The page's own load is deliberately bypassed (`watchSubscription` is mocked), so these tests don't cover data fetching.
+- Some cases re-call `store.addSubscriptionRecord` after mounting to swap in a variant record, then await `flushPromises()`.

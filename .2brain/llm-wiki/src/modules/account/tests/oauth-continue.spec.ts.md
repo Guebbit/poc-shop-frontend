@@ -1,40 +1,37 @@
 ---
 source: src/modules/account/tests/oauth-continue.spec.ts
-sha256: 61d625f9a9c1f8157f4b5ab15cf0bb7251d180ef982aeda1bf5a3084ef9956d5
-signature: 747370c021e482a66e9c6a067a547357dfe012f598a2815ee6fd2cfbd61925a2
-generated_at: 2026-11-10T03:35:35.117235+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8f09da83b10f6d74d147b602e1691c2e64265fee61444ef787bd57c9ebe37869
+context_sha256: 5983de0a0ea1ab194ca20654fadee3a232e80adb576e52bdb280f984f983508f
+generated_at: 2026-12-14T10:24:37.494758+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/oauth-continue.spec.ts
 
 ## Purpose
-
-Verifies that `Login.vue` and `Signup.vue` correctly forward the page's `?continue=` query parameter onto every rendered OAuth button's `href`, alongside the active `?locale=`. It also asserts that the views *reject* unsafe `continue` values (protocol-relative strings, array values) so an open-redirect or type-confusion cannot slip through the button URL. The URL-building logic itself (`oauthStartUrl`) is pinned by `oauth.spec.ts`; this suite exercises the view-level wiring only.
+Vitest suite verifying that `Login.vue` and `Signup.vue` forward the page's own `?continue=` query onto each OAuth button's `href`. It goes through the real `oauthStartUrl` (whose own `?continue=` encoding is pinned in `oauth.spec.ts`) and a real provider list sourced from a mocked `GET /config`, so the `google` button actually renders.
 
 ## Key elements
-
-- **`RESPONSES`** – Canned `GET /config` answer (one provider: `google`) that drives the `orvalMutator` mock, ensuring the OAuth button actually renders.
-- **`mountView(View)`** – Helper that mounts a given component with Pinia, Vuetify, i18n, a `HumanCheck` stub (suppresses Signup's CAPTCHA fetch), then `flushPromises()` to settle the provider-fetch on mount.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a function that looks up `RESPONSES` by `METHOD /url` key and resolves via `parseOrvalFixture`.
-- **`vi.mock('vue-router')`** – Exposes a mutable `currentQuery` so each test can set the route query without a real router.
-- **`describe.each(['Login', Login], ['Signup', Signup])`** – Runs the same five assertions against both views:
-  - Carries same-origin `?continue=` (URL-encoded).
-  - Carries active `?locale=` (tested with `it`).
-  - Omits `?continue=` when absent.
-  - Omits `?continue=` for protocol-relative (`//evil.example`) values.
-  - Omits `?continue=` when the value is an array (repeated query param).
-- **`beforeEach`** – Resets config, clears the `orvalMutator` mock, blanks `instance.defaults.baseURL`, and reloads the `en` locale.
+- `RESPONSES`: canned responses keyed by `METHOD /url`. It holds only `GET /config`, built with `configAnswer({ oauthProviders: ['google'] })`.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a mock that looks up `RESPONSES` and returns the result through `parseOrvalFixture(method, url, response)`.
+- `currentQuery`: mutable variable that the mocked `vue-router` `useRoute()` returns as `query`. Each test sets it.
+- `vi.mock('vue-router')`: stubs `RouterLink`, `useRoute` (`fullPath: '/'`, empty `params`, `query: currentQuery`) and `useRouter` (`push`, `replace`, `hasRoute`).
+- `mountView(View)`: mounts the view with `createPinia()`, `vuetify` and `i18n`, then awaits `flushPromises()` so the on-mount provider fetch completes. It resolves to the wrapper.
+- `beforeEach`: calls `resetConfig()`, clears `currentQuery`, clears the `orvalMutator` mock, sets `instance.defaults.baseURL = ''`, and loads and sets the `en` locale.
+- `describe.each` over `Login` and `Signup`, reading `[data-test=oauth-google]`'s `href`. The cases are:
+  - `/cart` becomes `/account/oauth/google?continue=%2Fcart&locale=en`.
+  - The active locale is carried as `?locale=` (`it` is tested), so a login with no continue target keeps it.
+  - No `continue` gives `?locale=en` only.
+  - `//evil.example` (protocol-relative, an open-redirect attempt) is dropped.
+  - A repeated param (an array) is dropped.
 
 ## Relationships
-
-- **`src/modules/account/views/Login.vue`** / **`src/modules/account/views/Signup.vue`** – The two components under test; the spec reads their `[data-test=oauth-google]` button href.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope to register test doubles before any mount occurs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture` converts raw fixture data into the typed response shape the mock resolves.
-- **`tests/support/unit/config-answer.ts`** – `configAnswer` builds the `GET /config` payload (provider list) consumed by `RESPONSES`.
+- `src/modules/account/views/Login.vue` and `src/modules/account/views/Signup.vue` are the components under test. Both fetch the provider list on mount and render the OAuth button.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load, before the tests run.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` shapes the mocked HTTP responses.
+- `tests/support/unit/config-answer.ts`: `configAnswer` builds the `/config` payload with the OAuth provider list.
 
 ## Notes
-
-- This spec deliberately does **not** re-test `oauthStartUrl`'s encoding; it relies on `oauth.spec.ts` to have already locked that behavior. If `oauthStartUrl` changes, update *that* spec first.
-- The two rejection cases (protocol-relative, array) are security guards: the view must treat non-string or scheme-carrying `continue` values as absent rather than forwarding them.
-- `instance.defaults.baseURL` is nulled in `beforeEach` to prevent a prior test's relative-URL mock from leaking into the key lookup inside `orvalMutator`.
+- `?continue=` is only expected for a same-origin, single string value. Protocol-relative and array values must be omitted.
+- `?locale=` is always appended in the expected URLs, after `continue` when both are present.
+- Only the transport and the router are mocked. `oauthStartUrl` and the provider list pipeline run for real.

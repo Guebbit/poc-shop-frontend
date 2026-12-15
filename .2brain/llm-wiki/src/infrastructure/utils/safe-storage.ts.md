@@ -1,34 +1,28 @@
 ---
 source: src/infrastructure/utils/safe-storage.ts
-sha256: ceb88d8af319ebd3ca02a469acbdcd89718f5c98000d001123fba4c398858f4c
-signature: 3352d412a6cc3c2f8a8a9762b967f21f9a6f5a642c61c0581fca7c97aa6b6b07
-generated_at: 2026-11-10T03:13:25.933799+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ceb88d8af319ebd3ca02a469acbdcd89718f5c98000d001123fba4c398858f4c
+context_sha256: 2a4b8df7f33caa848982824cc63f6076fdb403471cffdb2c992a71798564b627
+generated_at: 2026-12-14T10:03:49.632307+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/safe-storage.ts
 
 ## Purpose
-
-Centralizes all Web Storage (`localStorage`/`sessionStorage`) and `JSON.parse` interactions behind a small set of helpers that **never throw**. Because blocked storage, full quota, and malformed JSON all manifest as exceptions, the `try/catch` logic lives here once, and every caller simply receives `undefined` or a silent no-op instead of handling errors.
+Wraps Web Storage (`localStorage` / `sessionStorage`) and `JSON.parse` so callers never have to handle exceptions. Both can throw (blocked storage, full quota, malformed text), and every caller treats a throw as "nothing saved", so the `try/catch` lives here once and the helpers return `undefined` or do nothing instead.
 
 ## Key elements
-
-- **`StorageKind`** — exported union type `'local' | 'session'` that selects the storage area.
-- **`area`** (internal, not exported) — resolves a `StorageKind` to the corresponding `Storage` object.
-- **`parseJsonSafe(raw: string): unknown`** — wraps `JSON.parse`; returns `undefined` on any parse failure.
-- **`readJson(kind, key): unknown`** — reads one key from the given storage area, parses the result as JSON, returns `undefined` if the key is absent, the text isn't JSON, or storage is unavailable.
-- **`writeJson(kind, key, value?)`** — serializes `value` to JSON and stores it, **or removes the key when `value` is `undefined`**. All failures are swallowed silently.
-- **`removeByPrefix(kind, prefix)`** — iterates the named storage area and deletes every key that starts with `prefix`.
+- `StorageKind` — `'local' | 'session'`; selects the storage area.
+- `area(kind)` (private) — resolves the `Storage` object lazily, since merely touching `localStorage` can throw.
+- `parseJsonSafe(raw)` — `JSON.parse` that returns `undefined` on invalid JSON. The result is typed `unknown`, so callers must validate it.
+- `readJson(kind, key)` — reads a key and parses it. Returns `undefined` if the key is missing, the value isn't JSON, or storage is unavailable.
+- `writeJson(kind, key, value?)` — saves `JSON.stringify(value)` under the key. An `undefined` value removes the key. Failures (blocked or full storage) are silently swallowed.
+- `removeByPrefix(kind, prefix)` — removes every key in the area that starts with `prefix`. Does nothing if storage is blocked.
 
 ## Relationships
-
-- **`tests/cross-cutting/module-map.spec.ts`** — a cross-cutting spec that asserts this file is accounted for in the project's module map. It does not exercise the helpers' runtime behavior.
+- `tests/cross-cutting/module-map.spec.ts` is the only listed neighbor. The file itself shows no imports or exports tied to it, so the link is presumably a cross-cutting module-map check that covers this file.
 
 ## Notes
-
-- **`writeJson` with `undefined` deletes the key.** It does not write the string `"undefined"`; it calls `removeItem`. Callers must pass `undefined` intentionally to clear a slot.
-- **All exported functions are pure in their side-effect surface:** they either succeed silently or produce `undefined`/`void`. No error is ever propagated to the caller by design.
-- **`area` is deliberately private.** External code must go through the public helpers so the "never throw" guarantee is enforced at a single choke point.
-- **Eslint `no-restricted-syntax` is suppressed** at each `try/catch` site with a comment explaining *why* the throw is semantically "nothing saved" rather than a real failure. This is a project convention; do not remove the disable comments when refactoring.
-- The file has **no runtime imports**; it relies solely on browser globals (`localStorage`, `sessionStorage`, `JSON`). It cannot be unit-tested without mocking those globals.
+- Failure is intentionally invisible. `writeJson` treats the stored data as a convenience copy and the app keeps working from memory, so a failed save only costs the next visit.
+- `null` from `getItem` (no key) and unparseable text both become `undefined`, so callers can't tell "missing" from "corrupt".
+- Each `try/catch` carries an `eslint-disable no-restricted-syntax` comment. This suggests the project restricts `try/catch` generally and this module is the sanctioned place for it.

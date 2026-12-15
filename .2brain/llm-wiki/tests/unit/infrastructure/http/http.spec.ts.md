@@ -1,34 +1,43 @@
 ---
 source: tests/unit/infrastructure/http/http.spec.ts
-sha256: 2e8e49a04e6aaf4193ca9354034019464df3b1a888a41d24bcdf6b8f3bfb3e74
-signature: a75c471d22777cdb0b58ed4b4bbc5a187ea062ea4e4c3c734fb831ea5c15a677
-generated_at: 2026-11-10T07:58:14.009139+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 04825869d3cc645c61a7d6a9aa3703a2d075b1342b6fabc3a2692dc676499240
+context_sha256: 48b846070baca1501c4597d1ea1fc598d6897a36c39ad490aeb573de2efb4507
+generated_at: 2026-12-14T14:46:20.841258+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http.spec.ts
 
 ## Purpose
-
-Unit tests for `onResponseReject` (exported from `@/infrastructure/http`), verifying that every axios rejection—whether the API sent a well-formed problem-details body or the failure is a raw transport/gateway error—is normalized into a consistent, user-safe shape before it reaches the UI. The file exists to guard the error-normalization contract, especially the boundary between API-provided messages and locally synthesized fallbacks.
+Vitest unit tests for `onResponseReject` in `src/infrastructure/http/interceptors.ts`, the axios response-rejection handler. They check how axios errors are normalised into problem-details-shaped rejections that the UI and error reporting consume.
 
 ## Key elements
-
-- **`makeAxiosError(status, data, headers)`** — local helper that builds the object shape of an axios rejection (`response.status`, `response.data`, `response.headers`, `config.url`).
-- **`describe('onResponseReject')`** — tests the problem-details pass-through path: unchanged fields, `details.field` lifting, `x-request-id`/`traceparent` enrichment, method+path preservation, 401/403 normalization, absent-header omission, and `application/problem+json` media-type handling.
-- **`describe('onResponseReject — fallback normalisation')`** — tests the non-problem path: 5xx canonicalization (including the exact 500 boundary), 499 must *not* be canonicalized, guaranteed `minItems: 1` on `errors`, `status: 0` + `NETWORK_ERROR` for transport failures, axios `code` → error-code mapping (`ECONNABORTED`/`ETIMEDOUT` → `TIMEOUT`, `ERR_CANCELED` → `CANCELED`), `statusText` preference over `message`, and the `||`-vs-`??` empty-string fallback.
-- **`vi.mock('@/infrastructure/session')`** — stubs `useSessionStore` so the SUT can be imported without a real session.
-- **`vi.mock('pinia')`** — provides a no-op `defineStore` because `@/infrastructure/http` transitively imports `reauth-prompt.ts`, whose `defineStore` call executes at import time.
-- **`vi.mock('@/i18n')`** — only `getCurrentLocale` is stubbed; `translate` is deliberately left real so assertions validate the actual English copy from `enMessages`.
-- **`beforeAll`** — calls `loadLocale('en')` so the real i18n instance is ready.
+- **Module mocks**
+  - `@/infrastructure/session` is stubbed: `useSessionStore` returns `hasSession: { value: false }`, and `sessionCredential` returns `undefined`.
+  - `pinia` is stubbed: `storeToRefs` is an identity function and `defineStore` returns `vi.fn()`. This is needed because importing the http module pulls in `step-up.ts` → `reauth-prompt.ts`, which calls `defineStore` at import time.
+  - `@/i18n` keeps the real module via `importOriginal`, and only `getCurrentLocale` is overridden to return `'en'`. `translate` stays real, so messages are checked against actual locale text.
+- **`beforeAll`**: loads the `en` locale with `loadLocale('en')`.
+- **`makeAxiosError(status, data, headers)`**: builds an axios-like rejection with `response`, `message` and `config.url`.
+- **`describe('onResponseReject')`** covers these cases:
+  - Problem details pass through unchanged.
+  - A validation item's `details.field` is lifted to a top-level `field`, and `path` is added from `config.url`.
+  - `x-request-id` and `traceparent` headers become `requestId` and `traceparent`, and are omitted when the headers are absent.
+  - Every rejection carries the uppercased `method` and `path`.
+  - A 401 or 403 with an empty body is normalised to `type: 'about:blank'` with `UNAUTHORIZED` or `FORBIDDEN` errors and localized detail text.
+  - A body served as `application/problem+json` is read like any other JSON.
+- **`describe('onResponseReject — fallback normalisation')`** covers errors that are not API problem details:
+  - Any 5xx, including exactly 500, gets the canonical `internal-server-error` message.
+  - A 499 keeps its own `statusText` as `detail`.
+  - The fallback has exactly one error item, `{ code: 'CLIENT_ERROR', message: 'Error' }`.
+  - With no response, the rejection has `status: 0` and code `NETWORK_ERROR`.
+  - `it.each` maps axios codes `ECONNABORTED` and `ETIMEDOUT` to `TIMEOUT`, and `ERR_CANCELED` to `CANCELED`.
+  - `statusText` is preferred over the axios `message`.
 
 ## Relationships
-
-- **`tests/support/unit/fixtures.ts`** — provides the `aProblem(status, errors)` factory used throughout to construct realistic RFC 7807 problem-detail objects for both the pass-through and fallback test cases.
+- `tests/support/unit/fixtures.ts` provides `aProblem(status, errors)`, which builds problem-details payloads for the pass-through, field-lifting, request-id and problem+json tests.
+- `tests/support/stub.ts` provides `asStub<never>()`, which casts partial error objects without a `response` so they can be passed to `onResponseReject`.
 
 ## Notes
-
-- Every test body uses a dynamic `import('@/infrastructure/http')` rather than a top-level static import. This ensures the module (and its transitive `pinia`/`step-up`/`reauth-prompt` imports) is loaded *after* the `vi.mock` calls are registered, avoiding a real `defineStore` execution.
-- The 500-boundary test ("treats exactly 500 as a server error") is a deliberate regression guard: with `> 500` the most common server error would fall through to the raw `statusText` branch.
-- The empty-`statusText` test documents that the code uses `||` (not `??`) so that axios's `statusText: ''` is treated as falsy and the `message` field is used instead, preventing a blank error toast.
-- `enMessages` is imported directly from `@/locales/en.json` (not via the i18n instance) to avoid coupling the test assertions to the loaded-locale state while still verifying the exact English strings a user would see.
+- The tests import `interceptors.ts` dynamically inside each test, after the mocks are registered. They return promises and use `.rejects` rather than `async`/`await`.
+- `status: 0` marks transport failures, which `isTransportFailure` in `src/infrastructure/utils/errors.ts` relies on to tell them from answered requests.
+- The 5xx canonical message is asserted so that server internals do not leak into the UI.

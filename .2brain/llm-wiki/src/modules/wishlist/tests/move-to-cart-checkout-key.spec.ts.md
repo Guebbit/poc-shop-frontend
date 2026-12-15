@@ -1,37 +1,36 @@
 ---
 source: src/modules/wishlist/tests/move-to-cart-checkout-key.spec.ts
-sha256: a31c1a317fee7d72d5fa593b207fa7b6ffc3d73955e6a80274a8662edbf6723d
-signature: f1e0c2bfda5446e91b1d0b31657adb2375024142123d091fc7ef51acff93d25e
-generated_at: 2026-11-10T06:20:13.627254+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c5790c223babb77524a6f4adfa29246f092e0630e50a631cfc785453ab320615
+context_sha256: 93e183f56c093212516f838b2e216ca9b7c63fad19c3c52961fce6443eb60963
+generated_at: 2026-12-14T13:22:51.606926+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/tests/move-to-cart-checkout-key.spec.ts
 
 ## Purpose
-
-Verifies that after a saved product is moved into the cart, the next checkout attempt carries a **fresh** `Idempotency-Key` rather than reusing the key of a prior attempt whose server response was lost. The invariant exists because the key is derived from a cart fingerprint; mutating the cart invalidates any previous key, and reusing it would cause the server to replay a stale order for a different basket.
+A Vitest regression test showing that moving a wishlist product into the cart ends a checkout attempt whose answer was lost. The idempotency key follows a fingerprint of the cart, and the move changes the cart. The next "Place order" must therefore send a new key. If it reused the old one, the server could replay the earlier order for a basket that has since changed.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** – called at module top level; wires the cart/wishlist module graph into the test's DI container so the real stores and generated client resolve correctly.
-- **`Request` interface** – minimal shape (`url`, `method`, `headers`) used to type the mock's argument.
-- **`checkoutsToLose` / `cartReads`** – mutable counters driving the mock's behavior across successive calls within a single test.
-- **`vi.mock('@/infrastructure/http')`** – replaces `orvalMutator` with a route-based mock. `POST /cart/checkout` rejects with `lostAnswer()` while `checkoutsToLose > 0`, then resolves with `anOrder()`. `GET /cart` returns a 1-unit cart on the first read and a 2-unit cart thereafter. `POST /wishlist/items/p1/move-to-cart` resolves with an empty item list.
-- **`lastCheckoutKey()`** – inspects `orvalMutator`'s mock calls, finds the last `POST /cart/checkout`, and reads the `Idempotency-Key` from the **second argument** (per-call options), not the request config.
-- **`beforeEach`** – clears `sessionStorage`, resets Pinia, clears all mocks, and zeroes both counters.
-- **The single test** (`'ends the checkout attempt whose answer was lost…'`) – fetches the cart, forces one lost checkout, records that key, moves `p1` from wishlist to cart, runs a second checkout, and asserts the new key differs.
+- **`Request` interface**: the shape (`url`, `method`, optional `headers`) of a call as the transport mock sees it.
+- **`checkoutsToLose`**: a counter of how many `POST /cart/checkout` calls still reject with `lostAnswer()` before one succeeds with `anOrder()`.
+- **`cartReads`**: counts `GET /cart` calls. The first read returns `p1` with quantity 1. Later reads return quantity 2, which simulates the cart after the move.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a router keyed on `"METHOD url"`.
+  - `POST /cart/checkout` loses or succeeds as set by `checkoutsToLose`.
+  - `GET /cart` follows `cartReads`.
+  - `POST /wishlist/items/p1/move-to-cart` resolves `{ items: [] }`.
+  - Any other route returns a cart with `p1` ×2.
+- **`lastCheckoutKey()`**: finds the last `/cart/checkout` call on the mocked `orvalMutator` and reads `Idempotency-Key` from the headers in its second argument (the per-call options).
+- **`beforeEach`**: clears `sessionStorage`, installs a fresh Pinia, clears mocks, and resets both counters.
+- **The test**: it fetches the cart, then makes one checkout whose answer is lost and records its key. It then calls `useWishlistStore().moveToCart('p1')` and checks out again. It asserts that the new key differs from the lost attempt's key.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** – the sole mock seam; `orvalMutator` is replaced so no real network I/O occurs, while the stores and generated client above it run for real.
-- **`src/modules/wishlist/store.ts`** – the store under test; `useWishlistStore().moveToCart('p1')` is the action that triggers the cart mutation.
-- **`tests/support/unit/async-answers.ts`** – supplies `lostAnswer()`, the rejection value used to simulate a transport-level lost response.
-- **`tests/support/unit/fixtures.ts`** – supplies `anOrder()`, the resolved payload for a successful checkout.
-- **`tests/support/unit/wire-modules.ts`** – supplies `wireModulesIntoCore()`, which patches the runtime module graph so stores can resolve their dependencies without a full app boot.
+- `src/infrastructure/http/index.ts`: `orvalMutator` is the mocked transport seam. The generated client, the cart store and the wishlist store above it are real.
+- `src/modules/wishlist/store.ts`: provides `useWishlistStore().moveToCart`, the action under test.
+- `tests/support/unit/async-answers.ts`: supplies `lostAnswer()`, the rejection used to simulate a lost checkout response.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load to wire modules into the core.
 
 ## Notes
-
-- The `Idempotency-Key` travels in the mutator's **second argument** (per-call options object), not in the request `config`. The `lastCheckoutKey` helper indexes `[1]` for this reason.
-- `cartReads` encodes a subtle assumption: the first `GET /cart` (page load) sees 1 unit, and the read after the move sees 2 units. This is what changes the cart fingerprint and therefore the key.
-- The test is transport-mocked (like `store.spec.ts`), meaning Pinia stores, the generated orval client, and key-derivation logic all execute for real; only the HTTP boundary is faked.
+- The header says the file is transport-mocked in the same way as `store.spec.ts`.
+- The test depends on the order of `GET /cart` reads. The first read must show one unit and the read after the move must show two, so that the cart fingerprint changes.
+- The test also uses the real cart store (`useCartStore` from `@/modules/cart`) and the `aCart` and `anOrder` fixtures. The fixtures file is imported in two separate statements.

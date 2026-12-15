@@ -1,30 +1,29 @@
 ---
 source: src/modules/inventory/tests/e2e/inventory.visual.cy.ts
-sha256: 5595b0f73b73f1680c6a6dcf62d91c3ba8096143028bd86a54eeb3279e799fd5
-signature: 5595b0f73b73f1680c6a6dcf62d91c3ba8096143028bd86a54eeb3279e799fd5
-generated_at: 2026-11-10T04:33:06.921751+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 577c8001538013e3f5769ba9834a42e32db236a31d563084b354297d72daa30e
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T11:18:36.816855+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/e2e/inventory.visual.cy.ts
 
 ## Purpose
-
-Defines the visual-regression screen list for the inventory module. It declares *which* routes and viewports to photograph; the actual capture logic lives in a shared helper. It exists so that deleting the inventory module also removes its baselines (they co-locate in a sibling `__snapshots__/` folder).
+Cypress visual-regression spec for the inventory module's single screen, the ledger. It is the module's "screen list": it declares which routes, viewports and ready-selectors to capture. The shared sweep helper does the actual work. Baselines are stored in `__snapshots__/` next to this file, so removing the module also removes its baselines.
 
 ## Key elements
-
-- **`sweepVisual('inventory', screens, 'admin')`** — Single call that registers one screen:
-  - **`inventory-ledger`** — route `/en/inventory`, ready on `[data-test=level-row]`, captured at `desktop` and `phone` viewports.
-- **`readySelector: '[data-test=level-row]'`** — A board row, deliberately not the page shell, so the baseline captures a rendered table + movement form rather than a stable, meaningless loading skeleton.
+- `sweepVisual('inventory', [...], 'admin')` is the only call in the file. It takes a suite name, a list of screens and a role.
+- Screen `inventory-ledger`:
+  - Route: `/en/inventory`.
+  - `readySelector`: `[data-test=level-row]`.
+  - Viewports: `desktop` and `phone`.
+  - The phone view covers the stacked table plus the movement form, which the comment ties to warehouse-floor use.
+- The third argument, `'admin'`, is passed as-is. The file doesn't show what it controls, but the comment calls this a "staff screen".
 
 ## Relationships
-
-- **`tests/support/e2e/visual-sweep.ts`** — Provides the `sweepVisual` function. This file is its caller: it supplies the module name, the screen descriptor array, and the role. All viewport iteration, waiting, screenshotting, and baseline comparison happen inside the helper.
+- Imports `sweepVisual` from `tests/support/e2e/visual-sweep.ts`, which holds the sweep logic. This file only supplies the data.
 
 ## Notes
-
-- **Not in `npm run complete`.** Invoke with `npm run test:e2e:visual`; re-record with `npm run test:e2e:visual:update`.
-- **Re-recording without inspecting the diff invalidates the suite.** The module docblock calls this out explicitly as the single failure mode to avoid.
-- **Baselines are co-located** (`__snapshots__/` next to this file) by design — a central snapshot folder would orphan PNGs after the module is removed.
-- The role passed is `'admin'`; the suite assumes that user has access to `/en/inventory`.
+- This spec is not part of `npm run complete`. Run it with `npm run test:e2e:visual`.
+- Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image. Re-recording blindly makes the suite worthless.
+- The ready selector is a board row (`level-row`), not the page shell. A baseline of the loading state would be stable but meaningless and would never fail.

@@ -1,37 +1,37 @@
 ---
 source: src/modules/account/tests/profile-guest-consent-sync.spec.ts
-sha256: 0af6da1058814bc651d85727276f0754a475013f7f7a546d3255e9e4882ddbcf
-signature: 68171e9ab7390a21dca695463b819ae11aac8f7f8f33c65ea029adfcd89660e0
-generated_at: 2026-11-10T03:39:34.210137+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:27:57.580924+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-guest-consent-sync.spec.ts
 
 ## Purpose
-
-Tests the login-time consent-sync flow: when a guest who already answered the analytics consent banner authenticates into an account that has never recorded its own `analyticsConsent` preference, that choice is persisted via `PATCH /account` exactly once. Only the HTTP transport is mocked; the consent store itself runs for real.
+Vitest suite for the login-time consent sync. A guest answers the consent banner, then authenticates into an account with no `analyticsConsent` recorded. That choice should be saved once via `PATCH /account`. Only the HTTP transport is mocked. The guest choice goes through the real `useAnalyticsConsentStore`. The setup follows `profile.spec.ts`.
 
 ## Key elements
-
-- **`NEVER_ASKED_USER`** – Minimal user fixture with no `analyticsConsent` key; the only shape that can trigger a sync.
-- **`responses`** – Mutable `Record<string, unknown>` keyed by `METHOD /url`; each test sets the canned server replies before acting.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a function that looks up `responses` and pipes the result through `parseOrvalFixture`.
-- **`patchBodies()`** – Helper that filters the mock's call log for `PATCH` requests and returns their `data` payloads in order.
-- **`beforeEach`** – Resets Pinia, clears mocks, deletes the `analyticsConsent` cookie (jsdom keeps cookies across tests within a file), and resets `responses` to the default GET/PATCH pair.
-- **`describe('the guest-consent sync')`** – Six cases covering: no analytics configured, guest never answered, account already has a preference, granted choice saved, denied choice saved, and single-fire across repeated `fetchProfile` calls.
+- `NEVER_ASKED_USER`: fixture user with no `analyticsConsent` key. This is the only shape that can trigger a sync.
+- `responses`: record of canned responses keyed by `"METHOD /url"`. `beforeEach` resets it, defaulting to `GET /account` (via `accountView`) and `PATCH /account` (returns `analyticsConsent: true`).
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator`. It looks up `responses[key]` and passes it through `parseOrvalFixture` before resolving.
+- `patchBodies()`: returns the `data` of every `PATCH` call the mocked `orvalMutator` received, in order. Assertions use it.
+- `beforeEach`: creates a fresh Pinia, clears mocks, and calls `deleteCookie('analyticsConsent')` because jsdom keeps cookies across tests in a file.
+- Test cases, each driven by `useAccountProfileStore().fetchProfile(true)`:
+  - No PATCH when neither `VITE_UMAMI_WEBSITE_ID` nor `VITE_FARO_URL` is configured, even with a granted cookie.
+  - No PATCH when the guest never answered (choice stays unknown).
+  - No PATCH when the account already has `analyticsConsent: false`.
+  - A granted guest choice sends `{ analyticsConsent: true }`.
+  - A denied guest choice sends `{ analyticsConsent: false }`.
+  - Two consecutive `fetchProfile(true)` calls produce only one PATCH.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** – The system under test; `useAccountProfileStore().fetchProfile(true)` is the action that triggers the sync logic.
-- **`src/infrastructure/http/index.ts`** – Mocked at the transport level; its `orvalMutator` export is the single network boundary the suite intercepts.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope to register the stores/services needed by the test environment.
-- **`tests/support/unit/account-view.ts`** – `accountView()` shapes the `GET /account` fixture response.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture()` normalises the canned response into the shape `orvalMutator` would return in production.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, and every request goes through the mock.
+- `src/modules/account/stores/profile.ts`: `useAccountProfileStore` is the unit under test. Its profile fetch triggers the sync.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates the canned responses.
+- `tests/support/unit/account-view.ts`: `accountView` builds the `GET /account` fixture.
 
 ## Notes
-
-- The consent store (`useAnalyticsConsentStore`) is **not** mocked; the suite exercises the real store logic against a real Pinia instance.
-- `deleteCookie('analyticsConsent')` in `beforeEach` is required because jsdom persists `document.cookie` for the entire file, not per-test (same rationale as `session.spec.ts`).
-- Each test stubs `VITE_UMAMI_WEBSITE_ID` and related env vars via `vi.stubEnv` to simulate "analytics configured" vs. "not configured" — the sync path is gated on at least one analytics provider being present.
-- The "fires only once" guarantee is verified by calling `fetchProfile(true)` twice sequentially and asserting `patchBodies().length === 1`.
+- The guest choice is set through the real `useAnalyticsConsentStore` (from `@/infrastructure/analytics-consent.ts`) via `grant()` or `deny()`, and `deleteCookie` from `@guebbit/js-toolkit` resets the consent cookie.
+- Env gating uses `vi.stubEnv` for `VITE_UMAMI_WEBSITE_ID`, `VITE_UMAMI_SRC` and `VITE_FARO_URL`. The file has no explicit `vi.unstubAllEnvs()` call, so stubbed values may persist unless the Vitest config resets them.
+- The `PATCH /account` entry sits above a stray comment about the rules `setViewer` fetches. No such fixture is defined in `responses`.
+- Tests return promises instead of using `async`/`await`.

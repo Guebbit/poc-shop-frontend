@@ -1,33 +1,34 @@
 ---
 source: tests/e2e/specs/consent.cy.ts
-sha256: 1974b1004a82d38e4fa49fe3b0644548dfe9a84f0b2c75a2fde110a8b64f0f11
-signature: 1974b1004a82d38e4fa49fe3b0644548dfe9a84f0b2c75a2fde110a8b64f0f11
-generated_at: 2026-11-10T06:43:04.016389+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d02d0b58536922a10c2a3998bca31cf20adb617154f52e4103988e4dbadc8dde
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:42:32.253132+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/consent.cy.ts
 
 ## Purpose
-
-End-to-end Cypress spec that verifies the analytics consent banner lifecycle: the Umami tracker script must not load before the visitor answers, "Accept" must inject it, "Decline" must keep it out across reloads, and the footer "Privacy choices" link must let a consenting visitor withdraw. All tests self-skip when Umami is not configured.
+Cypress end-to-end spec for the analytics consent banner. It checks that Umami's tracker script doesn't load before the visitor consents, stays out after a decline, and that the footer's "Privacy choices" link lets a visitor reverse an earlier choice. It only applies to builds where Umami is configured. Otherwise the banner never appears and every test skips itself.
 
 ## Key elements
-
-- **`TRACKER`** — Constant holding the selector `script[data-website-id]`, the only attribute Umami's loader sets on its injected tag.
-- **`beforeEach`** — Clears cookies (overriding a global hook that pre-answers "denied"), visits `/en`, waits for `#home-page`, then calls `this.skip()` if no `[data-test=analytics-consent-banner]` element exists in the DOM.
-- **Test: "asks first and loads no tracker before an answer"** — Asserts banner visibility and absence of the tracker script.
-- **Test: "loads the tracker after Accept"** — Clicks the accept button, asserts banner disappears and tracker appears.
-- **Test: "keeps the tracker out after Decline, across a reload"** — Clicks decline, reloads, asserts both banner and tracker are gone.
-- **Test: "lets a visitor who accepted withdraw through 'Privacy choices'"** — Accepts, opens the privacy-choices link, declines, checks `localStorage['umami.disabled'] === '1'`, reloads, and confirms tracker absence.
+- `TRACKER`: the selector `script[data-website-id]`. It matches the tag Umami's loader injects, identified by an attribute only that tag sets.
+- `beforeEach`:
+  - Clears cookies, visits `/en`, and waits for `#home-page`. The global hook answers "denied" for every spec, so this clearing makes the visitor a first-timer.
+  - Calls `this.skip()` if `[data-test=analytics-consent-banner]` isn't in the DOM. This is why the callback is a `function` and not an arrow.
+- Tests:
+  - **Asks first:** the banner is visible and no tracker exists.
+  - **Accept:** clicking `analytics-consent-accept` removes the banner and the tracker appears.
+  - **Decline:** clicking `analytics-consent-decline` and then reloading leaves the banner and tracker both absent.
+  - **Withdraw:**
+    - After Accept, clicking `privacy-choices-link` shows the banner again.
+    - Declining then sets `localStorage['umami.disabled']` to `'1'`.
+    - After a reload, no tracker is present.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The spec relies on `data-test` hooks (`analytics-consent-banner`, `analytics-consent-accept`, `analytics-consent-decline`, `privacy-choices-link`) and the `#home-page` element in the app under test. It also relies on a global Cypress hook, defined elsewhere, that sets consent to "denied" by default.
 
 ## Notes
-
-- **Self-skipping:** If the running build has no Umami configuration, the banner never renders and every test in this spec silently skips. This is intentional to keep the suite green in environments where analytics is disabled.
-- **Global hook interaction:** A shared `beforeEach` hook (outside this file) pre-seeds consent as "denied." This spec's own `beforeEach` calls `cy.clearCookies()` first to reset to a first-time-visitor state.
-- **Element identification:** All interactive elements are targeted via `data-test` attributes rather than class names or text, keeping selectors stable across UI refactors.
-- **Local assertion:** The withdrawal test inspects `window.localStorage` directly via `cy.window().then()` because the `umami.disabled` flag is the source of truth the app reads on subsequent loads.
+- The header comment `// requires-module: none` declares that the spec needs no module.
+- The skip check runs in `beforeEach`, so builds without Umami report skipped tests and not failures.
+- The "withdraw" test checks Umami's own opt-out flag (`umami.disabled`) in localStorage, not a consent cookie.

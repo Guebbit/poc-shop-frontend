@@ -1,42 +1,43 @@
 ---
 source: src/modules/account/tests/profile.spec.ts
-sha256: f8a57427e643e202647a7da50b36c32bb9edeffaf8e7f24d6a124304570c9a6f
-signature: 544e2eff1d1d50fdd40a46aebb2bac17ec4cdb13d93a3b6cf270bafea34393dd
-generated_at: 2026-11-10T03:40:40.804664+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bc6d2ae34656a2213fb1b1d1cb112901f3a77e9f667a649ec6b248ad4498e81c
+context_sha256: da716328789f8c04c9fda7d362e6940436e1fe6b597d2c4b28f68ecad66fa3c5
+generated_at: 2026-12-14T10:29:13.505722+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile.spec.ts
 
 ## Purpose
-
-Unit tests for `useAccountProfileStore` covering profile fetch/update, role-view, email change, locale preference, account deletion/restore, and the export lifecycle (request → poll → download). The file mocks **only** the `orvalMutator` transport, keying canned responses by `METHOD /path`, so every layer above it — the generated Orval client, `useStructureRestApi`, the session store, and observability — executes for real.
+Vitest unit tests for the account profile store (`useAccountProfileStore`). They cover fetching and updating the profile record, the locale preference, email-change requests, and related flows such as password change, email verification, account deletion and data export. Only the HTTP transport (`orvalMutator`) is mocked, with answers keyed by request URL. Everything above it (generated client, `session.ts`, the observability store, `useStructureRestApi`) runs for real.
 
 ## Key elements
-
-- **`responses`** (mutable `Record<string, unknown>`) — rebuilt in `beforeEach`; the single source of truth for what each endpoint returns. Tests overwrite one key instead of re-mocking.
-- **`vi.mock('@/infrastructure/http')`** — replaces `orvalMutator` with a `vi.fn` that looks up `responses[METHOD /path]` and wraps the answer via `parseOrvalFixture`.
-- **`requestedUrls()`** — extracts the ordered list of URLs handed to the transport, used to assert *which* endpoint a flow hit.
-- **`wireModulesIntoCore()`** — one-time setup call that wires test-support modules into the app's dependency graph before any test runs.
-- **`USER` / `EXPORT`** — shared fixture constants for the representative record and the export status payload.
-- **`describe` blocks** — `fetchProfile`, `updateProfile`, `requestEmailChange`, `locale preference`, `the account deletion flow`, `requestAccountExport`, `fetchAccountExport`, `downloadAccountExport`.
-- **`contractRequest(schemas.…)`, `parseOrvalFixture(…)`** — from `orval-fixture-schema.ts`; used to validate that wire payloads conform to the OpenAPI schema and that fixtures are in the packed shape a real client expects.
+- `wireModulesIntoCore()`: called at module load to wire the account module into the core before any test runs.
+- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator`. It builds a `METHOD /path` key and optionally waits on a `held[key]` promise. It then returns `responses[key]`, passing a `File` through unchanged and parsing anything else with `parseOrvalFixture`.
+- `responses`: per-test map of default answers, rebuilt in `beforeEach`. It covers login, `GET`/`PATCH`/`DELETE /account`, restore, password, email-verification, email-change (request, confirm, undo) and export (request, status, file download). Tests override single entries.
+- `held`: per-test map of pending requests. It lets a case change who is signed in before an answer lands.
+- `requestedUrls()`: returns every URL handed to the transport, in order.
+- `USER`, `EXPORT`, `EXPORT_DOCUMENT`: fixtures for the user record, the export status, and the export file's contents. `EXPORT_DOCUMENT` is built with `contractBody(schemas.DownloadAccountExportResponse, …)`.
+- Describe blocks visible here:
+  - `fetchProfile`: selects the id that updates use, and publishes the viewer to the session store without a login.
+  - The idle clock a profile answer carries: `activity` reaches `useCredentialStore().idle` (`timeoutMs` 1,800,000) and the session viewer.
+  - `updateProfile`: rejects with `'invalid user'` when no profile is loaded. Otherwise it sends a `PATCH /account` that carries only user-owned fields (`username`, `locale`, `phone`, `website`, `analyticsConsent`), so `role` is dropped.
+  - `requestEmailChange`: makes a single `POST /account/email-change`, then refetches, with no PATCH.
+  - `locale preference`: persists the language via `PATCH /account`.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `src/infrastructure/http/index.ts` | Mocked at the `orvalMutator` export. No other part of this module is touched. |
-| `src/modules/account/stores/profile.ts` | Primary subject under test (`useAccountProfileStore`). |
-| `src/modules/account/stores/auth.ts` | `useAccountAuthStore().login` is called in the deletion-flow test to establish a session the same way a real caller would. |
-| `tests/support/unit/wire-modules.ts` | `wireModulesIntoCore()` is invoked at module load to prepare the test environment. |
-| `tests/support/unit/orval-fixture-schema.ts` | Provides `parseOrvalFixture` (inside the mock) and `contractRequest` (inside assertions). |
-| `tests/support/unit/account-view.ts` | `accountView(USER)` shapes the `GET /account` fixture response. |
+- `src/modules/account/stores/profile.ts`: the store under test.
+- `src/modules/account/stores/auth.ts`: `useAccountAuthStore().login` establishes a real session for cases that need one (the `updateOwnRole` refetch, deletion not touching the session yet).
+- `src/modules/account/stores/credential.ts`: `useCredentialStore().idle` is asserted for the idle-timeout data.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` export is mocked, and its calls are inspected to assert methods, URLs and bodies.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `tests/support/unit/orval-fixture-schema.ts`: provides `contractBody`, `contractRequest` and `parseOrvalFixture`. These validate fixtures and outgoing request bodies against the generated `@api/schemas`.
+- `tests/support/unit/account-view.ts`: `accountView()` builds the `GET /account` and email-change answers.
+- It also imports `useSessionStore`, `useAnalyticsConsentStore` and `useObservabilityStore` from `@/infrastructure`. The session store's `viewer` is asserted, and the other two are real collaborators.
+- Other imports: `@guebbit/js-toolkit` (cookie helpers), `pinia`, and the `AccountView` type from `@types`.
 
 ## Notes
-
-- The mock is deliberately minimal: only the transport is faked. If a test fails, the cause is in the store logic or a higher layer, not in a mis-shaped mock.
-- `updateProfile` assertions verify that `role` and `imageUrl` are **stripped** before hitting the wire — the store is the sole enforcement point for "a user cannot self-promote."
-- The deletion test calls the **real** `login` first; omitting that step means the session store has no token to tear down, and the assertion on `session.accessToken === undefined` would pass vacuously.
-- `downloadAccountExport` expects a `File` instance (the transport layer hands over the binary as a `File`), not a JSON envelope — the `Content-Disposition` filename is part of the contract.
-- `beforeEach` resets Pinia (`setActivePinia(createPinia())`) and clears all mocks, so each test starts from a clean store and an empty call history.
+- Each test gets a fresh Pinia and fresh `responses`/`held`, so tests don't leak state.
+- Fixtures and request bodies are checked against the generated API schemas, so a fixture that breaks the contract fails the test.
+- The `PATCH` write is located with `.find`, not by taking the last call, because `updateProfile` refetches afterwards and the last call is a `GET`.
+- Self-service goes through `PATCH /account`, never the admin `/users/{id}` endpoint, which would return 403 for non-admins.

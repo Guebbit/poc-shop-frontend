@@ -1,33 +1,33 @@
 ---
 source: src/modules/wishlist/components/WishlistToggle.vue
-sha256: e9f4b68748a6cac004b81e919fa57724e4424c0cb740f5f77387c9b048005089
-signature: c1311543a63f95dab050da829c3296bd629d18ae647b8bc656a2d829f9e27f4f
-generated_at: 2026-11-10T06:18:41.387662+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7d44f04bbd77a53ecc8f7bad8ae3faae5061421ad086bc0a80bc011544ea64ee
+context_sha256: 3307a097dc4900e7fae2ce98d54bcbb06254fb1e17c62459ac77bc9c5200b716
+generated_at: 2026-12-14T13:21:07.453149+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/components/WishlistToggle.vue
 
 ## Purpose
-
-A single heart-toggle button that saves or unsaves the current product to/from the user's wishlist. It is contributed to the `product-actions` slot via the wishlist module's manifest, so the products module owns the page and never imports the wishlist. The component renders nothing for guests.
+The heart button on the product page that saves or unsaves a product to the signed-in user's wishlist. The wishlist module's manifest contributes it to the `product-actions` slot, so the products module owns the page and never imports the wishlist. It renders nothing for guests.
 
 ## Key elements
-
-- **`handleToggle()`** — Toggles the product's saved state by calling `wishlist.addToWishlist` or `wishlist.removeFromWishlist` depending on `wishlist.isSaved(product.id)`. Catches the rejection into `reportError` (in-place blocking error). Clears any prior error before acting.
-- **`onMounted` hook** — Calls `wishlist.ensureWishlist()` (fire-and-forget) when the user is authenticated. Shared across a grid of hearts so the single read is issued once per mount.
-- **`loading` (from `storeToRefs(wishlist)`)** — Acts as the double-click guard; disables the button while a toggle is in flight.
-- **`useBlockingError()`** — Provides `message` (shown in `<InlineErrorAlert>`), `report`, and `clear` for the toggle's own failed-state display.
-- **Template** — Conditionally rendered (`v-if="isAuth"`). Uses a Vuetony `v-btn` with a `Heart` icon whose `fill` toggles on saved state; `aria-label` switches between save/unsave i18n strings. `data-test` hooks: `wishlist-toggle` and `wishlist-toggle-error`.
+- **`product` prop** (`Product`): the product the button saves or unsaves.
+- **`isAuth`** (from `useSessionStore`): the whole template sits behind `v-if="isAuth"`, so guests see nothing.
+- **`wishlist` / `loading`** (from `useWishlistStore`): `loading` is the in-flight flag, used as the double-click guard through `:disabled`.
+- **`useBlockingError()`**: supplies `error`, `reportError` and `clearError`. A failed toggle blocks this one button in place and shows the message in `InlineErrorAlert` (`data-test="wishlist-toggle-error"`).
+- **`handleToggle`**: clears any previous error. It then calls `removeFromWishlist(product.id)` if `isSaved(product.id)` is true, and `addToWishlist(product.id)` otherwise. A rejection goes to `reportError`.
+- **`onMounted`**: when the user is authenticated, it calls `wishlist.ensureWishlist()` fire-and-forget so the heart knows what is already saved.
+- **Template**: a `v-btn` (`data-test="wishlist-toggle"`) with a lucide `Heart` icon. When the product is saved, the icon is filled, the button colour is `secondary`, and the label and `aria-label` switch from `wishlist-toggle.button-save` to `wishlist-toggle.button-unsave` (vue-i18n).
 
 ## Relationships
-
-- **`src/modules/wishlist/store.ts`** — Imports `useWishlistStore` (as `wishlist`) and reads its `loading` ref and `isSaved` / `addToWishlist` / `removeFromWishlist` / `ensureWishlist` members. All wishlist state lives there; this component is a thin UI shell over it.
-- **`src/modules/wishlist/tests/wishlist-toggle.spec.ts`** — Unit/integration spec that exercises this component (toggle behavior, guest visibility, error display, double-click guard).
+- **`src/modules/wishlist/store.ts`**: provides `useWishlistStore` with `isSaved`, `addToWishlist`, `removeFromWishlist`, `ensureWishlist` and the `loading` state.
+- **`src/modules/wishlist/index.ts`**: the module manifest, which contributes this component to the `product-actions` slot. This is inferred from the component's own doc comment.
+- **`src/modules/wishlist/tests/wishlist-toggle.spec.ts`**: the spec for this component. The `data-test` attributes are likely its hooks.
+- **Outside the module**: it also uses `useSessionStore`, `useBlockingError` and the shared `InlineErrorAlert` molecule.
 
 ## Notes
-
-- The component is **slot-contributed** (via the module manifest), not directly imported by the products module. Do not expect a direct import edge in the product page source.
-- `ensureWishlist` is intentionally fire-and-forget (eslint-disable on floating promises); it toasts a failure once internally, so the caller never handles rejection.
-- The `loading` flag from the store is the **only** in-flight guard; there is no local `busy` ref.
-- For guests the entire component is absent from the DOM (not just hidden), so no CSS or layout shift occurs.
+- `ensureWishlist` is shared. A grid mounts one heart per card, and they all wait on the same single read.
+- The code comment says `ensureWishlist` never rejects and toasts a failure once, which is why the `void` call carries an ESLint floating-promise suppression.
+- A toggle failure is reported inline on the button. A failure to load the wishlist is not shown by this component.
+- Success has no separate feedback, because the heart changing state is the feedback.

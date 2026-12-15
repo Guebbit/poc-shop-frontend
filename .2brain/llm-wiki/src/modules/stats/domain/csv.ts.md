@@ -1,35 +1,34 @@
 ---
 source: src/modules/stats/domain/csv.ts
-sha256: ad132b62ac166a1c2b4117b6a41e2b2e7e563a0d320b1168008c455cb45544db
-signature: 156e712f9519e821855c189307b668ab144a0bc267750df098cb58280d20796e
-generated_at: 2026-11-10T05:48:01.432375+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e6011bcdf6e16ce0e169ab0d2ac5ed431074bf374a450d11e2ba11beee599cd3
+context_sha256: 5c6e21625c9e2c8c9fce1162f2a065c668d519927859f4015a8cf54f96ddb72b
+generated_at: 2026-12-14T12:51:01.925914+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/domain/csv.ts
 
 ## Purpose
-
-Client-side CSV serialization for the stats tables. Converts in-memory row data into a downloadable CSV string, with built-in OWASP CSV-Injection neutralisation so that user-typed product or category titles cannot inject spreadsheet formulas.
+Builds CSV text client-side from the rows already shown in the stats tables. It neutralises cells that a spreadsheet could interpret as formulas, because product and category titles are shop-owner-typed text that ends up in files opened in Excel (OWASP "CSV Injection").
 
 ## Key elements
-
-- **`CsvCell`** (type) — A single cell value: `string | number | undefined`.
-- **`escapeCsvCell(cell)`** (exported function) — Escapes one cell. Returns empty string for `undefined`/non-finite numbers; passes numeric-formatted amounts (e.g. `"-5.00"`) through untouched; prefixes a leading `'` when the text would be interpreted as a formula (starts with `\t \r + = @ -`); wraps in double-quotes (doubling embedded quotes) when the text contains commas, quotes, or line breaks.
-- **`toCsv(header, rows)`** (exported function) — Joins a header row and data rows into a single CSV document using CRLF line separators (RFC 4180), applying `escapeCsvCell` to every cell.
-- **`FORMULA_START`** (internal regex) — Detects the leading characters that trigger formula interpretation in spreadsheets.
-- **`AMOUNT`** (internal regex) — Identifies plain decimal strings (the API's amount format) so they skip the formula-escape step.
+- `CsvCell`: type `string | number | undefined`; one cell.
+- `escapeCsvCell(cell)`: escapes a single cell:
+  - `undefined` becomes `''`.
+  - A number becomes `String(n)`, or `''` if it is not finite.
+  - A string that is a plain decimal (`AMOUNT`, e.g. `"-5.00"`) is returned unchanged.
+  - Any other string that starts with a tab, CR, `+`, `=`, `@` or `-` (`FORMULA_START`) is prefixed with `'`.
+  - A string containing a comma, quote or line break is wrapped in double quotes, with inner quotes doubled.
+- `toCsv(header, rows)`: escapes every cell, joins cells with `,` and rows with `\r\n` (RFC 4180), and treats the header as the first row. It adds no trailing newline.
 
 ## Relationships
-
-- **`src/modules/stats/domain/index.ts`** — Barrel file; re-exports the public API (`CsvCell`, `escapeCsvCell`, `toCsv`) so consumers can import from the domain entry point.
-- **`src/modules/stats/domain/chart.ts`** — Sibling domain module; chart data structures feed into the same table rows that `toCsv` serialises.
-- **`src/modules/stats/components/ChartWithTable.vue`** — Consumes `toCsv` (via the domain barrel) to build the downloadable CSV from the rows already rendered on screen.
-- **`src/modules/stats/components/SalesSection.vue`** — Same consumer pattern: builds CSV export from its sales table rows.
-- **`src/modules/stats/tests/domain.spec.ts`** — Unit-tests the escaping rules and CRLF output of `escapeCsvCell` / `toCsv`.
+The neighbor files are not shown, so this page only records what the file itself implies:
+- `src/modules/stats/domain/index.ts` is the domain module's index and likely re-exports these helpers.
+- `src/modules/stats/components/ChartWithTable.vue` and `src/modules/stats/components/SalesSection.vue` sit alongside it in the stats module and are probable consumers for table export.
+- `src/modules/stats/tests/domain.spec.ts` is the domain test suite.
+- `src/modules/stats/domain/chart.ts` is a sibling domain file. This file has no imports and does not depend on it.
 
 ## Notes
-
-- The `AMOUNT` check runs **before** the formula check. A string like `"=5"` would be escaped, but `"5.00"` is passed through verbatim even though it could theoretically start with a digit. The two concerns (numeric passthrough vs. formula injection) are deliberately ordered so the common amount format is never altered.
-- `escapeCsvCell` returns `''` for `NaN`/`Infinity`/`-Infinity` rather than the literal string `"NaN"`, keeping the CSV clean.
-- Line separator is hardcoded to `\r\n` per RFC 4180; there is no option to switch to LF.
+- Numbers are never prefixed, so negative numbers stay numeric. Amount strings such as `"-5.00"` are exempt from the formula check for the same reason.
+- The `AMOUNT` regex allows only an optional `-`, digits and an optional decimal part. Strings like `"+5"` or `"1e5"` are prefixed with `'`.
+- Formula neutralisation runs before quoting, so the added `'` stays inside the quotes when a cell is quoted.

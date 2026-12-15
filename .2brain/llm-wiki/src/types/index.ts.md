@@ -1,28 +1,27 @@
 ---
 source: src/types/index.ts
-sha256: 386e25e7738f119acb300e10266d12e9e0e1fc537fe31db21cc66b78b9ae3250
-signature: 386e25e7738f119acb300e10266d12e9e0e1fc537fe31db21cc66b78b9ae3250
-generated_at: 2026-11-10T06:22:46.381131+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eca2ef7d86deb8dc38dcb626129774215ced24eedd5a18aae1dc32f0a9a9950e
+context_sha256: 7d46d5e3f5b01531a96d9a0980357cad686f5e4baacc4e07a41859f73cdecf22
+generated_at: 2026-12-14T13:24:40.279461+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/types/index.ts
 
 ## Purpose
-
-Barrel file that re-exports two sets of generated types (Orval REST client types and AsyncAPI feed types) behind a single import path, `@/types`. It exists so consumers never reach into the generated packages or contract files directly. It owns no types of its own; module-owned view types (e.g. `realtime`, `webhooks`) deliberately live in their owning module's `types.ts` instead.
+A barrel file that gives the app a single import path, `@/types`, for its generated types: the Orval-generated REST types and the generated AsyncAPI feed types. It owns no types itself. View-only types that belong to one module (`realtime`, `webhooks`) stay in that module's own `types.ts`.
 
 ## Key elements
-
-- **`export type * from '@api'`** — Type-only re-export of the Orval-generated REST types. The `type` keyword is load-bearing: `@api` also ships a runtime client and enum constants, and a value import through this barrel would bypass the `@api` import ban that `eslint.config.ts` enforces on `.vue` components.
-- **`export * from '../../contracts/asyncapi.generated'`** — Full re-export of the generated AsyncAPI channel/message types so consumers import from `@/types` rather than from the contract path.
+- `export type * from '@api'` re-exports only the types from the Orval-generated REST package. It is type-only on purpose (see Notes).
+- `export * from '../../contracts/asyncapi.generated'` re-exports the generated AsyncAPI types through the same path.
 
 ## Relationships
-
-- **`contracts/asyncapi.generated.ts`** — Directly re-exported (value-level `export *`). Both this file and the REST client output are committed codegen artifacts (regenerated via `npm run gen:asyncapi`), not hand-written source this module owns. The queue-channel definitions remain on the paired backend's side.
+- `docs/reference/src-app.md` is the only graph neighbor. It is the reference doc for the app source tree, and this barrel sits within that tree.
+- The barrel reads from two generated sources, both committed codegen output rather than source this module owns: `@api` (the REST client package) and the generated AsyncAPI file under `contracts/`.
 
 ## Notes
-
-- The single runtime enum a template legitimately needs is **not** re-exported here; it lives in `./enums.ts`. Importing runtime values through this barrel is a lint violation in component code.
-- Both generated files (`@api`, `contracts/asyncapi.generated.ts`) are committed codegen output, not hand-written source. Treat them as read-only; regenerate rather than edit.
-- This file is a pure re-export surface — there are no original type declarations, functions, or classes in it.
+- The REST re-export uses `export type *` because `@api` also exports the runtime client and some runtime enum constants. A `.vue` file that imported those through this barrel would get around the `@api` import ban that `eslint.config.ts` enforces on components.
+- Runtime enums that a template needs live in each module's own `<module>/enums.ts`, not here.
+- The AsyncAPI re-export is a plain `export *`, so it is not restricted to types the way the REST one is.
+- The AsyncAPI file is written by `npm run gen:asyncapi` from `asyncapi.yaml`. It uses the same generator as the paired backend but a different input, and the queue channels stay in the backend.
+- Don't edit the generated sources by hand. Regenerate them instead.

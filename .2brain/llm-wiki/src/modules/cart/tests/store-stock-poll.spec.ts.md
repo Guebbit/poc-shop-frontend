@@ -1,37 +1,41 @@
 ---
 source: src/modules/cart/tests/store-stock-poll.spec.ts
-sha256: 1a74c018fb4ab9f1c69c7e9ab2fd092d5fe483f01f00d69d46829835db0d8c06
-signature: 505002c2f270494d7f4d095f939769998cf0a2fbf129bee56eaf9b76af5053b6
-generated_at: 2026-11-10T04:11:42.239157+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1ea7c363de9b8d27164692cbdb70bbf7380f4de504b7fb4ea893cec34c340cff
+context_sha256: 22a33c0320bc7e94299ff86bb77fd5f22dda0aee53ca0b2ca4962a526f0eec64
+generated_at: 2026-12-14T11:06:05.528528+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/store-stock-poll.spec.ts
 
 ## Purpose
-
-Vitest spec for the cart store's `pollCart` background read. It verifies that polling refreshes cart line availability without letting a stale answer overwrite a fresher state, never toggles `loading`, and leaves the merge report untouched.
+Vitest spec for the cart store's background read, `pollCart`. It verifies that a poll refreshes the cart (including each line's stock answer) without toggling `loading` or touching the merge report. It also verifies that a poll never lets a stale answer win: it yields to in-flight writes and other polls, and drops answers that a fresher call overtook or that were meant for a previous user.
 
 ## Key elements
-
-- **`serverHolds(cart)`** – local helper that sets `getCart` to resolve with `answered(cart)`, simulating a server response.
-- **`freshStore` / `disposeAll`** – obtained from `trackStores()`; creates a fresh Pinia-backed store per test and disposes all tracked stores in `afterEach`.
-- **`describe('what a poll does')`** – basic-behavior tests: replaces cart on success, does not flip `loading`, preserves `mergeReport`, rejects on server error without mutating cart, allows re-poll after failure.
-- **`describe('a poll yields to anything fresher')`** – race-condition tests: poll skips the request while a write is in-flight, skips while another poll is out, drops its answer when a newer write/removal/explicit read has already settled, and drops the answer entirely after the user signs out.
-- **Module-level mocks** – `vi.mock('@api', …)` stubs every cart API function; `wireModulesIntoCore()` is called once at import time to register module wiring.
+- `wireModulesIntoCore()` is called at import time, and `@api` is mocked with `vi.fn()` stubs for all cart endpoints (`getCart`, `updateCartItemByProductId`, `deleteCartItemByProductId`, etc.).
+- `freshStore` / `disposeAll` come from `trackStores()`. Stores are created per test and disposed in `afterEach`.
+- `serverHolds(cart)` makes the next `getCart` resolve with `answered(cart)`.
+- `beforeEach` clears `localStorage`, installs a new Pinia, and calls `vi.resetAllMocks()`.
+- `describe('what a poll does')` covers these behaviours:
+  - The poll replaces the cart, so a line that turns short shows up in `cartItems`.
+  - `loading` stays `false` before and after the poll.
+  - `mergeReport` is left unchanged.
+  - A server failure rejects and leaves the cart as it was.
+  - A poll can run again after a failure.
+- `describe('a poll yields to anything fresher')` covers these behaviours:
+  - No `getCart` call is made while a write is on the wire, and polling resumes once that write answers.
+  - A second poll made while one is out resolves to `undefined` without calling `getCart` again.
+  - The poll's answer is dropped when a write, a removal, or an explicit `fetchCart` started after the poll left.
+  - The poll's answer is dropped when a write both started and finished while the poll was out.
+  - An answer meant for a user who has since signed out is dropped, leaving `cart` `undefined`.
 
 ## Relationships
-
-- **`tests/support/unit/async-answers.ts`** – provides `gate`, `answered`, and the `Answer` type used to hold a promise open and resolve it at a precise point in each test, enabling deterministic interleaving.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is invoked at module scope so the store's internal module references resolve during tests.
-- **`src/modules/cart/tests/cart-fixtures.ts`** – `aCart` builds `CartResponse` fixtures (items, quantities, optional availability) used throughout.
-- **`src/modules/cart/tests/cart-interleave.ts`** – exports `issue`, `ACTIONS`, and `signInAs`; this spec uses `issue` with an `ACTIONS` member to simulate a concurrent write, and `signInAs` to exercise the sign-out drop case.
-- **`src/modules/cart/tests/track-stores.ts`** – `trackStores()` manages per-test store creation and teardown.
-- **`contracts/rest/index.ts`** – the `@api` module that this spec mocks; its exported functions (`getCart`, `updateCartItemByProductId`, `deleteCartItemByProductId`, etc.) are the interface under test.
+- `cart-fixtures.ts` provides `aCart(lines, ?, unavailableIds)`, which builds the `CartResponse` values used as server answers and expectations.
+- `async-answers.ts` provides `gate` (a manually resolvable promise), `answered` (wraps a value as an API response), and the `Answer` type. Together they hold a `getCart` call open and release it at a chosen moment.
+- `cart-interleave.ts` provides `ACTIONS`, `issue` (starts a write and returns handles with `answer` and `settled`), and `signInAs` (switches the signed-in user, or signs out when called with no argument).
+- `track-stores.ts` provides `trackStores()`, which creates and disposes stores.
+- `wire-modules.ts` provides `wireModulesIntoCore`, called once at module load.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module import time**, not inside `beforeEach`; it mutates shared state once for the whole suite.
-- The `gate`/`answered` pattern is the core mechanism for race tests: a `gate` returns a controllable promise, and `answered` wraps the payload. Resolving the gate at the wrong point would make a race test pass vacuously.
-- `vi.resetAllMocks()` in `beforeEach` clears all `@api` mock state; `serverHolds` must be called per test.
-- The "drops its answer" tests assert the store's cart **equals the newer write's result**, not merely that the poll's payload was ignored—confirming the poll's resolution does not re-apply its payload.
+- Several tests rely on ordering. The poll is started first and left pending, a fresher call is made and finishes, and only then is the poll's gate resolved. This tests that the older answer is discarded.
+- `getCart` is mocked with `mockReturnValueOnce` in the explicit-read test so the poll and `fetchCart` get different answers.

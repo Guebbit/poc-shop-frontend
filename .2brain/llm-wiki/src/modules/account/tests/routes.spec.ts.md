@@ -1,31 +1,29 @@
 ---
 source: src/modules/account/tests/routes.spec.ts
-sha256: a42aff6d0718ae1f6cebc9e32337795f56f3aecf16b1e28327e3dd364d783eaa
-signature: f678a35e8d815a9c2afeb617bba452ff88e88fa9671b0565d33cebc62f584fde
-generated_at: 2026-11-10T03:41:08.798914+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e4c9838a168570e5d83788327bc1a77841e95f738fac95f014a02cd9d08a4e0f
+context_sha256: c6d7af94bcf71b7e5366a18698efd86c36e567dae2c8fd3f47e49be0e469b5cb
+generated_at: 2026-12-14T10:30:28.036473+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest spec that pins the `meta.access` value declared on every account route. It asserts directly against the module's raw route records (not a resolved router), so no locale prefix or full app context is needed. Its job is to guarantee that the *declaration* exists and is correct; the router-level spec separately proves that enforcement is actually attached to those declarations.
+A Vitest spec that pins the `meta.access` value declared by every route in the account module. It asserts against the module's raw route records (`../routes`) rather than a resolved router, so it needs no locale prefix or the rest of the app. Expected values are written out literally, because a route that silently loses `meta.access` looks the same as a public one.
 
 ## Key elements
-
-- **`byName(name)`** — helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name` field.
-- **`describe('account route access')`** — the sole test suite.
-  - **`it.each([...])('%s declares access: %s', …)`** — table-driven test asserting each of the 15 named routes exists and carries the exact expected `meta.access` (`'guest'`, `'auth'`, or `undefined`).
-  - **`it('declares no route this file does not know about', …)`** — sorted-name equality check that fails if a new route is added to `routes` without a corresponding entry in the expected list (i.e., without an explicit access decision).
+- `byName(name)`: helper that finds a route in the imported `routes` array by its `name`. It returns `RouteRecordRaw | undefined`.
+- `it.each` table in `describe('account route access')`: for each of 16 route names, it asserts the route exists and that `meta.access` strictly equals the expected value.
+  - `'guest'`: `Login`, `Signup`, `TwoFactorChallenge`, `AccountRestoreChallenge`, `PasswordResetRequest`.
+  - `'auth'`: `AccountExportDownload`, `Profile`.
+  - `undefined` (no access declared): `PasswordResetConfirm`, `AccountSetup`, `AccountRestore`, `VerifyEmailConfirm`, `EmailChangeConfirm`, `EmailChangeUndo`, `OAuthCallback`, `StaticTerms`, `Logout`.
+- Completeness test, `'declares no route this file does not know about'`: compares the sorted list of all route names in `routes` with a sorted hard-coded list. A new route added without an access decision makes it fail.
 
 ## Relationships
-
-- **`src/modules/account/routes.ts`** — the only import. The spec reads the `routes` array exported there and never mutates it. Every assertion is a pure read of that module's route definitions.
+- Imports the default `routes` export from `src/modules/account/routes.ts`, which is the only thing under test.
+- The header comment says a separate router spec proves enforcement is attached. This file only proves the declarations exist.
 
 ## Notes
-
-- `meta.access === undefined` is the intentional marker for public routes; the spec treats `undefined` as a first-class expected value, not an absence.
-- The expected access values are written out literally per the module doc comment — they are *not* derived from route paths or other heuristics, so a refactored route that silently drops `meta.access` will fail rather than pass vacuously.
-- The "no unknown route" guard means adding a new route to `routes.ts` requires a deliberate decision here; the test will fail until the new route is listed with its access level.
-- The spec intentionally does **not** exercise the router, middleware, or redirect logic — that coverage belongs to the router-level spec.
+- Both the table and the name list are written out by hand and not derived from `routes`. Adding a route means updating both.
+- `undefined` is an asserted expectation, not a skip. It means the route must declare no `meta.access`.
+- The completeness test uses `toSorted()`, so it needs a runtime with ES2023 array methods.

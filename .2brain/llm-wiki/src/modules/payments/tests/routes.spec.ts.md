@@ -1,29 +1,26 @@
 ---
 source: src/modules/payments/tests/routes.spec.ts
-sha256: 0dedf1e4809923566680e37350e5c542dcba6e540f69ec08f5355eb386282138
-signature: 80ba74e07580eb1dd5344a530f266c81581b1ea72219e98615c81971bac7651d
-generated_at: 2026-11-10T05:16:44.201553+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0dedf1e4809923566680e37350e5c542dcba6e540f69ec08f5355eb386282138
+context_sha256: 2b9105c0adc09942af282bafcb9f7838d34d73c2f8a3fe209e5f85f77732dd58
+generated_at: 2026-12-14T12:17:20.137355+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest spec that pins the access-control metadata declared on every payments route, preventing accidental permission broadening. It also asserts the exhaustive set of route names so that a newly added route cannot slip in without a corresponding assertion.
+A Vitest spec that pins the access metadata declared by the payments module's routes. It makes sure the staff page is gated on the staff action (`display`) on `Payment`. The module doc explains why: `read:Payment` answers `can` for a customer, so it would let a customer in.
 
 ## Key elements
-
-- **`byName(name: string)`** — module-level helper that searches the imported `routes` array for a record whose `name` matches the argument; returns the record or `undefined`.
-- **`describe('payments route access')`** — top-level suite containing two tests:
-  - *Staff-page access test* — asserts `PaymentsList` carries `access: 'auth'` and `can: ['display', 'Payment']`.
-  - *Exhaustiveness test* — asserts the full list of route names equals `['PaymentsList']`, so any new route must be accounted for here.
+- `byName(name)`: a local helper that finds a route record in the imported `routes` array by its `name`. It returns `RouteRecordRaw | undefined`.
+- `describe('payments route access')`: contains two tests.
+  - The first checks that the `PaymentsList` route's `meta` matches `{ access: 'auth', can: ['display', 'Payment'] }`. It uses `toMatchObject`, so other meta keys are allowed.
+  - The second checks that the route names are exactly `['PaymentsList']`. Adding or removing a payments route makes it fail until the spec is updated.
 
 ## Relationships
-
-- **`src/modules/payments/routes.ts`** — imported as the default export `routes` (typed `RouteRecordRaw[]`). The spec reads each record's `name` and `meta` fields to verify access declarations; no mutation occurs. This is the sole production dependency of the file.
+- Imports the default export (the route array) from `../routes` (`src/modules/payments/routes.ts`) and asserts on it. It doesn't mock anything.
+- Uses `RouteRecordRaw` from `vue-router` as a type only.
 
 ## Notes
-
-- The header comment explains a deliberate choice: the `can` action is `'display'`, not `'read:Payment'`. `read:Payment` is the capability that answers `can` for a *customer*, which would incorrectly admit one to the staff page. `display` is the staff-scoped action that the spec locks in. If the routes file is refactored to a different verb, update the expectation here.
-- The exhaustiveness test means adding a new route to `routes.ts` will fail this spec until a corresponding assertion is added — treat that failure as a prompt, not a breakage.
+- The second test works as a guard. A new payments route has to be added to this spec's expected list, and its access has to be asserted, before the spec passes.
+- The `can` tuple is `[action, subject]`. The spec requires the action to be `display`, not `read`.

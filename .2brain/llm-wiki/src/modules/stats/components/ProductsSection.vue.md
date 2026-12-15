@@ -1,38 +1,45 @@
 ---
 source: src/modules/stats/components/ProductsSection.vue
-sha256: f620aae6a46a2b3e41bdfc4759b0baa28220761237e4f58bab29ab35c3af661d
-signature: edcbcfa0f0638e360b395d17ebb3129b1ce6f9298a375407a17bfe2c706bc106
-generated_at: 2026-11-10T05:46:46.153148+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d605320e6f8c1babfb9081738ab7aff146bc02b694fe1e98af57b80a9c17824c
+context_sha256: 20a361da0d44be7dbf41c8dc4931a34a21e5321c777ac134527f21154a289407
+generated_at: 2026-12-14T12:49:58.338638+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/ProductsSection.vue
 
 ## Purpose
-
-A `<section>` component inside the stats dashboard that presents two data views: a table of top products (each row links to that product's dedicated sales page, passing the active period along) and one pie-per-currency chart of net sales by category. It exists to keep these two related but distinct "answers" in a single, self-contained block of the dashboard.
+Section of the stats dashboard showing top products (a table) and sales by category (one pie chart plus table per currency). Each product row links to that product's own sales page, carrying the selected period along. It is presentational: the parent supplies the API answers and the period.
 
 ## Key elements
-
-- **`name: 'ProductsSection'`** — declared in a separate `<script>` block because `<script setup>` cannot set a component name; needed for `<KeepAlive>` and devtools.
-- **Props** — `products` (`ProductStats`), `categories` (`CategoryStats`), `period` (`StatsPeriodChoice`). The first two are optional (empty-state handled in template); `period` is required and forwarded to product links.
-- **`productLink(productId)`** — builds a locale-aware route to `StatsProductSales`, carrying `from`, `to`, and `interval` as query params via `routerLinkI18n`.
-- **`categoryCharts` (computed)** — splits `categories.categories` rows by `currency`, producing one `ChartModel` per currency with labels, a single "net sales" series, and a translated title. `Number(netSales)` is applied here at the chart boundary only.
-- **Template** — renders a `v-table` with `v-focusable-scroll` for products, and a `<ChartWithTable>` (pie kind) per currency for categories. Includes `data-test` attributes throughout for E2E selectors.
+- **Dual script blocks**: a plain `<script>` sets `name: 'ProductsSection'` (for devtools and `<KeepAlive>`), and `<script setup>` holds the logic.
+- **Props**:
+  - `products?: ProductStats` (`GET /stats/products`)
+  - `categories?: CategoryStats` (`GET /stats/categories`)
+  - `period: StatsPeriodChoice`
+- **`productLink(productId)`**: builds a locale-aware location with `routerLinkI18n`. It points to route `StatsProductSales` with `productId` as a param and `from`, `to` and `interval` from the period as query.
+- **`categoryCharts`** (computed): groups category rows by currency and returns one `ChartModel` per currency. Each has a title from `stats-page.categories-title`, category names as labels, and a single `bar`-kind series of net sales. Values are converted with `Number(...)` only at this boundary.
+- **Template**:
+  - An empty-state paragraph (`data-test="products-empty"`) shows when there are no products.
+  - Otherwise a `v-table` (`data-test="products-table"`) lists title link, units ordered, units reversed, net units and net sales. Net sales are formatted with `formatCurrency(netSales, currency)`.
+  - One `ChartWithTable` is rendered per currency chart with `kind="pie"`.
+  - Footnotes are shown below the table and the charts.
 
 ## Relationships
-
-- **`src/modules/stats/components/ChartWithTable.vue`** — rendered once per currency chart; receives the built `ChartModel`, `kind="pie"`, a label title, and a `file-name` for exports.
-- **`src/modules/stats/domain/index.ts`** — barrel re-export; source of the `ChartModel` and `StatsPeriodChoice` types used in props and the computed.
-- **`src/modules/stats/domain/chart.ts`** — defines `ChartModel` (title, labels, series shape) consumed by the `categoryCharts` computed.
-- **`src/modules/stats/domain/period.ts`** — defines `StatsPeriodChoice` (`from`, `to`, `interval`) passed as a prop and forwarded to product links.
-- **`src/modules/stats/views/StatsDashboard.vue`** — parent view that mounts this section and supplies the `products`, `categories`, and `period` props.
-- **`src/modules/stats/tests/sections.spec.ts`** — unit/e2e tests that render this component and assert on its `data-test` hooks.
+- **`ChartWithTable.vue`**: renders each category chart, receiving `chart`, `kind="pie"`, `label-title` and `file-name="categories"`.
+- **`domain` (`chart.ts`, `period.ts`, re-exported by `index.ts`)**: provides the `ChartModel` and `StatsPeriodChoice` types.
+- **`StatsDashboard.vue`**: the consuming view, which supplies the products, categories and period props.
+- **`src/modules/stats/index.ts`**: the module entry point.
+- **`src/modules/stats/tests/sections.spec.ts`**: tests the section. The `data-test` hooks (`stats-products`, `products-empty`, `products-table`, `product-link`) exist for this.
+- **External**:
+  - `vFocusableScroll` (the table's scroll container is focusable and labelled)
+  - `routerLinkI18n`
+  - `formatCurrency`
+  - `vue-i18n`
+  - `CategoryStats` and `ProductStats` from `@types`
 
 ## Notes
-
-- **Two script blocks are intentional.** The plain `<script>` exists solely to declare the component `name`; the `<script setup>` holds all logic. Do not merge them — `<script setup>` cannot express a static `name` the same way.
-- **Category overlap.** A product belonging to two categories appears in both category rows, so category totals will exceed the grand total. The template includes a translated note (`stats-page.note-categories`) explaining this.
-- **Per-currency charts.** The API returns money grouped by currency; the computed groups rows by `currency` and emits one chart per currency rather than a single mixed-currency pie.
-- **Row key.** Product table rows are keyed by `` `${row.productId}-${row.currency}` `` to tolerate the same product appearing in multiple currencies.
-- **Empty state.** If `products` is absent or has zero entries, the table is replaced by a "no data" paragraph (`data-test="products-empty"`); the category section simply renders no charts.
+- A product in several categories counts in each, so category rows do not sum to the total. The `stats-page.note-categories` footnote says so.
+- Charts are split per currency because slices in different currencies cannot share a whole.
+- Product rows are keyed by `productId` plus `currency`, so a product can appear once per currency.
+- The table has a screen-reader-only `<caption>`. Row headers are the product links, and the links get a taller touch target on small screens (`min-h-11`).

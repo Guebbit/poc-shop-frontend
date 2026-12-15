@@ -1,36 +1,35 @@
 ---
 source: src/modules/cart/tests/cart-view-double-submit.spec.ts
-sha256: 31227e4bf907fb6791a44cc12158a53a3505f404f7ff36717c6545dc1b2e658a
-signature: b2e45fe1cf6d1a9c32b073e7f8f1a6534a42297fda2f58cd416e107914cbcf80
-generated_at: 2026-11-10T04:02:11.940112+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 33673b25275c8f34ed930473b5f5352b791f1c406407ee0e2a3288107aefc3c9
+context_sha256: 86b2c293fd0e5f2ab344374ad44124aae0211f4e8283fa023f8e4373dd9aedc4
+generated_at: 2026-12-14T10:55:05.560271+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-view-double-submit.spec.ts
 
 ## Purpose
-Vitest spec that verifies the cart page is locked down while a checkout request is in flight: quantity steppers are disabled, a debounced step that was in progress does not mutate the cart after the order resolves, and two clicks dispatched in the same task produce exactly one checkout call.
+Vitest spec verifying that the cart page locks down while a "Place order" checkout request is in flight. It checks that the quantity steppers are disabled, that a stepper click still inside its debounce window never triggers a cart update after the order, and that two clicks in the same task send only one checkout.
 
 ## Key elements
-- **`calledTimes(api, times)`** — async helper that polls (via `vi.waitFor`) until a mocked function has been called exactly `times` times.
-- **`placingAnOrder()`** — sets up the page (loads a 2-unit cart, picks "pickup" shipping) and gates the `checkout` mock so the test controls when the order resolves. Returns `{ page, order }`.
-- **`vi.mock('@api', …)`** — replaces `getCart`, `updateCartItemByProductId`, `setCartShippingMethod`, and `checkout` with `vi.fn()` while preserving other exports.
-- **`beforeEach`** — clears session storage, resets mocks, defaults `setCartShippingMethod` to resolve the cart with the chosen method, activates a fresh Pinia, seeds a stub session viewer, loads the `en` locale, and navigates the router to `/en/cart`.
-- **Three `it` cases** inside `describe('while an order is being placed')`:
-  - Steppers gain `disabled` after the first checkout call is observed.
-  - A quantity-increase click issued before the order resolves never calls `updateCartItemByProductId` once the router has navigated to the order page.
-  - Two `trigger('click')` calls fired in the same microtask result in exactly one `checkout` call.
+- `wireModulesIntoCore()`: called at module load, before the mocks.
+- `vi.mock('@api', ...)`: keeps the real `@api` exports and replaces `getCart`, `updateCartItemByProductId`, `setCartShippingMethod` and `checkout` with `vi.fn()`.
+- `beforeEach`: clears `sessionStorage` and resets all mocks. It defaults `setCartShippingMethod` to resolve with a cart containing `['p1', 2]` and the chosen shipping method. It creates a fresh Pinia and sets a stub session viewer (`u1`). It then loads the `en` locale and routes to `/en/cart`.
+- `calledOnce(api)`: wraps `vi.waitFor` to wait until the mocked function has been called exactly once.
+- `placingAnOrder()`: arranges the scenario. It mocks `getCart`, mounts the cart page, picks `'pickup'` shipping, and makes `checkout` return a gated promise. It returns `{ page, order }`, where `order` lets a test resolve the checkout.
+- `describe('while an order is being placed')` has three tests:
+  - The increase and decrease buttons (`[data-test=cart-increase]`, `[data-test=cart-decrease]`) are `disabled` once checkout is called.
+  - A stepper click made while the checkout is pending causes no `updateCartItemByProductId` call after the order resolves. The test waits for the route param `id` to become `o1`, then unmounts the page, which flushes pending work.
+  - Two `click` triggers on `[data-test=cart-checkout]` dispatched in the same task result in one `checkout` call.
 
 ## Relationships
-- **`contracts/rest/index.ts`** — the `@api` alias; its exported functions (`getCart`, `updateCartItemByProductId`, `setCartShippingMethod`, `checkout`) are the mocked surface under test.
-- **`src/modules/cart/tests/cart-fixtures.ts`** — provides the `aCart` factory used to build the 2-unit cart fixture in every setup.
-- **`src/modules/cart/tests/mount-cart-page.ts`** — provides `mountCartPage` (mounts the cart component with router/pinia wiring) and the shared `router` instance used for navigation assertions and teardown.
-- **`tests/support/stub.ts`** — `asStub` types the minimal `SessionViewer` object injected into the Pinia store.
-- **`tests/support/unit/async-answers.ts`** — `gate` creates a manually-resolvable promise for the checkout mock; `answered` wraps a value in the `{ promise, resolve }` shape; `Answer` is the generic type parameter.
-- **`tests/support/unit/fixtures.ts`** — `anOrder` builds the order object (`{ id: 'o1' }`) that resolves the gated checkout.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called at module scope to register any global module wiring the cart page expects before any test runs.
+- `cart-fixtures.ts`: supplies `aCart(...)` (the cart data) and `anOrder(...)` (the resolved checkout result).
+- `mount-cart-page.ts`: supplies `mountCartPage` and `router`. The page object exposes `wrapper` and `pickShipping`.
+- `tests/support/stub.ts`: `asStub` builds the partial `SessionViewer`.
+- `tests/support/unit/async-answers.ts`: `gate` creates the controllable checkout promise, `answered` wraps mock results, and `Answer` types them.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` is called once at the top of the file.
 
 ## Notes
-- The second test (`sends nothing that changes the cart…`) must wait for the router to land on the order route **before** unmounting; the comment explains that skipping this lets the lazy chunk resolve into a torn-down test environment.
-- The third test relies on both `trigger('click')` promises being in the **same task** so Vue's `nextTick` (and thus the `disabled` re-render) has not run between them — a single sequential `await` would let the UI update and the second click would be a no-op, masking the dedup logic under test.
-- `wireModulesIntoCore()` is invoked at the top of the file (outside `beforeEach`), so it runs once per spec file, not per test.
+- The file imports from `./cart-fixtures.ts` in two separate statements (`aCart` and `anOrder`).
+- The second test waits for the router to reach the order page before the spec ends. The in-file comment says the order page's lazy chunk would otherwise load after the environment is torn down.
+- The third test only works because both clicks are dispatched in the same task, before any re-render could set `disabled`. A guard against the second press therefore cannot rely on the DOM `disabled` attribute.

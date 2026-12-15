@@ -1,30 +1,33 @@
 ---
 source: src/infrastructure/tour-seen.ts
-sha256: 6d804f632c12bb8730671ac79a143fb99d1ddd7d5817227aa26a3b780dff6ab6
-signature: 9d9b4542ab0cc74f1f6bbdd306eaf9cc3b57007e7c89e6553e65814a15a271df
-generated_at: 2026-11-10T03:10:38.912642+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:02:07.360457+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/tour-seen.ts
 
 ## Purpose
-
-Persists, per browser, which guided tours have already been shown so they are not replayed on every visit. Stores a single JSON record (`{ savedAt, keys }`) in `localStorage`; the record self-expires after six months and is capped at 40 keys to stay small across multiple accounts.
+Remembers which guided tours this browser has already shown, so a tour isn't repeated. State lives in `localStorage` as a single JSON record `{ savedAt, keys }`. It is treated as a remembered interface choice, so it needs no consent. It is per browser, so a new device shows the tour again. See `docs/understand/tours.md`.
 
 ## Key elements
+- `tourSeenKey(accountId, tourId, version)` builds the stored key `account:tour:version`. A missing account becomes `guest`. A new account, tour or version yields a new key, which is how a changed tour is shown once more.
+- `hasSeenTour(key, now = Date.now())` returns `true` if the key is in the stored record.
+- `markTourSeen(key, now = Date.now())` adds the key, moving it to the end if already present. It keeps only the last 40 keys and rewrites the record with `savedAt: now`.
+- `readKeys` (private) reads and validates the record. It returns `[]` if the record is missing, expired, damaged or not shaped `{ savedAt: number, keys: array }`, and it drops non-string entries.
+- Constants:
+  - `STORAGE_KEY` is `BROWSER_STORAGE_NAME.toursSeen`.
+  - `MAX_AGE_MS` is `SIX_MONTHS_DAYS` converted to milliseconds.
+  - `MAX_KEYS` is 40.
+  - `GUEST` is `'guest'`.
 
-- **`tourSeenKey(accountId, tourId, version)`** – Builds the composite key string `accountId:tourId:version`. Uses `'guest'` when `accountId` is `undefined`. Bumping `version` produces a new key, re-showing the tour.
-- **`hasSeenTour(key, now?)`** – Returns whether the key is already in the stored record. A missing, expired, or corrupt record yields an empty key list, meaning the tour will show again.
-- **`markTourSeen(key, now?)`** – Adds the key to the record (deduplicating), keeps only the newest `MAX_KEYS` (40) entries, stamps `savedAt`, and writes the record back.
-- **`readKeys` (internal)** – Reads and validates the `localStorage` record; returns `[]` for any malformed, expired, or type-mismatched data.
-- **`STORAGE_KEY`** – Resolved from `BROWSER_STORAGE_NAME.toursSeen` in `browser-storage.ts`.
-- **`MAX_AGE_MS`** – Six months, derived from `SIX_MONTHS_DAYS`.
+## Relationships
+- No graph neighbors are listed for this file.
+- In the source it imports `BROWSER_STORAGE_NAME` and `SIX_MONTHS_DAYS` from `@/infrastructure/browser-storage.ts` for the storage key name and the expiry length.
+- In the source it imports `readJson` and `writeJson` from `@/infrastructure/utils/safe-storage.ts` and calls them with the `'local'` store for all storage access.
 
 ## Notes
-
-- Both "finished" and "skipped" count as seen; the caller decides when to call `markTourSeen`.
-- `now` is an injectable parameter (defaulting to `Date.now()`) on both public functions, enabling deterministic testing.
-- A corrupt or expired record is silently treated as empty—no error is surfaced; the cost is simply re-showing a tour.
-- The record is per-browser, not per-user: a new device will replay all tours regardless of what other devices have seen.
-- No user consent is required because it is classified as a remembered interface preference.
+- Both finishing and skipping a tour count as seen.
+- The expiry is sliding. Each `markTourSeen` call resets `savedAt`, so the record is dropped six months after its last change, not its first write.
+- Any unreadable or invalid record is treated as empty. The only cost is that a tour shows again.
+- The oldest keys are evicted first once there are more than 40, so the record stays small when many accounts share a browser.
+- `now` is a parameter so time can be controlled in tests.

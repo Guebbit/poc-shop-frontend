@@ -1,35 +1,34 @@
 ---
 source: src/modules/cart/tests/store-add-key.spec.ts
-sha256: 3f94c2b52051d80c632482b05a31c3efd87081a14dd4993e1de558b77495f6dd
-signature: 016450bf0b5c707337df2108e98d238ad9a4862b30abbaceaedd40582a04334b
-generated_at: 2026-11-10T04:09:53.139437+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3f94c2b52051d80c632482b05a31c3efd87081a14dd4993e1de558b77495f6dd
+context_sha256: 22a33c0320bc7e94299ff86bb77fd5f22dda0aee53ca0b2ca4962a526f0eec64
+generated_at: 2026-12-14T11:05:00.329921+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/store-add-key.spec.ts
 
 ## Purpose
-Spec that verifies the cart store's idempotency-key contract for `POST /cart/items` and `POST /cart/reorder`: a retry after a lost (network) answer must resend the **same** key, while any subsequent successful answer must cause the next call to mint a **fresh** key (new user intent).
+Vitest spec verifying the `Idempotency-Key` behavior of the cart store's `addCartItem` and `reorder` actions (backing `POST /cart/items` and `POST /cart/reorder`). A lost answer must resend the same key so the retry replays; any answer must mint a fresh key so a second click counts as a new intent.
 
 ## Key elements
-- **`keysSent(calls)`** – Local helper that pulls the `Idempotency-Key` header out of each recorded mock call's options object; returns them in call order.
-- **`describe('addCartItem')`** – Two tests:
-  - *same key on retry, fresh key after answer* – Simulates a lost answer then a success, asserts `retry === first` and `secondClick !== first`.
-  - *independent key per product* – Asserts that adding `p2` after a lost answer on `p1` does not reuse `p1`'s key.
-- **`describe('reorder')`** – Mirrors the addCartItem retry/fresh-key pattern for `store.reorder(orderId)`.
-- **`vi.mock('@api', …)`** – Module-level mock stubbing all cart API functions (`getCart`, `addCartItem`, `reorder`, etc.) with `vi.fn()`.
-- **`freshStore()` / `disposeAll()`** – From `trackStores()`; creates a fresh Pinia store per test and disposes all tracked stores in `afterEach`.
-- **`wireModulesIntoCore()`** – Called once at module scope to register module wiring before any test runs.
+- `wireModulesIntoCore()` – called at module load to wire modules into core before tests run.
+- `vi.mock('@api', ...)` – replaces the API client with `vi.fn()` stubs (`getCart`, `addCartItem`, `reorder`, `checkout`, `mergeCart`, etc.).
+- `freshStore` / `disposeAll` – from `trackStores()`; `freshStore()` creates a tracked cart store and `afterEach` calls `disposeAll()`.
+- `beforeEach` – clears `localStorage`, sets a new active Pinia, and resets all mocks.
+- `keysSent(calls)` – extracts the `Idempotency-Key` header from each recorded mock call's options, in order.
+- `describe('addCartItem')`:
+  - Same key is resent after a lost answer, and a different key is used after a successful answer (first / retry / second click).
+  - A different product (`p2`) uses its own key, distinct from `p1`'s.
+- `describe('reorder')` – same lost-answer/retry/second-click key assertions for `store.reorder('o1')`.
 
 ## Relationships
-- **`cart-fixtures.ts`** – Supplies `aCart(lines)` used to shape the cart payload returned by the mocked API.
-- **`cart-interleave.ts`** – Supplies `signInAs(userId)` to establish an authenticated session before exercising store actions.
-- **`track-stores.ts`** – Supplies `trackStores()` which yields `fresh` and `disposeAll` for Pinia store lifecycle management.
-- **`async-answers.ts`** – Supplies `answered(payload)` (resolves with a value) and `lostAnswer()` (rejects) to simulate network outcomes.
-- **`wire-modules.ts`** – Supplies `wireModulesIntoCore()` to connect the module graph so store actions resolve their dependencies correctly in the test environment.
+- `cart-fixtures.ts` – supplies `aCart([...])` to build cart responses.
+- `async-answers.ts` – supplies `lostAnswer()` (rejected call) and `answered(...)` (resolved response) for the mocks.
+- `cart-interleave.ts` – supplies `signInAs('u1')`, called before each store action.
+- `track-stores.ts` – supplies `trackStores()` for store creation and cleanup.
+- `wire-modules.ts` – supplies `wireModulesIntoCore()`.
 
 ## Notes
-- The `@api` mock is declared **once** at module scope, not per-test; `vi.resetAllMocks()` in `beforeEach` clears call history and implementations between tests.
-- `keysSent` is intentionally **not exported** — it is a single-file assertion utility.
-- The "independent key per product" test exists because idempotency keys are scoped to a single logical intent (product + action), not globally; two different products must never share a key even within the same "lost answer" window.
-- `localStorage.clear()` in `beforeEach` matters because the store or its helpers may persist state to storage between tests.
+- Each test calls the action, swallows the first rejection via `.catch(() => undefined)`, then calls again to simulate the retry. The `addCartItem` and `reorder` "same key" tests also make a third call to simulate a second click.
+- Keys are compared by `toBe` / `not.toBe` on the `Idempotency-Key` header, so the tests assume the store passes `{ headers: { 'Idempotency-Key': ... } }` as the call's second argument.

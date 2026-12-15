@@ -1,37 +1,40 @@
 ---
 source: src/modules/cart/composables/use-guest-cart.ts
-sha256: 19d5ac6eed07a49d25f36a6ac77399d039c2d75e0e4d8c8326abe1c1721a8b41
-signature: 538e9fe9d956412f1505a82015f6aebbb55a67a8cd29e9d077ae7a616061981b
-generated_at: 2026-11-10T03:55:59.922528+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7818eb72a86ed9e9ceab780f96cdf5cd57612a05603a70b7cca7aa053edbee25
+context_sha256: 3e172478251b2aa7b4d88a492f69db2ad15547b61baa4a962d3aaf60dcdbd3c3
+generated_at: 2026-12-14T10:49:50.540130+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/composables/use-guest-cart.ts
 
 ## Purpose
-
-A Vue composable that manages the signed-out visitor's cart as a `{ productId, quantity }` list persisted to `localStorage`. It exposes reactive state, CRUD actions, cross-tab synchronisation, and an idempotency-key helper for merging the guest cart into a server cart. It is invoked inside the cart store's `setup`, so its lifecycle is bound to the store; the store itself owns the network call (`mergeGuestCart`).
+A composable holding the signed-out visitor's cart: a list of `{ productId, quantity }` lines persisted in this browser's `localStorage`. It is called inside the cart store's setup, so the list lives and dies with the store. The store keeps the server-dependent part, sending the merge (`mergeGuestCart`). This file supplies the idempotency key the merge travels under.
 
 ## Key elements
-
-- **`useGuestCart()`** (sole export) — Returns a bundle of refs, computeds, and actions for the guest cart. Must be called within a Vue effect scope (the store's setup) so the `storage`-event listener is cleaned up automatically.
-- **`guestLines`** (`ref<GuestCartLine[]>`) — The single source of truth for the cart; only ever replaced, never mutated in place.
-- **`guestQuantity` / `hasGuestLines`** (computed) — Derived unit count and empty-check.
-- **`addGuestItem(productId, quantity)`** — Adds or grows a line via `addGuestLine`; returns `false` if the distinct-product cap is hit and the item is new.
-- **`updateGuestItem` / `removeGuestItems` / `clearGuestCart`** — Set, drop, or clear lines using the pure domain helpers.
-- **`mergeKeyFor(lines)`** — Returns a stable `Idempotency-Key` (UUID) for a given line set. The key + line body are written to storage (`writeMergeAttempt`) so a page reload retries the *same* call; a different body generates a fresh key.
-- **`onStorage`** (internal) — Listens to the `storage` event and re-reads the cart when another tab writes the same key or clears storage entirely.
+- **`useGuestCart()`** is the only export. It starts the guest cart for the calling scope and returns the items below.
+- **`guestLines`** is a `ref<GuestCartLine[]>` initialised from `readGuestCart()`. It only changes by being replaced, never mutated, so a plain `watch` persists it with `writeGuestCart`. The watch callback is wrapped so the previous list isn't passed as `writeGuestCart`'s clock parameter.
+- **`guestQuantity`** is a computed total of units (`guestCartQuantity`).
+- **`hasGuestLines`** is a computed that is true when the list is non-empty.
+- **`addGuestItem(productId, quantity)`** adds units, growing an existing line. It returns `false` and leaves the cart unchanged when the cart is at its distinct-product limit and the product is new.
+- **`updateGuestItem(productId, quantity)`** sets a line's exact quantity, kept within the allowed range by `setGuestLineQuantity`.
+- **`removeGuestItems(productIds)`** drops the lines for those products.
+- **`clearGuestCart()`** empties the list.
+- **`mergeKeyFor(lines)`** returns the `Idempotency-Key` for a merge of those lines:
+  - It serialises the lines with `JSON.stringify`.
+  - If the stored pending attempt (`readMergeAttempt`) has the same body, it reuses that key.
+  - Otherwise it generates a `crypto.randomUUID()` key and saves it with `writeMergeAttempt`.
+- **`onStorage`** is a `storage` event listener. It re-reads the cart when the event's key is `GUEST_CART_STORAGE_KEY` or `null` (storage cleared), so two tabs don't overwrite each other.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** — The direct import target (`'../domain'`); provides `addGuestLine`, `setGuestLineQuantity`, `removeGuestLines`, `guestCartQuantity`, and the `GuestCartLine` type.
-- **`src/modules/cart/domain/guest-cart.ts`** — The underlying module that `domain/index.ts` re-exports; contains the actual pure line-manipulation logic. This composable holds no domain logic itself.
-- **`src/modules/cart/guest-cart-storage.ts`** — Provides `readGuestCart`, `writeGuestCart`, `readMergeAttempt`, `writeMergeAttempt`, and `GUEST_CART_STORAGE_KEY`. All `localStorage` I/O is delegated there.
-- **`src/modules/cart/store.ts`** — Calls `useGuestCart()` inside its `setup()` and consumes the returned refs/actions. The store is responsible for the server-facing `mergeGuestCart` call; this composable only prepares the idempotency key.
+- **`src/modules/cart/domain/index.ts`** (with `src/modules/cart/domain/guest-cart.ts` behind it) provides the pure line operations `addGuestLine`, `setGuestLineQuantity`, `removeGuestLines` and `guestCartQuantity`, plus the `GuestCartLine` type. This composable assigns their results to `guestLines`.
+- **`src/modules/cart/guest-cart-storage.ts`** provides `readGuestCart`, `writeGuestCart`, `readMergeAttempt`, `writeMergeAttempt` and `GUEST_CART_STORAGE_KEY`. All `localStorage` access goes through it.
+- **`src/modules/cart/store.ts`** is listed as a graph neighbor. Per the file's own docs, the composable is called inside the cart store's setup, and the store does the server merge (`mergeGuestCart`).
+- **`src/modules/cart/index.ts`** is listed as a graph neighbor. The source doesn't show how it is used.
+- **`tests/support/unit/keyed-write-cases.ts`** is a unit-test support file in the dependency graph. The source doesn't show how it is used.
 
 ## Notes
-
-- The `watch` on `guestLines` uses a single-parameter arrow (`(lines) => writeGuestCart(lines)`) deliberately; Vue's `watch` callback otherwise passes the *previous* value as a second argument, which would land in `writeGuestCart`'s clock parameter.
-- `mergeKeyFor` compares `JSON.stringify(lines)` against the stored attempt body. Line *order* matters for key stability — callers should pass lines in a deterministic order.
-- The `storage` event only fires in *other* documents/tabs, not the one that performed the write, so there is no self-feedback loop.
-- The composable is not designed for use outside the cart store's effect scope; calling it at component level would leak the `storage` listener if the component unmounts without the scope disposing.
+- The `storage` listener is added with `addEventListener` and removed via `onScopeDispose`, so the composable must run inside an effect scope (such as a store setup).
+- The `storage` event fires in every document except the one that wrote, so a tab never re-reads its own writes.
+- The merge key is stored, so it survives a reload. It stays the same while the lines are identical, so a retry after an inconclusive response (dropped connection, 5xx) is the same call to the server. Different lines get a fresh key.
+- Further detail is in `docs/modules/cart-guest.md`.

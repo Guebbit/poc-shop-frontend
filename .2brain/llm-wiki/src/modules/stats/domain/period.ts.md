@@ -1,38 +1,42 @@
 ---
 source: src/modules/stats/domain/period.ts
-sha256: 095f9c48b703f32752e132eb42835cab2311e70698c8a5637c45a4e2c84f91fd
-signature: 60e465616a1056413097a05ddc702a51409148d113b2a57120084d3992bb72d8
-generated_at: 2026-11-10T05:49:09.818526+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9472d533b00271ff026cbd1e61f872505283a11bf6689e708dea5d14cae14c02
+context_sha256: bdaf74103205fe069549f06334ac612f5276cd443d1bc3ad168fcfcdc6d98819
+generated_at: 2026-12-14T12:51:45.075316+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/domain/period.ts
 
 ## Purpose
-Defines the stats "period" (a `from`/`to` date pair plus an interval bucket size) as a pure, dependency-free domain object. It centralises the validation rules the API enforces so the UI form can reject invalid input before a round-trip, and provides helpers to construct periods from presets or URL query params.
+Defines the "period" a stats page asks about: a first day, a last day and a bucket interval. It also holds the validation rules the API enforces, so the form can reject a bad period before a request is sent. The API's ceilings (`StatsLimits`) are passed in as arguments and none is stored here. All functions are pure, and "today" is always injected as a `Date`.
 
 ## Key elements
-- **`StatsPeriodChoice`** – interface holding `from`, `to` (ISO date strings) and `interval` (`StatsInterval`).
-- **`PeriodProblem`** – union of validation-failure keys (`'invalid' | 'reversed' | 'too-long' | 'too-many-buckets'`).
-- **`PeriodPreset` / `PERIOD_PRESETS`** – the four quick-select options and their display order.
-- **`bucketCount(from, to, interval)`** – upper-bound count of buckets a range produces (day → exact; week → `⌈days/7⌉+1`; month → calendar-month delta + 1).
-- **`autoInterval(from, to)`** – picks `day` (≤ 31 d), `week` (≤ 183 d), or `month` so a chart stays readable.
-- **`periodProblem(period, limits?)`** – returns the first `PeriodProblem` found, or `undefined` if the API would accept it. Without `limits` only shape/order is checked.
-- **`presetPeriod(preset, today)`** – builds a `StatsPeriodChoice` ending at `today` for the given preset.
-- **`periodFromQuery(query, today)`** – parses `from`/`to`/`interval` out of a route query object; falls back to the last-30-days preset if anything is missing or invalid.
+- `StatsPeriodChoice`: the `{ from, to, interval }` shape. `from` and `to` are inclusive `YYYY-MM-DD` strings.
+- `PeriodProblem`: the failure keys `'invalid' | 'reversed' | 'too-long' | 'too-many-buckets'`. The form translates them.
+- `PeriodPreset` and `PERIOD_PRESETS`: the quick choices `last-7`, `last-30`, `last-90` and `this-year`, in button order.
+- `bucketCount(from, to, interval)`: how many buckets a range produces.
+  - `day` returns the number of days.
+  - `week` returns `ceil(days / 7) + 1`, an upper bound because weeks start on Monday.
+  - `month` counts every calendar month the range touches.
+- `autoInterval(from, to)`: picks `day` for ranges up to 31 days, `week` up to 183 days, and `month` beyond that.
+- `periodProblem(period, limits?)`: returns the first problem found, or `undefined`.
+  - It returns `'invalid'` if either date is not a calendar day.
+  - It returns `'reversed'` if the range has fewer than 1 day.
+  - Without `limits` it stops there.
+  - With `limits` it also checks `maxRangeDays` (`'too-long'`) and `maxBuckets` (`'too-many-buckets'`).
+- `presetPeriod(preset, today)`: builds a period that ends today, with the interval from `autoInterval`. `this-year` starts on 1 January of the current year. The other presets start `n - 1` days back.
+- `periodFromQuery(query, today)`: reads `from`, `to` and `interval` from `route.query`. It returns the candidate if it passes `periodProblem`, and otherwise the `last-30` preset.
 
 ## Relationships
-- **`src/modules/stats/domain/calendar.ts`** – supplies the date primitives this file builds on: `addCalendarDays`, `daysInRange`, `isCalendarDay`, `toCalendarDay`.
-- **`@types` (`StatsLimits`)** – the API ceiling shape accepted by `periodProblem`.
-- **`src/modules/stats/domain/index.ts`** – barrel that re-exports this module's public API to the rest of the stats domain.
-- **`src/modules/stats/components/StatsPeriodForm.vue`** – consumes `PERIOD_PRESETS`, `presetPeriod`, and `periodProblem` to render the quick-select buttons and inline validation messages.
-- **`src/modules/stats/store.ts`** – persists the active `StatsPeriodChoice` for the stats views.
-- **`src/modules/stats/views/StatsDashboard.vue` / `src/modules/stats/views/StatsProductSales.vue`** – read the period from the URL via `periodFromQuery` and write it back when the user changes it.
-- **`contracts/rest/index.ts`** – defines the REST contract (including `StatsLimits`) that `periodProblem` mirrors client-side.
-- **`src/modules/stats/tests/domain.spec.ts` / `src/modules/stats/tests/stats-period-form.spec.ts`** – unit-test the pure functions and the form's integration with them.
+- Imports `daysInRange`, `isCalendarDay`, `toCalendarDay` and `addCalendarDays` from `src/modules/stats/domain/calendar.ts`, which supplies the date arithmetic.
+- Imports `StatsInterval` from `src/modules/stats/domain/enums.ts` and `StatsLimits` from `@types`.
+- `src/modules/stats/domain/index.ts` is the module's domain barrel and sits alongside this file.
+- The store (`src/modules/stats/store.ts`) keeps the last `limits` the API returned, and callers pass those limits into `periodProblem`.
+- `src/modules/stats/components/StatsPeriodForm.vue` is the form that uses these rules and presets. The dashboard and product-sales views (`src/modules/stats/views/StatsDashboard.vue`, `src/modules/stats/views/StatsProductSales.vue`) and `src/modules/stats/components/ProductsSection.vue` work with periods. The dashboard-to-product link carries the period in the URL query, which `periodFromQuery` reads back.
+- `src/modules/stats/tests/domain.spec.ts` and `src/modules/stats/tests/stats-period-form.spec.ts` cover this logic and the form.
 
 ## Notes
-- **No clock reads.** `today` is always a parameter; the file never calls `new Date()`. This keeps every function deterministic and trivially testable.
-- **`periodFromQuery` does NOT receive `StatsLimits`.** It validates only shape, ordering, and interval membership — the API's own ceiling is enforced later (or by the API itself). A URL that passes `periodFromQuery` can still be rejected by `periodProblem` once limits are loaded.
-- **`bucketCount` for `week` is an upper bound**, not an exact count. A range can touch one extra partial week beyond `days/7`, hence the `+1`.
-- The file is declared `@module` (no default export); all consumers use named imports.
+- `periodFromQuery` calls `periodProblem` without `limits`, so it only checks the date shape and ordering. A URL period that exceeds the API's range or bucket ceilings is accepted, and the API's own refusal covers it.
+- An unknown `interval` in the query falls back to the fallback period's interval. The query's own dates are still used.
+- `bucketCount` for `week` is an upper bound, so `periodProblem` can report `'too-many-buckets'` for a range that the API's exact count would allow.

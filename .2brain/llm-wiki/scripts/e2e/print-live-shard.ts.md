@@ -1,37 +1,33 @@
 ---
 source: scripts/e2e/print-live-shard.ts
-sha256: d14e8ebd074ac99094cfb0ae9e0c972fa1aecc56717b727e99c02d027df9d64a
-signature: 10a41e979ec8841df31cc4463fd6031fd340c27c808136de17f7f3d453bd74e1
-generated_at: 2026-11-10T02:34:53.394739+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7a3509d86291490eb8bfaa58387dc1a0a1ed93ebe95eea5e0683db5792d35bc1
+context_sha256: bd0795056faa044434d8a2315154767f4ec91478a346b6d7e426b98bde05b557
+generated_at: 2026-12-14T09:37:20.871041+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/print-live-shard.ts
 
 ## Purpose
-
-CLI helper (run via `tsx`) that prints one or more nightly live-e2e shard assignments as comma-separated `--spec` values for `cypress run`. It supports three invocation modes — a specific shard index, `antibot` (all antibot specs in a single unsliced job), and `all` (every slice from one durations read). The `e2e-live.yml` matrix invokes it to feed each parallel job its spec list.
+A CLI script (run with `tsx`) that prints one nightly live E2E slice as a comma-separated `--spec` value. The `e2e-live.yml` matrix feeds its output to `npm run test:e2e:live`. It also supports an `antibot` run, and an `all <count>` mode that prints every slice from a single read of the durations data.
 
 ## Key elements
-
-- **CLI arg parsing** — Reads two positional args from `process.argv`. First is a shard index (number), `antibot`, or `all`; second is the shard count (or the count when first is `all`).
-- **Antibot branch** — Globs `ANTIBOT_SPEC_GLOBS`, prints them all on one line, exits. No slicing.
-- **`printAll` branch** — Uses `liveShardSlices(files, durations, total)` to produce every slice from a single durations snapshot.
-- **Single-shard branch** — Uses `liveShardFiles(files, durations, index, total)` for one slice.
-- **Duration resolution** — For each spec file: prefers a recorded value from `readSpecDurations()` (keyed by full path); falls back to the `SECONDS` table (keyed by basename without `.cy.ts`); omits specs in neither.
-- **Empty-slice guard** — If any requested slice is empty, prints an error and exits with code 2 (prevents `cypress run --spec ""` from silently running the entire suite).
-- **`REPO_ROOT`** — Resolved two levels above this file; all globs are relative to it.
+- **CLI arguments**: `<index> <total>` (e.g. `2 4` is the second of four slices), `antibot`, or `all <total>`.
+- **`REPO_ROOT`**: the repo root, two directories above the script. Globs are resolved relative to it.
+- **Antibot branch**: globs `ANTIBOT_SPEC_GLOBS`, normalizes paths to posix form, sorts them, prints them comma-joined, and exits. This matrix entry's backend boots with the human-challenge provider on. It runs all antibot specs in one job and does no slicing.
+- **Functional branch**: globs `FUNCTIONAL_SPEC_GLOBS`, then calls `resolveSpecSeconds(files)` to get durations and a list of `unmeasured` specs.
+  - If `all`, it calls `liveShardSlices(files, durations, total)`. Otherwise it calls `liveShardFiles(files, durations, index, total)` for the one slice.
+  - It prints one comma-joined line per slice.
 
 ## Relationships
-
-- **`cypress-spec-globs.ts`** — Provides `FUNCTIONAL_SPEC_GLOBS` (the pool to shard) and `ANTIBOT_SPEC_GLOBS` (the unsliced antibot set).
-- **`live-shard.ts`** — Provides `liveShardFiles` (partition into one slice) and `liveShardSlices` (partition into all slices).
-- **`shard-balancer.ts`** — Provides the `SECONDS` static duration table used as a fallback when no measured duration exists for a spec.
-- **`spec-durations.ts`** — Provides `readSpecDurations()`, which reads the per-checkout durations file (absent in fresh CI checkouts).
+- `cypress-spec-globs.ts`: supplies `ANTIBOT_SPEC_GLOBS` and `FUNCTIONAL_SPEC_GLOBS`.
+- `live-shard.ts`: supplies `liveShardFiles` (one slice) and `liveShardSlices` (all slices). The single-slice function also rejects an out-of-range index, per the script's comments.
+- `spec-durations.ts`: supplies `resolveSpecSeconds`, which returns per-spec seconds. Its fallback order, per the script's comment: recorded seconds, then committed medians, then the table's guess by basename. A spec found in none of these is weighed at the mean.
 
 ## Notes
-
-- The `all` mode intentionally reads the durations file **once** and partitions from that snapshot, so a concurrent run appending to the file cannot make two printed slices disagree.
-- All file paths are normalized to POSIX separators (`/`) before being passed to `cypress --spec`, regardless of the host OS.
-- The `SECONDS` lookup is by **basename** (e.g. `login`), while the recorded lookup is by **full relative path** (e.g. `cypress/e2e/login.cy.ts`); a spec missing from both is simply unweighted.
-- Exit code on failure is `2`, not `1`, to distinguish "configuration error" from a generic crash.
+- **stdout is the value.** Warnings go to stderr, for example the count of specs "weighed at the mean".
+- **Empty selections are fatal.** An empty antibot list or an empty slice prints an error and exits with code 2. An empty `--spec ""` would make Cypress run the whole suite, in the antibot case against the wrong backend.
+- **`all` mode** is meant for callers that want several slices. Using one durations snapshot means a durations file appended to by another run cannot make slices disagree.
+- With `all`, the `index` variable is set to 1 but is not used for slicing.
+- The script runs top to bottom at import time and calls `process.exit`, so it is not importable as a module.
+- `Number(...)` is applied to the arguments with no validation visible in this file.

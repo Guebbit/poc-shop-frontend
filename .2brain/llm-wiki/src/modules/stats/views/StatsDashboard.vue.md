@@ -1,38 +1,43 @@
 ---
 source: src/modules/stats/views/StatsDashboard.vue
-sha256: 2b0eed8b54aecb5087db44ae3c7d693d0c27e83ddf682cdb53dd1eec8f42b8d3
-signature: a24e540e850afb2ab2065eee2412c8db40aa4ba1061bf1b0fa34f044c00073ae
-generated_at: 2026-11-10T05:53:28.656580+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:55:21.534436+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/views/StatsDashboard.vue
 
 ## Purpose
-Top-level dashboard view for the stats module. Owns the selected `StatsPeriodChoice` and the single `loadDashboard` call, then passes the resulting store state down to three section components. It is the only route in the app where Mermaid is lazily imported (inside a child chart).
+The sales dashboard page for the stats module. It shows one period form above four data blocks. The page owns the selected period and makes the single `loadDashboard` call. The child sections only render what the store holds.
 
 ## Key elements
-- **Named `<script>` block** (`StatsDashboardPage`) — provides a stable `name` for devtools and `<KeepAlive>`; `<script setup>` alone cannot declare one.
-- **`period` (ref)** — current period, initialised from the route query via `periodFromQuery`.
-- **`load()`** — calls `stats.loadDashboard(period.value)`; on failure, records the error via `useBlockingError` rather than a transient toast.
-- **`applyPeriod(next)`** — updates the `period` ref and fires an un-awaited `load()` (the floating-promise is intentional; `load` handles its own error path).
-- **`storeToRefs(stats)`** — destructures `sales`, `products`, `categories`, `paymentMix`, `operations`, `customers`, `pipeline`, and `loading` as reactive refs for template binding.
-- **`useBlockingError`** — yields `loadError`, `reportLoadError`, `clearLoadError`; renders a persistent `InlineErrorAlert` above the sections instead of a fading toast.
-- **`onMounted`** — triggers the initial `load()`.
+- **Named script block**: a plain `<script>` that exports `name: 'StatsDashboardPage'`. This gives the SFC a stable name for devtools and `<KeepAlive>`, because `<script setup>` can't declare one.
+- **`period`**: a `ref<StatsPeriodChoice>` initialised with `periodFromQuery(route.query, new Date())`, so the route query sets the starting period.
+- **Store refs**: `sales`, `products`, `categories`, `paymentMix`, `operations`, `customers`, `pipeline` and `loading`, taken from `useStatsStore()` through `storeToRefs`.
+- **`useBlockingError()`**: provides `loadError`, `reportLoadError` and `clearLoadError`. A load failure is shown as one inline alert above the blocks instead of a fading toast.
+- **`load()`**: clears the previous error, calls `stats.loadDashboard(period.value)`, and reports any rejection through `reportLoadError`.
+- **`applyPeriod(next)`**: handles the form's `@apply` event. It sets `period` and calls `load()`.
+- **`onMounted`**: calls `load()` for the initial load.
+- **Template**: renders, in order:
+  - `StatsPeriodForm`
+  - `InlineErrorAlert` (`data-test="stats-load-error"`)
+  - a time-zone line, shown when `sales` is present (`data-test="stats-time-zone"`)
+  - a `v-progress-linear` while `loading`
+  - `SalesSection`, `ProductsSection` and `OperationsSection`
+  - a limits note (`data-test="stats-limits"`)
 
 ## Relationships
-- **`src/modules/stats/store.ts`** — `useStatsStore()` supplies `loadDashboard` and all reactive data fields; this page is the sole caller of `loadDashboard`.
-- **`src/modules/stats/domain/index.ts`** — barrel re-export providing `periodFromQuery` and the `StatsPeriodChoice` type used to seed and type the `period` ref.
-- **`src/modules/stats/domain/period.ts`** — defines the `StatsPeriodChoice` type and `periodFromQuery` helper consumed through the barrel above.
-- **`src/modules/stats/components/StatsPeriodForm.vue`** — renders the period picker; this page passes `model-value` + `limits` and listens for its `apply` event to call `applyPeriod`.
-- **`src/modules/stats/components/SalesSection.vue`** — receives the `sales` object and renders the sales block (including the Mermaid chart).
-- **`src/modules/stats/components/ProductsSection.vue`** — receives `products`, `categories`, and `period` for the product/category breakdown.
-- **`src/modules/stats/components/OperationsSection.vue`** — receives `paymentMix`, `operations`, `customers`, `pipeline` for the operations block.
-- **`src/modules/stats/tests/views.spec.ts`** — unit/integration tests targeting this component's rendering and interaction logic.
-- **`src/infrastructure/utils/logger.ts`** — used indirectly through the error-reporting chain (`useBlockingError` / store) to log load failures.
+- **`src/modules/stats/store.ts`**: `useStatsStore` supplies the block data, `loading`, `limits` and `loadDashboard`.
+- **`src/modules/stats/domain/index.ts`** and **`src/modules/stats/domain/period.ts`**: the domain module provides `periodFromQuery` and the `StatsPeriodChoice` type, imported from `../domain`.
+- **`src/modules/stats/components/StatsPeriodForm.vue`**: receives `model-value` (the period) and `limits`, and emits `apply`.
+- **`src/modules/stats/components/SalesSection.vue`**: receives `sales`.
+- **`src/modules/stats/components/ProductsSection.vue`**: receives `products`, `categories` and `period`.
+- **`src/modules/stats/components/OperationsSection.vue`**: receives `paymentMix`, `operations`, `customers` and `pipeline`.
+- **`src/modules/stats/tests/views.spec.ts`**: the view's test file.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but this file does not import it directly.
 
 ## Notes
-- The page uses `useBlockingError` (a persistent inline alert) instead of a toast because the dashboard is non-functional without data; the error must remain visible until the user retries.
-- `void load()` calls carry explicit `eslint-disable` comments for `@typescript-eslint/no-floating-promises` — the promise is deliberately not awaited because `load` internally catches and surfaces its own failure.
-- The module doc comment states Mermaid is imported *only* when a chart mounts inside a child section, keeping the initial bundle free of that dependency.
-- `data-test` attributes (`stats-load-error`, `stats-time-zone`, `stats-limits`) are stable hooks for the e2e suite.
+- The page fetches data once per period change. The sections don't fetch for themselves.
+- Both `load()` calls use `void` with an ESLint floating-promise disable, because `load` handles its own failure.
+- The error state comes from `useBlockingError` (`@/infrastructure/utils/use-blocking-error.ts`) and is displayed by `InlineErrorAlert` (`@/ui/molecules/InlineErrorAlert.vue`).
+- The module comment says Mermaid is imported only on the stats route and only when a chart mounts. This file doesn't import it, so the import is presumably in a child section.
+- The time-zone label comes from `sales.period.timeZone`.

@@ -1,30 +1,26 @@
 ---
 source: scripts/e2e/cents.ts
-sha256: 159c413918b7473cf6494aacd9c8c555f3f82a3f474d4eb3522992fbc8cdc042
-signature: 49f748fc7d07dd64fea23c1825fad3a487ffb3a8e42e9241340243eb1450febc
-generated_at: 2026-11-10T02:31:04.338859+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 159c413918b7473cf6494aacd9c8c555f3f82a3f474d4eb3522992fbc8cdc042
+context_sha256: e12b01f693c73ffccdc38f973c02f3addb7f04704f0b2d5f023205d89acd16ee
+generated_at: 2026-12-14T09:34:57.336216+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/cents.ts
 
 ## Purpose
-
-Pure helper module that converts a locale-formatted money string (e.g. `€1,234.50` or `1.234,50 €`) into an integer count of cents, and sums multiple such strings. It lives outside `tests/support/e2e/` deliberately so the unit test suite can import and test it without a browser.
+Turns the text of a money element into an integer count of cents, whatever the locale formatting. This lets end-to-end tests compare amounts without caring how they are spelled (`€1,234.50` vs `1.234,50 €`). It is pure and lives outside `tests/support/e2e/` on purpose, so the unit suite can test it without a browser (the same split `mail-message.ts` makes).
 
 ## Key elements
-
-- **`cents(text: string): number`** — Strips every non-digit character from `text` and returns the result as an integer. Throws if the string contains no digits at all. Assumes the shop's currencies all use two decimal places, so the trailing two digits represent cents.
-- **`sumCents(texts: readonly string[]): number`** — Applies `cents` to each element in the array and returns the running total.
+- `cents(text: string): number` strips every non-digit character and reads the remaining digits as an integer. It throws an `Error` of the form `cents(): no amount in "<text>"` when the text has no digit.
+- `sumCents(texts: readonly string[]): number` adds up `cents()` of each text. It throws if any text has no digit.
 
 ## Relationships
-
-- **`tests/unit/scripts/e2e/cents.spec.ts`** — Unit tests that exercise `cents` and `sumCents` in isolation (no browser needed, which is why this file is not under `tests/support/e2e/`).
-- **`tests/support/e2e/steps.ts`** — E2E step helpers that import these functions to compare on-screen price text in journey specs.
-- **Journey spec files** (`cu1`, `cu5`, `cu10`, `cu16`, `cu17`, `cu22`, `n1`, `vi1`, `vi5`, etc.) — Import (directly or via `steps.ts`) to assert that displayed prices match expected cent totals regardless of locale formatting.
+- The journey specs under `tests/e2e/specs/journeys/` are its consumers: `cu1-first-purchase`, `cu10-digital-product-alone-and-mixed`, `cu16-a-whole-purchase-in-italian`, `cu17-the-cart-does-the-maths`, `cu22-my-returns-page`, `cu5-price-moves-while-in-cart`, `n1-withdraw-before-dispatch`, `vi1-browse-the-catalogue` and `vi5-a-guest-cart-shrinks`.
+- `tests/support/e2e/steps.ts` is also linked to this file in the dependency graph.
+- `tests/unit/scripts/e2e/cents.spec.ts` is the unit test that pins its behavior.
 
 ## Notes
-
-- The file is intentionally co-located with `mail-message.ts` (same split) — both are pure utilities kept outside the browser-bound `tests/support/e2e/` directory so they are unit-testable.
-- The implementation assumes **exactly two decimal places** for every currency the shop uses. A currency with zero or three decimals would produce a wrong result; this is an accepted constraint of the shop's catalog.
-- `cents` throws (rather than returning a sentinel) when the input has no digits, so callers in specs will fail loudly with a message that includes the offending text.
+- It assumes every currency has exactly two decimals, so the digits are read as cents with no decimal handling. A currency with a different number of decimals would give wrong results.
+- Every digit is kept, so a minus sign, thousands separators and currency symbols are all dropped. Negative amounts come out positive.
+- Text containing digits that are not part of the amount, such as a quantity, would be folded into the result.

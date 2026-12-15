@@ -1,32 +1,25 @@
 ---
 source: src/modules/stats/domain/chart.ts
-sha256: 523e1f45350c3d296d7223c50ac26690cd1d0fe5c0644da60c810a4e72895067
-signature: a6f209ff4ac231a4dee5ed17044c0de3553bab0b24d9f3b59a9842b76c15604a
-generated_at: 2026-11-10T05:47:51.994535+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 523e1f45350c3d296d7223c50ac26690cd1d0fe5c0644da60c810a4e72895067
+context_sha256: 2937eb58635397c9c8bf804aaeea2e9e266129148b8f33e960b6bc25b1eb5b34
+generated_at: 2026-12-14T12:50:51.343724+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/domain/chart.ts
 
 ## Purpose
-
-Defines the single canonical data shape (`ChartModel`) from which every stats chart, its "show as table" view, and its CSV export are rendered. By funneling all three representations through one structure, the picture, the table, and the file cannot disagree.
+Defines the single data shape that every stats chart is drawn from and that every "show as table" view and CSV export is built from. Because the picture, the table and the file all derive from one labelled set of numeric series, they cannot disagree.
 
 ## Key elements
-
-- **`ChartSeries`** (interface) — one drawn series: `name` (legend / column title), `values` (one number per label, in order), `kind` (`'bar' | 'line'`).
-- **`ChartModel`** (interface) — the full chart payload: `title`, `labels` (x-axis or pie slices), `series` (array of `ChartSeries`; a pie reads only the first), optional `yTitle` (xy charts only).
-- **`chartTable(chart, labelTitle)`** (function) — projects a `ChartModel` into `{ header: string[]; rows: CsvCell[][] }`, with the label as the first column and one column per series.
+- `ChartSeries` (interface): one drawn series with a `name` (legend and column title), `values` (one number per label, in order) and `kind` (`'bar'` or `'line'`, relevant to xy charts only).
+- `ChartModel` (interface): a chart's data. It has a `title`, `labels` (the x-axis, or a pie's slices), `series`, and an optional `yTitle` (the y-axis title, xy charts only).
+- `chartTable(chart, labelTitle)`: converts a `ChartModel` into `{ header, rows }`. The header is `[labelTitle, ...series names]`. Each row is `[label, ...one value per series at that label's index]`. Rows are typed as `CsvCell[][]`.
 
 ## Relationships
-
-- **`src/modules/stats/domain/csv.ts`** — imports the `CsvCell` type used as the cell type in `chartTable`'s return value.
-- **`src/modules/stats/domain/index.ts`** — barrel module that re-exports this file's types and function to consumers.
-- **`src/modules/stats/components/ChartWithTable.vue`** — consumes `ChartModel` for drawing and calls `chartTable` to render the tabular view.
-- **`src/modules/stats/tests/domain.spec.ts`** / **`src/modules/stats/tests/chart-with-table.spec.ts`** — unit tests covering the types and the `chartTable` projection.
+- The neighbor files are likely consumers of this model and of `chartTable`: `ChartWithTable.vue`, the section components (`OperationsSection.vue`, `ProductsSection.vue`, `SalesSection.vue`), `StatsProductSales.vue`, `mermaid.ts` and `index.ts`. Their contents are not shown here.
+- `chart-with-table.spec.ts` and `domain.spec.ts` are the related tests.
 
 ## Notes
-
-- A pie chart is expressed by a `ChartModel` whose `series` array is effectively length 1; the second and later entries are ignored.
-- `ChartSeries.kind` (`'bar' | 'line'`) is meaningful only for xy charts; it has no effect on pie rendering.
-- `values` length is expected to equal `labels` length — `chartTable` indexes both with the same `index` and will silently produce `undefined` cells if they diverge.
+- A pie chart reads only the first series (per the `series` doc comment).
+- `chartTable` does no length checking. If a series has fewer values than there are labels, `values[index]` is `undefined` in that row.

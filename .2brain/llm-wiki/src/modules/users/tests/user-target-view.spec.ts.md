@@ -1,39 +1,45 @@
 ---
 source: src/modules/users/tests/user-target-view.spec.ts
-sha256: 06363c61d9cbb6d2ab3eb0ea76702558eeb151b4b423c053e482017dd14eebcd
-signature: 9e6ac775657cdf88590ad3bd60c0375750252346bbd3863584a8d1438c81bbe1
-generated_at: 2026-11-10T06:09:23.708429+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b4f9ff294fae83df79374276077a22b2e4756a1a061d09fe5c2ab870a7829081
+context_sha256: 3d373fde2f9bbd60ef4e0dac3bd9944a7c20c1d37d84dc2193560a389569f9e5
+generated_at: 2026-12-14T13:10:04.255564+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/tests/user-target-view.spec.ts
 
 ## Purpose
-
-Vitest suite for the `UserTarget.vue` admin user-detail page. It verifies that every UI control (Edit link, Manage-access button, two-factor strip) is rendered or hidden strictly according to the server-supplied `actions` array on the user row, and that the "Manage access" confirm flow dispatches the correct separate API calls (role assignment + status change) rather than a single PATCH.
+Vitest spec for the admin user-detail page (`UserTarget.vue`). It mounts the real page against a real memory-history router built from the enabled modules' routes. HTTP is mocked at the `orvalMutator` boundary. It checks that controls are gated by the row's own `actions`, that staff get no second-factor control, and that the "Manage access" confirm flow works. The flow is driven through a stubbed `UserAccessDialog`. That dialog's own behaviour is tested in `user-access-dialog.spec.ts`.
 
 ## Key elements
-
-- **`queueGetResponses(...users)`** — Sets up `orvalMutator` to return queued `User` fixtures in call order for GETs; non-GET calls resolve with a canned body (or the user for `*-role` URLs). Clamps repeated GETs to the last fixture.
-- **`mountPage()`** — Mounts `UserTarget` with `id: 'u1'`, wiring in the memory-history router, Vuetify, i18n, and a stub for `UserAccessDialog`.
-- **`signInHolding(tenant)`** — Populates the Pinia session store with a test viewer and the given tenant abilities.
-- **`describe('User (detail page)')`** — Six test cases covering: no actions → no buttons; full actions → both buttons; update-only (support agent) → edit + dialog; two-factor present but no control rendered; confirm dispatches `POST /users/u1/assign-role` + `POST /users/u1/deactivate` (no PATCH); cancel produces no writes.
-- **Module-level `wireModulesIntoCore()`** — Registers module routes before any test runs (import side-effect).
-- **`vi.mock('@/infrastructure/http')`** — Replaces `orvalMutator` with a `vi.fn()` so every HTTP call is intercepted.
+- **`router`**: a `createRouter` with `createMemoryHistory`. It has a `/:locale` parent whose children come from `collectModuleRoutes(enabledModules)`.
+- **`queueGetResponses(...users)`**: mocks `orvalMutator`.
+  - GET calls return the queued `User` fixtures in order, and the last one repeats once the queue runs out.
+  - Non-GET calls answer with the first user, except DELETE, which answers with no body.
+  - Every response passes through `parseOrvalFixture`.
+- **`mountPage()`**: mounts `UserTarget` with `id: 'u1'` and the router, Vuetify and i18n plugins. `UserAccessDialog` is stubbed.
+- **`signInHolding(tenant)`**: signs in via `signInForTest`, sets an `admin` viewer, and sets abilities with the given tenant rules and no platform rules. `beforeEach` uses it to grant `update:User`.
+- **`beforeEach`**: sets a fresh Pinia, clears mocks, signs in, loads the `en` locale, and navigates to `/en/users/u1`.
+- **`describe('User (detail page)')`** covers:
+  - No Edit or access button when `NO_USER_ACTIONS` is set.
+  - Both buttons when `ALL_USER_ACTIONS` is set.
+  - A support-style row (`update` and `assignRole` only) still shows Edit and the access button.
+  - No `user-disable-two-factor` control even when `twoFactorEnabledAt` is set.
+  - Confirming the dialog sends role and status changes to separate endpoints and never sends a PATCH.
+  - Cancelling the dialog sends no PATCH.
+- **`describe('… the account state staff see')`**: checks the state tiles (`user-verified`, `user-locale`, `user-erases-on`, `user-two-factor-since`, `user-terms`, `user-analytics-consent`) through the `TILES` list and the `shownTiles` helper. The "full record" test expects every tile to render with its formatted value, using `formatDateTime`, `formatDeadline` and i18n strings. The rest of that block is not shown here.
 
 ## Relationships
-
-- **`UserTarget.vue`** (under test) — mounted directly; its `data-test` attributes are the selectors the assertions query.
-- **`UserAccessDialog.vue`** — imported for type reference and stubbed in `mountPage`; tests retrieve the stubbed component instance to emit `confirm` / `cancel` events and inspect the `target` prop it receives.
-- **`src/infrastructure/http/index.ts`** — `orvalMutator` is the sole HTTP egress; the mock here lets tests assert exact method, URL, and body of every outbound call.
-- **`tests/support/unit/fixtures.ts`** — source of `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS`, `userActionsOf`.
-- **`tests/support/unit/mounted-vm.ts`** — provides `emitOn` for triggering events on the stubbed dialog.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` shapes mock responses; `contractRequest` validates request bodies against OpenAPI schemas before assertion.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore` injects enabled-module routes into the registry so `collectModuleRoutes` returns a real route table.
+- **`src/modules/users/views/UserTarget.vue`**: the component under test, mounted directly.
+- **`src/modules/users/components/UserAccessDialog.vue`**: stubbed in the mount. The test finds it with `getComponent`, checks its `target` prop, and fires `confirm` and `cancel` through `emitOn`.
+- **`src/infrastructure/http/index.ts`**: the module is replaced by a bare `orvalMutator` mock. Every request is asserted against its calls.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` runs at import time to register the modules with the core.
+- **`tests/support/unit/fake-session.ts`**: `signInForTest` sets up the signed-in session.
+- **`tests/support/unit/fixtures-users.ts`**: `aUser`, `ALL_USER_ACTIONS`, `NO_USER_ACTIONS` and `userActionsOf` build the user rows.
+- **`tests/support/unit/mounted-vm.ts`**: `emitOn` fires events on the stubbed dialog.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates mock responses against the API contract. `contractRequest` validates the request body of the assign-role call.
 
 ## Notes
-
-- `UserAccessDialog` is **stubbed**, not rendered for real, to sidestep `v-dialog`'s teleport and lazy-render behaviour under jsdom. Its internal picker logic is covered separately in `user-access-dialog.spec.ts`.
-- The suite asserts that a confirm with both a role change and a status change produces **two separate POST calls** (`/assign-role`, `/deactivate`) and explicitly **no PATCH** — the UI does not bundle those into one mutation.
-- `queueGetResponses` clamps: if a component re-fetches more times than fixtures were queued, it keeps returning the last one. Tests that expect a post-mutation refetch must supply a second fixture.
-- The `twoFactorEnabledAt` test encodes a product rule: a second-factor credential is owner-only, so **no** admin control is rendered regardless of the `actions` payload.
+- The role change goes to `POST /users/u1/assign-role` with body `{ role: 'manager' }`. The deactivation goes to `POST /users/u1/deactivate`. Neither is a field of a PATCH, and the test asserts that no PATCH is made.
+- The dialog is stubbed so the suite can emit events directly, instead of dealing with `v-dialog` teleporting and lazy rendering in jsdom.
+- The `wireModulesIntoCore()` call sits at the top level next to the `vi.mock` of the HTTP module.

@@ -1,32 +1,28 @@
 ---
 source: tests/support/unit/async-answers.ts
-sha256: 5ce144fbb367d58f56f52122a758c71a13613e5f9ab8b857f6d7fafb8e678a29
-signature: 860fdbfbbe6eb92a1e9e2b507aee077d0a6f543e7a39aed7ba4a410baf6ec47f
-generated_at: 2026-11-10T07:39:39.232664+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5ce144fbb367d58f56f52122a758c71a13613e5f9ab8b857f6d7fafb8e678a29
+context_sha256: c28c8be25ceb5d07e935452ee301b30db835cd5ff9df07dbd14b4f9949be9fb1
+generated_at: 2026-12-14T14:31:39.696522+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/async-answers.ts
 
 ## Purpose
-
-Test-support helpers that let cart specs settle mocked API calls by hand. It provides typed access to a held promise and its settlers, plus the two rejection shapes the app's HTTP layer can produce, so tests can control answer order and failure mode explicitly.
+Small test helpers for specs that settle API answers by hand. They provide held promises, typed answers, and the two shapes a failed call rejects with. Specs use them to deliver mocked API responses in controlled, network-like orders.
 
 ## Key elements
-
-- **`Answer<TCall>`** (type) — Resolves to the awaited return type of a call signature, so a held answer is typed by the function it answers.
-- **`answered<TData>(data)`** (function) — Identity helper that wraps a payload in the "answer" vocabulary; returns the data unchanged.
-- **`Gate<T>`** (interface) — Bundles a pending `Promise<T>` with its `resolve` and `reject` settlers.
-- **`gate<T>()`** (function) — Creates a `Gate` via `Promise.withResolvers<T>()`; the primary entry point for holding back an answer.
-- **`apiRejection(status, code)`** (function) — Builds the problem-details rejection (via `aProblem` from `./fixtures.ts`) that the HTTP layer throws for an answered HTTP failure. Never an `Error`.
-- **`lostAnswer()`** (function) — Returns the rejection value for a call that never received an answer: `new Error('Network Error')`, with no `status` field.
+- `Answer<TCall>`: type giving what a generated client function resolves with (`Awaited<ReturnType<TCall>>`). A held answer is typed by the call it answers.
+- `answered(data)`: returns the payload unchanged. It exists so a test reads as "the answer".
+- `Gate<T>`: interface with `promise`, `resolve(value)` and `reject(reason)`.
+- `gate<T>()`: returns a `Gate<T>` built with `Promise.withResolvers<T>()`. Use it for a mocked call whose answer the test holds back.
+- `apiRejection(status, code)`: builds the rejection value for an answered failure. It calls `aProblem(status, [{ code, message: code }])`.
+- `lostAnswer()`: returns `new Error('Network Error')`, the rejection for a request that got no answer. It has no `status`.
 
 ## Relationships
-
-- **All cart spec files** (`store.spec.ts`, `store-interleavings.spec.ts`, `store-late-answer.spec.ts`, `store-stale-answer.spec.ts`, `guest-cart-store.spec.ts`, `idempotent-calls.spec.ts`, `store-double-seed.spec.ts`, `store-add-key.spec.ts`, `store-checkout-key.spec.ts`, `store-stock-poll.spec.ts`, `cart-view-double-submit.spec.ts`, `cart-view-interleavings.spec.ts`, `cart-view-shipping-radio.spec.ts`, `cart-view-stale-refusal.spec.ts`, `cart-interleave.ts`) — import `gate`, `answered`, `apiRejection`, and/or `lostAnswer` to construct and settle mocked API responses in a controlled sequence.
+- Used by the cart specs under `src/modules/cart/tests/`, including the interleaving, stale and late answer, double-submit, idempotent call, and store key specs. It is also used by `cart-interleave.ts`. These files hold and settle answers in chosen orders.
 
 ## Notes
-
-- `gate` uses `Promise.withResolvers`, a relatively new API (ES2024 / TS 5.5+). Callers do not need to manage a resolver pair manually.
-- The two rejection shapes are intentionally distinct: `apiRejection` carries an HTTP `status` and a structured `errors` array; `lostAnswer` is a plain `Error` with no `status`. Tests assert on this difference to distinguish "server said no" from "server never answered."
-- `answered` is a pure identity function — it adds no runtime behavior, only the semantic label "the answer" in test code.
+- The two rejection shapes are deliberately different. An answered failure rejects with problem details (never an `Error`). A lost request rejects with a plain `Error` that has no `status`. Tests can therefore exercise both error paths.
+- `apiRejection` relies on `aProblem`, imported from `./fixtures.ts`.
+- `Promise.withResolvers` requires a runtime that supports it.

@@ -1,39 +1,43 @@
 ---
 source: src/modules/account/tests/auth-login-restore.spec.ts
-sha256: beda299064c51ee5e332bc7a371aaf8f1e6c158a2c7b892c70480ca08b3cf67e
-signature: 6067a943d1619a24c0d63b4d016bcb5b38498887280c8a91895be6d726a95779
-generated_at: 2026-11-10T03:30:28.718622+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 41794d406e0f182c9c460ba66097f5c3739ebd54a0dadd3ff25b4351eb146f0e
+context_sha256: bf6c52d286fb283664d48b9daaf443560e6b570ac11cbb4f2d9b9bd52dde2987
+generated_at: 2026-12-14T10:19:04.240921+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/auth-login-restore.spec.ts
 
 ## Purpose
-
-Unit tests for the deletion-grace sign-in branch: `login()` resolves with a `deletion-pending` outcome (no session issued), and the deletion-restore store later redeems the claim check to adopt the session. Covers the happy path, the OAuth variant (cookie-based claim check), the remember-me tier mapping, and the error path where the API rejects the claim check.
+Vitest spec for the deletion-grace branch of sign-in. When an account is pending deletion, `login()` resolves with a `deletion-pending` outcome and issues no session. The deletion-restore store holds that offer and, when redeemed, adopts the session. It uses the same transport-mock approach as `auth-login-mfa.spec.ts`.
 
 ## Key elements
-
-- **`DELETION_PENDING`** — Canned `POST /account/login` response carrying `deletionPending: true`, a challenge token, and expiry/purge dates.
-- **`responses`** — Mutable per-test map (`METHOD /url → payload`) that the mocked transport consults; tests override entries to simulate failures.
-- **`vi.mock('@/infrastructure/http')`** — Replaces `orvalMutator` with a function that resolves `parseOrvalFixture(method, url, responses[key])`, so every HTTP call goes through orval schema validation.
-- **`requestedUrls()`** — Returns the ordered list of URLs the mocked transport received, used to assert call sequences.
-- **`openOffer(remember)`** — Helper that calls `useAccountAuthStore().login(…)`, asserts the outcome is `deletion-pending`, then calls `useAccountDeletionRestoreStore().begin(outcome, remember)` — mirroring what `Login.vue` does.
-- **`describe('login — the deletion-pending branch')`** — Verifies `useAccountAuthStore().login()` resolves with the claim-check outcome, hits only `/account/login`, and does **not** start a session.
-- **`describe('the deletion-restore store')`** — Verifies `useAccountDeletionRestoreStore().restoreAndSignIn()`: hits `/account/login/restore`, adopts the JWT into the session store, clears `pending`; sends `remember: 'long'` when the checkbox was ticked; omits `challenge` for the OAuth branch; rejects with `NO_ACTIVE_RESTORE` when no offer exists; preserves the offer when the API returns 401.
+- `responses` — per-test map keyed by `"METHOD /url"` that supplies canned API responses.
+- `vi.mock('@/infrastructure/http')` — replaces `orvalMutator` with a mock that looks up `responses` and passes the result through `parseOrvalFixture`.
+- `requestedUrls()` — returns the URLs the mocked transport received, in call order.
+- `DELETION_PENDING` — canned login response containing `deletionPending`, `challenge`, `expiresAt` and `purgeAt`.
+- `beforeEach` — creates a fresh Pinia, clears mocks, and seeds `responses` for `POST /account/login`, `POST /account/login/restore` and `GET /account`.
+- `openOffer(remember)` — logs in and calls `useAccountDeletionRestoreStore().begin(outcome, remember)`, the way `Login.vue` does. It throws if the outcome isn't `deletion-pending`.
+- Test `login — the deletion-pending branch`:
+  - `login()` resolves with `{ kind: 'deletion-pending', challenge, expiresAt, purgeAt }`.
+  - Only `/account/login` is requested.
+  - `isAuth` stays `false`.
+- Tests in `the deletion-restore store`:
+  - `restoreAndSignIn()` requests `/account/login/restore`, stores `restored-jwt` as the credential store's `accessToken`, sets `isAuth` to `true`, and clears `pending`.
+  - With remember-me ticked, the restore body is `{ challenge, remember: 'long' }`, checked with `contractRequest`.
+  - An OAuth offer (`beginOAuth`) sends no `challenge`, because its claim check is a cookie.
+  - With no offer, `restoreAndSignIn()` rejects with `NO_ACTIVE_RESTORE`.
+  - If the API rejects the restore (status 401), `pending` is kept and the user is not authenticated.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — Calls `useAccountAuthStore().login()` to trigger the deletion-pending code path.
-- **`src/modules/account/stores/deletion-restore.ts`** — Exercises `useAccountDeletionRestoreStore().begin`, `.beginOAuth`, and `.restoreAndSignIn`; asserts `pending` state transitions.
-- **`src/infrastructure/http/index.ts`** — Mocked in its entirety; `orvalMutator` is the single HTTP seam under test.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` bootstraps module wiring so stores can resolve their dependencies.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` deserialises canned responses; `contractRequest` validates outgoing request bodies against orval schemas.
-- **`tests/support/unit/account-view.ts`** — `accountView(…)` builds a typed account fixture for the `GET /account` canned response.
+- `src/infrastructure/http/index.ts` — `orvalMutator` is mocked here, so no real HTTP happens.
+- `src/modules/account/stores/auth.ts` — `useAccountAuthStore().login` is the entry point under test.
+- `src/modules/account/stores/deletion-restore.ts` — `useAccountDeletionRestoreStore` (`begin`, `beginOAuth`, `restoreAndSignIn`, `pending`) is the main subject.
+- `src/modules/account/stores/credential.ts` — `useCredentialStore().accessToken` is read to confirm the restored token was adopted.
+- `tests/support/unit/wire-modules.ts` — `wireModulesIntoCore()` runs at import time.
+- `tests/support/unit/orval-fixture-schema.ts` — `parseOrvalFixture` validates the mocked responses, and `contractRequest` checks the request body of the remember-me test.
+- `tests/support/unit/account-view.ts` — `accountView()` builds the `GET /account` fixture.
 
 ## Notes
-
-- The file header notes it shares the same transport-mock pattern as `auth-login-mfa.spec.ts`; if that pattern changes, update both.
-- `responses` is a module-level `let`, not a `const`; tests mutate it (e.g., setting a rejected promise) to simulate API failures. `beforeEach` resets it to the happy-path defaults.
-- The OAuth test (`beginOAuth`) intentionally asserts `call.data.challenge` is **undefined** — in that flow the claim check travels as a cookie, not a body field.
-- `remember: true` (UI checkbox) maps to the wire value `'long'` in the restore body; this mapping lives in the store, not the test.
+- In the API-refusal test, `responses['POST /account/login/restore']` is set to a rejected `Promise`. The mock passes it to `parseOrvalFixture`, so how that value is handled depends on that helper, which this file doesn't show.
+- `vi.mock` is hoisted above the imports. The mock factory reads `responses` and `parseOrvalFixture` lazily, only when it is called.

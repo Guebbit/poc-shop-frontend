@@ -1,36 +1,42 @@
 ---
 source: src/modules/returns/tests/cancel-remainder-dialog.spec.ts
-sha256: d03bbc015cd60fc89a6c9c8c62dce130eb52fcff11b57f620dd98237f6780819
-signature: a661b0dfba66d9a069b02306fbfb611359bf3aa656efd1b2555e833cc81cc936
-generated_at: 2026-11-10T05:39:14.242838+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ca3421eb4115fba0cac8a178809455f0c2118a50a44bb874a5fedba401711e56
+context_sha256: 4b7f50c26d390485db916930765257b7bfe0e4f17e19b57b8ef5a40cc83f0967
+generated_at: 2026-12-14T12:37:16.447537+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/tests/cancel-remainder-dialog.spec.ts
 
 ## Purpose
-
-Unit tests for `CancelRemainderDialog.vue`, verifying both what the dialog renders (refund amount, delivery line visibility, staff-only note field) and what it dispatches to the returns store when the user confirms (buyer withdrawal, staff note, or staff-recorded withdrawal with date/channel). Also asserts that a server refusal keeps the dialog open without emitting close events.
+Vitest spec for `CancelRemainderDialog.vue`, the confirm step for cancelling the part of an order that has not shipped. It mounts the real dialog and checks what it displays (the server-computed refund), what each caller sends (buyer, staff, staff recording a buyer's withdrawal), and that a refusal stays inside the dialog.
 
 ## Key elements
-
-- **`OPTION`** – a frozen `CancelableFulfillmentOrder` fixture (1 × Mug, 12.50 refund, no shipping) used as the default dialog payload.
-- **`mountDialog(mode, option?)`** – mounts `CancelRemainderDialog` with `modelValue: true`, stubs `VDialog` as a pass-through slot, spies on `useReturnsStore().openReturn`, and returns `{ wrapper, openReturn }`.
-- **`describe('what the dialog shows')`** – three tests asserting line-item text, conditional shipping line, and the staff-only note textarea.
-- **`describe('what it sends')`** – three tests asserting the exact `openReturn` payload for buyer (reason `withdrawal`), staff (reason `other` + trimmed note), and the refusal path (dialog stays open, no `canceled`/`update:modelValue` emit).
-- **`describe('staff recording the buyer's withdrawal')`** – three tests covering the extra "as withdrawal" flow: sending `requestedAt` + `statedVia`, blocking submit when the statement is incomplete, and hiding the tick from buyers.
+- `OPTION`: a `CancelableFulfillmentOrder` fixture (`fo2`, one "Mug", refund `12.50`, shipping refund `0.00`, `cancel: true`).
+- `mountDialog(mode, option = OPTION)`: mounts the dialog open with Vuetify and i18n plugins. It stubs `VDialog` with a plain `<div><slot /></div>`. It spies on `useReturnsStore().openReturn`, resolving to `aReturn({ kind: 'cancellation', status: 'closed' })`. It returns `{ wrapper, openReturn }`.
+- `beforeEach`: sets a fresh Pinia and loads the `en` locale.
+- `describe('what the dialog shows')`:
+  - Lines and refund are listed.
+  - The shipping line appears only when `shippingRefund` is non-zero.
+  - The note field is shown to staff only.
+- `describe('what it sends')`:
+  - Buyer: `reason: 'withdrawal'`. It then emits `canceled` once and `update:modelValue` with `false`.
+  - Staff: `reason: 'other'` with the trimmed note.
+  - A rejected `openReturn` (`RETURN_NOTHING_TO_CANCEL`) shows the error in the dialog. It emits neither `canceled` nor `update:modelValue`.
+- `describe('staff recording the buyer's withdrawal')`:
+  - After the as-withdrawal tick, a stated date and a channel (set on the `VSelect`), the call carries `reason: 'withdrawal'`, `requestedAt` and `statedVia: 'email'`.
+  - An incomplete statement sends nothing.
+  - Buyers don't see the tick.
 
 ## Relationships
-
-- **`src/modules/returns/components/CancelRemainderDialog.vue`** – the component under test; mounted with props (`modelValue`, `orderId`, `currency`, `option`, `mode`).
-- **`src/modules/returns/store.ts`** – `useReturnsStore` is called to obtain the `openReturn` action, which is spied and asserted against in every "sends" test.
-- **`tests/support/unit/fixtures.ts`** – `aReturn` builds a minimal return object used as the mock-resolved value of `openReturn`.
-- **`tests/support/unit/mounted-vm.ts`** – `nextRenderTick` and `emitOn` drive reactive updates and simulate Vuetify `VSelect` emits without real DOM interaction.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope to register i18n and Vuetify plugins before any test runs.
+- `src/modules/returns/components/CancelRemainderDialog.vue`: the component under test. Its `data-test` hooks (`cancel-remainder-*`, `stated-at-date`) and its props (`modelValue`, `orderId`, `currency`, `option`, `mode`) and events (`canceled`, `update:modelValue`) are what the tests rely on.
+- `src/modules/returns/store.ts`: provides `useReturnsStore`. Only `openReturn` is spied, and the call payloads are asserted.
+- `src/modules/returns/tests/return-fixtures.ts`: `aReturn` builds the mocked `openReturn` result.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs once at import time, before the tests.
+- `tests/support/unit/mounted-vm.ts`: supplies `nextRenderTick`, which the promise-chain tests use to wait after a click. It also supplies `emitOn`, which fires `update:modelValue` on the `VSelect`.
 
 ## Notes
-
-- `wireModulesIntoCore()` executes at import time, not inside `beforeEach`, so it runs exactly once per test-file load.
-- `VDialog` is stubbed inline as `<div><slot /></div>` rather than via a shared stub; this means the dialog's open/close logic is never exercised—tests only see the rendered slot content.
-- The "staff recording withdrawal" tests use `expect.objectContaining` on the `openReturn` call, while buyer/staff tests assert the full object literal—adding or removing a field on those paths will break the test.
-- Selectors are all `data-test` attributes; there is no reliance on Vuetify's class structure.
+- The tests use two styles. The first group uses `.then()` chains with `nextRenderTick`. The withdrawal group uses `async`/`await` with `flushPromises`.
+- The channel is set by emitting `update:modelValue` on the `VSelect` rather than by interacting with its UI.
+- The expected `requestedAt` is built with local-time `new Date(2026, 0, 2, 3, 4)`, which matches the `datetime-local` style input value `2026-01-02T03:04`.
+- `nextRenderTick` and `emitOn` come from the same module but are imported on separate lines.

@@ -1,45 +1,49 @@
 ---
 source: scripts/e2e/webhook-sink.ts
-sha256: 31d1a2e15e56a63248e4de5a96bd67f4f4e2d8bac14952fc661c65a711792037
-signature: ec2ad2334fb91fbd75ccb2789df76da63a66daaf12633172bc43fcb1ed69c3e9
-generated_at: 2026-11-10T02:38:59.541322+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:39:40.060279+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/webhook-sink.ts
 
 ## Purpose
 
-A TLS webhook receiver hosted inside the Cypress node process for the **demo** profile. The demo backend has no message broker, so webhooks only arrive when an admin triggers a replay — which POSTs synchronously to the subscription URL. This file provides the HTTPS listener that receives those POSTs, records each delivery (path, headers, body, signature validity) for spec assertions, and verifies Standard Webhooks signatures. It exists because the demo runs without Docker, so a full `webhook-tester` container is unavailable.
+An HTTPS webhook receiver hosted inside the Cypress node process for the demo profile. The demo backend has no message broker, so nothing delivers webhooks on its own. An admin can replay a delivery, though, and that POSTs synchronously to the subscription's URL. The seeded subscription points at `NODE_WEBHOOK_DEMO_SINK_URL`, and this sink is the listener behind that URL. Specs can read what arrived and check its signature. It is free of Cypress, so the unit suite can test it.
 
 ## Key elements
 
-- **`SINGLE_PROCESS_SINK_PORT`** (3200) / **`SHARD_SINK_PORT_BASE`** (3201) — port assignments for serial vs. sharded e2e runs.
-- **`sinkUrlForPort(port)`** — returns `https://127.0.0.1:<port>` (always literal IP, never `localhost`).
-- **`DEMO_WEBHOOK_SECRET`** — re-exported from `./webhook-demo-secret` for convenient access by spec code.
-- **`SinkRequest`** — interface describing one captured delivery: `path`, `headers` (lower-cased), `body`, `signatureValid`.
-- **`WebhookSink`** — interface for a running sink: `port`, `requests()`, `clear()`, `close()`.
-- **`verifiesStandardWebhook(headers, body, secret)`** — validates a Standard Webhooks signature (HMAC-SHA256 over `<id>.<timestamp>.<body>`, `whsec_` secret, `v1,<base64>` entries, no timestamp window).
-- **`startWebhookSink(port)`** — binds an HTTPS server to loopback, records deliveries, and returns a `WebhookSink`. Returns 503 for any path containing `"dead"` (simulates a dead receiver); 200 otherwise.
-- **`flattenHeaders`** (internal) — converts Node's `IncomingHttpHeaders` (possible arrays) to plain `Record<string, string>`.
+- `sinkUrlForPort(port)`: builds the backend's `NODE_WEBHOOK_DEMO_SINK_URL`, `https://127.0.0.1:<port>`.
+- `DEMO_WEBHOOK_SECRET`: re-exported from `./webhook-demo-secret`, so sink readers can still get it from here.
+- `SinkRequest`: one received request, with `path`, lower-cased `headers`, raw `body`, and `signatureValid`.
+- `WebhookSink`: the handle for a running sink.
+  - `port`: the port actually listened on.
+  - `requests()`: copies of what arrived since the last `clear()`, oldest first.
+  - `clear()`: forgets everything received.
+  - `close()`: stops the server.
+- `verifiesStandardWebhook({id, timestamp, signature}, body, secret)`: verifies a Standard Webhooks signature.
+  - It computes HMAC-SHA256 over `<id>.<timestamp>.<body>`. The key is the base64-decoded part of the `whsec_` secret.
+  - The signature header may hold several space-separated `v1,<base64>` entries, and any one matching is enough.
+  - Comparison uses `timingSafeEqual`, after a length check.
+- `startWebhookSink(port)`: starts an `https` server bound to `127.0.0.1`. Port 0 lets the OS pick a port.
+  - It records every request, with the signature checked against `DEMO_WEBHOOK_SECRET`.
+  - It answers `200` with `{}`, or `503` when the request URL contains `dead`.
+  - It rejects if the listen fails, for example when the port is taken.
 
 ## Relationships
 
-- **`scripts/e2e/webhook-demo-secret.ts`** — source of `DEMO_WEBHOOK_SECRET`, re-exported here for spec convenience.
-- **`scripts/e2e/webhook-tls.ts`** — provides `WEBHOOK_SINK_TLS` (cert + key) used to make the sink speak TLS.
-- **`scripts/e2e/webhook-tester.ts`** — the Docker-based webhook receiver used by the live profile; this file replaces it in the demo profile, which runs without Docker.
-- **`cypress.config.ts`** — hosts the integration wiring that calls `startWebhookSink`; this file deliberately contains no Cypress imports so the unit suite can pin it.
-- **`scripts/e2e/run-shards.ts`** — uses `SHARD_SINK_PORT_BASE` to compute each shard's sink port (base + N, beside its backend on 3101+N).
-- **`scripts/demo/run-backend.ts`** — the demo backend whose `NODE_WEBHOOK_DEMO_SINK_URL` targets this sink and whose SSRF guard exempts the sink's host in development.
-- **`tests/unit/scripts/e2e/webhook-sink.spec.ts`** — unit tests exercising `verifiesStandardWebhook` and `startWebhookSink` without a Cypress runtime.
-- **`tests/support/e2e/harness.ts`** — this file is deliberately placed outside `tests/support/e2e/` so importing it does not pull in the Cypress harness.
+- `webhook-demo-secret.ts` supplies `DEMO_WEBHOOK_SECRET`, which signatures are verified against.
+- `webhook-tls.ts` supplies `WEBHOOK_SINK_TLS` (cert and key), the test leaf certificate the sink serves. The demo backend's development doubles trust the CA that signs it. The sink does not serve the CA.
+- `cypress.config.ts` is where the Cypress `cy.task` wiring for this sink lives, per the file's header comment.
+- `tests/unit/scripts/e2e/webhook-sink.spec.ts` is the unit spec for this file.
+- `webhook-tester.ts` is the live-profile counterpart. The header comment says the live profile has a real `webhook-tester`, while the demo profile runs without Docker.
+- No interaction with the other neighbors (`run-backend.ts`, `run-shards.ts`, `harness.ts`, `evaluate.ts`) is visible in this file.
 
 ## Notes
 
-- **`127.0.0.1`, never `localhost`:** the backend's SSRF guard performs a DNS lookup that bypasses `/etc/hosts`; using `localhost` would trip the private-address check.
-- **No timestamp window on signatures:** the Standard Webhooks spec suggests a 60 s window, but the demo deliberately omits it because an admin replaying an old delivery is the primary use case.
-- **Path `"dead"` → 503:** not a routing rule per se; any path *containing* the substring `dead` triggers the failure path, letting specs exercise the backend's "failed delivery → retry" journey.
-- **Loopback-only bind:** `server.listen(port, '127.0.0.1', …)` prevents any non-local process from reaching the sink.
-- **Port-0 support:** passing `0` lets the OS allocate a free port; the resolved port is returned in `WebhookSink.port`.
-- **`timingSafeEqual` guard:** a short `v1,…` entry would throw; the code checks `provided.length === expected.length` first to avoid that.
-- **Pure of Cypress:** no `cy.*` imports, so the unit suite can import and assert against the module directly.
+- The URL uses the literal `127.0.0.1`, not `localhost`. The SSRF guard's DNS lookup skips `/etc/hosts`.
+- The SSRF guard exempts exactly this host from its private-address check in development.
+- The sink binds to loopback only.
+- There is no timestamp tolerance check, because replaying an old delivery is exactly what the admin UI offers.
+- Requests whose path contains `dead` get a 503, which the backend counts as a failed delivery. The retry journeys rely on this.
+- Repeated headers are joined with `, `.
+- There is one listener per Cypress process, on a port its backend was told about.

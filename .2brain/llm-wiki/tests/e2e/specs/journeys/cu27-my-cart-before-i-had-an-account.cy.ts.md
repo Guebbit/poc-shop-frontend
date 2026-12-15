@@ -1,32 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/cu27-my-cart-before-i-had-an-account.cy.ts
-sha256: 3b106a52c5768f46ee256be7ed6397608d8be1c1f1b07f64a1d39927f33483fb
-signature: c4355d9f2502265313ac78248209f1795f718eac9141007753d34f45438d7d6e
-generated_at: 2026-11-10T06:58:24.640439+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 65f279b950c78a22d97f70d54a3b035aff35c397e927f966afbdd6ee8d921a15
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:57:58.587893+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu27-my-cart-before-i-had-an-account.cy.ts
 
 ## Purpose
-
-End-to-end spec for CU27: a guest fills a browser-local cart, then signs in and the cart merges into the account's cart. It verifies that the guest cart survives reloads, that checkout is gated behind sign-in, and that the merge handles four distinct outcomes — clean merge, quantity summation, a product removed from the catalogue, and a line exceeding available stock — each with the correct alert/bell/line-flag behaviour.
+Cypress end-to-end journey "CU27 · I filled a cart before I had signed in". It checks that a guest's browser-held cart survives a reload, that checkout is withheld until sign-in, and that signing in merges the guest cart into the account's cart. It also checks how the merge reports problems: lines that were skipped, summed, or short on stock. The file declares `requires-module: account, cart, notifications, products`.
 
 ## Key elements
-
-- **`MERGE_ALERT` / `MERGE_ALERT_CLOSE`** – CSS selectors for the `[data-test=cart-merge-report]` alert and its Dismiss button.
-- **`signInThroughTheForm(email, password)`** – resolves the seeded `user` account and submits the login form via `submitLoginForm`.
-- **`guestAdds(name)`** – visits `/en/products`, opens a seeded product by guarantee name, and clicks Add to Cart.
-- **`describe('CU27 …')`** – four `it` blocks, one per merge outcome (kept/merged, summed, refused, short). Each follows a step-by-step narrative with `cy.step()` markers.
-- **`beforeEach`** – visits the storefront, runs `cy.restore()`, and wipes the user's server cart via `DELETE /cart/items` so assertions are unambiguous.
+- `MERGE_ALERT` (`[data-test=cart-merge-report]`) and `MERGE_ALERT_CLOSE`: selectors for the merge alert on the cart page and its "Dismiss" button.
+- `signInThroughTheForm()`: reads the `user` account with `cy.accountOf('user')` and calls `submitLoginForm(email, password)`.
+- `guestAdds(name)`: visits `/en/products`, opens the named product with `searchAndOpenProduct`, and clicks `add-to-cart` once.
+- `describe('CU27 …')`: a `beforeEach` visits `/en`, calls `cy.restore()`, and empties the `user`'s server cart with `DELETE /cart/items`. The scenarios below are the ones visible in the provided content:
+  - **Kept and merged**:
+    - The guest cart shows the nav badge and the guest cart lines, and "Quantity: 2" persists across `cy.reload()`.
+    - `cart-checkout` does not exist, and the sign-in link goes to login with `continue=/en/cart`.
+    - After sign-in the account cart holds the lines, there is no merge alert, and the `GUEST_CART_KEY` localStorage entry is `null`.
+  - **Summed**: the account already holds 1 unit and the guest adds 2, so the line shows "Quantity: 3". The alert says "you chose 2, your cart now has 3" and "already held some of it". It runs an a11y check. Closing the alert keeps it closed after navigating away and back.
+  - **Refused**: the editor deletes the product (`DELETE /products/:id`) while it sits in the guest cart. After sign-in the cart is empty, the alert says "you chose 1, your cart now has 0" and "no longer available", and the notifications bell holds one message. A reload removes the alert but not the bell message. The test restores the product afterwards.
+  - **Short**: uses `product.lowStock`, with admin API calls to `receive` and `adjust` stock. The merge clamps the line to quantity 1. The alert says "you chose 2, your cart now has 1" and "Only that many could be added", and a `cart-merge-report-short` marker says "Not enough in stock". The cart line has no `cart-line-availability` marker, and a reload removes the alert. The visible content ends partway through this scenario.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – imports `GUEST_CART_KEY` (used to assert the browser-local cart is cleared after merge), `searchAndOpenProduct` (used by `guestAdds` to navigate to a product), and `submitLoginForm` (used by `signInThroughTheForm` to fill and submit credentials).
+- Imports `GUEST_CART_KEY`, `searchAndOpenProduct`, and `submitLoginForm` from `tests/support/e2e/steps.ts`. These cover the storage key checked for the guest cart, product lookup through the storefront, and the login form submission.
 
 ## Notes
-
-- The "refused product" test calls `cy.apiAs('editor', 'DELETE', …)` to pull a product mid-flow and later restores it via `POST /products/:id/restore`. It also deletes the user's wishlist entry for that product first, because the delete would otherwise add a second bell notification and break the single-message assertion.
-- The "short stock" test explicitly asserts that the alert text contains **only** the two quantity digits (`[2, 2]`) and no stock-count number, per the product's "no number" convention.
-- The merge alert is ephemeral: every test confirms it disappears after `cy.reload()`, while the server-side flag on the cart line (or the bell notification) persists.
-- `cy.checkPageA11y` is called in the "summed" and "short" tests to gate on accessibility of the alert/line markup.
+- The test data is "guarantee" subjects (`product.inStock`, `product.lowStock`), not hard-coded products.
+- Besides the imported helpers, the file relies on custom Cypress commands (such as `cy.restore`, `cy.apiAs`, `cy.subjectId` and `cy.step`) that are defined outside this file.
+- The header comment documents two further scenarios, **Clamped** (a "Only 1 available" warning on the cart line) and the flag that persists on a short line after a reload. Those scenarios fall in the part of the file not shown here.
+- The "Refused" test removes the product from the user's wishlist first. Otherwise the deletion would add a second wishlist notification to the bell.
+- State-changing tests undo their changes: they restore the deleted product, and `cy.restore()` runs in `beforeEach`.

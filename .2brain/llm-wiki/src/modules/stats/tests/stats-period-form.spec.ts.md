@@ -1,36 +1,35 @@
 ---
 source: src/modules/stats/tests/stats-period-form.spec.ts
-sha256: f6a762aa83ddc77f4a4d5b4f65719bb69b3365fd1d476c736dd27cdf294d0979
-signature: fccc5ba272935de1d95fd044f28debd2023b3ad79c7d94bf9274378615dc9667
-generated_at: 2026-11-10T05:52:23.349865+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ccf7262435809e4406fbd8f64ccfc6bc462b2d4a65e3d3f8ce881b76d8365165
+context_sha256: d9745f3a51054338e51e836cf5fc9a232f45c11c0e690faf948d4d70143d9b1b
+generated_at: 2026-12-14T12:54:32.046037+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/stats-period-form.spec.ts
 
 ## Purpose
-
-Unit test suite for the `StatsPeriodForm` component. It verifies that the form correctly applies a valid period, rejects invalid ranges (reversed dates, over-length ranges) with a visible error and a disabled submit button, applies presets instantly, auto-widens the bucket interval when the range grows, and stays in sync when the parent changes `modelValue` externally.
+Vitest component spec for `StatsPeriodForm`. It checks that the form emits `apply` only for a period the API will accept, explains why when it won't, and lets the bucket size (`interval`) follow the date range until the visitor picks one.
 
 ## Key elements
-
-- **`CURRENT`** – Fixture `StatsPeriodChoice` (Sept 2026, `day` interval) used as the default mount prop.
-- **`mountForm(period?)`** – Mounts `StatsPeriodForm` with real Vuetify and i18n plugins, passing `modelValue` and `limits` (`maxRangeDays: 731`, `maxBuckets: 400`).
-- **`applied(wrapper)`** – Extracts the array of `apply` events the form has emitted (returns `[]` if none).
-- **`wireModulesIntoCore()`** – Called once at module top-level to register domain modules before the component's runtime resolves them.
-- **`describe('StatsPeriodForm')`** – Six `it` blocks covering: submit-as-given, reversed-range rejection, over-ceiling rejection, preset click (last-7), bucket auto-widening to `week`, and external prop update.
+- `CURRENT`: the baseline `StatsPeriodChoice` (`2026-09-01` to `2026-09-30`, interval `day`), passed as `modelValue`.
+- `mountForm()`: mounts `StatsPeriodForm` with the real `vuetify` and `i18n` plugins. It passes `limits` of `{ maxRangeDays: 731, maxBuckets: 400 }`.
+- `applied(wrapper)`: returns the `apply` event payloads, or `[]` if none fired.
+- `beforeEach(() => loadLocale('en'))`: makes the text assertions run against English strings.
+- Test cases, all driven through `data-test` selectors:
+  - Submitting unchanged emits `apply` with `CURRENT`.
+  - Setting `from` after `to` shows a "must not be after" message in `stats-period-problem`, disables `stats-apply`, and a submit emits nothing.
+  - Setting `from` to `2020-01-01` shows "at most 731 days".
+  - Clicking the `stats-preset-last-7` preset emits `apply` straight away. The interval is `day`, `to` is a `YYYY-MM-DD` string, and `to` is 6 days after `from`.
+  - Setting `from` to `2026-08-01` and submitting yields interval `week`, because the interval auto-widens.
+  - Calling `setProps` with a new `modelValue` updates the `from` input to `2026-02-01`.
 
 ## Relationships
-
-- **`src/modules/stats/components/StatsPeriodForm.vue`** – The SUT. Mounted via `@vue/test-utils`; tested through its `data-test` DOM attributes and its `apply` emit.
-- **`src/modules/stats/domain/index.ts`** – Re-exports `StatsPeriodChoice`, the type used for the `modelValue` prop and the event payload.
-- **`src/modules/stats/domain/period.ts`** – Likely the defining module for `StatsPeriodChoice` (reached via the domain barrel).
-- **`tests/support/unit/wire-modules.ts`** – Provides `wireModulesIntoCore()`, a side-effect call that wires domain modules into the component's core before the test runs.
+- Tests `src/modules/stats/components/StatsPeriodForm.vue` through its `modelValue` and `limits` props and its `apply` event.
+- Imports the `StatsPeriodChoice` type from `src/modules/stats/domain/index.ts`. That barrel presumably re-exports the type from `src/modules/stats/domain/period.ts`. This spec only imports the type, so it has no direct dependency on `period.ts`.
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at module load, before any test runs, to set up module wiring.
 
 ## Notes
-
-- `wireModulesIntoCore()` is invoked **before** the `import type` of `StatsPeriodChoice`; this is a deliberate ordering so the component's runtime dependency graph is ready when `mount` executes.
-- Tests select elements exclusively by `data-test` attributes (`stats-period-form`, `stats-from`, `stats-period-problem`, `stats-apply`, `stats-preset-last-7`), not by CSS class or tag.
-- The component communicates via a custom `apply` event rather than `update:modelValue`, so the parent is expected to listen for `@apply`.
-- `loadLocale('en')` runs in `beforeEach` to guarantee i18n strings are loaded before assertions on error text (e.g., "must not be after", "at most 731 days").
-- The bucket-widening test only asserts the interval becomes `week`; it does not pin the exact date arithmetic, leaving room for timezone-safe implementation changes.
+- `wireModulesIntoCore()` runs at top level, between the imports. It is imported via a relative path with a `.ts` extension.
+- The preset test checks the `to` format and the 6-day span only, not today's actual date, so it stays stable over time.
+- Tests return promise chains instead of using `async`/`await`.

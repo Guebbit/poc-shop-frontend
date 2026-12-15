@@ -1,34 +1,31 @@
 ---
 source: src/modules/account/stores/oauth-providers.ts
-sha256: be6331f3637d5179e76861664ec96fcc7ea7b32a8ed48cd52a17049de1edb1c6
-signature: a33ebfe9e238715a2fef0122f6a41248ddb04e5462439184bd3f1030abacb16a
-generated_at: 2026-11-10T03:27:18.865338+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:16:47.669924+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/oauth-providers.ts
 
 ## Purpose
-
-Pinia store (Composition API) that holds the deployment's enabled OAuth provider list and exposes two pure helpers (`providerLabel`, `oauthStartUrl`) so login/signup components can render one button per provider. The list is a deployment fact, not per-visitor state, so it is fetched once and cached in the store rather than refetched on every mount.
+Pinia store holding the list of enabled OAuth providers for this deployment, plus pure helpers for rendering one login button per provider. The list is a deployment fact rather than per-visitor state, so it is fetched once and reused instead of refetched on every mount.
 
 ## Key elements
-
-- **`OAUTH_CALLBACK_ERRORS`** (exported const) – The closed set of `?error=` codes the backend's OAuth callback can redirect with, sourced from the API contract's `x-redirect-query` enum. Exposed here so views don't import contract tables directly.
-- **`providerLabel(provider)`** (exported fn) – Returns a display name: looks up an override in `PROVIDER_LABELS` (e.g. `github` → `GitHub`), otherwise capitalises the first letter.
-- **`oauthStartUrl(provider, { continueTo?, locale? })`** (exported fn) – Builds the top-level navigation URL (`{baseURL}/account/oauth/{provider}?…`) that the browser must navigate to for the OAuth redirect dance. Filters out undefined params. Keyed by `StartOAuthLoginParams` via `satisfies` so a param rename is a build error.
-- **`useAccountOAuthProvidersStore`** (exported Pinia store) – Exposes `providers: ref<string[]>`, `loading`, and `fetchProviders()`. `fetchProviders` reads `loadConfig()`, sets `providers` and `loaded`, and is a no-op if `loaded` is already `true`.
+- `OAUTH_CALLBACK_ERRORS`: the closed set of `?error=` codes the backend's OAuth callback redirects with, taken from `REDIRECT_QUERY_ENUMS.completeOAuthLogin.error` in the API contract. It is exported from here so components don't import the contract tables directly.
+- `providerLabel(provider)`: returns a display name. It uses an override from an internal map (currently only `github` → `GitHub`), otherwise the registry key capitalized. Unknown providers still render.
+- `oauthStartUrl(provider, { continueTo?, locale? })`: builds the backend start-login URL, `<axios baseURL>/account/oauth/<provider>` plus an optional query string. Falsy `continue` and `locale` values are dropped.
+- `useAccountOAuthProvidersStore`: Pinia store with id `account-oauth-providers`, written in Composition API form. It exposes:
+  - `providers`: `ref<string[]>`, empty until loaded.
+  - `loading`: the loading flag from the toolkit's `useStructureRestApi`.
+  - `fetchProviders()`: loads the list once. After a successful load it returns the cached list. It reads `config.oauthProviders` through `loadConfig()`, wrapped in the toolkit's `fetchAny`.
 
 ## Relationships
-
-- **`OAuthButtons.vue`** – Consumes `providerLabel` and `oauthStartUrl` to render one anchor/button per provider in the `providers` list.
-- **`ProfileConnectedAccounts.vue`** – Reads the store's `providers` list (and likely `providerLabel`) to display which accounts are connected.
-- **`OAuthCallback.vue`** – Imports `OAUTH_CALLBACK_ERRORS` to map incoming `?error=` query values to user-facing messages.
-- **`oauth.spec.ts`** – Unit-tests the store's fetch-once behaviour, `providerLabel` fallbacks, and `oauthStartUrl` query-string construction.
+- The header comment names `Login.vue` and `Signup.vue` as the consumers of the store and helpers. Those files are not among the graph neighbors.
+- The graph neighbors are `src/modules/account/components/OAuthButtons.vue`, `src/modules/account/components/ProfileConnectedAccounts.vue`, `src/modules/account/views/OAuthCallback.vue`, `src/modules/account/index.ts` and `src/modules/account/tests/oauth.spec.ts`. Their import details are not visible from this file.
+- `OAuthCallback.vue` is presumably where `OAUTH_CALLBACK_ERRORS` is used, since the constant describes the callback's `?error=` codes.
+- External dependencies are `@guebbit/vue-toolkit` (`useStructureRestApi`), `@api/routes` and `@types` (contract enums and `StartOAuthLoginParams`), plus the project's config loader, axios client and query client under `@/infrastructure`.
 
 ## Notes
-
-- `fetchProviders` **swallows failures** (`.catch(() => providers.value)`) and deliberately does **not** set `loaded = true` on error, so the next mount retries instead of caching a transient failure as "no providers, forever". No toast is shown; a login page with zero OAuth buttons is an acceptable degraded state.
-- `oauthStartUrl` reads `instance.defaults.baseURL` (the shared axios instance) rather than `import.meta.env`, so it follows the e2e shard runner's `__APP_CONFIG` runtime override. A build-time env read would miss that.
-- `PROVIDER_LABELS` is an **override** map, not an exhaustive registry. Any provider key absent from it still renders via the capitalise-fallback.
-- The URL built by `oauthStartUrl` is a **real top-level navigation target**, not an API endpoint. The OAuth redirect flow requires the browser to leave the origin and return with cookies; a `RouterLink` or `fetch` call cannot accomplish that. This is why the query is assembled by hand rather than calling the generated `startOAuthLogin` function (whose docblock says it is "not called programmatically").
+- `oauthStartUrl` builds the query by hand because the link must be a real top-level browser navigation, not an API or router call. It uses `satisfies StartOAuthLoginParams`, so renaming a parameter in the contract breaks the build.
+- The URL prefix comes from the axios instance rather than `import.meta.env`. This follows the runtime `__APP_CONFIG` override used by the e2e shard runner, which a build-time env read cannot see.
+- `fetchProviders` swallows errors and resolves with the current `providers`, so no toast is shown. `loaded` stays `false` after a failure or a missing config, so the next mount retries. A transient failure is never cached as "no providers".
+- The UI renders no buttons when the list is empty, meaning no provider is configured.

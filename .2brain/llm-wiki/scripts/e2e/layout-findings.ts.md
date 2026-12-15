@@ -1,46 +1,43 @@
 ---
 source: scripts/e2e/layout-findings.ts
-sha256: d558e1158aeb91a4be23e94ed2f48b516a9ce8ea5a3c450bc04f8a5ad5d15f3e
-signature: 3a1162057b7fe928ad68cb5b4066265ecdd473c44be3e776fec154f9c4666019
-generated_at: 2026-11-10T02:32:57.108620+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a5d1fcd48c0e21a46d5a27c430e00de95be9a3a87b0e6a8cab7a2b9aaaa19f66
+context_sha256: 3faec27b8ae9703f858988740d5e90710e550eb248bfc7aa377284b30b7545aa
+generated_at: 2026-12-14T09:36:08.131447+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/layout-findings.ts
 
 ## Purpose
-
-Pure-data "judgment" layer for the layout sweep: defines the finding/allowance types, decides which findings block a run, stamps allowances onto findings, and formats the failure message. Split from the DOM-collecting code (`layout-checks.ts`) so the rules are unit-testable with no browser.
+Holds the browser-free rules of the layout sweep: what a layout finding is, which findings block a run, how a test case accepts a finding, and how a failure message reads. The module doc says it is split from the DOM-side collector so these rules can be unit tested without a DOM.
 
 ## Key elements
-
-- **`LayoutCheckId`** — union of the six check identifiers (`overflow`, `overlay-fit`, `clipped`, `covered`, `input-font`, `scroll-x`).
-- **`LayoutMode`** — `'normal' | 'text-spacing' | 'text-200'`; the text treatment active when a finding was produced.
-- **`LayoutFinding`** — plain-data record of one layout problem (check, severity, selector, rect, detail, optional `allowed` reason). No DOM node is retained.
-- **`LayoutAllowance`** — a per-element, per-check opt-out with a required reason and optional viewport scope.
-- **`LayoutCaseOptions`** — case-level knobs: `only` (restrict viewport set) and `allow` (list of allowances).
-- **`assertReason` / `assertCaseOptions`** — validate that every opt-out carries a substantive reason (≥ 20 chars, not a placeholder); called at spec-collection time so a bad reason fails immediately.
-- **`applyAllowances`** — marks matching findings with the allowance's reason; accepted findings stay in the list for the report (D2.8).
-- **`blockingFindings`** — filters to `severity === 'blocking'` findings that have no `allowed` reason.
-- **`gateMessage`** — renders the multi-line failure string shown in CI output.
-- **`sizesFor`** — returns the ordered viewport list a case should run (all, or the `only` subset).
-- **`TEXT_SPACING_CSS` / `TEXT_200_CSS`** — the CSS snippets injected for the two non-normal text modes.
-- **`TEXT_MODE_AT`** — maps `desktop → 'text-200'`, `phone → 'text-spacing'`; the sweep's single source of truth for which text mode applies at which size.
-- **`BLOCKING_TEXT_MODES`** — `['normal', 'text-spacing']`; only these modes produce blocking findings (Q2.4).
+- **Types**
+  - `LayoutCheckId` and `FocusCheckId` name the checks. The layout checks are `overflow`, `overlay-fit`, `clipped`, `covered`, `input-font`, `scroll-x` and `raw-text`. The focus checks are `focus-obscured` and `focus-indicator`.
+  - `LayoutMode` is `normal`, `text-spacing` or `text-200`.
+  - `LayoutFinding` is plain data (check, mode, severity `blocking`/`advisory`, selector, text, detail, rect, optional `allowed` reason).
+  - `LayoutAllowance` accepts one selector for one check, with a reason and an optional `viewports` limit.
+  - `LayoutCaseOptions` has `only` (restrict viewports, with a reason) and `allow` (a list of allowances).
+- `assertReason(reason, where)` throws unless the reason is at least 20 characters (after trimming) and does not start with `todo`, `fixme` or `temp` (case-insensitive). The error message points to an opt-out section in the layout-sweep docs.
+- `assertCaseOptions(name, options)` runs `assertReason` on the `only` reason and on each `allow` reason.
+- `applyAllowances(findings, viewport, allow)` returns the findings with `allowed` set to the reason on those that match an allowance. A match needs the same check, a selector match and a viewport match. The first matching allowance wins.
+- `blockingFindings(findings)` returns findings that are `blocking` and have no `allowed`.
+- `gateMessage(label, viewport, blocking)` formats the failure text `[layout <label> @ <viewport>] N blocking finding(s):`, followed by one line per finding. Each line is `check (mode) — selector — detail`, and the mode is omitted when it is `normal`.
+- `sizesFor(order, options)` returns the matrix sizes a case runs at: all of them, or those in `only.viewports`, kept in matrix order.
+- `FocusVisibility` and `focusVisibility(seen, sampled)` return `hidden` when no sampled point shows the element, `partly-hidden` when some do not, and `visible` otherwise.
+- `TEXT_SPACING_CSS` is the WCAG 1.4.12 text-spacing override.
+- `TEXT_200_CSS` approximates a 200% font setting with `html { font-size: 200% }`.
+- `TEXT_MODE_AT` maps `desktop` to `text-200` and `phone` to `text-spacing`. It is the policy for which size gets which extra text mode.
 
 ## Relationships
-
-- **`scripts/e2e/viewports.ts`** — imports the `ViewportName` type; every function that deals with sizes is parameterised by it.
-- **`tests/support/e2e/layout-checks.ts`** — produces `LayoutFinding` objects from a live page; this file consumes and judges them.
-- **`tests/support/e2e/layout-task.ts`** — orchestrates the per-viewport walk; calls `sizesFor`, `applyAllowances`, `blockingFindings`, and `gateMessage`.
-- **`tests/e2e/specs/layout-checks.cy.ts`** — the Cypress spec that invokes the layout task and asserts on `gateMessage` output.
-- **`tests/support/e2e/a11y-sweep.ts`** — sibling sweep; `gateMessage` is intentionally shaped to mirror the axe gate's format for consistent CI output.
-- **`tests/unit/scripts/e2e/layout-findings.spec.ts`** — unit tests exercising every exported function without a DOM.
+- Imports the `ViewportName` type from `scripts/e2e/viewports.ts`.
+- `tests/support/e2e/layout-checks.ts` hosts `collectLayoutFindings`, which turns a live page into the findings this file judges.
+- `tests/unit/scripts/e2e/layout-findings.spec.ts` unit tests these rules.
+- `tests/e2e/specs/layout-checks.cy.ts`, `tests/support/e2e/layout-task.ts` and `tests/support/e2e/a11y-sweep.ts` are graph neighbors. The file itself shows no direct interaction beyond the finding and option types, and says `gateMessage` is shaped like the axe gate's.
 
 ## Notes
-
-- `selectorMatches` (module-private) uses prefix + delimiter matching (space, dot, or `[`) rather than full string equality, so an allowance on `#nav` also covers `#nav .item`.
-- `applyAllowances` does **not** remove accepted findings — they remain in the array (tagged with `allowed`) so the report still lists them.
-- `assertCaseOptions` is expected to run at spec-collection time (not at assertion time), giving a fast, clear error for malformed opt-outs.
-- `TEXT_MODE_AT` is a `Partial` record; any viewport absent from it runs only in `'normal'` mode.
-- `PLACEHOLDER_REASON` is a case-insensitive regex anchored to the start, so a legitimate reason that merely *contains* "todo" later in the string passes.
+- Selector matching is exact, or the pattern followed by `.`, a space or `[`. The `selectorMatches` helper and the `LayoutAllowance.selector` doc comment differ here: the doc comment lists only space and `.`, while the code also accepts `[`.
+- An allowed finding stays in the list so it still reaches the report. It only stops counting as blocking.
+- Allowances are per element and per check, never a whole check (D2.8).
+- `focusVisibility` follows WCAG 2.4.11 and 2.4.12. A part-hidden element is advisory, and only a fully hidden one is treated as a failure.
+- Bad reasons throw when `assertCaseOptions` runs, which the source comments say is when the spec is collected.

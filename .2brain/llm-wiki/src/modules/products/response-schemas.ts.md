@@ -1,29 +1,23 @@
 ---
 source: src/modules/products/response-schemas.ts
-sha256: 534b95ee0ba74db94dec4b65f230cfc7ac7fcb5c4c4045050855c21c1ee2ba3d
-signature: 2e3fc844c81052bb385b8ed904a109a3896125eb664c1b779e82354aa19238a9
-generated_at: 2026-11-10T05:21:33.050827+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a7ee689f1f6f3f070bf4430ae635573f116e62d01d9b25af8b4156d85522a789
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:21:13.810379+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schemas for every REST endpoint attributed to the `products` module. These rows feed the central response-schema map so that, when the products domain is enabled, contract validation is applied to its endpoints automatically.
+Declares the response-schema rows for the `products` backend module. It collects every operation that the generated route table (built from `openapi.yaml`'s `x-module` stamps) attributes to `products`, so the HTTP layer can validate response envelopes for those endpoints.
 
 ## Key elements
-
-- **`productsResponseSchemas`** (exported const, typed `ResponseSchemaRoute[]`) — Built by calling `routesForModules(schemas, ['products'])`. Filters the shared `@api/schemas` registry down to only the routes stamped with the `products` module tag (via `openapi.yaml` `x-module`). This is the sole export of the file.
-- **`routesForModules`** (imported from `@/infrastructure/http/response-schema-map`) — The helper that selects schema rows for a given list of module names.
-- **`ResponseSchemaRoute`** (imported type from the same module) — Describes a single route's expected response envelope (status codes, content-type, schema reference).
+- `productsResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['products'])`, where `schemas` is the namespace import of `@api/schemas`.
 
 ## Relationships
-
-No direct graph neighbors are recorded for this file. It is a leaf consumer: it imports from `@/infrastructure/http/response-schema-map` and `@api/schemas` but nothing else imports it. Its effect is indirect — it is picked up by the module-manifest mechanism, which registers the array with the global response-schema map.
+- `@api/schemas` supplies the schema definitions passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map` supplies `routesForModules` and the `ResponseSchemaRoute` type. The type's own docblock states the two rules every row obeys.
+- The module manifest registers `productsResponseSchemas`. The file's docblock says enabling the domain turns its contract validation on, and deleting the module folder turns it off. The manifest itself isn't shown here.
 
 ## Notes
-
-- **Enable/disable by presence:** The file is wired through the module manifest. Deleting the `src/modules/products/` folder (or disabling the domain) removes these rows from the schema map without touching the map code itself.
-- **Generation upstream:** The route list ultimately originates from `contracts/rest/routes.ts`, which is generated from `openapi.yaml` `x-module` annotations. If a new products endpoint appears in the OpenAPI spec, a regeneration of that contract file is what brings the row into scope here — no manual list edit in this file is expected.
-- **Single-responsibility file:** This module intentionally contains no logic beyond the one-line `routesForModules` call. Validation rules live in `@api/schemas` and the map infrastructure; editing this file only changes *which* module's rows are included.
+- The file contains no per-route logic. Which routes appear is decided by the generated table and its `x-module` stamps, and the `'products'` argument selects them.

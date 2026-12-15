@@ -1,32 +1,25 @@
 ---
 source: src/modules/products/tests/e2e/products.visual.cy.ts
-sha256: 6f86ac4c7c9eb0d1f034245cee8c163d3c51468a46eadc679d05955910634d11
-signature: 6f86ac4c7c9eb0d1f034245cee8c163d3c51468a46eadc679d05955910634d11
-generated_at: 2026-11-10T05:23:48.891044+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6f86ac4c7c9eb0d1f034245cee8c163d3c51468a46eadc679d05955910634d11
+context_sha256: 1dc013d72030c971afe80bf9cc359259eb0933741b0c49fe4960d8397bf25e10
+generated_at: 2026-12-14T12:23:40.296762+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/products.visual.cy.ts
 
 ## Purpose
-
-Declares which screens, routes, and viewports the **products** module must be captured under in the visual-regression sweep. The file itself performs no test logic; it only supplies the screen list to the shared `sweepVisual` runner.
+Declares the screens covered by the products module's visual-regression sweep. It holds only the list of screens. The sweep mechanism lives in `tests/support/e2e/visual-sweep.ts`. The suite is not part of `npm run complete`. Run it with `npm run test:e2e:visual`. Re-record baselines with `npm run test:e2e:visual:update`, and only after looking at the diff image.
 
 ## Key elements
-
-- **`sweepVisual('products', [...])`** — Single top-level call that registers three screen entries:
-  - `products-list` (light theme) at `/en/products` — viewports: desktop, phone, tablet. `readySelector: '#products-list-page'`.
-  - `products-list` (dark theme) at `/en/products` — viewport: phone only.
-  - `product` (detail page) at a dynamically resolved route (`/en/products/{id}` via `cy.subjectId('product.rich')`) — viewports: desktop, phone. `readySelector: '#product-target'`.
-- **Dynamic route** (`route: () => …`) — The detail-page entry resolves the product ID at run time from a seeded fixture rather than hard-coding a literal ID.
+- `sweepVisual('products', [...])`: the only call in the file. It registers the products screens with the sweep helper.
+- `products-list` (desktop, phone, tablet): route `/en/products`, ready when `#products-list-page` exists. A comment notes that filters stack above the grid on a phone, while the tablet keeps the grid wide.
+- `products-list` (phone, dark theme): the same route and ready selector, with `theme: 'dark'`.
+- `product` (desktop, phone): the route is a function that builds `/en/products/${id}` from a seeded subject id. Ready when `#product-target` exists. A comment describes this as the storefront's main page, reached through a seeded guarantee rather than a literal id.
 
 ## Relationships
-
-- **`tests/support/e2e/visual-sweep.ts`** — Provides the `sweepVisual` function that this file imports and calls. All capture, viewport, theme, and re-recording mechanics live in that module; this file is purely declarative input to it.
+- Imports `sweepVisual` from `tests/support/e2e/visual-sweep.ts`. That helper takes the module name and the screen entries (`name`, `route`, `readySelector`, `viewports`, optional `theme`) and runs the sweep.
 
 ## Notes
-
-- **Not included in `npm run complete`.** Run it with `npm run test:e2e:visual`.
-- **Re-recording:** Use `npm run test:e2e:visual:update` only *after* visually inspecting the diff image (per the file's header comment).
-- Viewport selection is intentional and commented: the phone view captures the stacked-filter layout, while tablet keeps the wide grid. The dark-theme entry exists only for phone because that is the mobile dark-mode experience that differs structurally.
-- The `readySelector` values (`#products-list-page`, `#product-target`) must match IDs present in the rendered page; if a component renames its root ID, the sweep will hang waiting for a selector that never appears.
+- A `route` can be a plain string or a function that returns a Cypress chain resolving to a path.
+- The same `name` (`products-list`) is used for two entries, with different viewports and theme. The dark entry covers only the phone viewport.

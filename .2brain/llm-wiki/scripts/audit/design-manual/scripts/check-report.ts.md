@@ -1,37 +1,39 @@
 ---
 source: scripts/audit/design-manual/scripts/check-report.ts
-sha256: 679829bc03e8c9202e471abf4a14e02bbd1db68933d991befc805f7280b70234
-signature: 8f0b18f807b1d62140a243cf817186cf79f76db35339ca685eb40efeac5cdf04
-generated_at: 2026-11-10T02:21:48.094887+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b453d3b40675ae2e32a62d7881be2e81d599ba7bf3eb81eeb8abb9978a5768b9
+context_sha256: 35293f525753d7bf74576d770e4cc2a6f88b4356da6a83b961a8e0c1bd408097
+generated_at: 2026-12-14T09:27:49.189369+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/check-report.ts
 
 ## Purpose
-
-Pure citation validator for design-review reports. Given a markdown findings table and a `CitationSources` oracle, it verifies every row's tile exists (in manifest and on disk), every `file:line` citation is in-bounds, every item matches the D1–D16 checklist or the `+ name — anchor` reviewer-addition format, severity is S1–S3, and the fix cell is non-empty. It is deliberately side-effect-free so the CLI and tests can each supply their own sources.
+The deterministic citation check of the design review. A design verdict has no oracle, but a citation does: the tile must exist and the cited line must exist. This module validates a markdown findings report against injected sources and returns the failures. It is pure (no I/O); `check.ts` is the CLI wrapper.
 
 ## Key elements
-
-- **`checkReport(markdown, sources): CheckResult`** — The single public entry point. Scans a markdown document line-by-line, identifies the findings table (any table whose header contains both `tile` and `severity`), and returns `{ checked, failures }`.
-- **`CitationSources`** (exported interface) — The oracle contract: `manifestTiles` (set of valid tile paths), `fileExists(file)`, and `lineCount(file)`. The CLI backs it with real filesystem/manifest; tests back it with fixtures.
-- **`CitationFailure`** (exported interface) — One failed check: `row` id, `column` name, and a human-readable `reason` sentence.
-- **`CheckResult`** (exported interface) — `{ checked: number, failures: CitationFailure[] }`.
-- **`cellsOf`, `unquote`, `columnsOf`, `isFindingsTable`** — Internal helpers for parsing markdown table rows into trimmed cells, detecting the findings-table shape from headers, and stripping backtick quoting.
-- **`sourceProblemOf`** — Validates a `file:line` or `file:from-to` citation against `sources.lineCount`; returns a reason string or `undefined`.
-- **`checkRow`** — Runs all five column checks (tile, source, item, severity, fix) for a single row.
-- **Regexes:** `CHECKLIST_ITEM` (D1–D16), `ADDED_ITEM` (`+ name — anchor`), `SOURCE_CITATION` (path + line/range), `UNESCAPED_PIPE` (table cell splitting).
+- `checkReport(markdown, sources)`: the main export. It scans the markdown line by line, finds findings tables, validates each data row, and returns a `CheckResult`.
+- `CitationSources`: the lookup interface, with three members: `manifestTiles` (a set of repo-relative tile paths), `fileExists(file)`, and `lineCount(file)`, which returns `undefined` for a missing file.
+- `CitationFailure`: one failure, with `row` (the id cell, or `row <n>`), `column` (`tile | source | item | severity | fix | table`) and a `reason` sentence.
+- `CheckResult`: `{ checked, failures }`, where `checked` is the number of finding rows examined and `failures` are in row order.
+- `cellsOf`: splits a table line into trimmed cells. It honors escaped `\|`.
+- `columnsOf` / `isFindingsTable`: map header cells to column indexes. A findings table is one with both a `tile` and a `severity` column.
+- `sourceProblemOf`: validates a `file:line` or `file:from-to` citation. It checks the format, that the file exists, and that the range is within 1..lineCount.
+- `checkRow`: checks one row for these problems:
+  - the tile is not in the manifest, or is in the manifest but not on disk;
+  - the source citation does not resolve;
+  - the item is neither `D1`–`D17` nor `+ name — anchor`;
+  - the severity is not `S1`–`S3`;
+  - the fix has no letter or digit.
 
 ## Relationships
-
-- **`scripts/audit/design-manual/scripts/check.ts`** — The CLI wrapper. It constructs a concrete `CitationSources` (reading the manifest and the disk), calls `checkReport`, and renders the result to stdout/exit-code. This file is the pure logic; `check.ts` is I/O.
-- **`tests/unit/scripts/audit/check-report.spec.ts`** — Unit tests that supply fixture-based `CitationSources` and assert on the `CheckResult` returned by `checkReport` for various markdown inputs.
+- `scripts/audit/design-manual/scripts/check.ts`: the CLI that calls `checkReport`. It builds `CitationSources` from the manifest and the disk.
+- `tests/unit/scripts/audit/check-report.spec.ts`: unit tests that supply fixture-backed `CitationSources`.
 
 ## Notes
-
-- A report with **no** table at all passes with `checked: 0`; a report with tables but **none** shaped as a findings table (missing `tile` or `severity` header) fails with a single `column: 'table'` entry. This prevents a mangled header from silently passing.
-- Table detection is header-driven, not position-driven: column order can vary, and extra columns (e.g. `id`) are tolerated.
-- Escaped pipes (`\|`) inside cells are preserved; unescaped pipes are the cell delimiter.
-- The `row` label in a failure is the value of the `id` cell if present, otherwise `row <n>` (1-based within the table).
-- The module is marked `@module` — no named default export, no side effects on import.
+- A report with no tables at all passes (0 rows checked). A report that has tables but no findings table fails with a `table` failure, so a mangled header cannot become a silent pass.
+- Header detection is case-insensitive. The source column matches a header containing `file:line` or `source`. The `id`, `item`, `tile`, `severity` and `fix` headers must match exactly.
+- A table ends at the first line that does not start with `|`. A new table then gets its own header detection, and row numbering restarts.
+- Backticks are stripped from cells before checking.
+- If a row has no id cell, or the id is empty, it is labelled `row <n>`, counted within its table.
+- A missing cell is treated as an empty string, so it fails the relevant check instead of throwing.

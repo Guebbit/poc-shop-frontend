@@ -1,44 +1,51 @@
 ---
 source: src/modules/account/stores/auth.ts
-sha256: e59b4a5ea3708bc810c82cc5c19de3e3a53f1d6270a66b6f04dadd36e3c9cae6
-signature: 61cb518a278257fab79ce915b2c9d4869df9e5715123b75f3c2867559c9bc561
-generated_at: 2026-11-10T03:26:34.433265+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c609cdfae0a16a06ff2541c69779b1c5c62ab089926a77a9f951fc965290bc7d
+context_sha256: 1412cab97bebf191bd80485390e192b25e4562f0817f0c8fecb1b60ce3f9f189
+generated_at: 2026-12-14T10:15:44.073171+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/stores/auth.ts
 
 ## Purpose
-
-Pinia store (Composition API form) that owns the session-lifecycle verbs: login, signup, password reset, and logout. It wraps `useStructureRestApi` for the HTTP calls and coordinates with the session and profile stores, chaining `.then` rather than awaiting each step. It deliberately does **not** own the editable user record — that belongs to `src/modules/account/stores/profile.ts`.
+Pinia store (`useAccountAuthStore`, id `account-auth`) that owns the session lifecycle: login, signup, password reset, and logging out. It wraps the generated API calls through `useStructureRestApi` (`fetchAny`) and chains each result into the credential and profile stores. Once a session exists, the editable profile record belongs to `src/modules/account/stores/profile.ts`, not here.
 
 ## Key elements
-
-- **`LoginOutcome`** (type export) — Discriminated union the caller branches on: `{ kind: 'session' }`, `{ kind: 'mfa', challenge, expiresAt, methods, defaultMethod? }`, or `{ kind: 'deletion-pending', challenge, expiresAt, purgeAt }`.
-- **`useAccountAuthStore`** (store export) — The store itself. Notable actions:
-  - `login(email, password, remember?, options?)` — Calls the login API, routes the response through `toLoginOutcome`. On a plain session it adopts the token and fetches the profile; on MFA or deletion-pending it returns the challenge without touching the session store.
-  - `signup({ email, password, username?, passwordConfirm?, termsAccepted, analyticsConsent? }, options?)` — Registers a new account with an **idempotency key** (same key on network retry, fresh key on other outcomes). Signs the caller in via cookies.
-  - `setAvatarAfterSignup(imageUpload, options?)` — Second half of signup: restores session from cookies, fetches profile, then `PATCH /account` with the file.
-  - `requestPasswordReset(email, options?)` — Sends a reset token to the given email.
-  - `confirmPasswordReset(token, password, passwordConfirm, termsAccepted?)` — Completes the reset and calls `endLocalSession()` on the profile store.
-  - Logout actions (this device / all devices) — Truncated in source but present.
-- **`toLoginOutcome`** (internal) — Narrows the raw API union (`AuthTokens | MfaChallenge | DeletionPending`) into `LoginOutcome` using the `in` operator.
+- `LoginOutcome` (exported type): discriminated union that `login()` resolves with.
+  - `{ kind: 'session' }`
+  - `{ kind: 'mfa', challenge, expiresAt, methods, defaultMethod? }`
+  - `{ kind: 'deletion-pending', challenge, expiresAt, purgeAt }`
+- `useAccountAuthStore`: the store definition (Composition API form).
+- `toLoginOutcome` (internal): maps the raw login response to a `LoginOutcome`.
+  - It narrows with `'mfaRequired' in data` and `'deletionPending' in data`.
+  - Otherwise it calls `credential.adoptSession(data, remember)`, then `fetchProfile(true, data.account)`, and resolves `{ kind: 'session' }`.
+- `login(email, password, remember = false, options?)`:
+  - Calls `apiLogin`, mapping `remember` to `RememberTier.long`, or `undefined` when unchecked.
+  - Throws if `fetchAny` resolves with no value.
+  - `options` are axios overrides, used for example to attach an anti-bot `HumanCheck` token on retry.
+- `signup({ email, password, username?, passwordConfirm?, termsAccepted: true, analyticsConsent? }, options?)`:
+  - `username` defaults to `email` and `passwordConfirm` to `password`.
+  - Sends through `sendKeyed` with an idempotency key from `useIdempotencyKey`.
+  - Resolves `undefined`.
+- `setAvatarAfterSignup(imageUpload, options?)`: calls `credential.restoreFromCookies()`, then `profile.fetchProfile(true)`, then `profile.updateProfile({ imageUpload }, options)`.
+- `requestPasswordReset(email, options?)`: calls `apiRequestPasswordReset`.
+- `confirmPasswordReset(token, password, passwordConfirm, termsAccepted?)`: calls `apiConfirmPasswordReset`, then `useAccountProfileStore().endLocalSession()`. `termsAccepted` is sent only when truthy.
+- Sign-out actions: the doc comments describe signing out of this session only and signing out of every device (`logoutEverywhere`). The visible content cuts off before their definitions, so they are not described further here.
 
 ## Relationships
-
-- **`src/modules/account/stores/profile.ts`** — `login` calls `fetchProfile` after adopting a session; `confirmPasswordReset` calls `endLocalSession()`; `setAvatarAfterSignup` calls `restoreFromCookies` → `fetchProfile` → `updateProfile`.
-- **`src/modules/account/stores/two-factor.ts`** — The MFA branch of `login` returns a challenge that `two-factor`'s `submitLoginCode` consumes; the `remember` flag rides along to that second step.
-- **`src/modules/account/stores/deletion-restore.ts`** — The `deletion-pending` outcome carries a `challenge`/`purgeAt` pair that the restore flow submits to `POST /account/login/restore`.
-- **`src/modules/account/views/Login.vue`** — Calls `login()` and passes `AxiosRequestConfig` (a solved `HumanCheck` token on anti-bot retry).
-- **`src/modules/account/routes.ts`** — Route guards / navigation depend on the auth state this store establishes.
-- **`src/modules/account/components/ProfileSessions.vue`** — Consumes session state set by this store (or triggered by its logout actions).
-- **`src/modules/account/tests/auth-login-mfa.spec.ts`**, **`src/modules/account/tests/auth-login-restore.spec.ts`**, **`src/modules/account/tests/auth-session.spec.ts`**, **`src/modules/account/tests/auth-signup.spec.ts`**, **`src/modules/account/tests/confirm-once.spec.ts`**, **`src/modules/account/tests/password-reset-confirm-view.spec.ts`**, **`src/modules/account/tests/password-reset-request-view.spec.ts`** — Cover each action's happy path and error contracts.
+- `src/modules/account/stores/credential.ts`: `useCredentialStore` holds the token. This store calls `adoptSession` and `restoreFromCookies` on it.
+- `src/modules/account/stores/profile.ts`: `useAccountProfileStore` is asked to `fetchProfile`, `updateProfile` and `endLocalSession`. The docs also say it drops its cache on the way out.
+- `src/modules/account/stores/two-factor.ts`: the MFA branch of `login` hands back a challenge. The docs say the second step is `useAccountTwoFactorStore().submitLoginCode`, which carries the `remember` choice along.
+- `src/modules/account/stores/deletion-restore.ts`: the `deletion-pending` outcome carries a claim check for `POST /account/login/restore`. This is presumably consumed by that store.
+- `ProfileSessions.vue`, `index.ts` and `routes.ts` are neighbors in the graph, but the visible content doesn't show how they interact with this store.
+- The `tests/` specs cover login with MFA, login with restore, sessions, signup, confirm-once, anti-bot login and the password-reset views.
+- External imports: `queryClient` (from the infrastructure query client) is passed to `useStructureRestApi`; `sendKeyed` and `useIdempotencyKey` (from the infrastructure HTTP idempotency helpers) back the signup key; `@api` and `@types` supply the generated API functions, `RememberTier` and `MfaChallenge`.
 
 ## Notes
-
-- **No caching**: `login` calls `fetchAny` *without* a cache key; the trailing `if (!outcome) throw` guards against a code path that cannot currently occur but would be dangerous if it did.
-- **`remember` semantics**: Maps to `RememberTier.long` (≈ 30 days). Unchecked → browser-session cookie. The 2FA path forwards this to the second step.
-- **Idempotency key lifecycle for signup**: The same key is reused on a network/5xx retry (preventing duplicate accounts); any other outcome (success, 422) calls `settle()` to mint a fresh key for the next attempt.
-- **`termsAccepted` is typed `true`** (not `boolean`) because the API contract declares `enum: [true]` — you cannot pass `false`.
-- **`toLoginOutcome` uses `in` guards**, not optional property access, because `AuthTokens` has no `mfaRequired` field at all; a simple `data.mfaRequired` check would not narrow.
-- **Signup signs the user in** (sets cookies); the access token is minted later by the router's restore guard or by `setAvatarAfterSignup` → `restoreFromCookies`.
+- `signup` does sign the caller in, but only by setting cookies. The access token is minted later by the router's restore guard or by `setAvatarAfterSignup`. No avatar is sent at signup because the API takes JSON only.
+- The signup idempotency key is reused after a lost connection or `IDEMPOTENCY_IN_FLIGHT`. Any actual answer, including a 5xx or a 422, mints a fresh key.
+- `login` does not touch the credential store on the MFA branch, because an `MfaChallenge` response carries no token.
+- A failed avatar upload after signup leaves a signed-in account with no avatar. The docs say the profile page fixes this.
+- `confirmPasswordReset` drops the local session, since the reset invalidates every session server-side.
+- The file imports `useAnalyticsConsentStore`, but it isn't used in the visible portion.

@@ -1,32 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/vi5-a-guest-cart-shrinks.cy.ts
-sha256: e4cb9731cfb682bb46c1c3ef199e21fea5a230793f60cf89cce5a1fa3ad444fa
-signature: 0fe242c909afe74058a1d01d97e1d26b097d60e1c8f3d80d21217a183a8bb29e
-generated_at: 2026-11-10T07:23:08.732955+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4b2564ba7a1c185fe380914cf64e17ad6fb99e1fe449cc24ff2902ac0a9bc7a6
+context_sha256: 222352738f82baf32ab80c00ce6bcb8f7732aaa480ba1fd8d3812ec309952cbd
+generated_at: 2026-12-14T14:22:01.021639+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/vi5-a-guest-cart-shrinks.cy.ts
 
 ## Purpose
-
-Cypress e2e journey test (VI5) that verifies a guest's cart never trusts the locally-stored copy for prices or product state. It simulates an editor changing the shop (repricing, deleting, setting a product off-sale) via the API, then asserts the browser cart reflects those changes only after a reload. It also exercises quantity stepping, line removal, and full cart clearing (including `localStorage` wipe).
+Cypress end-to-end journey "VI5 · A guest cart shrinks". A guest with no account fills a cart, then the shop changes underneath them (a product is repriced, deleted, or made not purchasable). The test verifies that the browser stores only the guest's choices (products and quantities), while prices and line states are read live from the API after each reload. It requires the `cart` and `products` modules (`// requires-module: cart, products`).
 
 ## Key elements
-
-- **`BAR_COUNT`** — CSS selector for the nav-badge bubble that displays the live item count.
-- **`priceOf(text)`** — Parses a cart-line string (`"unit × qty = total"`) and returns `{ unit, total }` in cents by delegating to `cents()`.
-- **`guestAdds(name)`** — Visits `/en/products`, searches for the named product, and clicks *Add to cart* once.
-- **`describe('VI5 · A guest cart shrinks')`** — Single spec that walks through: adding three products → verifying API-sourced prices → editor reprices one → reload shows new price → step-down / remove / reload persistence → editor deletes one (line marked "No longer available") → editor sets another off-sale (line marked "Not available right now") → clear-confirmation dialog empties cart and `localStorage`.
+- `BAR_COUNT`: selector for the nav badge bubble, the one place the unit count is shown.
+- `priceOf(text)`: parses a cart line's `unit × quantity = total` text into `{ unit, total }` in cents, using `cents`.
+- `guestAdds(name)`: visits `/en/products`, opens the named seeded product through `searchAndOpenProduct`, and clicks `add-to-cart` once.
+- The single `it` scenario, which uses the seeded subjects `product.inStock`, `product.barebones` and `product.rich`, runs these steps:
+  1. The guest adds all three products. The badge shows 3, there are 3 cart lines, each line's unit price matches the API price, and the total matches the sum.
+  2. The editor raises one product's price by 1.00 through the API. After a reload, that line and the total show the new price.
+  3. One line is increased then decreased, after which its decrease button is disabled. Another line is removed. The cart and badge show 2 lines, and still do after a reload.
+  4. The editor deletes a product. After a reload, that line shows `guest-cart-line-removed` ("No longer available").
+  5. The editor sets another product `purchasable: false`. After a reload, `guest-cart-line-unavailable` shows "Not available right now".
+  6. Clearing the cart asks for confirmation via `app-dialog-confirm`. The cart lines then disappear and `localStorage[GUEST_CART_KEY]` is `null`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — Imports `GUEST_CART_KEY` (the `localStorage` key asserted on clear), `cents` (dollar-string → integer-cents converter), and `searchAndOpenProduct` (storefront search + product-page navigation helper).
-- **`scripts/e2e/cents.ts`** — Source of the `cents` utility that `priceOf` and the total assertions rely on (re-exported through `steps.ts`).
+- `tests/support/e2e/steps.ts`: provides `GUEST_CART_KEY`, `cents` and `searchAndOpenProduct`, all imported here.
+- `scripts/e2e/cents.ts`: not imported directly. It is a graph neighbor, and this file reaches money parsing through the `cents` it imports from `steps.ts`.
 
 ## Notes
-
-- `beforeEach` calls `cy.restore()` to reset the seeded database between runs; the single `it` is the only test in this file.
-- The test uses `cy.subjectProduct` guarantees (`product.inStock`, `product.barebones`, `product.rich`) to obtain concrete product fixtures at runtime rather than hard-coding IDs or prices.
-- All editor mutations go through `cy.apiAs('editor', …)` to simulate backend changes, reinforcing the invariant that the browser never computes money.
-- The `requires-module: cart, products` comment at the top indicates which feature modules must be present in the environment for this journey to run.
+- The file also relies on custom Cypress commands (`cy.restore`, `cy.subjectProduct`, `cy.step`, `cy.apiAs`, `cy.goToCart`) that are not defined here.
+- The editor changes shop state through `cy.apiAs('editor', ...)` (PATCH or DELETE on `/products/:id`), not through the UI.
+- Prices are compared as integer cents (`Math.round(Number(price) * 100)`), which avoids floating-point mismatches.
+- `beforeEach` visits `/en` and then calls `cy.restore()`.
+- The `cy.subjectProduct` calls are nested to share all three product records across the single long test.

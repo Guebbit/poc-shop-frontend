@@ -1,41 +1,38 @@
 ---
 source: scripts/e2e/device-session.ts
-sha256: 0c731a563d0eaa1fb2cbeb45605349a35599b1333ea87b1de3efab183e97f6a6
-signature: 3ca52534cdef27a3d2e3a51b0243ce1cd0dadcebe21841c056a7883b58894480
-generated_at: 2026-11-10T02:32:29.855489+00:00
-model: ollama:qwen3.8:27b
+source_sha256: dc860408cf3ad9ed2bac0be4187bd68697b40a292d57ea976929813df7ef6c06
+context_sha256: 17d1c8654fdcceee668aab245cebc1e8095cc137aa023bf2868ca19f5801a2c3
+generated_at: 2026-12-14T09:35:41.983598+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/device-session.ts
 
 ## Purpose
-
-Simulates a "second device" in e2e journey tests: a server-side login that carries its own session cookie (and, in `jwt` mode, an access token) independent of the Cypress page's session. Exists so specs can prove cross-device effects — logout-everywhere, password reset, session expiry — by asserting that this device's subsequent refresh returns 401.
+Creates a "second device" for end-to-end journeys, entirely server-side. It logs in with Node `fetch` and keeps its own session cookie (and, in `jwt` mode, access token), so the Cypress page's own session is untouched. The kept cookie lets a spec prove that a logout-everywhere or password reset really revoked the device, because a later refresh fails. It is free of Cypress and sits outside `tests/support/e2e/`, so the unit suite can test it without a browser.
 
 ## Key elements
-
-- **`Device`** (interface) — the state a device holds: `apiUrl`, `mode` (`'jwt' | 'cookie'`), `token`, `cookie`.
-- **`DeviceResponse`** (interface) — a call's result: `status`, parsed `body`, and the `Device` as it stands after the call.
-- **`sessionCookieFrom(headers)`** — extracts the `__Host-session` value from `Set-Cookie` headers; returns `null` when the cookie was cleared.
-- **`deviceLogin(credentials)`** — reads `GET /config` for the session mode, posts credentials to `/account/login`, answers a TOTP challenge if one is presented, and returns a `Device`. Throws on failure.
-- **`deviceRefresh(device)`** — checks whether the session is still alive: `POST /account/refresh` in `jwt` mode, `GET /account` in `cookie` mode. Returns the response (including 401) rather than throwing.
-- **`deviceRequest({device, path, method, body})`** — a single authenticated API call carrying both the bearer token and the session cookie. Returns the response without mutating the device's token/cookie.
-- **`answerChallenge`** (internal) — second-step TOTP flow using `loginTotpCodeFor`.
-- **`afterAnswer`** (internal) — produces the updated `Device` after a call (rotates token/cookie from the response).
+- `SessionMode` (`'jwt' | 'cookie'`): the deployment's `NODE_SESSION_MODE`, read from `GET /config`.
+- `Device`: a plain value holding `apiUrl`, `mode`, `token` (empty in `cookie` mode) and `cookie` (`__Host-session=<credential>`).
+- `DeviceResponse`: `{ status, body, device }`. A non-2xx status is returned as data, not thrown.
+- `DeviceCredentials` / `DeviceRequest`: the input shapes for login and request.
+- `deviceLogin(credentials)`: reads the session mode, posts `/account/login`, and answers a two-factor challenge via `/account/login/2fa` when `totpSecret` is given. It returns a `Device`, and throws if the login is refused or yields no cookie (or, in `jwt` mode, no token).
+- `deviceRefresh(device)`: in `jwt` mode, `POST /account/refresh`. In `cookie` mode there is no refresh endpoint, so it calls `GET /account`, which is 200 while the session lives and 401 once revoked. It returns the status, body and a device updated with any rotated token or cookie.
+- `deviceRequest({ device, path, method, body })`: an authenticated call that sends the bearer token (when present) and the cookie, with an optional JSON body. It always returns the device unchanged.
+- `sessionCookieFrom(headers)`: extracts `__Host-session=<value>` from `Set-Cookie`, or `null` if it is absent or empty (a logout clears it).
+- Internal helpers: `tokenIn`, `parseJson`, `jsonOf`, `readSessionMode`, `answerChallenge`, `afterAnswer`.
 
 ## Relationships
-
-- **`scripts/e2e/totp.ts`** — imported for `loginTotpCodeFor`, which generates the TOTP code during `deviceLogin`'s challenge step.
-- **`cypress.config.ts`** — contains the task wiring that exposes this module's exports to the spec layer, letting specs invoke `deviceLogin`, `deviceRefresh`, and `deviceRequest` from within a test.
-- **`tests/support/e2e/steps.ts`** / **`security-steps.ts`** / **`harness.ts`** — spec-level step definitions that call into `deviceLogin`, `deviceRefresh`, and `deviceRequest` to script two-device interactions.
-- **Journey specs** (`ac12-my-privacy-choices-stick`, `ac17-copied-session-cookie`, `ac25-what-i-agreed-to`, `cu23-the-days-run-out`) — each orchestrates a scenario where a second device's session is expected to survive or be revoked.
-- **`tests/unit/scripts/e2e/device-session.spec.ts`** — unit-tests the pure functions (`sessionCookieFrom`, `deviceLogin`, `deviceRefresh`, `deviceRequest`) without a browser.
+- `scripts/e2e/totp.ts`: `loginTotpCodeFor(secret, apiUrl)` supplies the code for the 2FA step in `deviceLogin`.
+- `cypress.config.ts`: holds the task wiring that exposes these functions to specs, per the file header.
+- `tests/support/e2e/harness.ts`, `steps.ts`, `security-steps.ts`: support code that connects to this file through the dependency graph. The file itself says only that the task wiring lives in `cypress.config.ts`.
+- The journey specs `ac12-my-privacy-choices-stick`, `ac17-copied-session-cookie`, `ac25-what-i-agreed-to` and `cu23-the-days-run-out` are consumers. Per the file header, the journeys assert on refresh and session-revocation results.
+- `tests/unit/scripts/e2e/device-session.spec.ts`: the unit tests for this module.
 
 ## Notes
-
-- **Stateless by design.** The spec owns the `Device` value and passes it back on every call; nothing is stored in the Cypress node process. Two devices in one test are just two plain objects.
-- **Non-2xx is data, not an error.** `deviceRefresh` and `deviceRequest` return the status code so a spec can assert `401` after a revocation. Only `deviceLogin` throws on failure.
-- **`deviceRequest` does not rotate credentials.** The returned `device` is unchanged (token and cookie kept as-is) so the spec can still replay the *original* cookie to prove it is now dead.
-- **Cookie-mode token is `''`, not `undefined`.** In `cookie` mode the `token` field is always the empty string; `deviceRequest` omits the `Authorization` header when it is `''`.
-- **`getSetCookie()` vs `get('set-cookie')`.** `sessionCookieFrom` uses the multi-value `getSetCookie()` API to correctly find the right `Set-Cookie` line when a response sets several cookies.
-- **Placed outside `tests/support/e2e/`** so the unit suite can import it directly without pulling in the Cypress runtime.
+- It is stateless. The spec holds the `Device` and passes it into each call, so two devices are just two values, and nothing is stored in the Cypress node process.
+- `deviceRequest` deliberately returns the old device. A logout clears the cookie, and keeping the old one lets a spec show that refreshing with it is now refused.
+- `cookie` mode issues no token, so `deviceLogin` sets `token` to `''` and `deviceRequest` omits the `Authorization` header.
+- `answerChallenge` clones the response before reading it, and passes a non-challenge response (or a call with no secret) through unchanged.
+- `getSetCookie()` is used instead of `get('set-cookie')` so each `Set-Cookie` header is handled separately.
+- `parseJson` returns `null` for an empty or non-JSON body, such as a proxy's HTML error page.

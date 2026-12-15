@@ -1,30 +1,26 @@
 ---
 source: src/modules/inventory/routes.ts
-sha256: 7c541b8670a9d33686c8c9b92130db59eadb3ea97a4d60097ee69b9125ac2d80
-signature: 7c541b8670a9d33686c8c9b92130db59eadb3ea97a4d60097ee69b9125ac2d80
-generated_at: 2026-11-10T04:32:09.908987+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2b2dd7ecee4627f7ba145c7149b53a9dec9566a36b2992edd658647cb18db6a2
+context_sha256: 5671fa0979773a126d9403fdce6f8f696018be3c9be01c9b9202ed1e75d37f8c
+generated_at: 2026-12-14T11:17:14.264022+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/routes.ts
 
 ## Purpose
-
-Declares the route table for the inventory domain. It defines two lazy-loaded page routes (the stock ledger and the staff preorder board) so their Vue components are only bundled on navigation, and attaches per-route access/permission metadata consumed by the router guard.
+Route table for the inventory domain. It declares two lazy-loaded pages, the stock ledger and the staff preorder board. Each view's bundle loads only when its page is navigated to.
 
 ## Key elements
-
-- **Default export** — An array of `RouteRecordRaw` objects, type-checked via `satisfies` (no widening).
-- **`InventoryLedger`** — Path `inventory`. Requires `auth` + `read:StockLevel`. Loads `./views/InventoryLedger.vue`.
-- **`PreordersBoard`** — Path `sales/preorders`. Requires `auth` + `display:Order`. Loads `./views/PreordersBoard.vue`. The `display` action (rather than `read`) is deliberate: it restricts access to staff who can act on fulfillment orders, not general customers who only read them.
+- **Default export**: an array of `RouteRecordRaw` (`satisfies RouteRecordRaw[]`) with two routes:
+  - `inventory` (name `InventoryLedger`): loads `src/modules/inventory/views/InventoryLedger.vue`. The meta is `access: 'auth'`, `can: ['read', 'StockLevel']`, `title: 'inventory-page.page-title'`.
+  - `sales/preorders` (name `PreordersBoard`): loads `src/modules/inventory/views/PreordersBoard.vue`. The meta is `access: 'auth'`, `can: ['display', 'Order']`, `title: 'preorders-page.page-title'`.
 
 ## Relationships
-
-- **`src/modules/inventory/module.ts`** — Consumes this file's default export to register the inventory domain's routes into the application router.
-- **`src/modules/inventory/tests/routes.spec.ts`** — Unit-tests the route definitions (paths, names, meta, component references) exported here.
+- `src/modules/inventory/module.ts` is the inventory module's entry point. This file is a route table, so the module presumably registers it. The file's content doesn't show that wiring.
+- `src/modules/inventory/tests/routes.spec.ts` is the spec for this route table.
 
 ## Notes
-
-- The `satisfies RouteRecordRaw[]` assertion gives full type-checking while preserving the literal array shape; it does **not** cast or widen the type.
-- The `meta.can` entries use an action-entity pair (e.g. `['read', 'StockLevel']`) rather than a single permission string. The preorder board's inline comment documents why `display` was chosen over `read`—a non-obvious security decision worth preserving if the guard logic is refactored.
-- Both routes sit under `auth`, meaning the router guard must resolve the user before `can` is evaluated; unauthenticated visitors never see these paths.
+- Paths are relative (no leading `/`), so the routes are meant to be nested under a parent route that supplies the prefix.
+- The preorder board uses the `display` action on `Order` deliberately. A comment in the file says `read:Order` would admit a customer, and the board lists other people's fulfillment orders. Only the staff action on orders opens it. Don't loosen this to `read`.
+- The `meta` fields (`access`, `can`, `title`) are consumed elsewhere, such as in guards and page titles. This file only declares them. `title` values are i18n keys.

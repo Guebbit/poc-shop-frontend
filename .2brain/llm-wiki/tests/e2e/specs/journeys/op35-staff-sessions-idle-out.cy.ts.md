@@ -1,33 +1,29 @@
 ---
 source: tests/e2e/specs/journeys/op35-staff-sessions-idle-out.cy.ts
-sha256: 427954cb13cbf2785207f9b7d3597c27734cac39971d7876d6fc92527f53595a
-signature: 5aa10e3b59c0fd61e15ff75b70da1232662c0f67ee24fd847e487cfef49ee12e
-generated_at: 2026-11-10T07:17:15.863560+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 427954cb13cbf2785207f9b7d3597c27734cac39971d7876d6fc92527f53595a
+context_sha256: 0bed891837041667daaa9beca7ec18336007c9e8c43097c082c532dde6e5ff76
+generated_at: 2026-12-14T14:16:08.024878+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op35-staff-sessions-idle-out.cy.ts
 
 ## Purpose
-
-Verifies that a staff (warehouse) session is invalidated once the server-published idle timeout is exceeded, while a shopper session spanning the same interval remains valid. The test advances the demo backend's clock to simulate elapsed time, making it a demo-only journey.
+Cypress end-to-end journey "OP35" checking that a warehouse (staff) session idles out after the server-published limit, while a shopper session across the same stretch of time stays signed in. Time is advanced by moving the demo backend's clock, so the test is demo-only and is skipped otherwise. It is tagged `// requires-module: account, inventory`.
 
 ## Key elements
-
-- **`PAST_LIMIT_MS`** (60 000 ms) — slack added to the server-reported limit so the clock jump lands unambiguously beyond it.
-- **`TouchAnswer`** — minimal interface (`idleTimeoutSeconds?`) for the subset of the `/account/sessions/current/touch` response this test reads.
-- **`idleLimitMs()`** — reads the staff idle timeout the same way the UI does (via a session-touch POST on the `warehouse` device) and returns the value in milliseconds as a `Cypress.Chainable<number>`.
-- **`describe` / single `it`** — logs in a warehouse worker and a shopper, travels past the limit, then asserts the shopper's refresh still returns 200 while the worker's next page load lands on the login page.
+- `PAST_LIMIT_MS` (60,000 ms): slack added beyond the limit so the time jump lands clearly past it.
+- `TouchAnswer`: the slice of the touch response used, `idleTimeoutSeconds?: number`.
+- `idleLimitMs()`: logs a `warehouse` device in, POSTs `/account/sessions/current/touch`, asserts `idleTimeoutSeconds` is a number, and yields it in milliseconds. The limit is never hard-coded.
+- The `describe` block (`OP35 · …`):
+  - `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+  - The single test runs `cy.skipUnlessDemo()` and signs in as `warehouse` via `cy.loginAs`. It opens `/en/inventory` and checks `#inventory-page`. It then logs in a `user` (shopper) device and reads the limit. It calls `cy.travel(limitMs + PAST_LIMIT_MS)`. It then checks that `refreshDevice(shopper)` returns status 200. Finally it revisits `/en/inventory` and expects `#login-page`.
+  - Progress is narrated with `cy.step(...)`.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — provides `loginDevice`, `refreshDevice`, and `requestAsDevice`, the device-management and authenticated-request primitives the spec relies on for multi-user scenarios.
-- **`scripts/testing/report-results.ts`** — downstream reporting script that ingests pass/fail outcomes produced by this spec (and its siblings) into the shared test-report artefact.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, `refreshDevice` and `requestAsDevice`, which this file imports and uses for the device-level (API) sessions for the worker and shopper.
+- `scripts/testing/report-results.ts`: no interaction is visible in this file.
 
 ## Notes
-
-- **Demo-only:** guarded by `cy.skipUnlessDemo()`; the clock-advancing primitive (`cy.travel`) only exists in the demo backend.
-- **"Still there?" prompt is intentionally skipped:** the page's own background reads register as activity on the moved clock, so the UI never reaches the two-minute warning window during a run.
-- **Limit is never hard-coded:** always read from the server response at runtime, keeping the test resilient to config changes.
-- **Module dependency:** the leading `requires-module: account, inventory` comment signals this spec needs both feature modules active (the `#inventory-page` and `#login-page` selectors depend on them).
-- **`beforeEach` pattern:** `cy.visit` → `cy.restore` → `cy.visit` resets application state between runs without a full server reset.
+- The "Still there?" prompt is deliberately not exercised. The page's own background reads count as activity on a browser-moved clock, so it never reaches the last two minutes in a run.
+- The custom commands `cy.restore`, `cy.skipUnlessDemo`, `cy.loginAs`, `cy.travel` and `cy.step` are used but not defined here.

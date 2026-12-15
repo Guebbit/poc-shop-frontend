@@ -1,41 +1,40 @@
 ---
 source: src/modules/orders/views/OrdersList.vue
-sha256: e961a38dec849cc76e2b1d908fcdff73aa84ab2520123a8d98f99543e9ff4d51
-signature: e961a38dec849cc76e2b1d908fcdff73aa84ab2520123a8d98f99543e9ff4d51
-generated_at: 2026-11-10T05:06:41.603151+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:05:44.919062+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/views/OrdersList.vue
 
 ## Purpose
-
-Dual-scope orders list page. Rendered as `mine` (the signed-in account's own orders) or `all` (staff view of every order at `/sales/orders`), it wires the orders Pinia store's paginated search to a filter form, a sortable `DataTable`, per-row role-gated actions (view / edit / delete / hard-delete), and a CSV export. The RF-reference lookup is delegated to `payments`' `OrderReferenceSearch` rather than reimplemented locally.
+Orders list/search page for the orders module. One component serves two scopes over the same endpoint: `mine` (the account page, pinned to the signed-in viewer's own orders, no staff controls) and `all` (the staff page at `/sales/orders`, every order, with extra search boxes, date ranges and the transfer queue). It connects the orders store's paginated search to a filter form and a `DataTable`, with per-row actions gated on the signed-in role.
 
 ## Key elements
-
-- **`props.scope`** (`'mine' | 'all'`, default `'mine'`) — switches between account and staff views; controls visibility of search boxes, date ranges, transfer queue, and the `userId` filter.
-- **`pinOwner()`** — sets `filters.userId` to the viewer's id on `mine`; on `all`, clears a leftover `userId` unless the URL explicitly requested one. Called once before the first search.
-- **`tableHeaders`** — computed array of `CoreDataTableHeader<Order>[]` with two `synthetic: true` columns (`payment`, `actions`) whose cells are rendered via slots rather than a data field.
-- **`STATUS_COLORS`** — `satisfies Record<OrderStatus, ThemeColor>` mapping; a new enum member will fail compilation until a color is added.
-- **Status/fulfillment/payment/return select options** — each built via `useAnyFilterChoice` with a `null` "any" value (not `undefined`, which Vuetify would treat as "use the label").
-- **`handleReferenceFound(orderId)`** — the `@found` handler for `OrderReferenceSearch`; navigates to `OrderEdit` because that component does not declare a route itself.
-- **`useListUrlState`** — syncs `filters`, `pageCurrent`, `pageSize`, and sort into URL query params so deep links and reloads preserve the view. The `userId` param is only included when `isStaff`.
-- **`useTouchFriendlySize`** — switches row-action button size between `small` (desktop) and Vuetify's default (below `sm` breakpoint) for WCAG touch targets.
-- **Named export block** — `name: 'OrdersListPage'` in a separate `<script>` block so `<KeepAlive>` and devtools can identify the component (not possible inside `<script setup>`).
+- **Named component block**: a plain `<script>` exports `name: 'OrdersListPage'` (for devtools and `<KeepAlive>`), next to `<script setup lang="ts">`.
+- **`scope` prop**: `'mine' | 'all'`, default `'mine'`. The route chooses it: `OrdersList` is `mine` and `SalesOrders` is `all`.
+- **`isStaff`**: computed, true when `scope === 'all'`. It gates the staff-only filters and the `userId` URL param.
+- **`handleReferenceFound(orderId)`**: the `@found` handler for `OrderReferenceSearch`. It pushes the `OrderEdit` route with `routerLinkI18n`.
+- **`tableHeaders`**: a computed list of localized `CoreDataTableHeader<OrderListItem>` columns: id/order, status, payment (synthetic), total, created, paid, actions (synthetic).
+- **`useListUrlState`** (`syncUrl`): syncs filters, page and page size to the URL. The schema covers id, productId, email, orderNumber, status, fulfillmentStatus, paymentMethod, paymentStatus, returnStatus, the created/paid date ranges, deleted and sort. `userId` is included only when `isStaff`.
+- **`pinOwner()`**: runs once before the search. On `mine` it sets `filters.userId` to the viewer's id. On `all` it clears a `userId` equal to the viewer's id unless the URL query contains `userId`.
+- **`watchSearchOrders({ partial: true, onError })`**: gives `search` and `searchError`. Errors are shown as toasts through `notifyErrorMessages`.
+- **`loadFailed`**: true when the search errored, nothing is loading and the list is empty. This tells a failed load apart from "no orders".
+- **`STATUS_COLORS` / `statusColor`**: maps each `OrderStatus` to a theme color. `satisfies Record<OrderStatus, ThemeColor>` makes the type check fail if a status is missing. Unset status falls back to `secondary`.
+- **Filter options and models**: `statusOptions`/`statusChoice`, `fulfillmentOptions`/`fulfillmentChoice` and `paymentStatusOptions` each add an "any" row. `statusChoice` and `fulfillmentChoice` use `useAnyFilterChoice`. `deletedOptions` comes from `useDeletedFilterOptions`.
+- **Store usage**: the store actions `deleteOrder`, `hardDeleteOrder`, `restoreOrder` and `exportOrdersCsv` are destructured. The reactive state `filters`, `ordersList`, `pageItemList`, `selectedOrderId`, `pageCurrent`, `pageTotal`, `pageSize` and `loading` is taken through `storeToRefs`.
+- **UI building blocks imported**: `DataTable`, `ListPagination`, `PageSizeSelect`, `ListSearchActions`, `RowDeletedChip`, `InlineErrorAlert`, `ListEmptyState`, `useTouchFriendlySize` (`rowActionSize`), `useRowActions`, `useServerSort`, `useListSearch` and `useBlockingError`.
 
 ## Relationships
-
-- **`src/modules/orders/store.ts`** — primary data source. `useOrdersStore` supplies `watchSearchOrders`, `deleteOrder`, `hardDeleteOrder`, `restoreOrder`, `exportOrdersCsv`, and all reactive state (`filters`, `ordersList`, `pageCurrent`, `pageTotal`, `pageSize`, `loading`, `selectedOrderId`).
-- **`src/modules/orders/domain/index.ts`** — barrel re-export of `exportRefusalOf` (from `export-refusal.ts`), used here to display refusal reasons on applicable rows.
-- **`src/modules/orders/domain/export-refusal.ts`** — provides `exportRefusalOf`, the pure function that derives a human-readable refusal message for an order's export state.
-- **`src/modules/payments/components/OrderReferenceSearch.vue`** — imported and mounted in the staff-scope filter area; emits `@found` with an `orderId` that this page converts into a router navigation.
-- **`src/modules/orders/tests/orders-list-view.spec.ts`** — component/unit test file covering this view's rendering and interactions.
+- **`src/modules/orders/store.ts`**: `useOrdersStore` supplies the search, the delete/restore/export actions and the filter and pagination state.
+- **`src/modules/orders/enums.ts`**: supplies `OrderStatus`, `OrderFulfillmentFilter`, `OrderPaymentStatus`, `OrderReturnStatus`, `DeletedFilter` and `OrderSortItem`. These drive the select options, the URL param schema and `STATUS_COLORS`.
+- **`src/modules/orders/domain/index.ts` and `src/modules/orders/domain/export-refusal.ts`**: `exportRefusalOf` is imported from the domain barrel. It is related to the CSV export, but the visible part of the file doesn't show how it is used.
+- **`src/modules/orders/tests/orders-list-view.spec.ts`**: the view's test spec.
+- **`src/modules/orders/views/HeldAccounts.vue`**: a sibling view in the same folder. The visible code shows no direct interaction with it.
 
 ## Notes
-
-- The component is used by **two** routes (`OrdersList` → `mine`, `SalesOrders` → `all`). The `scope` prop is the only differentiator; all template logic branches off `isStaff`.
-- `pinOwner()` runs **synchronously** at setup, before the first `search()` call. If you add a new filter that depends on `userId`, ensure it runs after `pinOwner()`.
-- The "any" filter option uses `value: null` deliberately. Using `undefined` causes Vuetify's select to post the translated label string to the API instead of omitting the filter.
-- `STATUS_COLORS` uses TypeScript `satisfies` (not `as`) so the object literal is still checked for exhaustiveness against `Record<OrderStatus, ThemeColor>`.
-- The RF-reference search component lives in the `payments` module but is mounted here because this page already owns the `OrderEdit` route target; moving it would require a route indirection that the payments module does not perform.
+- The `userId` schema entry is evaluated once per mount (an eslint-disable explains this), so `scope` is not expected to change while the component is mounted.
+- `null`, not `undefined`, is the value of the "any" select rows. Vuetify treats an `undefined` item value as "use the title", which would post the translated label as the filter.
+- On the staff page, the route guard (`meta.can: ['display', 'Order']`) keeps customers out. It admits warehouse and support, who can read every order but edit none.
+- A failed later search keeps the rows already shown and only toasts.
+- Search uses `partial: true`. List items are merged over fully cached orders and never replace them, so the detail page still has the whole order.
+- `useSessionStore` (from `@/infrastructure/session.ts`) provides the viewer id used by `pinOwner` and the role used to gate row actions.

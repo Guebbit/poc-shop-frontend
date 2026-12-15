@@ -1,47 +1,45 @@
 ---
 source: src/modules/tasks/store.ts
-sha256: 00d4cd4d1f67294b2a5cd19ddb84f2f7321fd7e50882fcc4d1f730ea78b7ee2f
-signature: 80668c2d7970db8274a3e54fba4aa2daeca1ae0bbe2d5e6ee5177a96938875bc
-generated_at: 2026-11-10T05:57:12.832251+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6627c6c4caa50cbc4543d51e61a98ca82ff84de3a4574fbbbdacfa50be17547f
+context_sha256: c8c3d220806f853b8a2d5a0d265de10e9f8a7703469ed08eef757eb1b5a92fa3
+generated_at: 2026-12-14T12:59:59.913351+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/store.ts
 
 ## Purpose
-
-Pinia store for the tasks module. It exposes a public `submitContact` action for the contact form and an admin inbox (search, status transitions, delete) built on `useStructureCrudApi`, following the same pattern as the users, products, and orders stores.
+Pinia store (`useTasksStore`) for the tasks module. It serves two audiences: the public contact-form submit, and the staff inbox (search, detail page, status changes, notes, badge counts). The inbox is built on the toolkit's `useStructureCrudApi`, like the users, products and orders stores.
 
 ## Key elements
-
-- **`useTasksStore`** — the single exported store (`'tasks'`).
-- **`TaskFilters`** — local type: `SearchTasksRequest` minus `page`/`pageSize`/`sort`, with `sort` re-typed as a single CSV string (URL-friendly).
-- **`requests` / `requestsList`** — item dictionary and list from the CRUD primitive.
-- **`filters`, `loading`, `pageCurrent`, `pageSize`, `pageTotal`, `pageItemList`** — inbox search state and pagination.
-- **`fetchPaginationRequests` / `watchSearchRequests` / `deleteRequest`** — CRUD primitive actions (fetch page, reactive re-search, delete one).
-- **`task`** (`ref<Task>`) — the currently open task, kept in sync by the `keep` helper after every read or status action.
-- **`summary`** (`ref<TaskSummary>`) — badge counts (open, mine, overdue, unassigned) scoped to the caller's jurisdiction.
-- **`loadTask(id)`** — fetches one task (notes, assignee, related tasks) for the detail page.
-- **`loadSummary()`** — fetches badge counts; wrapped in `asPassive()` so it does not block idle-timeout.
-- **Status doors** — `resolve`, `markSpam`, `reopen`, `assign`, `unassign`, `addNote`. Each returns the updated task via `keep`.
-- **`addNote`** — uses `sendKeyed` with a per-subject idempotency key (task id + body) so a lost response never duplicates a note.
-- **`submitContact(message, options?)`** — public form submission via `fetchAny` (no inbox cache write). Accepts optional `AxiosRequestConfig` for a `HumanCheck` token. Idempotency key is settled on both success and failure.
-- **`noteIdempotencyKeys`** — `useIdempotencyKeys()` instance for notes.
-- **`contactIdempotencyKey`** — `useIdempotencyKey()` instance for the contact form.
+- **`useTasksStore`**: the only export, a setup-style Pinia store with id `tasks`.
+- **Inbox state from `useStructureCrudApi<TaskListItem, string, TaskFilters>`**: it is configured with `resourceKey: 'tasks'` and the shared `queryClient`.
+  - Exposes `requests` (record cache), `requestsList`, `filters`, `loading`, `pageCurrent`, `pageSize`, `pageTotal` and `pageItemList`.
+  - Exposes actions renamed as `fetchPaginationRequests`, `watchSearchRequests` and `deleteRequest`.
+  - `search` calls `searchTasks` (`POST /tasks/search`) with the filters and page in the body. The `sort` CSV is converted with `sortTokensOf(filters.sort, TaskSortItem)`.
+  - `remove` calls `deleteTask`.
+  - There is no `list`, `get` or `create`.
+- **`TaskFilters`**: `SearchTasksRequest` without `page`, `pageSize` and `sort`, plus `sort` as a single CSV string (the form held in a URL).
+- **`task`**: ref holding the task currently shown on the detail page.
+- **`summary`**: ref holding the staff badge counts (`TaskSummary`: open, mine, overdue, unassigned).
+- **`loadTask(id)`**: fetches one task with `getTask`.
+- **`loadSummary()`**: fetches the counts with `getTaskSummary(asPassive())`. The call is passive so it doesn't keep a staff session from idling out.
+- **`resolve`, `markSpam`, `reopen`, `assign(id, userId)`, `unassign`**: status and assignment doors. Each returns the task after the move and stores it as `task`.
+- **`addNote(id, body)`**: calls `createTaskNote` with an idempotency key from `noteIdempotencyKeys`. The key is per task and text.
+- **`submitContact(message, options?)`**: the public contact submit. It calls `createContactTask` through `sendKeyed` with `contactIdempotencyKey`, wrapped in `fetchAny` rather than `createOne`, so nothing is cached into the inbox. `options` are axios overrides.
 
 ## Relationships
+- **`src/modules/tasks/views/Contact.vue`**: calls `submitContact`. It passes a solved `HumanCheck` token through `options`.
+- **`src/modules/tasks/views/TaskInbox.vue`**: uses the inbox state and actions: filters, paging, `watchSearchRequests` and `deleteRequest`.
+- **`src/modules/tasks/views/TaskDetail.vue`**: uses `task` and the load, status, assignment and note actions.
+- **`src/modules/tasks/composables/use-task-badge.ts`**: uses `summary` and `loadSummary` for the staff badge.
+- **`src/modules/tasks/index.ts`**: the module entry point.
+- **`src/modules/tasks/tests/store.spec.ts`** and **`src/modules/tasks/tests/contact-view.spec.ts`**: cover the store and the contact view.
 
-- **`Contact.vue`** — calls `submitContact`, passing the solved `HumanCheck` token through the `options` parameter.
-- **`TaskInbox.vue`** — binds to `filters`, `pageItemList`, `loading`, pagination refs; calls `fetchPaginationRequests`, `watchSearchRequests`, `deleteRequest`.
-- **`TaskDetail.vue`** — reads `task`; calls `loadTask`, `resolve`, `markSpam`, `reopen`, `assign`, `unassign`, `addNote`.
-- **`use-task-badge.ts`** — calls `loadSummary` and reads `summary` for the staff badge counts.
-- **`store.spec.ts`** — unit tests for the store's actions and state.
-- **`contact-view.spec.ts`** — tests `submitContact` behavior (idempotency, error handling).
+The view and composable links are inferred from the roles described in the store's comments, not from the neighbors' code. The store also relies on shared infrastructure helpers for idempotency keys, passive requests, the query client, request tickets, viewer-change resets and sort tokens. API calls and types come from `@api` and `@types`.
 
 ## Notes
-
-- The search endpoint is `POST /tasks/search`, never `GET` — filters and page travel in the body, and a POST is never browser-cached, preventing a stale row after delete + reload.
-- `submitContact` goes through `fetchAny` rather than the CRUD primitive's `createOne` deliberately: a public visitor never reads the inbox, so there is no list cache to invalidate.
-- The `task` ref is the single source of truth for the detail page; every status door and `loadTask` funnel through `keep`, so the view never re-reads after an action.
-- `addNote` idempotency is keyed on `task id + body` (via `forSubject`), not a per-call UUID, because a note has no delete door — a retry must be a no-op, not a duplicate.
-- `loadSummary` is wrapped in `asPassive()` to avoid extending a staff session's idle window with an app-initiated request.
+- **Stale-answer guard**: `keep` and `loadSummary` take a ticket from `createRequestTickets()` before the request. A response is stored only if `claim.isSameEra()` still holds. `useResetOnViewerChange` clears `task` and `summary` and calls `tickets.reset()`, so a late answer for the previous viewer can't land in the next viewer's state. The badge re-reads on its own (`flush: 'post'`).
+- **Idempotency keys**: a lost connection or `IDEMPOTENCY_IN_FLIGHT` resends the same key. Any answer, including a 5xx, mints a fresh key. This matters most for notes, which have no delete door.
+- **Search uses POST on purpose**: a POST is never browser-cached, so a reload can't return a row that was just deleted.
+- **Available actions come from the server**: which status doors are offered is the task's own `actions` field and is never recomputed in the store.

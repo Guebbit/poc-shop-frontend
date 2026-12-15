@@ -1,33 +1,35 @@
 ---
 source: src/modules/products/tests/use-translated-entity-form.spec.ts
-sha256: 32e6a9002f23f7b1644d2f2bc96f64999f9c2fadeb6f1bc77064db8caaebc8f0
-signature: 7c5871bccda5d57b6131bc3b68ed158536918ef189e02ab90c70330d5973cc06
-generated_at: 2026-11-10T05:33:09.932528+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 32e6a9002f23f7b1644d2f2bc96f64999f9c2fadeb6f1bc77064db8caaebc8f0
+context_sha256: 867133c7973e44dff054310fe5c3a9e52496b97c662fd0b64a3f4afcf3fab8d4
+generated_at: 2026-12-14T12:31:43.374544+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/use-translated-entity-form.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useTranslatedEntityForm` composable. It exercises two behavioral areas: language-tab lifecycle (seeding the fallback tab, adding blank tabs, removing tabs, and restoring stored translations) and the post-submit failure path (how a 412 / stale response is routed versus a generic error that blocks the form).
+Vitest spec for `useTranslatedEntityForm`, the language-tab state shared by both product forms. It covers seeding, adding, removing and restoring a translation tab, and what happens when a submit fails.
 
 ## Key elements
-
-- **`setup(options)`** – Mounts a throwaway Vue component (via `@vue/test-utils`) whose `setup()` runs `useTranslatedEntityForm<TranslatedForm>` with the caller-supplied options. Returns `{ result, fallbackLocale }` so each test can inspect and mutate reactive state directly.
-- **`getterOf(value)`** – Small helper that converts a plain value (or `undefined`) into the constant-getter shape the composable's `stored` option expects.
-- **`Harness`** – Type alias for `ReturnType<typeof useTranslatedEntityForm<TranslatedForm>>`, used as the static type of the composable instance inside each test.
-- **`renderNothing`** – Minimal render function (`h('div')`) so the harness component satisfies Vue's requirement of returning a render function without asserting anything about the DOM.
-- **`describe('…tabs')`** – Five tests covering: seeding the fallback locale on first assignment, *not* seeding when `seedFallback` is falsy, `handleAddLocale` creating a blank translation and activating it, `handleRemoveLocale` deleting an unsaved tab and falling back to the fallback tab, and `handleRemoveLocale` nulling a *stored* tab so `handleAddLocale` can restore its original content.
-- **`describe('…a failed submit')`** – Two tests: a 412 handled by `onStale → true` suppresses `reportSubmitError`; a generic error with `onStale → false` is forwarded to `reportSubmitError`.
+- **`setup(options)`**: Mounts a throwaway Vue component, with Pinia and the app's `i18n` installed. The component calls `useTranslatedEntityForm` inside `setup()` and returns the composable's result, along with the reactive `fallbackLocale` ref. Each case passes only the options it varies (`fallback`, `seedFallback`, `stored`, `onStale`, `reportSubmitError`). The rest is a minimal form: `initial: { translations: {} }`, a `z.custom` schema and an empty `formElement` ref.
+- **`getterOf(value)`**: Turns a value into a constant getter, or `undefined` when there is no value. This matches the shape of the `stored` option.
+- **`Harness`**: Type alias for the composable's return type.
+- **`renderNothing`**: Render function that returns an empty `div`.
+- **`beforeEach`**: Calls `loadLocale('en')`.
+- **Tabs tests**:
+  - With `seedFallback`, the fallback tab is seeded once the fallback locale becomes known. It is then the only open tab and the active one, with blank `title` and `description`.
+  - Without `seedFallback`, no tab is seeded.
+  - `handleAddLocale` opens a blank tab and makes it active.
+  - `handleRemoveLocale` deletes a tab the server never held, and the active tab falls back to `en`.
+  - `handleRemoveLocale` on a stored tab sets its translation to `null` and removes it from `openTags`. Re-adding the locale restores the stored content.
+- **Failed-submit tests**:
+  - `handleSubmitFailure` does not call `reportSubmitError` when `onStale` returns `true`.
+  - `handleSubmitFailure` calls `reportSubmitError` with the error when `onStale` returns `false` and no field can take the error.
 
 ## Relationships
-
-- **`src/modules/products/composables/use-translated-entity-form.ts`** – The system under test. The spec imports `useTranslatedEntityForm` and the `TranslatedForm` type from this file and drives every assertion against its returned refs (`openTags`, `activeTab`, `form`) and methods (`handleAddLocale`, `handleRemoveLocale`, `handleSubmitFailure`).
+Tests `useTranslatedEntityForm` and the `TranslatedForm` type from `src/modules/products/composables/use-translated-entity-form.ts`. The spec only uses the composable's public surface: `openTags`, `activeTab`, `form`, `handleAddLocale`, `handleRemoveLocale` and `handleSubmitFailure`. It also uses the app's `i18n` and `loadLocale` from `@/i18n`.
 
 ## Notes
-
-- Tests are **state-level, not DOM-level**: the harness renders an empty `<div>` and all assertions target the composable's returned refs. There is no `wrapper.find` / `wrapper.text` usage.
-- The "stored" removal test asserts that removing a tab the server originally had sets `translations[locale]` to **`null`** (not `delete`), which is what allows the subsequent `handleAddLocale` to restore the saved values. A naïve `delete` implementation would fail this test.
-- `onStale` returning `true` is the composable's signal that the caller has already handled the error (e.g., showed a "data is stale" dialog); in that case `reportSubmitError` must **not** fire. The test asserts this via `expect(report).not.toHaveBeenCalled()`.
-- The spec imports the composable with an explicit `.ts` extension (`'../composables/use-translated-entity-form.ts'`), consistent with a project-wide ESM / Vite convention.
+- The composable is run inside a mounted component so it gets a real component context. Pinia and i18n are installed as global plugins for the same reason.
+- The "stored" tests set `form.value.translations` by hand to mimic a loaded entity, while the `stored` getter supplies what the server holds. Together these determine whether removal deletes a tab or nulls it.

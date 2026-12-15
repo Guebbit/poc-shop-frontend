@@ -1,36 +1,36 @@
 ---
 source: src/modules/locales/tests/languages-list-actions.spec.ts
-sha256: 0b0d9dd686253954e9c7408db9e85f9bdef626c04b68ec15ec5f593374119f72
-signature: 1c4e4b3657d0d091209b253eb772fbca051bf0d28f8861dbb5379443fd7c4629
-generated_at: 2026-11-10T04:44:23.760607+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4ee397d46e24a1bfecba81947741b91ae36d4fd8b2940568af49f4f9fde7786f
+context_sha256: adf99d5c20be37bbbf36ba8ccc123288fc46a57e33a0f03eb09efaaf08f78db0
+generated_at: 2026-12-14T11:28:01.635680+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/tests/languages-list-actions.spec.ts
 
 ## Purpose
-
-Unit-test suite for the `LocalesList.vue` board that verifies two contract rules: (1) each row control (edit, activate, deactivate, delete) renders **iff** the server-supplied `actions` flag for that language is `true`, and (2) clicking a control issues exactly one store call for that action — never a chained delete or side-call.
+Vitest component spec for the languages board (`LocalesList.vue`). It checks that each row control is rendered exactly when the server's per-language `actions` flag is true. It also checks that activating, deactivating and deleting are separate calls, and that the board handles failed loads and a 412 on edit.
 
 ## Key elements
-
-- **`language(tag, active, actions)`** – factory that returns a fully-populated `Language` object with the given `actions` flags (unspecified flags default to `false`).
-- **`router`** – a real `vue-router` instance built from `collectModuleRoutes(enabledModules)`, so in-component links resolve against the actual route tree.
-- **`mountBoard(rows)`** – mounts `LocalesList` with Pinia, Vuetify, i18n, and the router; stubs `store.fetchLanguages` / `store.fetchApps` to no-ops so the board renders from `store.capabilities` synchronously.
-- **`control(wrapper, tag, hook)`** – CSS-attribute selector helper: `[data-language={tag}] [data-test={hook}]`.
-- **`beforeEach`** – resets to a fresh Pinia instance and loads the `en` locale.
-- **`describe` blocks** – four groups: flag→visibility mapping, activate/deactivate isolation, delete-with-confirm (including the "is live" wording on active rows), and edit-flow (fetch-by-tag, 412 "moved" reload, re-fetch on reload click).
+- `language(tag, active, actions)`: builds a `Language` fixture. All `actions` flags default to `false` and are overridden by the partial passed in.
+- `router`: a memory-history router whose routes are `collectModuleRoutes(enabledModules)` under `/:locale`, so links in the board resolve.
+- `mountBoard(rows)`: sets `store.capabilities = rows`, stubs `fetchLanguages` and `fetchApps`, mounts `LocalesList` with router, vuetify and i18n, and returns `{ wrapper, store }`.
+- `control(wrapper, tag, hook)`: finds `[data-language=<tag>] [data-test=<hook>]`.
+- `mountFailing()`: mounts with nothing loaded. The first `fetchLanguages` call rejects, and later calls populate an `it` row.
+- Test groups:
+  - **Flags:** `row-edit`, `row-activate`, `row-deactivate` and `row-delete` appear only when their flag is true.
+  - **Switching:** clicking deactivate calls `deactivateLanguage('es')` once and never calls `removeLanguage`. Delete asks the dialog store's `confirm` first, then calls `removeLanguage`.
+  - **Deleting a live language:** Delete is shown on an active row. The confirm message contains "is live" and the confirm label is "Delete language".
+  - **Editing:** opening the form calls `fetchLanguage('es')`. A 412 on `editLanguage` (built with `aProblem`) shows `language-reload-latest`, and clicking it re-reads the language, so `fetchLanguage` has been called twice.
+  - **Failed load:** a failed first load shows `locales-load-failed`, and `locales-load-retry` re-calls both `fetchLanguages` and `fetchApps`. If rows are already in the store, a failed languages read shows no panel. A failed apps read alone also shows no panel.
 
 ## Relationships
-
-- **`src/modules/locales/views/LocalesList.vue`** – the SUT; mounted directly and its rendered DOM is asserted via data-attributes.
-- **`src/modules/locales/store.ts`** – `useLocalesStore` is instantiated per test; methods `fetchLanguages`, `fetchApps`, `fetchLanguage`, `editLanguage`, `deactivateLanguage`, `removeLanguage` are spied on to assert call-count and arguments.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope to register module side-effects needed by the router/store graph before any test runs.
-- **`tests/support/unit/fixtures.ts`** – `aProblem(412, …)` produces the `PRECONDITION_FAILED` error object used to simulate the edit-rejection path.
+- `src/modules/locales/views/LocalesList.vue`: the component under test, mounted in every case.
+- `src/modules/locales/store.ts`: `useLocalesStore` supplies `capabilities` and the spied actions (`fetchLanguages`, `fetchApps`, `fetchLanguage`, `editLanguage`, `deactivateLanguage`, `removeLanguage`).
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time to wire the modules into the core.
+- `tests/support/unit/fixtures.ts`: `aProblem` builds the 412 rejection.
+- The other listed neighbors (`locale-overrides.ts`, `use-dictionary-cell-editor.ts`, `fr12-keyboard-only-purchase.cy.ts`, `design-capture.ts`) are not imported or used here.
 
 ## Notes
-
-- The design intent is stated in the module-level JSDoc: *"each control is shown exactly when its flag is true, and switching a language on or off is its own call, never chained into a delete."* Tests are written to enforce that sentence literally.
-- `wireModulesIntoCore()` is a **side-effect import** executed at module-evaluation time (not inside `beforeEach`), so the module registry is populated before Vitest collects tests.
-- The edit-flow test relies on `document.querySelector` (not `wrapper.find`) to locate the rendered form and reload button, because those elements live inside a Vuetify dialog that `@vue/test-utils` may not expose through the wrapper tree.
-- The router is the **real** module route tree, not a stub; this means any route-path changes in `enabledModules` can break this spec's link-resolution without changing the component under test.
+- `beforeEach` creates a fresh Pinia and awaits `loadLocale('en')`. The "is live" and "Delete language" assertions depend on the English text.
+- The edit test reads the dialog form and the reload button from `document`, not from the wrapper.

@@ -1,28 +1,33 @@
 ---
 source: src/modules/cart/domain/empty-cart.ts
-sha256: 7cf3c84a89cde8ec7d5919c66b0b423f6a01074765c2f7a86ff8d807e029617d
-signature: 0c7ae7fb3dfca38fa4872e587d7f564079ad86427275cfe6c0e636b6f551641d
-generated_at: 2026-11-10T03:57:06.469724+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7cf3c84a89cde8ec7d5919c66b0b423f6a01074765c2f7a86ff8d807e029617d
+context_sha256: 614931315751dc1ee01c3afa7ea5bc674fe521f194447ed6dad2c8064a79d716
+generated_at: 2026-12-14T10:50:46.174352+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/empty-cart.ts
 
 ## Purpose
-
-Provides a single pure function that constructs the exact `CartResponse` shape the server returns after a successful checkout empties the cart. It exists so the local store can synchronously update its state to the known-empty shape without an extra network round-trip or guessing the response.
+Defines the known-empty cart shape that a successful checkout leaves behind. The server always empties the cart on success, so the local copy is set to this shape rather than guessed or re-fetched.
 
 ## Key elements
-
-- **`emptyCart(currency: string, zero: string): CartResponse`** — The sole export. Returns an object with `items: []`, a zeroed `summary` (counts and monetary fields set to the caller-supplied `zero` string, `currency` preserved), `shipping: { required: false, options: [] }`, and `checkoutable: false`. Takes the zero string as a parameter so currency-specific formatting (e.g. `"0.00"` vs `"0"`) is decided by the caller, not hardcoded here.
+- `emptyCart(currency, zero): CartResponse` is the only export. It builds a fresh `CartResponse` with:
+  - `items: []`
+  - a `summary` with `itemsCount` and `totalQuantity` of `0`
+  - `itemsTotal`, `shippingCost` and `totalPrice` all set to `zero`
+  - `summary.currency` set to `currency`
+  - `shipping: { required: false, options: [] }`
+  - `checkoutable: false`
+- `currency` is an ISO-4217 code. It is passed in rather than hardcoded because the shop's currency doesn't change when the basket empties.
+- `zero` is a pre-formatted zero string written at the currency's decimal places, such as `"0.00"` for EUR or `"0"` for JPY. This matches what the API would return.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** — Barrel file; re-exports `emptyCart` so other modules can import it via the domain path.
-- **`src/modules/cart/store.ts`** — Consumes `emptyCart` to set local cart state immediately after a successful checkout response, avoiding a redundant re-fetch.
-- **`src/modules/cart/tests/empty-cart.spec.ts`** — Unit tests covering the shape and parameterization of the returned object.
+- `src/modules/cart/domain/index.ts` is a neighbor in the domain module. The file shows no details of how it uses this export.
+- `src/modules/cart/store.ts` is a neighbor in the cart module. It is not imported by this file, and the file shows no details of how the store uses it.
+- `src/modules/cart/tests/empty-cart.spec.ts` is the spec that covers this function.
+- The file imports only the `CartResponse` type from `@types`.
 
 ## Notes
-
-- The `zero` parameter is intentionally a string (not a number) because `CartResponse` monetary fields are formatted strings. Callers must pass the correct representation for the active currency.
-- This function never reads external state; it is a pure shape factory. All variability is injected via arguments.
+- The function is pure. It has no side effects and returns a new object on each call.
+- The caller must supply a correctly formatted `zero` string. The function does not derive it from `currency`.

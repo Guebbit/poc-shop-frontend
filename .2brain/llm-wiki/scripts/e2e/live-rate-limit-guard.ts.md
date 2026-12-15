@@ -1,28 +1,26 @@
 ---
 source: scripts/e2e/live-rate-limit-guard.ts
-sha256: 1cd96da749b089794c5c5488f5605ec1231d52423640ea2a75479112eacd2750
-signature: d57f8220f29742f1ab34490d7b35f0972f3207947742a58cc2db08e37a73d731
-generated_at: 2026-11-10T02:33:11.564639+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f025a1516e54c53fe77570c628017d3780f425c931803374dd05a04d9a34c0f
+context_sha256: da0b6c376d9a8c20aa2b1e80516ed17f1ecbf634a9cce92131d6f34d9fae387b
+generated_at: 2026-12-14T09:36:17.356456+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/live-rate-limit-guard.ts
 
 ## Purpose
-
-A pre-flight guard that refuses to start a live-profile Cypress run when the rate-limiter's Redis URL is missing. Without that URL the backend keeps rate-limit counters in-process, so the inter-spec reseed (`LIVE_RESET_COMMAND` via `cy.exec`) cannot clear them; card-payment journeys then hit 429 and time out silently. This file converts that hours-long failure into an immediate, descriptive error at the top of the run.
+A pre-flight guard for live-profile end-to-end runs. The backend keeps rate-limit counters in Redis only when `NODE_RATE_LIMIT_REDIS_URL` is set; otherwise they live in the server process, where the between-spec reseed (`LIVE_RESET_COMMAND`, run through `cy.exec`) cannot clear them. `cy.exec` swallows the reseed's warning, so the run would otherwise fail late (the seeded customer's sixth card payment gets a 429 and the journey times out waiting for `payment-status`). This guard fails fast with a single clear error instead.
 
 ## Key elements
-
-- **`assertLiveRateLimitStore(liveProfile: boolean, redisUrl?: string): void`** — The sole export. No-ops when `liveProfile` is false or when `redisUrl` is a non-empty string. Otherwise throws an `Error` naming the missing env var and pointing to `docs/tools/live-e2e.md` (step 3) for the fix.
+- `assertLiveRateLimitStore(liveProfile: boolean, redisUrl?: string): void` is the only export.
+  - Returns immediately when `liveProfile` is false (the demo profile never throws).
+  - Returns when `redisUrl` is defined and non-blank after `trim()`.
+  - Otherwise throws an `Error` that names `NODE_RATE_LIMIT_REDIS_URL`, explains the consequence, and points to the live E2E recipe doc (step 3) so the value can be exported to match the backend.
 
 ## Relationships
-
-- **cypress.config.ts** — The caller: it invokes `assertLiveRateLimitStore` with the parsed `CYPRESS_liveProfile` flag and the current process's `NODE_RATE_LIMIT_REDIS_URL` value before any spec loads, so the check runs once at startup rather than per-test.
-- **tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts** — Unit specs that exercise the three branches (demo profile → no throw; live + URL present → no throw; live + URL absent/whitespace → throws with the expected message).
+- `cypress.config.ts` is a neighbor in the dependency graph. The parameter docs describe `liveProfile` as `CYPRESS_liveProfile=true` and `redisUrl` as this process's `NODE_RATE_LIMIT_REDIS_URL`, so it is presumably called from the Cypress config at startup.
+- `tests/unit/scripts/e2e/live-rate-limit-guard.spec.ts` is the unit spec for this function.
 
 ## Notes
-
-- The check is deliberately a *throw*, not a `console.warn`, because `cy.exec` swallows stdout/stderr warnings and the failure would surface many specs later.
-- `redisUrl` is treated as missing if it is `undefined` **or** a string of only whitespace (`trim() === ''`), matching the "exported but empty" footgun.
-- The error message intentionally names the shell-level variable (`NODE_RATE_LIMIT_REDIS_URL`) rather than a CYPRESS_* alias, because the fix is to export it in the same shell that launches Cypress, not to add it to `cypress.env.json`.
+- The check reads the Redis URL from the shell that launches Cypress, not from the backend. The error message says to export the same value the backend uses.
+- Only presence is checked. A whitespace-only value counts as unset, and the URL is not validated or connected to.

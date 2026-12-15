@@ -1,38 +1,43 @@
 ---
 source: src/modules/delivery/tests/preorder-fulfillment-table.spec.ts
-sha256: fa2b50367e6647ef75ef47d7247c51921640941526dc9cb89cebee3d11d01b3a
-signature: 782b762b1da05c6166174f7bd3b21b9537e3d3249518489a4d5cd9adfd0b84ac
-generated_at: 2026-11-10T04:19:42.425514+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9505d4e985ab6409d47ce9957c51447ddeb51050531152869c57c496585cb1a4
+context_sha256: e3771128e8c020b16f727bb6b864b512179695d3a31041092514e40a91ac5e91
+generated_at: 2026-12-14T11:12:03.629865+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/preorder-fulfillment-table.spec.ts
 
 ## Purpose
-
-Unit-test suite for `PreorderFulfillmentTable.vue` (the delivery board's second tab). It verifies two things: (1) the filter parameters the component passes to the store's `fetchPreorderBoard` read (Late, Due-soon, product), and (2) what each rendered row displays (state label, late flag, slip days, deadline, cancellation reason). The store read is always spied; no real network call is made.
+Vitest component spec for `PreorderFulfillmentTable.vue`, the second tab of the delivery board. The store's read is spied, so the tests cover what the table asks the server for (the Late and Due-soon filters are passed through as server rules, never recomputed) and what each row displays: state, late flag, slip, deadline, and who canceled.
 
 ## Key elements
-
-- **`mountTable(rows, props)`** — Local helper that spies on `store.fetchPreorderBoard`, sets `preorderBoard`/`preorderBoardTotal` on the store, mounts the component with router + Vuetify + i18n, and returns `{ wrapper, read }` after `flushPromises`.
-- **`router`** — A real `vue-router` instance with `createMemoryHistory` and the full module route tree (`collectModuleRoutes(enabledModules)`), so order links resolve to real paths like `/en/orders/:id`.
-- **`wireModulesIntoCore()`** — Called once at module top-level to register enabled modules with the kernel registry before any test runs.
-- **Three `describe` blocks:**
-  - *"what the table asks for"* — asserts the shape of the `fetchPreorderBoard` call args (page, pageSize, state, productId, late, dueWithin).
-  - *"what the URL carries"* — asserts filter state is written to the query as `fulfillment-*` keys and read back from a shared URL before the first fetch.
-  - *"what a row says"* — asserts per-row DOM: order link, buyer email, line summary, state label, late/slip badges, "No date yet", cancel reason, empty-state message, and the paid-hint text.
-- **`beforeEach`** — Resets Pinia (`setActivePinia(createPinia())`) and pushes the router to `/en/sales/preorders` + loads the `en` locale before every test.
+- **`router`**: a memory-history router with `/:locale` mounting `collectModuleRoutes(enabledModules)`, so order links resolve against the real route tree.
+- **`mountTable(rows, props?)`**: creates the delivery store and replaces `fetchPreorderBoard` with a spy. The spy sets `preorderBoard` and `preorderBoardTotal` from `rows` and resolves with them. It mounts the component with the router, Vuetify and i18n, flushes promises, and returns `{ wrapper, read }`. `props` carries the optional `productId` and `productLabel`.
+- **`beforeEach`**: installs a fresh Pinia, navigates to `/en/sales/preorders`, then loads the `en` locale.
+- **`describe('what the table asks for')`**:
+  - The initial read is page 1, `pageSize` 10, with every filter `undefined`.
+  - The Late switch sends `late: true`.
+  - The Due-soon switch sends `dueWithin: 7`.
+  - A `productId` prop is passed to the read and shown as a chip labeled with `productLabel`. Closing the chip emits `clearProduct`.
+- **`describe('what the URL carries')`**: a switched filter is written to the query as `fulfillment-late=true`. A link carrying `fulfillment-late` and `fulfillment-state` is read back into the filters before the first read.
+- **`describe('what a row says')`**:
+  - The order link, buyer email, line text and state label.
+  - A paid-order hint, which is absent on an empty board.
+  - The Late flag and the `+12 d` slip.
+  - "No date yet" when `expectedAt` is cleared.
+  - No late or slip markers on an on-time row.
+  - A waiting row has `data-state="waiting"` and no answer-by deadline.
+  - The cancel reason text for a canceled row.
+  - The empty-state message.
 
 ## Relationships
-
-- **`src/modules/delivery/components/PreorderFulfillmentTable.vue`** — the component under test; mounted directly via `@vue/test-utils`.
-- **`src/modules/delivery/store.ts`** — `useDeliveryStore` is pulled from this store; `fetchPreorderBoard` is the method that gets spied and mocked.
-- **`tests/support/unit/fixtures.ts`** — provides the `aPreorderFulfillmentOrder` factory used to build realistic row data (orderId, orderNumber, buyer, lines, state, late flag, etc.).
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore` is invoked at import time so the module registry knows which routes exist, enabling the router to resolve order links.
+- **`PreorderFulfillmentTable.vue`**: the component under test. The spec relies on its `data-test` hooks, its `clearProduct` emit, and its `fulfillment-*` query parameters.
+- **`store.ts`**: provides `useDeliveryStore`. The spec spies on `fetchPreorderBoard` and writes to `preorderBoard` and `preorderBoardTotal`.
+- **`delivery-fixtures.ts`**: provides `aPreorderFulfillmentOrder(overrides)`, the row builder used throughout.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` runs at module load, before the router is built from the module registry.
 
 ## Notes
-
-- The "Due-soon" toggle maps to a hardcoded `dueWithin: 7` (days). The component does not compute the window; it just passes the number to the server.
-- The URL-persistence test uses a bare `setTimeout(…, 50)` after `flushPromises` because `router.replace` schedules a microtask that `flushPromises` does not cover. This is the only async workaround in the file.
-- All filter values (`late`, `dueWithin`, `state`) are treated as opaque pass-throughs to the server — the test asserts they arrive unchanged, never re-deriving the business rule.
-- The `preorder-paid-hint` element is expected to be absent when the board is empty, not merely empty-text.
+- The URL test waits 50 ms with `setTimeout` because the query write is a `router.replace` that settles a task later.
+- Expected strings are the English locale (for example "Waiting for stock" and "Cancelled with the order"), so the tests depend on `loadLocale('en')`.
+- The order link is expected to resolve to `/en/orders/o7`.

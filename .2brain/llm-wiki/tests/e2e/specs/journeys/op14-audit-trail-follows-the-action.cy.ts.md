@@ -1,33 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/op14-audit-trail-follows-the-action.cy.ts
-sha256: 396fc1e036af14b51d7f0840401d3a7b1d41e4575bdba045ea7ce7c464067b38
-signature: 3e8f0795fd929489db469d01b72cdb4dd9d6c2632a8ad3c60ce9d52cbf321f4b
-generated_at: 2026-11-10T07:12:27.101596+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8310ca3b94a02bd5092a95e3601d4c123df5d0c4687d66bf03bad3ef9719dead
+context_sha256: f89226a99f37e8670a72c5a7fdb440d633ef928eadfbd469fefbd1421ad031df
+generated_at: 2026-12-14T14:11:12.197223+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op14-audit-trail-follows-the-action.cy.ts
 
 ## Purpose
-
-E2E Cypress journey test (OP14) that verifies the shop's audit trail records and displays the correct action, actor role, and outcome for a sequence of admin operations on orders (edit email, cancel, start, ship, deliver, status-override) and on a user (update phone). It also asserts that the "history" buttons on order and user pages open the audit list narrowed to the right target, and that the rendered rows match what the API returns.
+Cypress end-to-end journey "OP14 · The audit trail follows the action". An admin publishes a note and edits a user's phone, then opens "history" on the user. The test checks that the audit page is narrowed to that user (no `note.` rows), that the row names the changed field (`phone`) but never its value, and that the "history" button on the note's page narrows the trail to that note. It requires the modules `account, notes, observability, users`. Order history is covered by a separate `op14b` spec.
 
 ## Key elements
-
-- **`AuditRowLike` / `AuditListLike`** — minimal structural types describing one audit row (`action`, `outcome`, `actorRole`, `targetId`, `metadata`) and a paginated list of rows, used to type the API responses without importing server models.
-- **`REASONS.status`** — the canned reason string typed into the override form; the test later asserts it appears verbatim in the audit row's `metadata.reason`.
-- **`auditRowsFor(targetId)`** — helper that issues `GET /audit?target=<id>&pageSize=100` as admin and returns the `items` array.
-- **`auditHas(targetId, action)`** — wrapper around `eventually` that polls `auditRowsFor` until a row with the given `action` appears, then yields the full row list for further assertions.
-- **`describe('OP14 …') / it(…)`** — single test case that: edits & cancels an order, ships & delivers a paid order, performs a status-only override, then updates a user's phone; after each step it checks the audit API and the rendered list-page rows.
+- `PHONE` — constant `+390000000014`, the value the admin writes and the audit trail must never display.
+- `beforeEach` — visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Single test — runs the whole journey:
+  1. `publishNote()` creates the note first, and `auditHas(noteId, 'note.status_changed')` confirms its row exists. This ordering makes a page that ignores the target filter fail.
+  2. `cy.accountOf('user')` gets the user's email. An admin `POST /users/search` finds the user id, then an admin `PATCH /users/:id` sets the phone.
+  3. `auditHas(userId, 'admin.user.updated')` checks the row's `actorRole` is `admin` and its `outcome` is `success`.
+  4. Logs in as admin and visits `/en/users/:id`. Clicking `[data-test=user-history]` must land on `/en/audit` with `target=<userId>` in the query. An `admin.user.updated` row must exist, and no row may contain `note.`.
+  5. Expands `[data-test=audit-details-toggle]` on that row. `[data-test=audit-details]` must contain `phone` and not the phone value.
+  6. Visits `/en/notes/:id` and clicks `[data-test=note-history]`. The search must contain `target=<noteId>`, a `note.status_changed` row must exist, and no row may contain `admin.user.`. `auditRowsFor(noteId)` must not include `admin.user.updated`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports the `eventually` polling helper. `eventually` is the retry mechanism that lets `auditHas` wait for the audit write (which is committed *after* the HTTP response, not inside it) before asserting.
+- `tests/support/e2e/integrator.ts` — supplies `publishNote`, which publishes a note and yields its id.
+- `tests/support/e2e/steps.ts` — supplies `auditHas`, which asserts an audit row exists for a target and action, and yields the rows. Also supplies `auditRowsFor`, which returns the audit rows for a target.
 
 ## Notes
-
-- Audit writes are **asynchronous** relative to the triggering request; the test must poll (`auditHas` / `eventually`) rather than assert immediately after the UI action.
-- The `beforeEach` calls `cy.restore()` between two `cy.visit('/en')` calls — a fixture-reset convention used across the suite.
-- `cy.subjectId`, `cy.apiAs`, `cy.loginAs`, `cy.step`, `cy.accountOf` are **custom Cypress commands** defined elsewhere in the support layer; they are not part of the public Cypress API.
-- The status-override step (`OrderEdit`) carries a `stepUp: critical` flag upstream, meaning the admin is expected to be already authenticated — no re-auth dialog is awaited in this test.
-- The test asserts that `pending` is **never** an available override target (only the offline-payment flow produces it), so the `listbox` for a paid order offers exactly 3 options and excludes "Pending" and "Paid".
+- The test does not assert a row count on the user's audit page. Opening the page writes `admin.user.viewed` after the page's answer, so the count would vary.
+- The note is deliberately created before the user is read, so a page that ignored the target would show the note's row and fail the "no `note.`" assertion.

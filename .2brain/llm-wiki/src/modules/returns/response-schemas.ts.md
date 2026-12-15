@@ -1,27 +1,24 @@
 ---
 source: src/modules/returns/response-schemas.ts
-sha256: 5942844a80fe15f6aca4e13b4ad516932a86d195e47c408546a0b3f47f650371
-signature: 2edc3e7f16d51f1a7f2f555eac68459a32ec852eed623362d8faf617401163b2
-generated_at: 2026-11-10T05:38:15.860497+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 126a351398fcd6f2e96020b3786f53edcc1162c355de950ec272d99a00016514
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:36:20.672231+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/response-schemas.ts
 
 ## Purpose
-
-Registers the response-envelope schemas for every REST endpoint that the OpenAPI contract attributes to the `returns` backend domain. It is the single import point the module manifest uses to turn contract validation on for `returns` routes.
+Declares the response-envelope schemas for every REST operation attributed to the `returns` backend module. The attribution comes from a generated route table, which is built from `x-module` stamps in `openapi.yaml`. It lets the module's contract validation be switched on or off with the module itself.
 
 ## Key elements
-
-- **`returnsResponseSchemas`** (`ResponseSchemaRoute[]`) — The sole export. Built by calling `routesForModules(schemas, ['returns'])`; returns an array of route/schema pairs that the HTTP infrastructure uses to validate response envelopes at runtime.
+- `returnsResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['returns'])`, which selects the `returns` module's routes from the `@api/schemas` namespace.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It imports `@api/schemas` (generated schema objects) and `routesForModules` / `ResponseSchemaRoute` from `@/infrastructure/http/response-schema-map`, but those upstream modules do not import back.
+- Imports `* as schemas` from `@api/schemas`, the source of the schema definitions.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. The `ResponseSchemaRoute` docblock there states the two rules every row obeys.
+- The docblock says the export is registered through the module manifest. The manifest isn't in this file, so the registration code isn't shown here.
 
 ## Notes
-
-- Registration is **manifest-driven**: adding this file (and its import in the module manifest) enables validation; deleting the `returns` module folder removes it. There is no runtime toggle.
-- The set of routes included is determined entirely by `x-module` stamps in `openapi.yaml`—there is no manual route list here.
-- Depends on `@api/schemas` (the generated schema objects) and `routesForModules` / `ResponseSchemaRoute` from the shared `response-schema-map` infrastructure; it introduces no logic of its own.
+- The file contains no hand-written rows. The list is derived from the generated route table and `openapi.yaml`'s `x-module` stamps, so changing which operations belong to `returns` means changing those stamps, not this file.
+- Per the docblock, enabling the domain turns its contract validation on, and deleting the module folder turns it off.

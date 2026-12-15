@@ -1,35 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/op18-support-desk.cy.ts
-sha256: 61bf92d6993b7055e713492b2909464d9be67dd5944a1b59f3e3e23210d3ef96
-signature: cff9546c06a22997b8cd4775b8cd27d2aab54d2f71571c0b3706b679288ae94e
-generated_at: 2026-11-10T07:13:22.051006+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 61bf92d6993b7055e713492b2909464d9be67dd5944a1b59f3e3e23210d3ef96
+context_sha256: 8962b51e2f00a5513a690aa856a94325c399e1e75638f9b8eabc05b559409f7c
+generated_at: 2026-12-14T14:12:27.577755+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op18-support-desk.cy.ts
 
 ## Purpose
-
-End-to-end Cypress journey test covering the **support** role's full workflow: a visitor submits a contact form, support works the inbox (filter, annotate, resolve), edits a customer's phone number, and declines a return with a customer-visible reason. It also verifies what support *cannot* do (create/delete accounts, access the Audit page, reset 2FA, ban users) and confirms that every mutating action lands in the admin audit trail under the `support` role. A second spec exercises inbox pagination (10-per-page).
+Cypress end-to-end journey "OP18 · The support desk". It follows a visitor writing through the contact form, then the `support` role working the task inbox, editing a customer's phone number, and declining a return with a reason. It checks that support's permissions are limited (no create/erase, no two-factor reset, no ban, no Audit page), and that the admin's audit trail records each action under the support role. The file header declares `requires-module: account, tasks, observability, returns, users`.
 
 ## Key elements
-
-- **`VISITOR`, `NOTE`, `NEW_PHONE`, `DECLINE_REASON`, `DECLINE_MESSAGE`** – fixture constants shared across steps; the values asserted later must match what is typed earlier.
-- **`AuditRowLike` / `TaskLike`** – minimal structural types for API responses so the test doesn't pull in the full domain model.
-- **`writeToTheShop()`** – fills and submits the public contact form; the single "customer-created" task for the main spec.
-- **`search()`** – clicks the inbox search button and calls `cy.settleNetwork()` to wait for the list to refresh.
-- **`auditedAsSupport(targetId, action)`** – polls the admin audit API (via `eventually`) until a row matches the given action *and* `actorRole === 'support'`; used to assert every mutation is on record.
-- **`describe('OP18 · The support desk')`** – two `it` blocks: the full role journey (main) and inbox pagination (guarded by `cy.skipUnlessDemo()`).
+- `VISITOR`, `NOTE`, `NEW_PHONE`, `DECLINE_REASON`, `DECLINE_MESSAGE`: fixed test data used throughout the story.
+- `AuditRowLike` / `TaskLike`: minimal types for the audit rows (`action`, `actorRole`) and tasks (`id`) the test reads.
+- `writeToTheShop()`: visits `/en/contact`, fills and submits the form, and asserts no submit error.
+- `search()`: clicks the inbox search button and waits for the network to settle.
+- `auditedAsSupport(targetId, action)`: uses `eventually` to poll the admin's `GET /audit?target=...` until a row with that action and `actorRole === 'support'` appears.
+- Main test: covers the steps below.
+  - **Setup:** the visitor writes, and the admin creates two more tasks via the API.
+  - **Menu:** support's menu includes users and tasks, and excludes inventory, locales, admin, api-keys and audit. Visiting `/en/audit` shows the home page with an alert.
+  - **Inbox:** filtering by text and by status, adding a note, and resolving the task.
+  - **Users:** the user list shows edit but no access, delete, hard-delete or create controls. The user detail page shows no history and no two-factor reset. A device-level `POST /users/:id/deactivate` as support returns 403. The phone edit is saved and checked in the audit as `admin.user.updated`.
+  - **Returns:** support declines a return, audited as `admin.return.declined`. The customer then sees the reason and message.
+  - **Task audit:** the resolved task appears as `admin.task.resolved`.
+- Second test: "the inbox is paged". It runs only in demo mode (`cy.skipUnlessDemo()`), creates 12 tasks, and expects 10 on page one and 2 on page two.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – provides `adminMenuLinks()` (collects nav-link `href`s for role-permission assertions) and `eventually()` (retry-until-true helper used by `auditedAsSupport`).
-- **`tests/support/e2e/harness.ts`** – provides `loginDevice(role)` and `requestAsDevice(device, method, path)` to issue an authenticated API call and assert a `403` on a forbidden action (user deactivation by support).
+- `tests/support/e2e/steps.ts`: provides `adminMenuLinks` (reads the visible admin menu links) and `eventually` (polling assertion helper).
+- `tests/support/e2e/harness.ts`: provides `loginDevice` and `requestAsDevice`, used to send a raw API request as support and assert the 403.
 
 ## Notes
-
-- Header comment lists required backend modules (`account, tasks, observability, returns, users`); the test will fail fast if any are not seeded.
-- `beforeEach` visits `/en` → `cy.restore()` → visits `/en` again to reset fixture data before every spec.
-- The inbox text filter is stored in the URL, so navigating to a task detail and back preserves the narrowed list (the test relies on this).
-- The pagination spec is gated behind `cy.skipUnlessDemo()`, meaning it only runs when the demo dataset (≥ 12 tasks) is available.
-- Support's forbidden pages are asserted by *absence* of nav links **and** by a redirect to `#home-page` with a `.v-alert` when `/en/audit` is visited directly.
+- The file also relies on custom Cypress commands that are not imported here (for example `cy.restore`, `cy.step`, `cy.loginAs`, `cy.apiAs`, `cy.subjectId`); they are defined elsewhere.
+- `beforeEach` visits `/en`, calls `cy.restore()` to reset state, then visits `/en` again.
+- Admin-created tasks are made through the API, so the inbox has exactly 3 items before filtering.
+- The return is looked up through `cy.subjectId('return.requestedSecond')`, a seeded subject name.
+- `DECLINE_REASON` has two stacked doc comments. The first one, which describes the reason given for declining, is stale and the second is the one that applies.

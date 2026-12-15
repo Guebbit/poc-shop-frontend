@@ -1,36 +1,37 @@
 ---
 source: tests/e2e/specs/journeys/cu32-my-transfer-was-never-paid.cy.ts
-sha256: 00ff64df0e7c5e182dc1a02a4885148b5a67aca0747b540bff66d9695a3a1a37
-signature: 4877b8e5c6518e17fc45eda24eae8c06b25bd9aaf3e074b8dc0e5a03d1379efe
-generated_at: 2026-11-10T07:00:17.635078+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 96b136539772d5cf0f8e621eca5087a4a901fad5d8e0cef390ac82888d896c90
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:59:41.393447+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu32-my-transfer-was-never-paid.cy.ts
 
 ## Purpose
-
-End-to-end journey test for **CU32 – My transfer was never paid**. It verifies the full lifecycle: customer checks out via bank transfer (reading the hold-duration notice), the stock hold expires with no payment (order is canceled, leaves the awaiting-transfer list, customer page offers no pay/cancel actions), and then the money arrives late (admin locates the canceled order by reference, records the transfer, and the payment appears under "money to hand back").
+Cypress end-to-end "journey" (CU32) for a bank-transfer order that is never paid. The customer checks out by bank transfer and sees how long stock is held. The hold then expires, and the sweep cancels the order. The money arrives late, and the admin records it so the payment appears as money to hand back. It is a demo-only story. The mail, stock count and ledger row that follow the sweep are covered by the sweep's own integration test.
 
 ## Key elements
-
-- **`HOLD_HOURS`** – Constant `168`; the demo stock-hold duration (mirrors `NODE_BANK_TRANSFER_HOLD_HOURS`).
-- **`HOUR_MS`** – Constant `3_600_000`; used to compute the `cy.travel()` delta.
-- **`OrderLike`** – Minimal interface (`{ status: string }`) for API-level assertions.
-- **`describe('CU32 …')` / single `it(…)`** – One long scenario with step-by-step `cy.step()` blocks covering: checkout → admin awaiting-list check → clock-jump + sweep → customer page verification → awaiting-list removal → late reference lookup → recording the transfer → payments "attention" tab assertion.
-- **`cy.skipUnlessDemo()`** – Gate: test runs only in demo environments.
-- **`cy.travel()` / `cy.runJob('sweep-reservations')`** – Time and job triggers that simulate the hold expiring (no real waiting).
-- **`cy.apiAs()`** – Direct API calls for order-status checks and for POSTing the late bank-transfer payment.
+- `HOLD_HOURS` (168): the demo's bank-transfer hold, matching `NODE_BANK_TRANSFER_HOLD_HOURS`. The test asserts the cart shows `reserved for 168h`.
+- `HOUR_MS`: one hour in milliseconds, used to compute the clock jump.
+- `OrderLike`: a minimal `{ status: string }` type for typing `cy.apiAs` order responses.
+- The single `it` runs these steps in order:
+  1. The customer adds `product.rich`, picks pickup shipping and bank transfer, checks out, and reads the deadline and reference. The reference has whitespace stripped and is aliased as `@reference`.
+  2. The admin finds the order on the awaiting-transfer filter of `/en/sales/orders`.
+  3. `cy.travel` jumps the clock past the hold by 10 minutes, and `cy.runJob('sweep-reservations')` runs the sweep. The API then reports status `canceled`.
+  4. The customer's order page shows no transfer-instructions panel, no pay button and no cancel button.
+  5. The admin no longer sees the order on the awaiting list.
+  6. Searching by the saved reference redirects to `/orders/{id}/edit`.
+  7. The admin records an offline Bank transfer payment (`LATE-TRANSFER-1`) with no error.
+  8. The payments page's attention tab shows "Money to hand back outside the system". The order's status is still `canceled`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – Provides `addToCartFromStorefront` (adds a product to the cart from the storefront) and `idFromLocation` (extracts the order ID from the post-checkout URL). Both are imported and used in the checkout step.
+- Imports `addToCartFromStorefront` and `idFromLocation` from `tests/support/e2e/steps.ts`. The first adds the product to the cart, and the second reads the new order's id from the URL after checkout.
+- Uses custom Cypress commands defined elsewhere (not in this file): `skipUnlessDemo`, `restore`, `loginAs`, `switchUser`, `goToCart`, `step`, `travel`, `runJob`, `apiAs`, `settleNetwork`.
 
 ## Notes
-
-- **Demo-only.** The test is skipped outside demo mode; it depends on `cy.travel()` and `cy.runJob()`, which are demo-specific commands.
-- **Clock jump is `HOLD_HOURS * HOUR_MS + 10 min`** – the extra 10 minutes gives the sweep a small grace window so the reservation is unambiguously expired.
-- **Reference normalization.** The transfer reference is read from the DOM and all whitespace is stripped (`replaceAll(/\s+/g, '')`) before being used in the late-lookup step, because the display may include spaces/dashes.
-- **`cy.settleNetwork()`** is called before asserting the order is *gone* from the awaiting list, to avoid a race where the list hasn't refreshed yet.
-- The late-payment POST uses a hardcoded reference string `'LATE-TRANSFER-1'`; it is not the same as the customer-facing reference captured earlier.
-- The "money to hand back" assertion lives under the **attention** tab of `/en/sales/payments`, not the default view.
+- The first line, `// requires-module: account, cart, delivery, inventory, orders, payments, products`, declares the modules the spec needs.
+- `beforeEach` skips the spec unless the app is in demo mode. It visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Time is faked with `cy.travel`, and the sweep is triggered by hand with `cy.runJob`, not by waiting.
+- The order id is only known after checkout, so everything after that point runs inside the `idFromLocation().then(...)` callback.
+- Selectors are `data-test` attributes, and the UI text assertions are English.

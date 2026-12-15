@@ -1,34 +1,38 @@
 ---
 source: scripts/e2e/spec-durations.ts
-sha256: c944e7ff5282607c3f5218d203120a9c509ca3148c30f537aa4062fe2f32a6da
-signature: cea26f3cbdff7a81f090fe3571305b5fb57c4e1a1a9dd3216af1d32a74d20d6f
-generated_at: 2026-11-10T02:36:48.840037+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:38:38.514320+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/spec-durations.ts
 
 ## Purpose
-
-Provides a self-improving store of per-spec measured wall-clock durations (JSONL) for the e2e shard balancer. Because `run-shards.ts` now keys weights by the spec's full relative path rather than basename, this file holds the real per-path numbers. Durations are recorded automatically on every Cypress run and accumulate over time, replacing the old frozen hand-measured `SECONDS` table.
+Supplies per-spec-path measured durations to the e2e shard balancer. Cypress runs append each spec's wall-clock time to a JSONL report. This module reads that report back and combines it with committed median weights and the hand-written `SECONDS` table, so specs are weighed by their real cost and not by a basename shared across modules (e.g. the 15 `a11y.cy.ts` files).
 
 ## Key elements
-
-- **`SPEC_DURATIONS_FILE`** – Resolved path to `reports/e2e/durations.jsonl` (gitignored). Single source of truth for where all Cypress processes append.
-- **`SpecDuration`** – Interface: `{ spec: string; seconds: number }`. `spec` is the relative path Cypress reports in `after:spec`.
-- **`recordSpecDuration(entry, file?)`** – Ensures the directory exists, then appends one JSON line via `appendFileSync`. Safe under concurrent shard writes.
-- **`readSpecDurations(file?)`** – Parses every line; later entries for the same `spec` override earlier ones (most-recent-wins). Unparseable lines are silently skipped. Returns `Record<string, number>` ready for the balancer.
+- `SPEC_DURATIONS_FILE`: `reports/e2e/durations.jsonl`, the append-only report (gitignored under `reports/`).
+- `SpecDuration`: one line of the report, `{ spec, seconds }`.
+- `recordSpecDuration(entry, file?)`: creates the directory and appends one JSON line with `appendFileSync`.
+- `readSpecDurations(file?)`: returns spec to seconds. Later entries win, and unparseable lines are skipped.
+- `SPEC_SECONDS_FILE`: the committed `spec-seconds.json` path next to this file, holding median seconds per spec path.
+- `SESSION_MODES` / `SessionMode` / `SpecSecondsFile`: the modes `jwt` and `cookie`, and the committed file shape, one table per mode.
+- `currentSessionMode(env?)`: reads `E2E_SESSION_MODE`. `cookie` gives `cookie`, anything else gives `jwt`.
+- `readCommittedSpecSeconds(mode?, file?)`: reads one mode's committed table, or `{}` if the file is missing.
+- `withModeSeconds(current, mode, medians)`: returns the weights file with only that mode's table replaced.
+- `medianSpecSeconds(file?, only?)`: the median per spec across all recorded runs, rounded to whole seconds, with keys sorted. It can be limited to a set of specs.
+- `resolveSpecSeconds(files, recorded?, committed?)`: returns `{ seconds, unmeasured }`. Lookup order is this checkout's recordings, then committed medians, then `SECONDS[basename]`. Specs with no positive value are listed in `unmeasured`.
 
 ## Relationships
-
-- **`cypress.config.ts`** – Its `after:spec` hook calls `recordSpecDuration` after every spec run, writing the measured duration into the JSONL file.
-- **`scripts/e2e/run-shards.ts`** – Consumes the output of `readSpecDurations` to look up per-path weights for its shard-balancing logic (replacing the old basename-keyed table).
-- **`scripts/e2e/print-live-shard.ts`** – Reads from the same shard-balancer infrastructure; `readSpecDurations` output feeds the weight calculations it displays.
-- **`tests/unit/scripts/e2e/spec-durations.spec.ts`** – Unit-tests `recordSpecDuration` and `readSpecDurations` against a temporary file to verify append, multi-entry overwrite, and malformed-line tolerance.
+- `shard-balancer.ts`: imports its `SECONDS` table as the last-resort fallback, keyed by basename.
+- `cypress.config.ts`: its `after:spec` hook records spec durations through this module. It reads `E2E_SESSION_MODE` the same way `currentSessionMode` does.
+- `run-shards.ts`: keys weight lookups by full relative path using these weights.
+- `write-spec-seconds.ts`: refreshes the committed weights file that `readCommittedSpecSeconds` reads and that `withModeSeconds` and `medianSpecSeconds` help build.
+- `print-live-shard.ts`, `scripts/lighthouse/evaluate.ts`: listed as neighbors in the dependency graph. This file's content shows no direct interaction with them.
+- `tests/unit/scripts/e2e/spec-durations.spec.ts` and `live-shard.spec.ts`: the unit tests. The `file`, `environment`, `recorded` and `committed` parameters can be overridden so tests can point elsewhere.
 
 ## Notes
-
-- **JSONL + `appendFileSync` is intentional.** Multiple shards write to the same file concurrently; a single `appendFileSync` call is the one write atomic enough to avoid interleaving a half-line (same pattern as `flaky-report.ts`).
-- **Most-recent-wins on read.** The file is append-only and never truncated; `readSpecDurations` simply lets later `spec` entries overwrite earlier ones in the returned map.
-- **Malformed lines are skipped, not thrown.** A stale or truncated line about shard timing must not fail a run.
-- **Path, not basename.** The key is the spec's full relative path (e.g. `modules/auth/a11y.cy.ts`), distinguishing the 15 same-named `a11y.cy.ts` files that previously shared one weight.
+- Appends are single short lines so that concurrent shards writing the same file cannot interleave partial lines. The approach and the skip-bad-lines behavior mirror `flaky-report.ts`.
+- `readSpecDurations` keeps the latest value per spec, while `medianSpecSeconds` uses the median, so one slow run (cold runner, retry) does not move the committed weight.
+- A recorded or committed value of 0 or less counts as unmeasured, so a spec that skipped itself does not get a zero weight. Unmeasured specs are absent from `seconds` (the balancer weighs them at the mean).
+- jwt and cookie weights are never pooled, because their timings come from different backends.
+- Parsed lines are cast to `SpecDuration` without validation, on the assumption that this module is the only writer.

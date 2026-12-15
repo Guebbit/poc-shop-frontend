@@ -1,32 +1,32 @@
 ---
 source: tests/unit/infrastructure/http/download.spec.ts
-sha256: dc0936e9bdaebd80fe621d5dc2e40251d099a603ea6bb8ce465aa2b95258fa01
-signature: 66b931b7fc22b6b9b4e4da8a252be3f39d3c4bf7f7091db46f86e174c39c0c11
-generated_at: 2026-11-10T07:55:48.123963+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:44:39.815630+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/download.spec.ts
 
 ## Purpose
-
-Unit tests for the two functions in `@/infrastructure/http/download.ts`: `onDownloadResponse` (an axios success interceptor that upgrades a named `Blob` to a `File`) and `saveDownload` (a guard that persists only `File` instances). The file exists to pin the naming, passthrough, and error-boundary behavior of the download pipeline so that a server-supplied filename is respected and un-named blobs can never be silently saved under an invented name.
+Vitest unit tests for the HTTP download module (`download.ts`, imported as `@/infrastructure/http/download.ts`). They pin down the rule that the server names every file it sends: a blob response with a named `Content-Disposition` becomes a `File` carrying that name, while anything unnamed stays a plain `Blob` that cannot be saved.
 
 ## Key elements
-
-- **`answered(data, disposition?)`** – Local helper that builds a stub `AxiosResponse` via `asStub`, attaching an optional `content-disposition` header.
-- **`vi.mock('@guebbit/js-toolkit')`** – Replaces `downloadBlob` with a spy (the real implementation creates a throwaway `<a>` element that jsdom cannot exercise).
-- **`describe('onDownloadResponse')`** – Five cases covering: named `Blob` → `File` (name, type, bytes preserved); RFC 8187 `filename*` preferred over plain `filename`; unnamed `Blob` returned as-is; malformed header returned as-is (no throw); non-`Blob` body (JSON) untouched even when the header is present.
-- **`describe('saveDownload')`** – Two cases: a `File` is forwarded to `downloadBlob` with its own name; a plain `Blob` throws `TypeError` and `downloadBlob` is never called.
-- **`beforeEach`** – Calls `vi.clearAllMocks()` to isolate each test.
+- **`vi.mock('@guebbit/js-toolkit')`**: keeps the real module but replaces `downloadBlob` with a `vi.fn()`. jsdom cannot save through a throwaway link, so the tests only check what `downloadBlob` receives.
+- **`answered(data, disposition?)`**: helper that builds a stubbed `AxiosResponse` (via `asStub`) with `data` and a lowercase `content-disposition` header, or empty headers when no disposition is given.
+- **`beforeEach`**: calls `vi.clearAllMocks()`.
+- **`describe('onDownloadResponse')`**:
+  - A named blob becomes a `File` with that name, and its bytes and MIME type are kept.
+  - An RFC 8187 `filename*` (e.g. `caff%C3%A8.csv` → `caffè.csv`) wins over the plain `filename` fallback.
+  - A blob with no header is returned unchanged (same reference).
+  - A malformed header (`filename="`) leaves the blob alone instead of failing the download.
+  - A non-blob (JSON) body is left untouched even if the header is present.
+- **`describe('saveDownload')`**:
+  - A `File` is passed to `downloadBlob(file, file.name)` exactly once.
+  - A plain `Blob` throws `TypeError` and `downloadBlob` is not called, so no name is invented.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** – Supplies `asStub<T>`, the generic helper used by `answered` to cast a plain object into a typed `AxiosResponse` stub without constructing a real axios response.
+- Imports `asStub` from `tests/support/stub.ts` to cast partial objects to `AxiosResponse` when building fake responses.
+- Exercises `onDownloadResponse` and `saveDownload` from the download module under test.
+- Mocks `downloadBlob` from `@guebbit/js-toolkit`.
 
 ## Notes
-
-- The `downloadBlob` mock is load-bearing: the real function triggers a browser download via a temporary link element, which is a no-op in jsdom. Tests therefore assert *what* is passed to `downloadBlob` rather than any filesystem side-effect.
-- RFC 8187 `filename*=UTF-8''…` (percent-encoded) takes precedence over the legacy `filename="…"` fallback; the implementation under test must decode the UTF-8 sequence.
-- Malformed `Content-Disposition` values (e.g. an unclosed quote) are treated as "no name" — the blob passes through unchanged. The contract is *never break a working download over a header parse failure*.
-- The interceptor is body-type-aware: it only rewrites `response.data` when it is a `Blob` instance, so JSON/API responses that coincidentally carry the header are left untouched.
+- `onDownloadResponse` is tested as a function that takes a response and returns one. It is the shape of an axios success interceptor, but no interceptor registration is exercised here.

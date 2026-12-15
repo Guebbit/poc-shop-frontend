@@ -1,34 +1,29 @@
 ---
 source: tests/unit/app/branding.spec.ts
-sha256: ad8a7c3e44be2ec8ac175445518efbe6cef112b0bc069aa07d25a0d2f282a11c
-signature: ad8a7c3e44be2ec8ac175445518efbe6cef112b0bc069aa07d25a0d2f282a11c
-generated_at: 2026-11-10T07:44:24.530411+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ad8a7c3e44be2ec8ac175445518efbe6cef112b0bc069aa07d25a0d2f282a11c
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:36:04.846173+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/branding.spec.ts
 
 ## Purpose
-
-Vitest spec that locks down the two brand-override knobs a derived project changes (`brandName` and `brandLogoSource`). It verifies the resolution priority (runtime config → build-time env → hardcoded default) and that logo paths are correctly resolved against the app's base path, including edge-case URL formats.
+Vitest unit tests for `src/app/utils/branding.ts`, which exposes the two values a derived project changes to give the app its own identity: the brand name and the brand logo source. The tests pin down how each value is resolved from runtime and build-time configuration, and how the logo path is resolved against the app's base URL.
 
 ## Key elements
-
-- **`describe('brandName')`** — three cases for `brandName()`:
-  - Returns the hardcoded default `"Guebbit"` when nothing is set.
-  - Prefers `__APP_CONFIG.APP_NAME` (runtime) over `VITE_APP_NAME` (build-time).
-  - Falls back to `VITE_APP_NAME` when no runtime config exists.
-- **`describe('brandLogoSource')`** — four cases for `brandLogoSource(base)`:
-  - Serves the bundled logo (`/images/guebbit-logo-colored.png`) under the given base when no logo is configured.
-  - Resolves a configured `VITE_APP_LOGO` path against the base, normalising leading slashes.
-  - `it.each` pass-through: absolute `https://`, protocol-relative `//`, and `data:` URIs are returned unchanged.
+- **`describe('brandName')`**
+  - Defaults to `'Guebbit'` when nothing is configured.
+  - Prefers the runtime value (`__APP_CONFIG.APP_NAME`) over the build-time `VITE_APP_NAME`.
+  - Falls back to `VITE_APP_NAME` when no runtime value is set.
+- **`describe('brandLogoSource')`**
+  - With no configuration and a base of `/app/`, returns the bundled `guebbit-logo-colored.png` under that base's `images/` folder.
+  - Resolves a configured `VITE_APP_LOGO` path against the base, so an `images/…` path ends up under `/app/`.
+  - Via `it.each`, returns complete URLs unchanged when set through `__APP_CONFIG.APP_LOGO`: `https://…`, protocol-relative `//…`, and `data:` URIs.
 
 ## Relationships
-
-- No graph neighbors.
+No graph neighbors. The file is self-contained apart from the module under test and Vitest's own stubbing helpers.
 
 ## Notes
-
-- Mocking strategy: `vi.stubEnv` for Vite env vars, `vi.stubGlobal('__APP_CONFIG', …)` for runtime config. Tests do **not** call `vi.unstubAllEnvs()` / `vi.unstubAllGlobals()` in a `beforeEach`/`afterEach`—rely on Vitest's automatic unstubbing between tests.
-- The `brandLogoSource` signature takes `base` as an argument (not read from a module-level constant), so each call is pure and easy to assert.
-- The `it.each` tuple includes a `data:` URI to guard against a naïve `startsWith('/')` check incorrectly rewriting non-HTTP sources.
+- The runtime configuration is the `__APP_CONFIG` global, with keys `APP_NAME` and `APP_LOGO`. The build-time values are the env vars `VITE_APP_NAME` and `VITE_APP_LOGO`.
+- The tests stub env vars and globals but never unstub them in this file. The "default" tests assume a clean state, so isolation presumably depends on Vitest config such as `unstubEnvs` / `unstubGlobals` or `restoreMocks`. This is not visible here.

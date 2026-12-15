@@ -1,35 +1,44 @@
 ---
 source: src/app/tours/AppTourHost.vue
-sha256: 4367c3d2621dd0f66d07c0a20975bee7993fcd68ee0f3756353b96f3de06877a
-signature: f6e52de88425b69a317f60c802e77b18d59cb861a0ef8f6312daddc4605bcd8c
-generated_at: 2026-11-10T02:57:04.069837+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4367c3d2621dd0f66d07c0a20975bee7993fcd68ee0f3756353b96f3de06877a
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
+generated_at: 2026-12-14T09:53:47.637308+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/tours/AppTourHost.vue
 
 ## Purpose
-
-A headless component (renders only a hidden `<span />`) that centralises the two triggers for opening a guided tour: the user's first sign-in on a given browser (welcome tour) and an explicit `?tour=<id>` query parameter. By living as a single always-mounted watcher, any part of the app can request a tour simply by setting that query param, and the welcome tour fires automatically without per-screen boilerplate.
+A render-nothing Vue component (it outputs only a hidden `<span>`) that decides when a guided tour opens. It handles two triggers: the welcome tour on a browser's first sign-in, and a `?tour=<id>` query parameter that replays any tour on any route. The "?" button and the account menu request a tour by setting that same parameter.
 
 ## Key elements
-
-- **`open(tourId)`** – Calls `startTour(tourId)` from `useTour`; catches any rejection (e.g. a failed driver.js chunk), logs it via `warn`, and resolves to `false` so the promise never escapes into a watcher.
-- **`requestedTour()`** – Reads `route.query.tour`; returns the value only if it is a single string (not an array from a repeated param).
-- **`abilitiesLoaded()`** – Returns `true` once `session.tenantAbility.rules` is non-empty, indicating the nav (and thus tour anchors) has rendered.
-- **Watch on `requestedTour`** – When a known tour id appears in the query, strips the param via `router.replace`, then calls `open`. Unknown ids are silently ignored. Runs with `{ immediate: true, flush: 'post' }`.
-- **Watch on `[viewer.id, abilitiesLoaded(), route.name]`** – Triggers the welcome tour exactly once: requires a resolved account, loaded abilities, a route other than the sign-in screen, no concurrent `?tour=` param, and `hasSeen(WELCOME_TOUR_ID)` to be false. Also gated by `readToursEnabled()` and the `auto` flag in the catalogue.
-- **`hasSeen`** (from `useTour`) – Persisted flag used to suppress the welcome tour on subsequent visits.
+- `requestedTour()` returns `route.query.tour` as a string, or `undefined` if it is absent or repeated.
+- `abilitiesLoaded()` returns true once `session.tenantAbility.rules` is non-empty. Abilities arrive after the viewer, and the nav that holds the tour anchors renders from them.
+- `open(tourId)` calls `startTour` and catches failures, such as a driver.js chunk that fails to load. It logs them with `warn('tours', ...)` and resolves to `false` instead of throwing into a watcher.
+- Replay watcher:
+  - Watches `requestedTour`.
+  - If tours are enabled, it first removes `tour` from the query with `router.replace`, so reloads and history stay clean.
+  - It then opens the tour only if `isKnownTour(tourId)`. Unknown ids are ignored silently.
+- Welcome watcher:
+  - Watches the viewer id, `abilitiesLoaded()` and the route name.
+  - It opens `WELCOME_TOUR_ID` only when all of these hold:
+    - tours are enabled and `TOURS[WELCOME_TOUR_ID].auto` is set;
+    - there is a viewer and abilities are loaded;
+    - the route is not `SIGN_IN_ROUTE_NAME`;
+    - no `?tour=` is pending;
+    - `hasSeen(WELCOME_TOUR_ID)` is false.
+- Both watchers use `{ immediate: true, flush: 'post' }`, so they run on mount and after the DOM updates.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** – Imports `warn` and calls it with a `'tours'` scope whenever `open` fails or the `router.replace` promise in the query-param watcher rejects, keeping failures visible in the log without crashing the watcher.
+- `src/infrastructure/utils/logger.ts`: supplies `warn`, which logs a tour that failed to open or replay.
+- Imports from other modules:
+  - `readToursEnabled` from `runtime-config`, as a feature gate.
+  - `useSessionStore` from `session`, for the viewer and abilities.
+  - `SIGN_IN_ROUTE_NAME` from `router/navigation`.
+  - `isKnownTour`, `TOURS` and `WELCOME_TOUR_ID` from `tours/catalogue`.
+  - `useTour` from `tours/use-tour`, which provides `startTour` and `hasSeen`.
 
 ## Notes
-
-- The component has **no visible UI**; the template is a single `<span hidden />` purely to satisfy Vue's single-root requirement.
-- Both watches use `flush: 'post'` so they run after the DOM has updated (important because the welcome tour needs anchor elements already in the page).
-- The `?tour=` param is removed **before** the tour starts (`router.replace` resolves first, then `open` is called), guaranteeing a page reload will not re-trigger the same tour.
-- An unknown tour id in the query is dropped silently—no log, no user feedback. Only *known* ids reach `open`.
-- The floating-promise in the welcome watch is intentionally un-awaited; the `eslint-disable` comment documents that `open` self-catches.
-- Tour feature is gated by `readToursEnabled()` (runtime config) at both entry points, so disabling the flag suppresses all tour activity without removing the component.
+- The welcome tour waits for the viewer and the abilities, and it is suppressed on the sign-in route. This keeps it from starting before its anchors exist.
+- The welcome watcher skips auto-start while a `?tour=` request is pending, so a replay takes precedence.
+- The welcome watcher launches `open` with `void` and an ESLint floating-promise suppression. This is safe because `open` catches and logs its own errors.

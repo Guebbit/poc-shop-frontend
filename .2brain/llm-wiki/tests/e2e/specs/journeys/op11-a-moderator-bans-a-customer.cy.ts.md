@@ -1,32 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/op11-a-moderator-bans-a-customer.cy.ts
-sha256: f0ff9cc04fe098ab0fc9895c5e78a2da0cf37ee8e3c9154c4b704249cea0c103
-signature: e90b382acd0381017dc7d33fb176e32e051edb3f2a5dee2f99024e6578624013
-generated_at: 2026-11-10T07:12:03.839005+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c957c8b95f0bde79e4682bd3e98e23530b3144af71dd27e19153eb54001f089e
+context_sha256: bad4e72431e22a76019b2e8f6716a7ce98306932ab12224c80a22234724585fd
+generated_at: 2026-12-14T14:10:45.254171+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op11-a-moderator-bans-a-customer.cy.ts
 
 ## Purpose
-
-E2E test (Cypress) for journey OP11: a moderator bans a customer by switching their account off from the user page, then reactivates it. Verifies that the ban takes effect immediately on the customer's next API call (no token-grace period), that a fresh login is refused while banned, and that reactivation restores access without leaving ghost sessions.
+A Cypress end-to-end journey (tagged `@smoke`, requires the `account` and `users` modules) covering OP11: a moderator bans a customer through the "manage access" dialog. It verifies that the ban takes effect immediately, including on a device where the customer was already signed in, and that a fresh login is refused. It also verifies that reactivating the account lets the customer back in.
 
 ## Key elements
-
-- **`setAccessActive(userId, active)`** – Navigates to the user page, opens the "manage access" dialog, toggles the active checkbox to the desired state, and confirms via the two-step (continue → confirm) flow. Intercepts the `POST /users/:id/(de)activate` call and asserts a 200.
-- **`submitCustomerLogin()`** – Reads the seeded `user` account's email/password via `cy.accountOf('user')`, fills the login form, and submits.
-- **`describe('OP11 · A moderator bans a customer')`** – Single test case that exercises the full ban → refuse → reactivate → re-login cycle. Uses `loginDevice` to simulate the customer on a separate server-side device while the page session belongs to the moderator.
+- `setAccessActive(userId, active)`: visits `/en/users/:id` and intercepts the POST to `/users/:id/activate` (or the `de`-prefixed variant matched by the `(de)?activate$` regex) as `saveAccess`. It opens `user-manage-access`, checks or unchecks `user-access-active`, clicks continue, then confirms. It asserts the save returns 200.
+- `submitCustomerLogin()`: reads the seeded `user` account via `cy.accountOf`, fills the `/en/login` form with its email and password, and submits.
+- `describe('OP11 · A moderator bans a customer')`: `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again. The single test runs these steps:
+  1. The customer signs in on another device via `loginDevice('user')`, and `GET /account` returns 200.
+  2. The moderator logs in with `cy.loginAs('moderator')` and bans the account.
+  3. The device's next `GET /account` returns 401.
+  4. After logout, a fresh customer login shows `login-error` and stays on `/login`.
+  5. The moderator logs in through the UI, including the authenticator challenge, and reactivates the account.
+  6. The customer can log in again and `user-menu` appears.
+  7. `/en/profile` shows exactly one `session-item`, so the ban left no ghost session.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** – Provides `loginDevice` (creates a server-side auth device for the customer) and `requestAsDevice` (issues a request on that device's session) so the customer's "other device" can be asserted without stealing the page session from the moderator.
-- **`tests/support/e2e/login-challenge.ts`** – Provides `answerChallengePage` to solve the TOTP authenticator step when the moderator re-logs in to reactivate the account.
+- `tests/support/e2e/harness.ts`: provides `loginDevice`, a server-side login that simulates the customer's other device. It also provides `requestAsDevice`, which sends API requests as that device and is used to check the 200 and 401 responses.
+- `tests/support/e2e/login-challenge.ts`: provides `answerChallengePage`, which completes the moderator's authenticator (TOTP) challenge using the account's `totpSecret`.
 
 ## Notes
-
-- The file declares `requires-module: account, users` (top-of-file comment); the test seed must have both modules provisioned.
-- The customer's second device is a *server-side* login (`loginDevice`), not a browser tab — the page session is the moderator's throughout.
-- After the moderator logs out to test the login-refusal step, they must re-authenticate (with TOTP) before reactivating; `answerChallengePage` is needed for that.
-- The final assertion checks that exactly **one** session appears in the sessions list, confirming the ban cleared any server-side session state.
-- The access toggle uses `{ force: true }` on `check`/`uncheck`, implying the input may not be in a normally-interactable state (e.g., partially covered or mid-transition).
+- The page's own session is the moderator's. The customer's session lives only on the server-side device, so the "already signed in" check never touches the browser.
+- The ban is expected to apply on the next request, with no token expiry wait, because the backend reads the account on every request.
+- The moderator's second login goes through the UI form and needs a TOTP answer. The first moderator login uses `cy.loginAs`.
+- The checkbox is toggled with `{ force: true }` on the inner `input`.
+- The custom Cypress commands used (`cy.restore`, `cy.accountInRole`, `cy.accountOf`, `cy.loginAs`, `cy.logout`, `cy.step`) are not defined in this file.

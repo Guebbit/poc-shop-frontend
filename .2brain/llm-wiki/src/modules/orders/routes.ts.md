@@ -1,34 +1,39 @@
 ---
 source: src/modules/orders/routes.ts
-sha256: da9c7779ee4ba4e9ea5c9aebb6072ea57124826dfaa5482d8ab9018546a61ab0
-signature: da9c7779ee4ba4e9ea5c9aebb6072ea57124826dfaa5482d8ab9018546a61ab0
-generated_at: 2026-11-10T05:00:02.567971+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c074b59e92cb26bedb076f43a6c0be90879358002a48fb1b7917c8c76900f260
+context_sha256: dfd0dff7833e99e46306135502d43619e161c439e9022c03bde5aec1dddd07ac
+generated_at: 2026-12-14T11:55:22.634167+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/routes.ts
 
 ## Purpose
-
-Defines the four route records for the orders module. Each record pairs a URL path with a lazy-loaded view component and the access-control metadata (`meta.access`, `meta.can`) the router guard checks before allowing navigation.
+Route table for the orders module. Each record pairs a path with a lazy-loaded view and a `meta` block (`access`, optional `can`, `title`) that the router guard uses to enforce access. It is the module's default export, typed with `satisfies RouteRecordRaw[]`.
 
 ## Key elements
+The default export is an array of six route records:
 
-- **Default export** — An array of `RouteRecordRaw` objects (asserted via `satisfies RouteRecordRaw[]`) containing four routes:
-  - `orders` (`OrdersList`) — the user's own orders; passes `props: { scope: 'mine' }`.
-  - `sales/orders` (`SalesOrders`) — the all-orders staff view; reuses `OrdersList.vue` with `props: { scope: 'all' }`; requires the `display` ability on `Order`.
-  - `orders/:id` (`OrderTarget`) — single-order detail; `props: true` forwards route params to the component.
-  - `orders/:id/edit` (`OrderEdit`) — order editing form; requires the `update` ability on `Order`.
-- **`meta` fields** — `access: 'auth'` gates every route behind authentication; `can: ['<verb>', 'Order']` adds fine-grained permission checks (present on `sales/orders` and `orders/:id/edit` only).
-- **Lazy loading** — Each `component` is a dynamic `import()` of the corresponding `.vue` file under `./views/`.
+| Path | Name | View | Permission (`meta.can`) | Props |
+|---|---|---|---|---|
+| `orders` | `OrdersList` | `OrdersList.vue` | none (`access: 'auth'` only) | `{ scope: 'mine' }` |
+| `sales/orders` | `SalesOrders` | `OrdersList.vue` | `['display', 'Order']` | `{ scope: 'all' }` |
+| `sales/orders/new` | `OrderCreate` | `OrderCreate.vue` | `['create', 'Order']` | none |
+| `sales/held-accounts` | `HeldAccounts` | `HeldAccounts.vue` | `['read', 'PurchaseHold']` | none |
+| `orders/:id` | `OrderTarget` | `OrderTarget.vue` | none (`access: 'auth'` only) | `true` (route params) |
+| `orders/:id/edit` | `OrderEdit` | `OrderEdit.vue` | `['update', 'Order']` | `true` (route params) |
+
+- All routes use `access: 'auth'`.
+- Every `title` is an i18n key.
+- Views are loaded with dynamic `import()` from `./views/`.
 
 ## Relationships
-
-- **`src/modules/orders/module.ts`** — Consumes this file's default export and registers the routes into the application's module registry (the file's own doc comment notes it is "mounted under the app's module registry").
-- **`src/modules/orders/tests/routes.spec.ts`** — Tests the route table (paths, names, meta, props, and component references) exported by this file.
+- `src/modules/orders/module.ts`: the module definition that sits next to this file. It is the likely consumer of this table, but the import is not visible here.
+- `src/modules/orders/tests/routes.spec.ts`: the spec for this route table.
 
 ## Notes
-
-- **`display` vs `read`:** The `sales/orders` route deliberately uses the `display` ability rather than `read`, because every authenticated account implicitly holds `read:Order` for its own orders. `display` is the staff-level ability that opens the all-orders view.
-- **Shared component, different scope:** `OrdersList.vue` is reused for both personal and staff views; the `scope` prop (`'mine'` | `'all'`) is the only behavioral differentiator at the route level.
-- **`props: true` vs explicit object:** Detail and edit routes use `props: true` so the router automatically passes `:id` as a component prop; list routes use an explicit props object because they carry no dynamic params.
+- `OrdersList.vue` backs two routes. `scope: 'mine'` is the account page and `scope: 'all'` is the staff page.
+- The staff page uses `display:Order`, not `read:Order`. Every signed-in account holds `read:Order` for its own orders, so only the staff `display` action opens the staff page.
+- `create:Order` is kept separate from reading, so raising an order is its own permission.
+- `read:PurchaseHold` gives the support desk the held-accounts list and badge. According to the comment, the moderator can also place and lift holds.
+- Routes use relative paths with no leading slash, so they are mounted under a parent set up elsewhere.

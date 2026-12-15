@@ -1,34 +1,41 @@
 ---
 source: src/modules/orders/tests/timeline-domain.spec.ts
-sha256: da128ed19568036d3a5971f3018e9a48b9286976f1ace2ebe8e5ee4f66d4aa96
-signature: e07ef85ff7f17f3a301d94c220be7aa2b08b4b09cc039cf6f387c20ade0fed1b
-generated_at: 2026-11-10T05:05:42.945836+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:03:11.585723+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/timeline-domain.spec.ts
 
 ## Purpose
-
-Unit tests for the pure (UI-agnostic) half of the order timeline: verifying that `describeTimelineEntry` produces the correct translation-key structure for every entry type and that `exportRefusalOf` maps API error responses to the expected refusal reasons. Assertions check *which* keys and values are emitted, not the rendered wording, by injecting a fake `TimelineTools` that echoes its arguments.
+Vitest spec for the pure (non-UI) half of the order timeline. It checks the detail line each timeline entry type produces from its `data`, and that the en/it locale dictionaries name every timeline type. It also covers how an export error is mapped to a refusal reason. The tools passed in are fakes that echo their key and arguments, so the tests assert WHAT is said, not the exact wording.
 
 ## Key elements
-
-- **`tools` (const)** — A `TimelineTools` implementation whose `t`, `money`, `day`, `utcDate` simply concatenate their arguments, so expected strings are deterministic key paths.
-- **`row` (const)** — Minimal timeline-row fixture (`id`, `at`, `audience`) spread into every case.
-- **`allTypes` (const)** — Extracted from the generated `GetOrderTimelineResponse` schema variants; drives the dictionary-completeness check.
-- **`describe('describeTimelineEntry')`** — One `it` per entry type (shipment_lost, canceled, processing, paid, refund_settled/failed/canceled, dispute_opened, fulfillment_held, status_overridden, delivered, shipment_shipped, invoice_issued, release_date_moved, delay_notice_sent). Each asserts the exact `title`/`detail` key-path string.
-- **`describe('timeline dictionaries')`** — Parameterised over `en.json` and `it.json`; asserts every type in `allTypes` has a `type-<name>` key and that the two locales differ.
-- **`describe('exportRefusalOf')`** — Asserts 429 → `'rate-limited'`, 422 + `ORDER_EXPORT_TOO_LARGE` → `'too-large'`, everything else → `undefined`.
+- `tools` — a fake `TimelineTools`. `t` prints `key(value,...)`. `has` returns true for every key except those containing `unknown`. `money` returns `"amount currency"`. `day` returns `day:<iso>`. `utcDate` returns `utc:<iso>`.
+- `row` — the base fields every entry carries (`id`, `at`, `audience: 'buyer'`). Each case adds its own `type` and `data`.
+- `allTypes` — every timeline type, read from the variants of the generated `GetOrderTimelineResponse` schema (`@api/schemas`).
+- `shipment`, `refund`, `delay` — shared fixture fragments for the ids and currency those rows always carry.
+- `describe('describeTimelineEntry')` — per-type cases:
+  - `shipment_lost`: shipment number plus reason.
+  - `canceled`: cause line; the cause is omitted when the dictionary has no key for it.
+  - `processing`: title only, with no `detail`.
+  - `paid`: payment method label.
+  - Refunds (`refund_settled`, `refund_failed`, `refund_canceled`): amount, currency and reason; `refund_failed` also adds the failure reason.
+  - `dispute_opened`: amount, status and reason.
+  - `fulfillment_held`: an unknown reason code is shown raw.
+  - `status_overridden`: from/to move.
+  - `delivered`: withdrawal deadline formatted with `utcDate`.
+  - `shipment_shipped`: parcel number plus tracking code, skipping a missing code.
+  - `invoice_issued` and `invoice_corrected`: invoice number, plus the credit note that cancelled the old invoice.
+- `describe('the preorder rows')` — `release_date_moved` shows from/to, with `order-timeline.date-none` for a missing end. `delay_notice_sent` shows the expected date, or no detail without one.
+- `describe('timeline dictionaries')` — for `en` and `it`, `order-timeline` must contain a `type-<type>` key for every type in `allTypes`. It also checks that the Italian `type-paid` string differs from the English one.
+- `describe('exportRefusalOf')` — 429 gives `'rate-limited'`. 422 with code `ORDER_EXPORT_TOO_LARGE` gives `'too-large'`. Any other 422 code, other statuses and `undefined` give `undefined`.
 
 ## Relationships
-
-- **`src/modules/orders/domain/index.ts`** — Barrel file; the test imports `describeTimelineEntry`, `exportRefusalOf`, and the `TimelineTools` type through it.
-- **`src/modules/orders/domain/timeline.ts`** — Source of `describeTimelineEntry` and the `TimelineTools` contract under test.
-- **`src/modules/orders/domain/export-refusal.ts`** — Source of `exportRefusalOf`, tested for its status/code → reason mapping.
+- Imports `describeTimelineEntry`, `exportRefusalOf` and the `TimelineTools` type from `../domain`, which resolves to `src/modules/orders/domain/index.ts`. That index is the entry point for the code under test: the timeline logic in `src/modules/orders/domain/timeline.ts` and the export-refusal logic in `src/modules/orders/domain/export-refusal.ts`.
+- Uses the generated `GetOrderTimelineResponse` schema from `@api/schemas` so the type list follows the API contract.
+- Also reads the `en.json` and `it.json` locale files from `../locales` to check dictionary coverage.
 
 ## Notes
-
-- The `tools.has` stub returns `false` for any key containing `"unknown"`, simulating a dictionary that lacks a translation; individual tests override it (e.g. the `cause-erasure` case) to verify the "fall back silently" path.
-- `allTypes` is read off the **generated API schema** at test time, so adding a new timeline variant to the contract will automatically surface a missing dictionary entry — no manual list to update here.
-- Locale files (`en.json`, `it.json`) are imported directly (not through the domain barrel), making the dictionary tests a cross-module check on the locale assets themselves.
+- Because `allTypes` comes from the generated schema, adding a type to the contract fails the dictionary test until both locale files get a `type-<type>` key.
+- `has` is how tests simulate a missing dictionary entry. An example is the `erasure` cause, which overrides `has` to hide `order-timeline.cause-erasure`.
+- Several test titles mention audience (for example "for staff"), but the cases only exercise the `buyer` row base. The audience table named in the module doc is not asserted directly in this file.

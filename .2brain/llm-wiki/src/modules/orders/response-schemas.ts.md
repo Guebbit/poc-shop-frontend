@@ -1,29 +1,24 @@
 ---
 source: src/modules/orders/response-schemas.ts
-sha256: aa3f69c33d0f602fecb926c83b99068b5b60d46c88bb31386a76808649742a5c
-signature: 3e222c82a85448005171f20dc3b37b09cb0dae1d12f7bc397186ea1cf5a2c873
-generated_at: 2026-11-10T04:59:53.995756+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4c92e783a8643528b88a9febcea3ebe19737ca15b26cf91c1278f54355bf8417
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:55:11.240929+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/response-schemas.ts
 
 ## Purpose
-
-Exports the response-envelope schema registry for every backend endpoint owned by the `orders` domain (including `invoicing`, which has no dedicated frontend module). The list is consumed by the module-manifest system so that contract validation for these routes activates or deactivates with the module folder.
+Declares the response-envelope schema rows used for contract validation of every REST operation that the generated route table attributes to the backend `orders` or `invoicing` modules. `invoicing` has no frontend module of its own, so its operations (invoice and credit-note downloads) are registered here.
 
 ## Key elements
-
-- **`ordersResponseSchemas: ResponseSchemaRoute[]`** — The single public export. Built by calling `routesForModules(schemas, ['orders', 'invoicing'])`, which filters the full schema catalog (`@api/schemas`) down to routes stamped with the `orders` or `invoicing` `x-module` value in `openapi.yaml`.
-- **`routesForModules`** (imported from `@/infrastructure/http/response-schema-map`) — The helper that performs the per-module filtering; this file does no filtering logic itself.
-- **`ResponseSchemaRoute`** (type, same origin) — Describes one route's expected response envelope; the file's docblock references the two rules each row must satisfy (defined on that type's docblock).
+- `ordersResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['orders', 'invoicing'])`.
 
 ## Relationships
-
-No graph neighbors are recorded. The file's only runtime dependency is `routesForModules` and the `@api/schemas` catalog; it is consumed *by* the module-manifest/registration layer (not shown in this file).
+- Imports `* as schemas` from `@api/schemas`, the schema collection that `routesForModules` receives.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. That module defines the row shape and the two rules every row obeys, which are documented on `ResponseSchemaRoute`.
+- Per the docblock, the orders module manifest registers `ordersResponseSchemas`. Enabling the domain turns its contract validation on, and deleting the folder turns it off.
+- The dependency graph lists no neighbors.
 
 ## Notes
-
-- `invoicing` is co-located here because it has no standalone frontend module; invoice and credit-note download endpoints are mixed into the same array as `orders` routes.
-- Enabling/disabling contract validation for these endpoints is purely folder-presence based: delete `src/modules/orders/` and the schemas stop being registered—no config flag to update.
-- The actual route definitions live in `contracts/rest/routes.ts` (generated from `openapi.yaml`); this file only *selects* a subset of already-defined schemas.
+- The file contains no per-route code. Which operations get a row is decided by the module names `'orders'` and `'invoicing'` passed to `routesForModules`, which match against the generated route table's module attributions.

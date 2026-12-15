@@ -1,42 +1,41 @@
 ---
 source: src/modules/notifications/components/NotificationsBell.vue
-sha256: 493c0420b81c420f11f0a7bd4df7153c347de0f631725b76b4c22b7fb761d5d1
-signature: ae890395b9fbd9d60911c75ac6a5e7e37193519650b54d82c239140cbe1b55ef
-generated_at: 2026-11-10T04:47:50.049118+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 03da915fd5b151ea66cbf51db17baad428b0e7f89865d3652a086b630dd50f36
+context_sha256: c7543bb7ba039c19f65fb9d86e0cc948350751a020abfc697ed45d6ebafd8b4f
+generated_at: 2026-12-14T11:39:58.992612+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/components/NotificationsBell.vue
 
 ## Purpose
-
-The app-bar bell and its dropdown panel, contributed to the shell's `app-bar` slot. It displays an unread badge, opens a panel that marks notifications read on the server and lists them newest-first (each with a delete button and a "Clear all" action), splits into "Mine"/"Work" tabs when the user holds staff notices, and serves as the mount point that kicks off the inbox lifecycle (fetch + live stream). Renders nothing for guests.
+The app bar's notification bell, contributed to the shell's `app-bar` slot by the notifications module's manifest. It shows an unread badge. Opening the panel marks everything read on the server and lists notices newest first, each with a delete button, plus "Clear all". It renders nothing for a guest. It also starts the inbox lifecycle, because it stays mounted for as long as the shell does.
 
 ## Key elements
-
-- **`mayRead`** — result of `useInboxLifecycle()`; gates rendering (`v-if="mayRead"`) and starts inbox fetch/stream while mounted.
-- **`inbox`** (`useNotificationsInboxStore`) — Pinia store supplying `items`, `unreadCount`, `hasWork`, and the mutations `markAllRead()` / `dismissAll(audience?)`.
-- **`freshIds`** (`ref<ReadonlySet<string>>`) — snapshot of unread ids captured at the moment the panel opens, so a "New" chip can still be shown after `markAllRead()` clears the flags.
-- **`tab` / `shownItems`** — computed pair that filters the list by audience (`own` vs `staff`) when tabs are active; falls back to all items when `hasWork` is false.
-- **`workCount`** — count of unread *or* freshly-read work notices for the Work tab badge (includes `freshIds` so the count doesn't drop to zero the instant the panel opens).
-- **`clearAll`** — calls `inbox.dismissAll()` with the current tab's audience (or `undefined` for the whole inbox).
-- **`targetLink`** (`useNotificationLink()`) — resolves a notification's `target` to a router path, or returns nothing if the build/reader has no route for it.
-- **`onToggle(isOpen)`** — on open: captures `freshIds`, resets `chosenTab` to `'mine'`, fires `inbox.markAllRead()`.
-- **`focusPanel`** — on `after-enter`, moves keyboard focus into the `v-card` if it isn't already the active element.
-- **Template** — `v-menu` (activator: `v-badge` + `v-btn` with `Bell` icon) wrapping a `v-card[role="dialog"]` containing optional `v-tabs`, a scrollable `v-list` of items, per-item delete button, and an optional target `router-link`.
+- **`mayRead`** (from `useInboxLifecycle()`): gates the whole `v-menu` with `v-if`. The composable also fetches the inbox and opens the live stream while a permitted user is signed in.
+- **`inbox`, `items`, `unreadCount`, `hasWork`**: the Pinia inbox store and its reactive state, taken through `storeToRefs`.
+- **`open` / `onToggle(isOpen)`**: on open, it snapshots the unread ids into `freshIds` and resets `chosenTab` to `mine`. It then calls `inbox.markAllRead()` without awaiting it.
+- **`freshIds`**: the ids that were unread when the panel opened. It drives the "unread" chip on each row, which would otherwise vanish once everything is marked read.
+- **`chosenTab` / `tab`**: `tab` is the tab in force and is always `mine` when `hasWork` is false.
+- **`TAB_AUDIENCE`**: maps `mine` to `own` and `work` to `staff`.
+- **`shownItems`**: all items when there are no work notices, otherwise the items for the current tab's audience.
+- **`workCount`**: the staff notices that are unread or were fresh at open. It feeds the Work tab's chip and its `aria-label`.
+- **`clearAll()`**: calls `inbox.dismissAll(audience)` for the current tab when the panel is split, or with `undefined` for the whole inbox.
+- **`targetLink`** (from `useNotificationLink()`): turns an item's `target` into a router location. When there is none, the text renders as plain text. When there is one, the text is a `router-link`.
+- **`bellLabel`**: the accessible name of the bell, which includes the unread count.
+- **`focusPanel`**: on `@after-enter`, it moves focus to the card unless focus is already inside it.
+- **`TITLE_ID`**: the heading id that the dialog's `aria-labelledby` points to.
 
 ## Relationships
-
-- **`use-inbox-lifecycle.ts`** — Called at setup; returns the `mayRead` boolean and internally starts the inbox fetch and WebSocket/SSE stream for the session.
-- **`use-notification-link.ts`** — Provides `targetLink(target)`, which maps a notification's target descriptor to a route string or `null`.
-- **`store.ts`** — `useNotificationsInboxStore` is the single source of truth for the list, unread count, `hasWork` flag, and the `markAllRead` / `dismissAll` mutations this component triggers.
-- **`notifications-bell.spec.ts`** — Unit tests exercising the badge, panel toggle, tab filtering, fresh-chip logic, and clear-all behaviour.
+- `src/modules/notifications/composables/use-inbox-lifecycle.ts`: supplies `mayRead` and starts the inbox fetch and live stream.
+- `src/modules/notifications/composables/use-notification-link.ts`: supplies the resolver that turns each notice's `target` into a link.
+- `src/modules/notifications/store.ts`: `useNotificationsInboxStore` provides `items`, `unreadCount`, `hasWork`, `markAllRead` and `dismissAll`. The part of the file I could see also uses it for deletion, though the delete handler is cut off.
+- `src/modules/notifications/index.ts`: the module manifest that contributes this component to the shell's `app-bar` slot.
+- `src/modules/notifications/tests/notifications-bell.spec.ts` and `src/modules/notifications/tests/late-registration.spec.ts`: test files tied to this component. The `data-test` attributes in the template are the likely hooks they use.
 
 ## Notes
-
-- `freshIds` is critical: without it, calling `markAllRead()` on open would zero every `unread` flag before the first render, making the "New" chip and `workCount` impossible.
-- The panel uses `role="dialog"` (not `role="menu"`) because it contains interactive buttons and readable content, which the menu role forbids.
-- `close-on-content-click` is explicitly `false` so that clicking "Clear all" or a per-item delete does not dismiss the panel.
-- `chosenTab` always resets to `'mine'` on open; the Work tab's badge (`workCount`) is the signal that work is waiting.
-- `item.type` is a Vuetify theme color name; the dot swatch is rendered via `bg-${item.type}` (dynamic class, hence the Tailwind restriction eslint-disable in the template).
-- The component is mounted for the lifetime of the shell, so `useInboxLifecycle`'s side-effects (fetch, stream) live and die with it—no separate effect-management is needed elsewhere.
+- The panel is a `role="dialog"` card with `tabindex="-1"`, not a menu, because it holds buttons and reading text. `close-on-content-click` is off so its buttons don't close it.
+- Tabs and the tabpanel role appear only when `hasWork` is true (staff). Otherwise the list is unsplit.
+- The badge shows the total unread count. The Work tab has its own separate count.
+- `item.type` is used as a Vuetify theme colour name for the `bg-<type>` swatch class.
+- The panel always opens on the "Mine" tab.

@@ -1,34 +1,32 @@
 ---
 source: tests/e2e/specs/journeys/op31-a-refund-the-provider-refuses.cy.ts
-sha256: a65664128792647bcdca9214ab51507f6bb869fe14b0827d797ffa2289a45a09
-signature: fae07cdcbb0d81c9c0bcc8cb31207561e6eb322c9730ee9a2a80f87c8aaa712d
-generated_at: 2026-11-10T07:16:19.519632+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:15:22.015582+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op31-a-refund-the-provider-refuses.cy.ts
 
 ## Purpose
-
-End-to-end journey test for **OP31**: a moderator initiates a refund on a paid order, the (fake) card network refuses it, and the test walks through the full lifecycle — refusal shown in the drawer and Refunds tab, staff-only timeline entry, the open refund surfacing in the Needs-attention tab after a time jump, and the retry sweep completing the refund once the provider clears it, ending with the payment marked *Refunded* and the buyer's refund-issued email delivered.
+Cypress end-to-end journey "OP31 · A refund the provider refuses". It walks a moderator through refunding a paid order while the (fake) card network refuses. It verifies that the failure is visible, that the refund sits in Needs attention after an hour, and that it completes once the provider relents. It is demo-only: the refusal is a lever on the fake payment provider, and the hour is a clock jump.
 
 ## Key elements
-
-- **`TimelineRowLike`** — local interface (`{ type: string }`) describing the minimal shape of a timeline row as this test reads it.
-- **`timelineTypes(role, orderId)`** — local helper that calls `GET /orders/:id/timeline` as the given role (`'moderator'` or `'user'`) and returns a `Cypress.Chainable<string[]>` of row `type` values. Used to assert the staff timeline contains `refund_failed` while the buyer's does not.
-- **`describe` / `it` block** — single test case (`fails visibly, waits in Needs attention, and completes once the provider lets it through`) that exercises the entire journey in one linear flow.
-- **`beforeEach`** — gates the suite with `cy.skipUnlessDemo()`, then resets state via `cy.restore()` and re-visits `/en`.
+- `// requires-module: account, orders, payments` — header declaring the modules this spec depends on.
+- `TimelineRowLike` — minimal interface (`type: string`) for a timeline row.
+- `timelineTypes(role, orderId)` — calls `GET /orders/{orderId}/timeline` via `cy.apiAs` as `moderator` or `user` and returns the row `type` values.
+- `describe` block with `beforeEach`: `cy.skipUnlessDemo()`, visit `/en`, `cy.restore()`, visit `/en` again.
+- Single test, which takes the order from `cy.subjectId('order.paid')` and runs these steps:
+  1. Calls `failRefundsOf(orderId, 'insufficient_funds')`, logs in as moderator, searches payments by order id, opens the payment drawer, and clicks refund and confirm. It asserts that `drawer-failure-reason` exists and `drawer-refund-error` does not, so the drawer stays open on the refusal.
+  2. Opens the Refunds tab, filters by status Failed and the order id, and expects exactly one `refund-failure-reason`.
+  3. Asserts that the moderator timeline includes `refund_failed` and the buyer's (`user`) timeline does not.
+  4. Calls `cy.travel(61 * 60_000)` and opens `/en/sales/payments?tab=attention`. It expects the order's attention row to read "Waiting for the provider's answer" and to show a failure reason.
+  5. Calls `failRefundsOf(orderId, null)` and `cy.runJob('sweep-payment-effects')`, then reloads. It expects the attention row to be gone and the payment status to read "Refunded". It then waits for a `payments.refund-issued` email to the buyer's address.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — provides `failRefundsOf`, the lever that simulates the provider's refusal (set to `'insufficient_funds'`) and later clears it (set to `null`) so the sweep can complete the refund.
-- **`scripts/e2e/mail-filters.ts`** — provides `byTemplate`, used in the final step to assert the correct email template was delivered to the buyer.
+- `src/modules/payments/tests/e2e/harness.ts` — supplies `failRefundsOf`, which turns the fake provider's refusal on (with a reason) or off (`null`) for an order.
+- `scripts/e2e/mail-filters.ts` — supplies `byTemplate`, which builds the filter for the `payments.refund-issued` mail that the buyer is expected to receive.
 
 ## Notes
-
-- **Demo-only**: the `beforeEach` calls `cy.skipUnlessDemo()`, so this test is skipped in non-demo CI runs.
-- **Requires modules** `account`, `orders`, and `payments` (declared in the `// requires-module` comment at the top).
-- **Time is faked**: the "one hour later" step uses `cy.travel(61 * 60_000)` (a clock jump), not a real wait.
-- **`failRefundsOf` with `null`** is the "provider lets it through" action; it does not itself complete the refund — the `cy.runJob('sweep-payment-effects')` call does.
-- The test seeds a paid order via `cy.subjectId('order.paid')` rather than creating one inline.
-- `timelineTypes` is **not exported**; it is file-local and intentionally minimal (only reads the `type` field).
+- The spec skips itself unless running in demo mode (`cy.skipUnlessDemo()`).
+- Besides the two imports, the test relies on custom Cypress commands defined elsewhere (`apiAs`, `loginAs`, `restore`, `travel`, `runJob`, `subjectId`, `step`, `pickOption`, `accountOf`, `emailTo`, `skipUnlessDemo`). Their definitions are not shown in this file.
+- The test selects elements by `data-test` attributes throughout.
+- The staff-versus-buyer timeline check is the visibility rule under test: `refund_failed` must appear only in the staff view.

@@ -1,33 +1,40 @@
 ---
 source: tests/unit/infrastructure/utils/uploads.spec.ts
-sha256: df92e2eba24582a58f2a8a07a0720a8fb8b509b317f066c02eb7deba1ec372ff
-signature: 0ee1aa83d14f5aa60175ea1b22a92aa1117bf9f7bc59d391385febd84ce94d2e
-generated_at: 2026-11-10T08:07:47.345414+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:52:22.214920+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/uploads.spec.ts
 
 ## Purpose
-
-Unit tests that pin the client-side upload rules (accepted MIME types, size boundary, and the Zod validation schema) against a hand-maintained copy of the backend's limits. They exist because nothing in the build pipeline will flag a silent drift between `@/infrastructure/utils/uploads.ts` and the backend's `storage.ts`, so the exact boundary conditions are asserted here.
+Vitest unit tests for the client-side upload limits in `src/infrastructure/utils/uploads.ts`. The limits are a hand-maintained copy of the backend's storage values, so nothing generated would reveal drift. These tests pin the rule's shape: which MIME types pass and exactly where the size boundary sits. They deliberately do not assert that rejected files are unsafe, because the backend gates every upload regardless and security does not live in the browser.
 
 ## Key elements
-
-- **`fileOfSize(bytes, type?)`** — Test helper that constructs a `File` with an exact byte length via `Uint8Array`, bypassing the need for real image data.
-- **`messagesOf(value)`** — Runs `imageUploadSchema.safeParse` and returns the array of issue messages (empty if valid).
-- **`setLocale(locale)`** — Calls `loadLocale` then `nextTick` so the rendered schema messages reflect the new locale before assertions.
-- **`describe('accepted types')`** — Iterates `ACCEPTED_UPLOAD_TYPES` to confirm `isAcceptedImageType` passes; asserts rejection of `image/gif`, `image/svg+xml`, `application/pdf`, `text/plain`, empty string, and the non-canonical `image/jpg`. Verifies `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE` is a comma-join of the same list.
-- **`describe('size limit')`** — Boundary test: exactly `MAX_UPLOAD_BYTES` is accepted, `+1` byte is rejected; a 0-byte file is accepted.
-- **`describe('imageUploadSchema')`** — Covers: valid file passes, `undefined` (untouched picker) passes, wrong type and oversized file produce the correct localized message, a non-File string is rejected, and the same schema object follows locale switches (en → it) without rebuilding.
+- `setLocale(locale)` — helper that calls `loadLocale` and waits for `nextTick`.
+- `fileOfSize(bytes, type)` — helper that builds a `File` of an exact byte length (default type `image/png`) without a real image, since the rules only read `type` and `size`.
+- `messagesOf(value)` — helper that returns the issue messages `imageUploadSchema.safeParse` produces for a value.
+- `accepted types` suite:
+  - Every entry in `ACCEPTED_UPLOAD_TYPES` passes `isAcceptedImageType`.
+  - `image/gif`, `image/svg+xml`, `application/pdf`, `text/plain` and an empty type are rejected.
+  - `image/jpg` is rejected, while `image/jpeg` is accepted.
+  - `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE` split on `,` equals `ACCEPTED_UPLOAD_TYPES`.
+- `size limit` suite:
+  - `isWithinUploadSizeLimit` accepts exactly `MAX_UPLOAD_BYTES` and rejects `MAX_UPLOAD_BYTES + 1`.
+  - An empty file is accepted.
+- `imageUploadSchema` suite:
+  - A valid image passes.
+  - `undefined` passes (the field is optional).
+  - A wrong type yields the `image-upload-form.wrong-type` message.
+  - An oversized file yields `image-upload-form.size-exceeded`, with `{size}` replaced by `MAX_UPLOAD_SIZE_LABEL`.
+  - A non-File value (a string path) fails.
+  - Messages follow the active locale (`en`, then `it`) from the same schema object.
 
 ## Relationships
-
-No graph neighbors are registered for this file.
+No graph neighbors are listed, so no dependency-graph interactions are recorded. From its imports, the file exercises the module `src/infrastructure/utils/uploads.ts` (the code under test) and uses the shared `ACCEPTED_UPLOAD_TYPES` list from `@api/upload-types`, `loadLocale` from `@/i18n`, and the English and Italian locale JSON files for expected message text.
 
 ## Notes
-
-- The size boundary is **inclusive**: the backend's multer `limits.fileSize` rejects only what *exceeds* the limit, so a file of exactly `MAX_UPLOAD_BYTES` is legal. An off-by-one in the client would incorrectly block a valid upload.
-- `image/jpg` is deliberately **not** accepted — it is not an IANA media type and the contract omits it; browsers report `image/jpeg` for `.jpg` files.
-- The schema's locale contract: one module-scope schema object, parsed in whichever locale is active at call time. Tests switch locale mid-suite to verify messages change without a schema rebuild (convention shared with `@/modules/users/schemas.ts`).
-- The file explicitly does **not** assert that a rejected upload is *unsafe*; security is gated twice on the backend, and re-testing it client-side would mislead readers about where the guarantee lives.
+- The file starts with a `// requires-module: notes` marker.
+- The size boundary is inclusive. This mirrors multer's `limits.fileSize`, which rejects only files that exceed the limit, so an off-by-one would reject a file the API accepts.
+- An empty file passes client-side by design. The backend handles it.
+- `image/jpg` is non-canonical. The backend merely tolerates it, and browsers report `image/jpeg` for `.jpg` files, so the picker does not accept it.
+- The locale test relies on one module-scope schema being parsed in two languages without being rebuilt, following the thunk contract that the notes module's schemas also keep. `afterEach` resets the locale to `en`.

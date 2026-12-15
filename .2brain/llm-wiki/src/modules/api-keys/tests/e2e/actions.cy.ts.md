@@ -1,31 +1,36 @@
 ---
 source: src/modules/api-keys/tests/e2e/actions.cy.ts
-sha256: 834ce5f60c21cbb661e4a4bfae56b410ba46959204be3d6fee572e81f5394282
-signature: a72f3acedd3e97be2c62ec680e2665ba28c36406f216cbb147118eb219594b87
-generated_at: 2026-11-10T03:50:37.980622+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 67b0f33e1f8d57a0744a456d9f130e94872c9f53fbe8a30bd204156b2dcda21e
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T10:45:18.248823+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-End-to-end failure-path tests for the api-keys module. It drives the shared `actionTable` runner through two scenarios—a failed key mint (create form) and a failed key revoke (list-row action)—verifying that a server fault produces the correct alert, preserves the user's typed/visible state, and that a retry once the fault is cleared succeeds.
+Cypress e2e spec covering the api-keys module's server-fault paths. It feeds two failure scenarios (mint and revoke) into the shared `actionTable` runner. Each scenario has its request answered by a server fault. The UI must show the error alert, keep the user's state, and work again once the stub is removed.
 
 ## Key elements
-
-- **`weekAhead()`** – local helper returning a `datetime-local` string (ISO `slice(0,16)`) for a date 7 days out, used to satisfy the required expiry field on the mint form.
-- **`actionTable('api-keys', [ … ])`** – the sole top-level call. Registers two test descriptors under the `"api-keys"` group:
-  - *Mint (kind: `form`)* – types name, permissions, and expiry into the create form, submits, intercepts `POST **/api-keys` with a fault, asserts alert `api-key-create-error` and preserved input.
-  - *Revoke (kind: `row`)* – creates a key via `cy.apiAs` (dynamic route), clicks the first `[data-test=row-revoke]` → confirm dialog, intercepts `DELETE **/api-keys/*` with a fault, asserts alert `api-keys-list-row-action-error` and that the row is still listed (`listed` selector).
+- `weekAhead()`: returns a `datetime-local`-formatted value (ISO string sliced to 16 chars) set 7 days ahead. The mint form requires an expiry.
+- `actionTable('api-keys', [...])`: registers two rows:
+  - **Failed mint**
+    - Persona `admin`, route `/en/api-keys/create`.
+    - `prepare` fills the name, picks the `display:Locale` permission, and sets the expiry.
+    - `trigger` submits the form.
+    - Intercepts `POST **/api-keys` (operation `/api-keys`).
+    - Kind `form`, expects alert `api-key-create-error` with message "The mint failed".
+  - **Failed revoke**
+    - Persona `admin`.
+    - `route` is a function: it creates a key through `cy.apiAs('admin', 'POST', '/api-keys', …)` (named `fault-<timestamp>`, permission `display:Locale`, 7-day expiry), then resolves to `/en/api-keys`.
+    - `trigger` clicks the first `row-revoke` button, then confirms in the dialog (`app-dialog-confirm`).
+    - Intercepts `DELETE **/api-keys/*` (operation `/api-keys/{id}`).
+    - Kind `row`, expects alert `api-keys-list-row-action-error` with message "The revoke failed", and `listed: '[data-test=list-row]'` to check the key stays listed.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** – provides the `actionTable` runner consumed here. The file passes declarative descriptors (name, persona, route, prepare, trigger, intercept, kind, alert, message, and optional `listed`) and the runner handles the shared steps: navigating, stubbing the fault, asserting the alert + state preservation, removing the stub, re-triggering, and asserting success.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner consumes the row definitions (`name`, `persona`, `route`, `prepare`, `trigger`, `intercept`, `kind`, `alert`, `message`, `listed`) and executes the fault/retry flow. This file defines only the data and steps.
 
 ## Notes
-
-- The file is `@module`-only; it exports nothing. All value is in the two descriptor objects passed to `actionTable`.
-- The revoke test's `route` is a **function** (returns a `Cypress.Chainable`), not a static string—needed because it must first create a key via the API before navigating.
-- `kind` distinguishes how the runner checks state preservation: `'form'` implies checking that input values are still present; `'row'` implies checking the `listed` selector still matches a row.
-- Intercepts use glob-style `url` patterns (`**/api-keys`, `**/api-keys/*`) plus an `operation` field, suggesting the runner matches on both.
+- `route` may be a string or a function returning a Cypress chain that resolves to a path. The revoke row uses this to seed its data.
+- The 7-day expiry is computed inline in the revoke row's `expiresAt` rather than through `weekAhead()`, because the API takes a full ISO string.
+- Selectors use `data-test` attributes.

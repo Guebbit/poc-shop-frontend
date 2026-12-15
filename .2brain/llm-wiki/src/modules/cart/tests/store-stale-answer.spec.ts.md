@@ -1,38 +1,31 @@
 ---
 source: src/modules/cart/tests/store-stale-answer.spec.ts
-sha256: 7566a19377c9af60253914195161152549b7c6e0bfc24bcbfb6d3283061a51bb
-signature: 6f6fd05926b26c6c100c37b553956bd50bcb2d395023146cff9bf555a7e594a5
-generated_at: 2026-11-10T04:11:16.490654+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 46b7cdc967121b5bc25adc503dab4935a906e06428f4daa1a838646b70447db6
+context_sha256: 22a33c0320bc7e94299ff86bb77fd5f22dda0aee53ca0b2ca4962a526f0eec64
+generated_at: 2026-12-14T11:05:57.183453+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/store-stale-answer.spec.ts
 
 ## Purpose
-
-Verifies that the cart Pinia store always ends up showing the answer to the **last** request issued, even when the network delivers earlier responses after later ones. Complements `store-interleavings.spec.ts` (the in-order control) by exercising the out-of-order path.
+Vitest spec for the cart Pinia store when server answers arrive out of order. Every write takes a ticket when it is sent, and its answer is applied only if no fresher one has already landed. The shown cart must therefore match the answer to the last request issued, whatever order the network delivers them in. The in-order control case lives in `store-interleavings.spec.ts`.
 
 ## Key elements
-
-- **`it.each` table (6 pairs)** — Issues two actions via `issue(store, ACTIONS[name])`, resolves the *second* (newer) answer first, then the *first* (older) one, and asserts `store.cart` equals the newer answer. Covers add/update, update/updateOther, read/update, shipping/read, update/remove, update/clear.
-- **Property-based three-write test** — Uses `fast-check`'s `fc.scheduler` to enumerate every interleaving of three writes (add → update → remove); asserts the final cart is always the third answer. Seeded (`20_261_004`) for reproducibility.
-- **Checkout late-step test** — Confirms that a quantity step answered *after* `checkout()` has already resolved does not resurrect cart items; `store.cartItems` stays empty.
-- **`freshStore` / `disposeAll`** — Obtained from `trackStores()`; each test gets an isolated store, `afterEach` disposes them all.
-- **`wireModulesIntoCore()`** — Called once at module scope to inject the store's module-level dependencies before any test runs.
-- **`vi.mock('@api', …)`** — Stubs every cart API function so tests control resolution timing exclusively via gates.
+- `vi.mock('@api', ...)`: replaces all cart API functions (`getCart`, `addCartItem`, `updateCartItemByProductId`, `deleteCartItemByProductId`, `checkout`, etc.) with `vi.fn()` mocks.
+- `freshStore` / `disposeAll` (from `trackStores()`): creates a tracked store, and `afterEach` disposes them all.
+- `beforeEach`: clears `localStorage`, installs a new Pinia, and resets all mocks.
+- Table test (`it.each`): six `[first, second]` action pairs (add→update, update→updateOther, read→update, shipping→read, update→remove, update→clear). The later request's answer is delivered first, then the older one. The test expects `store.cart` to equal the newer answer.
+- Property test: `fc.assert` with `fc.scheduler()` and a fixed seed (`20_261_004`). It fires `addCartItem`, `updateCartItem` and `removeCartItem` for `p1` and lets the scheduler choose every delivery order. It expects the final cart to be the third write's answer.
+- Checkout test: after `fetchCart`, a step is issued and `checkout()` is started with a gated promise. The order is resolved first, then the earlier step answers late. The test expects `store.cartItems` to stay `[]`.
 
 ## Relationships
-
-- **`cart-fixtures.ts`** — Imports `aCart` to build cart payloads with specific product/quantity pairs.
-- **`cart-interleave.ts`** — Imports `ACTIONS` (the named action descriptors) and `issue()` (issues an action, returns a `gate` the test resolves manually).
-- **`track-stores.ts`** — Imports `trackStores()` for lifecycle-managed store instances.
-- **`tests/support/unit/async-answers.ts`** — Imports `gate`, `answered`, and the `Answer` type used to model controllable async resolutions.
-- **`tests/support/unit/fixtures.ts`** — Imports `anOrder` for the checkout-resolved order payload.
-- **`tests/support/unit/wire-modules.ts`** — Imports `wireModulesIntoCore` to satisfy the store's constructor-level module wiring.
+- `cart-fixtures.ts`: provides `aCart` (cart builder from `[productId, qty]` pairs) and `anOrder`.
+- `cart-interleave.ts`: provides `ACTIONS` (named actions such as `add`, `update`, `updateOther`, `read`, `shipping`, `remove`, `clear`) and `issue(store, action)`. `issue` returns a handle with `answer(...)` and `settled`.
+- `track-stores.ts`: provides `trackStores()` for store creation and disposal.
+- `tests/support/unit/async-answers.ts`: provides `gate` (a manually resolved promise), `answered` (wraps a value as an API answer) and the `Answer` type.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time, before the mocks are set up.
 
 ## Notes
-
-- The sibling `store-interleavings.spec.ts` is referenced in the file docblock as the in-order counterpart; keep them in sync when adding new action pairs.
-- The property test creates a **fresh Pinia** inside the scheduler callback (not the shared `beforeEach`), because the scheduler replays the property multiple times.
-- The fixed seed (`20_261_004`) is intentional — changing it will alter which interleavings are exercised.
-- `wireModulesIntoCore()` runs at import time, not per-test; if it is made non-idempotent in the future, this file will break.
+- The property test calls `setActivePinia(createPinia())` inside each run, so state does not carry over between generated schedules.
+- The mocked API results in the property test are cast `as never` to fit the scheduler's promises.

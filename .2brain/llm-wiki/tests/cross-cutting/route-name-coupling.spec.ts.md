@@ -1,39 +1,43 @@
 ---
 source: tests/cross-cutting/route-name-coupling.spec.ts
-sha256: 7413e7887330c738df60f3a66a6a35d254ab6cdd0fbf4181a95ddab114c4205a
-signature: ffaf58d9fd051bc43126f2e06b5c8ba1cb7861d6f89515922aad9ba0d3063311
-generated_at: 2026-11-10T06:40:43.269821+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 65e9f6fffa7f46873c762c79e2975ad5354015ed129fa8311950a396fff49a10
+context_sha256: f0e8f22e7ccdb5ae0a436f1167e38e45175f3e4d1a7d8e5393ac2e5bcac3a709
+generated_at: 2026-12-14T13:40:17.286043+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/route-name-coupling.spec.ts
 
 ## Purpose
-
-Detects unguarded cross-module route-name string references (e.g. `router.push({ name: 'OrderTarget' })`) that ESLint boundary rules cannot see because they are plain literals. By reading source text of every enabled module, it ensures any route name a module references either belongs to that module, the app shell, a declared `dependsOn` sibling, or is protected by a `hasRoute` / `linkIfRouted` guard.
+A Vitest spec that catches a coupling channel the ESLint boundary rules can't see: a module naming another module's route as a string (e.g. `router.push({ name: 'UserTarget' })`). `vue-router` throws on an unresolved name. So a module that names a sibling's route without a declared `dependsOn` coupling or a `hasRoute` guard breaks at runtime once that sibling is removed from the build. The spec scans source text rather than a mounted app.
 
 ## Key elements
-
-- **`routeNamesOf`** — Recursively extracts all route `name` strings from a `RouteRecordRaw` tree at any depth.
-- **`SHELL_ROUTE_NAMES`** — Hard-coded list of the app shell's route names plus those derived from `STATIC_PAGES`.
-- **`ownRouteNames`** — `Map<moduleName, Set<string>>` of each enabled module's declared route names.
-- **`everyRouteName`** — Union of all route names in the build; used as a filter so unrelated quoted strings are never flagged.
-- **`allowedRouteNamesOf(moduleName)`** — Returns the set of route names a module may reference freely (its own + shell's + `dependsOn` siblings').
-- **`isGuarded(source, name)`** — Regex check for `hasRoute('name')` or `linkIfRouted(..., 'name')` in the file text.
-- **`declaresNotices(source)` / `sweptText(source)`** — Detects files importing `AppNotice`/`NoticeTarget` from the kernel registry and strips `route: 'Name'` patterns from them before sweeping (those are guarded by construction).
-- **`routeNameReferencesIn(source)`** — Extracts all single/double-quoted literals that intersect with `everyRouteName`, deduplicated.
-- **`unguardedIn(source, allowed)`** — Returns referenced route names that are neither in `allowed` nor guarded.
-- **`describe` block 1** — Three tests: canary (modules exist), canary (at least one cross-module reference found), and the main assertion (zero unguarded references).
-- **`describe` block 2** — Unit-level checks confirming the notice-exemption logic: `route:` is ignored in notice files but `name:` is still flagged.
+- `routeNamesOf` – recursively collects string route names from a `RouteRecordRaw[]` tree.
+- `SHELL_ROUTE_NAMES` – `Home` and `Error`, which any module may name.
+- `ownRouteNames` – map of module name to the route names it declares (from `enabledModules`).
+- `everyRouteName` – the set of all route names in this build. Quoted literals are only checked if they land in this set, which filters out CSS classes, translation keys and similar strings.
+- `allowedRouteNamesOf(moduleName)` – a module's own routes, the shell's routes, and the routes of siblings listed for it in `moduleDependsOn`.
+- `listFiles` – globs `.ts`/`.vue` files under a directory, excluding paths containing `/tests/`.
+- `isGuarded` – true if the source has `hasRoute('Name'` or `linkIfRouted(`/`localizedLinkIfRouted(` naming the same literal.
+- `declaresNotices` – detects a type import of `AppNotice` or `NoticeTarget`, from `@/modules/notifications` or a relative `notice-registry`.
+- `sweptText` – strips declarations that are guarded by construction before scanning:
+  - `route: 'X'` in notice-declaring files;
+  - `auditTargets`/`eventTargets` maps;
+  - the argument to `registerRecordRoutes({...})`;
+  - `devBlocks: import.meta.env.DEV ... : undefined,`.
+- `routeNameReferencesIn` – finds deduplicated single- or double-quoted PascalCase literals that match a real route name. It deliberately ignores `name:` keys, because `linkIfRouted` callers pass the name positionally. Backtick text is ignored.
+- `unguardedIn(source, allowed)` – references that are neither allowed nor guarded.
+- Tests:
+  - Two canaries: modules exist, and the sweep finds at least one cross-module reference, so it can't pass vacuously.
+  - The main sweep, which asserts there are no unguarded, undeclared references in any module's files.
+  - Unit tests of the notice and `registerRecordRoutes` exemptions, including that the same route named elsewhere in the file is still flagged.
 
 ## Relationships
-
-- **`scripts/module-manifest.ts`** — Imports `moduleDependsOn`, the declared coupling map that determines which sibling routes a module is permitted to reference without a guard.
+- `scripts/module-manifest.ts` – provides `moduleDependsOn`, the declared couplings that widen each module's allowed route names.
+- `@/modules` – supplies `enabledModules` (names and `routes`).
+- `src/modules/shop-tasks/tests/notices.spec.ts` and `tests/unit/scripts/pairing/paired-backend-path.spec.ts` are graph neighbors. Nothing in this file references them directly.
 
 ## Notes
-
-- This test reads **source text**, not a mounted app or router instance — the failure mode is a string literal that no compiler or lint rule can resolve.
-- Backtick-quoted text is deliberately excluded from the reference sweep; the codebase convention uses backticks for *prose* mentions of route names in comments.
-- The reference-extraction regex is intentionally broad (any `['"]word['"]`), not narrowed to `name: 'X'`, because `linkIfRouted` callers pass the name as a bare positional argument.
-- Two canary tests guard against a vacuous pass: if the file listing, regex, or route-name set ever silently breaks, the suite fails rather than passing with zero checks.
-- Notice-target exemption is scoped: only `route: 'Name'` patterns are stripped in notice files; a `router.push({ name: 'Name' })` in the same file is still flagged.
+- Detection is textual and permissive. A guard is recognised by regex on the same literal anywhere in the file, not by evaluating the call.
+- `listFiles` excludes any path with `/tests/`, so specs aren't swept.
+- The sweep reads `src/modules/<name>` relative to the working directory, so it assumes the repo root as cwd.

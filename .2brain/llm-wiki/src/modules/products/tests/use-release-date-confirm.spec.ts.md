@@ -1,36 +1,32 @@
 ---
 source: src/modules/products/tests/use-release-date-confirm.spec.ts
-sha256: 1f7252a6f9cc8a120a97337fbd70b5fd3b32b7ba316b9ed6611dede3eec99456
-signature: ae4864f6e28762344058aad1b519af9e548110d4694b1a0aac2d43d4330b4222
-generated_at: 2026-11-10T05:32:39.835204+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2d557f258e3f0b3b2164a28f019261e6b655b7f106b5100a3957996c4b31010d
+context_sha256: e8552ff723bf3a275ff99adaa84da8c15929843d8816d263bf6c10ed1cde2fe0
+generated_at: 2026-12-14T12:31:15.689166+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/use-release-date-confirm.spec.ts
 
 ## Purpose
-
-Vitest spec for the `confirmReleaseDateMove` function returned by the `useReleaseDateConfirm` composable. It verifies the guard logic around a product's release-date change: when the server is queried for buyer-impact, when the question is skipped, how the confirmation dialog is presented, and what happens if the API call fails.
+Vitest spec for the `useReleaseDateConfirm` composable, which backs the product form's release-date check. It verifies that a changed release date triggers a server preview of how many buyers would be emailed, that an unchanged date skips the question, and that the save continues if the preview fails.
 
 ## Key elements
-
-- **`describe('confirmReleaseDateMove', …)`** – the single test block; four cases:
-  - *Changed date (even earlier)* → server is called; on success (0 buyers) the save proceeds (`go === true`).
-  - *Unchanged date* → server is **not** called; save proceeds immediately.
-  - *Buyers would be emailed* (`notify: 3`) → `useDialogStore().confirm` is invoked; visitor can cancel (`go === false`).
-  - *Preview API rejects* (e.g. offline) → error is swallowed; save proceeds.
-- **`previewRelease`** – hoisted `vi.fn()` standing in for `@api`'s `previewReleaseDateImpact`; the single external call under test.
-- **`HELD` / `EARLIER`** – fixture dates (`2027-03-15` / `2027-03-01`) representing the stored date vs. a changed input.
-- **`beforeEach`** – resets Pinia, clears mocks, and stubs `useSessionStore().can` to `true` (permission path is assumed granted).
-- **`vi.mock('vue-i18n', …)`** – makes `t(key)` return the key itself so assertions can reference i18n keys directly.
+- `previewRelease`: a hoisted `vi.fn()` that stands in for `previewReleaseDateImpact` from the mocked `@api` module. `previewRestockDateImpact` is also stubbed in that mock but isn't used in this file.
+- `vue-i18n` mock: `useI18n` returns a `t` that echoes the key.
+- `HELD` (`'2027-03-15'`): the date the product currently holds, passed to the composable as a getter (`() => HELD`).
+- `EARLIER` (`'2027-03-01'`): a different date, typed into the input.
+- `beforeEach`: sets a fresh Pinia, clears mocks, and spies on `useSessionStore().can` to return `true`.
+- Tests in `describe('confirmReleaseDateMove')`:
+  - **Earlier date:** a changed date, even an earlier one, calls the preview once. With `notify: 0` the result is `true`.
+  - **Unchanged date:** passing `HELD` does not call the preview and resolves `true`.
+  - **Buyers to notify:** with `notify: 3`, `useDialogStore().confirm` is called once. When it resolves `false`, `confirmReleaseDateMove` resolves `false`. The input here is `''`, so an empty value counts as a change from `HELD`.
+  - **Preview failure:** a rejected preview resolves `true`, so the save proceeds.
 
 ## Relationships
-
-- **`src/modules/products/composables/use-release-date-confirm.ts`** – the module under test; the spec imports `useReleaseDateConfirm` and exercises its returned `confirmReleaseDateMove` function.
+- Tests `useReleaseDateConfirm` and its `confirmReleaseDateMove(id, date)` from `src/modules/products/composables/use-release-date-confirm.ts`.
+- Also imports `useSessionStore` and `useDialogStore` and spies on their `can` and `confirm` methods. It does not replace the stores.
 
 ## Notes
-
-- The "buyers would be emailed" test passes `''` (empty string) as the new date rather than `EARLIER`; this exercises the same "date changed" branch but is worth noting if the composable treats empty strings specially.
-- `vi.hoisted` is used so the `previewRelease` reference is available inside the `vi.mock` factory (avoids the temporal-dead-zone issue with hoisted imports).
-- The permission path (`can === false`) is **not** covered by these tests; that branch lives elsewhere or is assumed to be a simple guard.
-- On API failure the composable fails-open (returns `true`), which is a deliberate resilience choice—tests encode that as expected behavior.
+- The module doc says a visitor who cannot read orders also skips the question. No test covers that case: `can` is always mocked to `true`.
+- Tests return promises (`.then`) instead of using `async/await`.

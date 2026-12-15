@@ -1,44 +1,64 @@
 ---
 source: src/modules/stats/tests/domain.spec.ts
-sha256: 4d66975c7622e8ba9277ee009a8f1751fa0937718893a9dbd8d3fb88ca935e64
-signature: 380d247a314a9d134a1742fe29d1d2b2cd6570cbc92c50f112e8e7c3772ec0fd
-generated_at: 2026-11-10T05:50:45.855757+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ea8643b90d17b3bb8a3e77ac3e630d31605aac936745313d42594d48211d2b51
+context_sha256: f8eb809b17cc66816b94c7bb016dfe4aba1b89214ed65fe06f0df446b658c1a9
+generated_at: 2026-12-14T12:53:10.906019+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/domain.spec.ts
 
 ## Purpose
-
-Vitest test suite covering every exported pure function in the stats domain layer. It locks down the validation rules the API enforces (date range limits, bucket ceilings), the arithmetic helpers for change figures, the CSV-escaping contract, and the Mermaid label-sanitisation guarantees. Exists so the domain module can be refactored freely while its externally-visible invariants stay pinned.
+Vitest unit tests for the stats domain rules: which reporting periods the API will accept, how the change figure is computed, CSV cell escaping, and the Mermaid chart text that a label must never be able to break out of. The domain code is pure functions with no DOM, so the tests need no setup.
 
 ## Key elements
-
-- **`LIMITS`** — module-level constant (`{ maxRangeDays: 731, maxBuckets: 400 }`) mirroring the server's stated ceilings; passed to `periodProblem` to exercise the "too-long" and "too-many-buckets" paths.
-- **`TODAY`** — a frozen `Date(2026, 9, 12)` so every preset-period assertion is deterministic without mocking the clock.
-- **`CHART`** (`ChartModel`) — a two-series fixture whose labels and title deliberately contain quotes, `]`, `;`, and other Mermaid-breaking characters; reused by `xyChartSource`, `pieChartSource`, and `chartTable` tests.
-- **`describe('periodProblem')`** — validates shape errors (`invalid`, `reversed`), ceiling enforcement (`too-long`, `too-many-buckets`), and that ceilings are only applied when the `LIMITS` argument is supplied.
-- **`describe('bucketCount')`** — asserts day/week/month bucket arithmetic including partial weeks at boundaries and multi-month spans.
-- **`describe('autoInterval')`** — `it.each` table mapping date ranges to the expected interval (`day`, `week`, `month`).
-- **`describe('presetPeriod')`** / **`describe('periodFromQuery')`** — pin the "ends today, counts today" convention, the `this-year` anchor, and the fallback-to-`last-30` behaviour for missing/malformed/impossible query params.
-- **`describe('percentChange')`** / **`describe('isFlat')`** — verify fractional-change math (including negative-base edge case) and the ±0.0005 flat threshold.
-- **`describe('escapeCsvCell')`** / **`describe('toCsv')`** — confirm formula-start neutralisation (prefix `'`), standard CSV quoting, CRLF row joins, and empty-string for `undefined`/`NaN`.
-- **`describe('safeLabel')`** — asserts CJK retention, removal of every character that could close a Mermaid quote or open a directive, and 32-char truncation with `…`.
-- **`describe('xyChartSource')`** / **`describe('pieChartSource')`** / **`describe('chartTable')`** — check output shape (axis declaration count, line order, slice filtering for non-positive values, header/row layout).
+- `LIMITS` — API ceilings used in the tests (`maxRangeDays: 731`, `maxBuckets: 400`).
+- `TODAY` — a fixed date (2026-10-12) so presets resolve to known ranges.
+- `CHART` — a `ChartModel` fixture with two series (a bar and a line), a `NaN` value, and a hostile label (`x"]; pie`).
+- `periodProblem` tests:
+  - A valid month is accepted.
+  - An impossible date returns `'invalid'`.
+  - A reversed range returns `'reversed'`.
+  - A range of exactly 731 days passes, and one day more returns `'too-long'`.
+  - A daily series over the bucket ceiling returns `'too-many-buckets'`.
+  - Without limits, only the shape is checked.
+- `bucketCount` and `autoInterval` tests:
+  - Counts per interval: days, partial weeks at both ends, and every month touched.
+  - Auto-picked interval: day, week or month depending on the range length.
+- `presetPeriod` and `periodFromQuery` tests:
+  - Presets end today and count today in the window. `this-year` starts on 1 January.
+  - A valid URL period is used as given.
+  - A missing, malformed or reversed period falls back to `last-30`.
+  - An unknown interval becomes `'day'` but keeps the dates.
+- `percentChange` and `isFlat` tests:
+  - Change is a fraction of the previous figure.
+  - It is `undefined` when the previous figure is 0.
+  - A negative base is read against its size.
+  - `isFlat` is true only for changes below 0.0005 (a twentieth of a percent).
+- `escapeCsvCell` and `toCsv` tests:
+  - Cells starting with `=`, `+`, `-`, `@`, tab or CR are neutralised with a leading `'`.
+  - Amount-like text and negative numbers are left alone.
+  - Cells with a comma, quote or line break are quoted.
+  - `undefined` and `NaN` become an empty string.
+  - `toCsv` joins rows with CRLF.
+- `safeLabel` tests:
+  - Letters of any script and plain punctuation are kept.
+  - Quote, bracket, directive and HTML characters are stripped.
+  - Labels are cut to 32 characters, ending in `…`.
+- `xyChartSource`, `pieChartSource` and `chartTable` tests:
+  - The XY chart starts with `xychart-beta`, has one statement per series, and rounds values to 2 decimals. `NaN` becomes 0.
+  - A hostile label cannot add a line to the XY chart.
+  - The pie chart uses the first series and drops slices that are not positive.
+  - `chartTable` returns a header (the label column plus one column per series) and rows. It keeps raw values, including `NaN`, and the raw label.
 
 ## Relationships
-
-- **`src/modules/stats/domain/index.ts`** — sole import target; every function under test is re-exported through this barrel. The test never imports a leaf file directly.
-- **`src/modules/stats/domain/period.ts`** — source of `periodProblem`, `bucketCount`, `autoInterval`, `presetPeriod`, `periodFromQuery`; the first four `describe` blocks exercise this file's logic.
-- **`src/modules/stats/domain/figures.ts`** — source of `percentChange` and `isFlat`; covered by the two short `describe` blocks in the middle.
-- **`src/modules/stats/domain/csv.ts`** — source of `escapeCsvCell` and `toCsv`; the formula-start table and CRLF assertion are the primary guard on this module.
-- **`src/modules/stats/domain/mermaid.ts`** — source of `safeLabel`, `xyChartSource`, `pieChartSource`; the hostile `CHART` fixture and the "lets no label add a line of its own" assertion exist specifically to pin this module's sanitisation.
-- **`src/modules/stats/domain/chart.ts`** — provides the `ChartModel` type used in the fixture and the `chartTable` function under test.
+Everything is imported from `../domain` (`src/modules/stats/domain/index.ts`). The functions under test live in these sibling modules:
+- `period.ts` — period validation, interval and bucket logic.
+- `figures.ts` — change figure.
+- `csv.ts` — CSV escaping and output.
+- `mermaid.ts` — label sanitising and Mermaid text.
+- `chart.ts` — the `ChartModel` type and `chartTable`.
 
 ## Notes
-
-- All tests are synchronous and DOM-free; no `vi.useFakeTimers` or `vi.mock` is needed because `TODAY` is passed explicitly wherever a date is required.
-- `periodProblem` has two call signatures: with and without the `LIMITS` second argument. Tests for the no-limits form live in the first three `it` blocks; ceiling tests are clearly separated in the last two.
-- The `escapeCsvCell` formula-start test uses `it.each` over raw strings (`=`, `+`, `-`, `@`, `\t`, `\r`); the expectation regex `/^"?'/` tolerates an optional leading quote before the mandatory single-quote prefix.
-- `safeLabel` truncation test hard-codes the 32-char output length (31 chars + `…`); if the limit constant in the source changes, only this assertion breaks.
-- The module-level doc comment declares the contract: "Pure functions, no DOM." Any test that would require a DOM or async I/O would violate the module's stated scope.
+- The 731-day boundary test relies on a leap day inside 2024-01-01 to 2025-12-31.
+- The CSV tests treat text amounts like `'-12.50'` as safe, but treat `'-1+2'` as a formula.

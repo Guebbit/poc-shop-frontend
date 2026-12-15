@@ -1,35 +1,29 @@
 ---
 source: tests/e2e/specs/journeys/fr10-i-added-to-cart-as-a-guest.cy.ts
-sha256: 8ff1dec974e4e18abe44a404772cfe67c6fcb2c8f923ab7a893dddab2dd80b5f
-signature: 8ff1dec974e4e18abe44a404772cfe67c6fcb2c8f923ab7a893dddab2dd80b5f
-generated_at: 2026-11-10T07:03:38.475260+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4664a478bec79fd434be09dba58c66b408b48b7a6af156430b648eb46b06625b
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:02:49.676662+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr10-i-added-to-cart-as-a-guest.cy.ts
 
 ## Purpose
-
-End-to-end journey test for FR10: a guest adds a product to a browser-based cart, is told checkout requires an account, and—after logging in or signing up via the app bar—is returned to the same product page (not Home) where one click completes the add-to-cart. Verifies the `continue=` redirect round-trip for both auth paths.
+Cypress end-to-end journey for requirement FR10: a guest can add a product to a browser-held cart but is told checkout needs an account. Logging in or signing up from the app bar must carry a `continue=<product path>` return address, so the visitor ends up back on that product rather than on the home page. The file declares `// requires-module: account, cart, products`.
 
 ## Key elements
-
-- **`NEWCOMER` / `NEWCOMER_PASSWORD`** – constants for a throwaway signup identity (`fr10.newcomer@example.com`).
-- **`beforeEach`** – visits `/en`, calls `cy.restore()`, and `DELETE`s all cart items via `cy.apiAs('user', …)` so any line seen later was added by this story.
-- **Single `it` block** – walks five `cy.step` milestones in sequence:
-  1. Guest sees enabled "Add to cart" + "Sign in to check out" notice.
-  2. Clicking the nav login link produces a `continue=<productPath>` query string.
-  3. Logging in with the seeded `user` account returns to the product; `addOpenProductToCart()` adds the line.
-  4. After logout, revisiting the product and clicking the sign-up link also carries the `continue=` param.
-  5. Submitting `fillSignupForm(NEWCOMER, …)` lands on the product, not Home.
+- `NEWCOMER` / `NEWCOMER_PASSWORD`: credentials used for the sign-up leg of the story (the password is noted as meeting the strength rule).
+- `describe('FR10 · …')` with a `beforeEach` that visits `/en`, calls `cy.restore()`, and clears the `user` account's cart via `cy.apiAs('user', 'DELETE', '/cart/items')`, so any cart line must come from this story.
+- A single `it` that uses `cy.subjectProduct('product.inStock')` and walks these steps, labelled with `cy.step`:
+  1. As a guest on `/en/products/<id>`, `#product-target` exists, `[data-test=add-to-cart]` is enabled, and the text "Sign in to check out" is shown.
+  2. Clicking `[data-test=nav-login-link]` opens `#login-page`, and the decoded query string contains `continue=<productPath>`.
+  3. Logging in with `cy.accountOf('user')` credentials returns to the product path. `addOpenProductToCart()` adds it, and `cy.goToCart()` shows a `[data-test=cart-item]` containing the product title.
+  4. After `cy.logout()` and revisiting the product, clicking `header a[href^="/en/signup"]` opens `#signup-page` with the same `continue=` parameter.
+  5. `fillSignupForm(NEWCOMER, NEWCOMER_PASSWORD)` lands on the product path with `#product-target` present.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – imports `addOpenProductToCart` (clicks the add-to-cart button on the currently open product page) and `fillSignupForm` (populates and submits the signup form with the given credentials).
+- Imports `addOpenProductToCart` and `fillSignupForm` from `tests/support/e2e/steps.ts`, which provides the reusable add-to-cart and signup-form steps.
 
 ## Notes
-
-- The `requires-module: account, cart, products` comment at the top signals which backend feature modules this journey depends on; the test harness likely gates execution on those.
-- The login step reuses the pre-seeded `user` account (via `cy.accountOf('user')`), while the sign-up step creates a brand-new account—two distinct auth paths are covered in one journey.
-- After `cy.logout()` the app lands on Home, so the test explicitly re-visits the product page before exercising the sign-up redirect; without that visit the `continue=` param would not be present.
-- The `continue` value is URL-encoded in the query string; assertions decode it before comparing to `productPath`.
+- Logging out lands on Home, so the test revisits the product page before testing the sign-up link.
+- Login form fields are filled by `[type=email]` and `[type=password]` selectors and submitted with `cy.get('form').submit()`.

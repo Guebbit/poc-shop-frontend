@@ -1,39 +1,39 @@
 ---
 source: src/modules/cart/components/AddToCartButton.vue
-sha256: c0358cfcb46baad32b68df809b54c10b8a1db0631a50443b63c8b1dc820e1427
-signature: 0a048831b651a7dae3736ba8a976c83320e936d20b7003387b3ae04b86518c40
-generated_at: 2026-11-10T03:52:56.219372+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a600cb52da8e7014985129661560ad4039b0c297924b19ea1f68abfb273279c0
+context_sha256: da456508be3c0bc015072f600d71e22b69d77ad41c1e2cbeb48e7f7cf615c67f
+generated_at: 2026-12-14T10:47:28.318092+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/components/AddToCartButton.vue
 
 ## Purpose
-
-Renders the "add to cart" button for a product page. It is injected into the `product-actions` slot by the cart module's manifest, so the products module never imports cart code. On click it adds one unit of the product—via `POST /cart/items` for signed-in users or a local browser list for guests—and surfaces failures as an inline alert on the button rather than a toast.
+The product page's "add to cart" button. The cart module's manifest contributes it to the `product-actions` slot, so the products module owns the page and never imports the cart. A signed-in visitor's add goes to the server cart. A guest's add goes to a list kept in the browser. Failures block this one action in place through `InlineErrorAlert` rather than raising a toast.
 
 ## Key elements
-
-- **`product` prop** — the `Product` to add; the sole external input.
-- **`handleAddToCart()`** — click handler. Clears any prior error, then branches on `isAuth`: calls `addToGuestCart()` or `cartStore.addCartItem(product.id, 1)`.
-- **`addToGuestCart()`** — calls `cartStore.addGuestItem`; reports a "guest cart full" error on failure.
-- **`shelf` (computed)** — resolves the product's shelf state (`off-sale`, `preorder`, `backorder`, `out-of-stock`) via `shelfStateOf(product)`.
-- **`label` (computed)** — i18n button text based on `shelf`.
-- **`promise` (computed)** — backorder shipping text: formatted `restockDate` or "within N days" from `backorderPromiseDays`.
-- **`useBlockingError()`** — per-button error state (`message`, `report`, `clear`); rendered by `<InlineErrorAlert>`.
-- **`loading` (from `storeToRefs(cartStore)`)** — in-flight flag used to disable the button (double-click guard).
-- **`isAuth` (from `storeToRefs(session)`)** — reactive signed-in flag that routes the add action.
+- **Prop `product: Product`**: the product to add one unit of.
+- **`shelf`** (computed): `shelfStateOf(product, availabilityOf(product.id), new Date())`. It is `undefined` while availability is loading.
+- **`unbuyable`** (computed): true when `shelf` is `out-of-stock`, `preorders-full` or `off-sale`. The button is not rendered then, because the product's chip explains why. An unknown shelf state is not treated as unbuyable.
+- **`label`** (computed): "Preorder" when `shelf === 'preorder'`, otherwise "Add to cart". Both come from i18n keys under `add-to-cart-button.*`.
+- **`useBlockingError()`**: supplies `error`, `reportError` and `clearError` for the inline alert.
+- **`handleAddToCart`**: clears any previous error, then branches on `isAuth`.
+  - Guest: calls `addToGuestCart`.
+  - Signed in: calls `cartStore.addCartItem(product.id, 1)`. If the answer has `warnings` (the server clamped the quantity), it shows a WARNING toast. Otherwise it shows a success toast. A rejection goes to `reportError`.
+- **`addToGuestCart`**: calls `cartStore.addGuestItem(product.id, 1)`.
+  - If that returns falsy, the guest list is full, and it reports the `guest-full` error.
+  - If `cartStore.lineWarnings[product.id]` is set, stock held the add back, and it shows a WARNING toast.
+  - Otherwise it shows a success toast.
+- **Template**: a `v-btn` with `data-test="add-to-cart"`, disabled while `shelf` is undefined or the cart store's `loading` is true. It sits above `InlineErrorAlert` with `data-test="add-to-cart-error"`.
 
 ## Relationships
-
-- **`src/modules/cart/store.ts`** — Provides `useCartStore`. This component calls `addCartItem` (authenticated) and `addGuestItem` (guest), and reads the `loading` flag for its disable state.
-- **`src/modules/cart/tests/add-to-cart-button.spec.ts`** — Unit-test spec for this component; exercises both the guest and authenticated add paths and the inline-error rendering.
+- **`../store` (`src/modules/cart/store.ts`)**: provides `useCartStore`. The component uses `addCartItem`, `addGuestItem`, `lineWarnings` and `loading`. `loading` is read through `storeToRefs` and acts as the double-click guard.
+- **`src/modules/cart/index.ts`**: the module manifest that contributes this component to the `product-actions` slot, according to the file's own doc comment.
+- **`src/modules/cart/tests/add-to-cart-button.spec.ts`**: the spec for this component. The `data-test` attributes are likely its hooks, but the spec's contents are not visible here.
 
 ## Notes
-
-- The component is **slot-contributed** via the cart module manifest; the products module never imports it directly.
-- `storeToRefs` is used (not plain destructuring) so `loading` and `isAuth` remain reactive after store re-creation.
-- A **preorder** does *not* disable the button (bought now, ships later); **off-sale** and **out-of-stock** do. The final gate is the server's `product.buyable`.
-- The `POST /cart/items` call is an additive "add one unit" operation; quantity is never derived from a local cart copy.
-- Guest failure is limited to "cart full"; authenticated failure can be any API/network error—both land in the same `InlineErrorAlert`.
-- The blocking-error pattern is documented in `docs/theory/request-flow.md`.
+- The quantity added is always 1. The comments say `POST /cart/items` is "add", so the server grows an existing line. The component never reads the local cart and then increments it.
+- A clamped or held-back add is a WARNING toast, not an error. Only failures put the inline alert on the button.
+- `loading` must stay behind `storeToRefs`. Destructuring it directly off the store would lose reactivity.
+- The component also depends on `@/modules/products` (`availabilityOf`, `shelfStateOf`), the session store (`isAuth`), `useBlockingError`, `InlineErrorAlert` and the toolkit's notifications store.
+- Per the comment, the error flow is documented in `docs/understand/request-flow.md`.

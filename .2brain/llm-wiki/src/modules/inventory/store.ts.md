@@ -1,51 +1,44 @@
 ---
 source: src/modules/inventory/store.ts
-sha256: 7ee92910beb8cc7975ada451acdd255e67001574f96e5e183e27edd874e65e3c
-signature: e79f5f02332601d814ae48bd4d00f5a01b3e0e992043869b7c71e0898f15346f
-generated_at: 2026-11-10T04:32:25.132884+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 01b550b84bf4f43c9627f9a5d7cecef6597e9c9e12bc23920f0710fbfa71d90d
+context_sha256: 30347b7951d0d4828da532a5b9005d433745d7b3ac1ed4565e260880d617d875
+generated_at: 2026-12-14T11:17:31.665207+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/store.ts
 
 ## Purpose
-
-Pinia store for the inventory domain. It owns the client-side state for the stock board (levels), the movement ledger, and preorder allowances, and exposes the three stock-mutation actions (receive, adjust, sweep) plus the preorder-limit setter. All reads and writes go through a shared `useStructureRestApi` loader, and every write reloads the views it affected before resolving so callers never see a counter that disagrees with what's rendered.
+Pinia store (`useInventoryStore`) for the inventory domain: the stock board (per-product shelf counts), the stock-movement ledger, and preorder allowances. It wraps `useStructureRestApi` for shared loading bookkeeping. Writes reload the affected views before resolving, so callers never see counters the views haven't caught up with.
 
 ## Key elements
-
-- **`useInventoryStore`** – the store itself (id: `'inventory'`), created via `defineStore` with setup syntax.
-- **`loading`** – shared boolean flag from `useStructureRestApi`; every action in the store sets it.
-- **`movements` / `movementsTotal`** – the current page of stock-movement rows and the server-side total.
-- **`levels` / `levelsTotal`** – the current page of inventory-level rows (one per product) and the server-side total.
-- **`preorderLevels`** – full (multi-page) list of preorder allowances; loaded all-at-once because the board joins against it.
-- **`fetchMovements(query?)`** – loads one ledger page; reuses the last query if none is passed.
-- **`fetchLevels(query?)`** – loads one stock-board page (most scarce first); supports `lowOnly` filter.
-- **`fetchPreorderLevels()`** – paginates through all preorder rows recursively until the last page.
-- **`setLimit(productId, backorderLimit)`** – sets the backorder allowance (or clears it with `0`/`null`), then reloads levels.
-- **`receive(productId, quantity, note?)`** – records a stock delivery (strictly positive); uses per-product idempotency keys.
-- **`adjust(productId, delta, note?)`** – applies a signed stocktake correction; uses per-product idempotency keys.
-- **`sweep()`** – expires stale reservations server-side; idempotent; returns the count of released holds.
-- **`reloadAfterWrite(level)`** – internal helper that sequentially re-fetches movements then levels, resolving with the original response.
-- **`receiptIdempotencyKeys` / `adjustmentIdempotencyKeys`** – per-product `Idempotency-Key` keepers so a network retry replays rather than double-counts.
-- **`MAX_PAGE_SIZE`** – derived from the generated API schema constant; used as the page size for the preorder fetch.
+- **`useInventoryStore`**: the Pinia setup store, and the file's main export.
+- **State**:
+  - `movements` and `movementsTotal`: the ledger page and its server-side `meta.totalItems`.
+  - `levels` and `levelsTotal`: the board page and its total.
+  - `preorderLevels`: the full list of preorder allowances.
+  - `loading`: comes from `useStructureRestApi`.
+- **`fetchMovements(query?)`**: loads a ledger page. It remembers the last query and repeats it when called with no argument.
+- **`fetchLevels(query?)`**: loads a board page, most scarce first, with an optional `lowOnly` filter. It also remembers its last query.
+- **`fetchPreorderLevels()`**: walks every page at the contract's maximum page size and replaces the whole list.
+- **`setLimit(productId, backorderLimit)`**: sets the preorder limit (`null` is accepted by the signature; `0` closes preordering) through `updateInventoryLevel`, then reloads the board. It is absolute and idempotent, needs no idempotency key, and leaves no ledger row.
+- **`receive(productId, quantity, note?)`**: records a delivery. `quantity` must be strictly positive. `onHand` rises and `reserved` doesn't. It sends a per-product `Idempotency-Key`.
+- **`adjust(productId, delta, note?)`**: a signed stocktake correction, usually negative (shrinkage). It also uses a per-product idempotency key.
+- **`sweep()`**: calls `sweepReservations` to release expired holds, reloads both views, and resolves with the count of holds released.
+- **`reloadAfterWrite`**: reloads movements and then levels, in sequence, and hands back the write's result. Its body is cut off in the source I was given.
+- **`rereadAfterFault`**: after a server fault (status >= 500) or an unknown-outcome error, reloads best-effort, then rethrows the original error.
+- **`refetchLevelsThen`**: a helper that reloads the board and returns the given value.
 
 ## Relationships
-
-- **`StockBoard.vue`** – reads `levels`, `levelsTotal`, `preorderLevels`, `loading`; calls `fetchLevels`, `fetchPreorderLevels`, `setLimit`.
-- **`MovementLedger.vue`** – reads `movements`, `movementsTotal`, `loading`; calls `fetchMovements`.
-- **`StockMovementForm.vue`** – calls `receive` or `adjust` depending on the selected action.
-- **`BackorderLimitDialog.vue`** – calls `setLimit` to persist a new allowance.
-- **`PreorderProductsTable.vue`** – reads `preorderLevels` for the outstanding-vs-limit breakdown.
-- **`OpeningStockField.vue`** – reads a product's current level from `levels` to pre-populate a starting count.
-- **`store.spec.ts`** – unit-tests the store's fetch, write, and reload-sequencing logic.
-- **`movement-ledger.spec.ts`**, **`stock-board.spec.ts`**, **`stock-movement-form.spec.ts`**, **`backorder-limit-dialog.spec.ts`**, **`opening-stock-field.spec.ts`** – component tests that mock or spy on this store's exposed state and actions.
+- **API and infrastructure**:
+  - It calls the generated `@api` functions: `listStockMovements`, `listInventoryLevels`, `listPreorderLevels`, `receiveStock`, `adjustStock`, `updateInventoryLevel` and `sweepReservations`.
+  - It uses `queryClient`, `useIdempotencyKeys`, the `isAnswered`/`isOutcomeUnknown` error helpers, and `useResetOnViewerChange` (imported, but its use isn't visible in the portion shown).
+- **Components** (`StockBoard`, `MovementLedger`, `StockMovementForm`, `OpeningStockField`, `BackorderLimitDialog`, `PreorderProductsTable`): these neighbors are in the same module and relate to this store through the dependency graph. The shown code doesn't say which store members each one uses.
+- **`index.ts`**: the module entry point, which is related to this file in the graph.
+- **Tests**: `src/modules/inventory/tests/store.spec.ts` covers the store directly. The other specs belong to the component neighbors.
 
 ## Notes
-
-- No client-side arithmetic is ever performed on `onHand`, `reserved`, or `available`. The store trusts the server's returned counters verbatim; a local re-derivation would be a second source of error.
-- `reloadAfterWrite` runs `fetchMovements` then `fetchLevels` **sequentially** (not with `Promise.all`), deliberately, so the ledger row that justifies a new board number is already in memory before the board re-renders.
-- `fetchPreorderLevels` is the only read that fetches **all** pages (recursive). The other two reads are single-page. This is an intentional trade-off: the board needs the full set for a join, and the list is bounded by "products ever sold as preorder."
-- Idempotency keys are per-product (per "subject"), not per-call. A retry after a network fault resends the same key; a *new* user action for the same product within the key's validity window would also replay. Callers are expected to treat the UI as a single-in-flight action per product.
-- `sweep` has no idempotency key because the API endpoint is itself idempotent (a second call releases nothing new). It does, however, reload **both** views since released holds affect `reserved` and therefore the board.
-- The store keeps the last `movementsQuery` / `levelsQuery` in a closure (not reactive state) purely so a post-write reload repeats the user's current page/filters.
+- The store does no arithmetic on counts. `available` is derived server-side, and rows shown are always the API's.
+- Writes reload sequentially, ledger first and then board, so the board never shows a number the ledger hasn't yet explained.
+- Idempotency keys are held per product. A retry after a lost connection resends the same key, and a fault spends the key.
+- `receive` and `adjust` share one pattern: get the key, send the write, `settle()` the key, then reload. On error they settle with the error and then run `rereadAfterFault`.

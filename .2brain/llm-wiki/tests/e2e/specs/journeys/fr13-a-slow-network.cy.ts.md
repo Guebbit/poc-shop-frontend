@@ -1,38 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/fr13-a-slow-network.cy.ts
-sha256: d99f9b15de4c9ea9b1b1d247d57536a626cad16c51e66beba1925ece28209945
-signature: 36b70dd0bbaf7e18e1eaf3957529c92ace42e2f60a4942e4580ddc5040c2ba6f
-generated_at: 2026-11-10T07:04:37.257809+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:03:32.885153+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/fr13-a-slow-network.cy.ts
 
 ## Purpose
-
-End-to-end journey test for **FR13 (a slow network)**. Verifies that every shopper-facing control (add-to-cart, wishlist toggle, cart quantity steppers, invoice buttons) displays a visible busy state while a response is pending, that a rapid double-click produces exactly one request, and that a debounced cart-quantity change still reaches the server even when the user navigates away inside the debounce window.
+A single Cypress end-to-end journey (FR13) that simulates a slow network by delaying server responses. It checks that every control the shopper clicks while waiting shows it is busy, cannot fire a second request, and that a quantity step made and then abandoned by navigating away still reaches the server. It requires the modules `cart, orders, products, wishlist`.
 
 ## Key elements
-
-- **`SLOW_MS`** (1500) – injected response delay, long enough to assert the busy state mid-flight.
-- **`slow(method, pattern, alias)`** – registers a `cy.intercept` that calls `response.setDelay(SLOW_MS)` and assigns a wait alias; also enables `@alias.all` for call-counting.
-- **`expectBusy()` / `expectIdle()`** – assert the `[data-test=activity-indicator]` is `display: block` / `display: none` respectively.
-- **`firstLineQuantity()`** – reads the numeric quantity out of the first `[data-test=cart-item]` `[role=status]` text.
-- **`describe` / single `it` block** – one long test that walks four sub-scenarios in sequence:
-  1. Add-to-cart: button disables, indicator lights, exactly one POST.
-  2. Wishlist toggle (unsave): same pattern with a DELETE.
-  3. Cart quantity: clicks increase twice *and* navigates to `/en/products` inside a single task tick (400 ms debounce); asserts one PATCH carrying `before + 2`, then re-enters the cart to confirm server state.
-  4. Invoice: view button click disables both view and download buttons; asserts the stubbed `windowOpen` (`@windowOpen`) was called once and a single GET.
+- `SLOW_MS` (1500): how long each answer is held back, long enough to assert the busy state.
+- `slow(method, pattern, alias)`: registers a `cy.intercept` that calls `response.setDelay(SLOW_MS)` and aliases the route, so the test can wait on it and count calls via `@alias.all`.
+- `INDICATOR`: selector `[data-test=activity-indicator]` for the corner activity indicator.
+- `expectIdle()` / `expectBusy()`: assert the indicator's CSS `display` is `none` / `block`. `display` is used because the fade is cosmetic.
+- `firstLineQuantity()`: reads the quantity number from the first `[data-test=cart-item]`'s `[role=status]` text.
+- The `describe` block has one long `it`, split into `cy.step` sections:
+  1. **Add to cart**: the button is disabled and the indicator is busy while the `POST **/cart/items` is slow. Afterwards the button is re-enabled, the indicator is idle and exactly one request was made.
+  2. **Wishlist heart**: with the product "Saved", a click on the toggle sends a slow `DELETE **/wishlist/items/*`. The toggle is disabled and busy, then shows "Save to wishlist" and is re-enabled. One request was made.
+  3. **Cart steppers**: in a single task, two `cart-increase` clicks plus a click on the header "products" nav link, all inside the 400 ms debounce. The test then expects the location to be `/en/products` and exactly one `PATCH **/cart/items/*` with `quantity` equal to `before + 2`. Back on the cart, the line shows `Quantity: before+2`, read from the server.
+  4. **Invoice**: on `/en/orders/<order.paid id>`, with the window-opening call stubbed (`cy.stubWindowOpen`, asserted through the `@windowOpen` alias), clicking view-invoice disables both the view and download buttons. After the slow `GET **/orders/*/invoice`, the stub was called once, the view button is re-enabled and one request was made.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – imports `searchAndOpenProduct` to navigate from the product listing to a specific product detail page.
+- Imports `searchAndOpenProduct` from `tests/support/e2e/steps.ts` and calls it with `'product.rich'` to find and open that product from the products page.
+- The other `cy.*` commands used (`cy.restore`, `cy.loginAs`, `cy.navigateTo`, `cy.goToCart`, `cy.step`, `cy.subjectId`, `cy.stubWindowOpen`) are not defined in this file or in `steps.ts`.
 
 ## Notes
-
-- **Delay is on the response, not the request** (`response.setDelay`), so the backend has already finished work by the time the UI is told; the test simulates a "server did the work, answer is late" scenario.
-- The quantity-stepper test deliberately performs two clicks **and** a navigation click within a single DOM task (via `then` on the button element) to guarantee all three land inside the 400 ms debounce window.
-- `beforeEach` calls `cy.visit('/en') → cy.restore() → cy.visit('/en')` to reset session/state between runs.
-- Custom commands used (defined in support, not visible here): `cy.step()`, `cy.loginAs()`, `cy.navigateTo()`, `cy.goToCart()`, `cy.subjectId()`, `cy.stubWindowOpen()`, `cy.restore()`.
-- Header comment `// requires-module: cart, orders, products, wishlist` signals which feature slices must be present for the test to pass.
-- The "reload with a step still in the debounce window" case is explicitly **out of scope** per the module docstring (nothing flushes on `unload` today).
+- The delay is applied to the response, not the request, so the backend has finished the work by the time the page is told.
+- A "reload with a step still in the debounce window" case is deliberately left out. What a reload keeps is a product decision (FR4), and nothing flushes on unload today.
+- The stepper test dispatches the clicks synchronously through the DOM (`increase.click()` ×2, then the nav link) so they happen within the debounce window. Cypress's own click commands would be too slow for that.
+- `expectIdle()` is called before each slow action, so that the following `cy.wait` is known to be for that action's own request.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.

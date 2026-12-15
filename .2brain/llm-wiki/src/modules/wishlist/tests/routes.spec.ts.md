@@ -1,28 +1,24 @@
 ---
 source: src/modules/wishlist/tests/routes.spec.ts
-sha256: 6f1419645193af255bf56373d7bf6cea852b75160b0c655ca172cbac75f17a7e
-signature: 6f1419645193af255bf56373d7bf6cea852b75160b0c655ca172cbac75f17a7e
-generated_at: 2026-11-10T06:20:27.446844+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6f1419645193af255bf56373d7bf6cea852b75160b0c655ca172cbac75f17a7e
+context_sha256: 02bd5b6d50cebd89cd99db7a698de6358d99bf484900d934cc1ff0c27ca1fda4
+generated_at: 2026-12-14T13:22:57.489501+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/tests/routes.spec.ts
 
 ## Purpose
-
-Guards the wishlist route definitions against two failure modes: a route silently losing its `meta.access: 'auth'` declaration (which would leave it publicly accessible), and unrecognised routes appearing in the array. It exists so that access-control regressions are caught at test time rather than discovered in production.
+A Vitest spec that guards the access requirement on the wishlist module's routes. If a route loses its `meta.access` setting, it keeps rendering and is silently open to everyone. These tests fail in that case. The file's own docstring says it follows the same reasoning as the account module's equivalent spec.
 
 ## Key elements
-
-- **`describe('wishlist route access')`** — top-level suite; no setup/teardown hooks, purely assertion-based.
-- **`Wishlist declares access: auth`** — looks up the route by `name === 'Wishlist'` and asserts both that it exists and that `route.meta.access` equals the string `'auth'`.
-- **`declares no route this file does not know about`** — maps the exported `routes` array to its `name` fields and asserts strict equality with `['Wishlist']`, catching any new route that hasn't been accounted for in this spec.
+- **`describe('wishlist route access')`** is the single test suite.
+- **`Wishlist declares access: auth`** finds the route named `Wishlist` in the default-exported routes array. It asserts the route exists and that `meta.access` is `'auth'`.
+- **`declares no route this file does not know about`** asserts that the route names are exactly `['Wishlist']`. Adding, removing or renaming a route fails this test until the spec is updated, which forces a decision about access for the new route.
 
 ## Relationships
-
-- **`src/modules/wishlist/routes.ts`** (via `../routes`) — the sole import under test. This spec asserts on the shape and metadata of the default-exported route array; changes to that file's exports (adding routes, renaming, or dropping the `meta` field) will break these tests.
+- Imports the default export (the route array) from `src/modules/wishlist/routes.ts` and tests it directly. Nothing is mocked.
 
 ## Notes
-
-- The access-guard pattern mirrors the account module's equivalent spec: the comment at the top explicitly calls out the failure mode ("a route that quietly loses its `meta.access` keeps rendering and is simply open"). If new wishlist routes are added, the second test will fail immediately until the expected-names array is extended.
-- The file uses `route?.meta?.access` (optional chaining) for the access assertion but a hard `toBeDefined()` guard before it, so a missing route produces a readable "undefined" failure rather than a TypeError.
+- Because of the exact-list assertion, any new wishlist route needs an access check added here, along with an update to the expected name list.
+- The tests only inspect route metadata. They don't check that the access rule is enforced at navigation time.

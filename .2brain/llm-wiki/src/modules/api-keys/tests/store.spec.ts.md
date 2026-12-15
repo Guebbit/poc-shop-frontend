@@ -1,38 +1,49 @@
 ---
 source: src/modules/api-keys/tests/store.spec.ts
-sha256: d5337efa9a3fd80e8e829dac92ba57e392a16a6f843367765bc91ba3d52c636a
-signature: f661911c43fcdfd0b0083eb503122ebea590c5a762a40df02eb661125677f875
-generated_at: 2026-11-10T03:52:04.238570+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 153f50a52932e966e0c3e6b82705d4caba4fff302941ff1429c910d2cb4e6310
+context_sha256: 1df1772bb897fa6e75c6db51438b540cb28848ed7526296640d5365d6b604828
+generated_at: 2026-12-14T10:46:14.256405+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/tests/store.spec.ts
 
 ## Purpose
 
-Unit tests for the `useApiKeysStore` Pinia store. The transport layer (`orvalMutator`) is fully mocked so each test can assert the exact URL, method, and body the store sends, and the exact shape it expects back. The suite specifically guards two invariants that no other test in the codebase covers: the plaintext secret from `mintCredential` must never persist in store state, and `revokeCredential` must patch the cached row in place rather than trigger a refetch.
+Unit tests for the api-keys Pinia store (`useApiKeysStore`). They mock `orvalMutator` directly and inspect the raw requests the store's actions send, following the same shape as `src/modules/webhooks/tests/store.spec.ts`. The file covers behavior unique to this store: the plaintext secret returned by a mint must reach the caller but never be left in cached state, and revoking patches the cached row by hand because the revoke response has no updated record.
 
 ## Key elements
 
-- **`API_KEY`** – Fixture constant: a single "public" API-key record (no `secret` field). Used as the default mock response body for GET/POST.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a `vi.fn` that resolves to `parseOrvalFixture(method, url, …)`. Returns the `API_KEY` fixture (plus a default `secret`) for non-DELETE calls; returns `undefined` body for DELETE.
-- **`lastRequest()`** – Reads the config object passed to the most recent `orvalMutator` call.
-- **`lastBody(schema: ZodType)`** – Validates the most recent request body against a Zod schema via `contractRequest`.
-- **`respondOnceWith(data)`** – Temporarily overrides the mock so the next call resolves to an arbitrary payload (needed for the mint response, which carries a `secret` field absent from the list fixture).
-- **`describe('mintCredential')`** – Four tests: POST to `/api-keys`, secret returned to caller, secret absent from `store.apiKeys`, credential metadata still cached.
-- **`describe('revokeCredential')`** – Three tests: DELETE to `/api-keys/:id`, cached row patched with `revokedAt`/`status: 'revoked'`/`actions.revoke: false` without a refetch, no ghost record inserted for unknown ids.
-- **`describe('search')`** – One test: `watchApiKeysSearch().search()` issues GET `/api-keys`, populates `apiKeysList` and `maxExpiresAt`.
+- **`API_KEY`**: fixture for a list-row record (public prefix only, `status: 'active'`, `actions.revoke: true`).
+- **`MINTED`**: fixture for a mint response. It has the key's own fields plus `secret`, and no `status` or `actions`.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a default implementation that runs the response through `parseOrvalFixture`. It returns `MINTED` for non-DELETE calls and `undefined` for DELETE. The comment notes that GET/search tests install their own mocks.
+- **`lastRequest()` / `lastBody(schema)`**: return the config of the most recent `orvalMutator` call, and its body validated via `contractRequest` against a zod schema.
+- **`respondOnceWith(data)`**: makes the next call answer with `data` verbatim, used for the secret-carrying mint envelope.
+- **`answerWithEmptyPage()`**: makes every call answer with an empty list page.
+- **Test groups**:
+  - `mintCredential`:
+    - POSTs to `/api-keys`, with the body checked against `schemas.CreateApiKeyBody`.
+    - Returns the secret to the caller.
+    - Does not store the secret: it is absent from `JSON.stringify(store.apiKeys)` and from the cached record.
+    - Still caches the credential, with `status: 'active'` and a boolean `actions.revoke`.
+  - `revokeCredential`:
+    - Sends DELETE to `/api-keys/key1`.
+    - Patches the seeded cached row with a string `revokedAt`, `status: 'revoked'` and `actions.revoke: false`, without refetching.
+    - Does not create a record for an id that was never cached.
+  - `search`:
+    - `watchApiKeysSearch().search()` hits GET `/api-keys` and populates `apiKeysList` and `maxExpiresAt`.
+    - A valid sort (`-lastUsedAt`) is sent as `sort: ['-lastUsedAt']`.
+    - An unknown sort (`price`) is dropped from the params.
 
 ## Relationships
 
-- **`src/modules/api-keys/store.ts`** – The module under test; `useApiKeysStore` is instantiated and its actions (`mintCredential`, `revokeCredential`, `watchApiKeysSearch`, `addApiKeyRecord`) are exercised directly.
-- **`src/infrastructure/http/index.ts`** – This file imports `orvalMutator` from this module and replaces it with a `vi.fn` mock at the module boundary, so no real HTTP call is ever made.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Supplies `parseOrvalFixture` (maps a method+URL to the expected response shape) and `contractRequest` (validates a request body against a Zod schema).
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope before any test runs, ensuring the DI/module registry is set up for the store to resolve its dependencies.
+- **`src/modules/api-keys/store.ts`**: the subject under test. The tests use `useApiKeysStore`, `mintCredential`, `revokeCredential`, `addApiKeyRecord`, `watchApiKeysSearch`, `apiKeys`, `apiKeysList`, `maxExpiresAt` and `filters`.
+- **`src/infrastructure/http/index.ts`**: its `orvalMutator` export is mocked for the whole file. The tests assert on the calls the store makes to it.
+- **`tests/support/unit/orval-fixture-schema.ts`**: provides `parseOrvalFixture`, used to build mocked responses, and `contractRequest`, used to validate request bodies.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at module load, before the tests run.
 
 ## Notes
 
-- Tests **return** their promise chain instead of `await`-ing; vitest treats a returned rejected promise as a test failure, so assertions inside `.then` are equally binding. This is a project-wide convention (see `docs/tools/unit-testing.md`).
-- The default `orvalMutator` mock adds `secret: 'sk_a1b2c3d4_default'` to the response for non-DELETE calls. Tests that need a *specific* secret (e.g., to verify it isn't cached) must use `respondOnceWith` to override per-call.
-- `revokeCredential`'s "patches without refetching" behavior is tested by seeding the cache via `store.addApiKeyRecord` first, then asserting the row is mutated in place — no new HTTP call is made.
-- `beforeEach` resets Pinia (`setActivePinia(createPinia())`) and clears all mocks, so tests are order-independent.
+- Each `it` returns its promise chain instead of awaiting it. Vitest fails a test whose returned promise rejects, so assertions inside `.then` are binding.
+- `beforeEach` installs a fresh Pinia and calls `vi.clearAllMocks()`. `clearAllMocks` does not remove implementations installed with `mockImplementation`, so tests that need a specific response install their own, as the search tests do.
+- The revoke "patches cached row" test seeds the cache by hand with `addApiKeyRecord` rather than through a search.

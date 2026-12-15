@@ -1,28 +1,24 @@
 ---
 source: src/modules/inventory/response-schemas.ts
-sha256: 16dd0e37d7675832c8280afed5f3507f0a778f7ba1af1b9669cfadadaab2790e
-signature: ae67ea97265446b120cbf391835970e73c3304271b6cdec47d72316281cbfc6a
-generated_at: 2026-11-10T04:32:02.945381+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b5a4883e7f829cd94aa3af2cc60e980a163706742ee40f908f7ae400a425569b
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T11:17:05.519079+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schema rows for every backend `inventory` endpoint identified in the OpenAPI contract. The rows are consumed by the generated route table (`contracts/rest/routes.ts`) so that incoming responses can be validated against the expected envelope shape.
+Declares the response-schema rows for the `inventory` backend module. These rows cover every operation that the generated route table (derived from `openapi.yaml`'s `x-module` stamps) attributes to `inventory`. They drive contract validation of inventory API responses.
 
 ## Key elements
-
-- **`inventoryResponseSchemas`** (exported constant, type `ResponseSchemaRoute[]`) — The single public export. Built by calling `routesForModules(schemas, ['inventory'])`, which filters the global schema registry (`@api/schemas`) down to routes tagged with the `inventory` module.
-- **`routesForModules`** (imported from `@/infrastructure/http/response-schema-map`) — Helper that selects schema rows by module name; the file itself performs no filtering logic.
-- **`ResponseSchemaRoute`** (imported type from `@/infrastructure/http/response-schema-map`) — The row shape every entry in the array must satisfy; its own docblock documents the two invariants each row obeys.
+- `inventoryResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['inventory'])`, which selects the `inventory` routes and pairs them with the generated schemas from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are tracked for this file.
+- `@api/schemas` supplies the generated schema collection that is passed in.
+- `@/infrastructure/http/response-schema-map` supplies `routesForModules` and the `ResponseSchemaRoute` type. The type's docblock defines the two rules every row obeys.
+- The module manifest registers `inventoryResponseSchemas`. Enabling the domain turns its contract validation on, and deleting the module folder turns it off.
 
 ## Notes
-
-- Registration is **module-manifest-driven**: importing this file (i.e., having the `inventory` folder present) turns contract validation on for its endpoints; deleting the folder removes the schemas from the runtime registry. There is no explicit enable/disable flag.
-- The set of endpoints covered is determined entirely by the `x-module: inventory` stamps in `openapi.yaml` — adding or removing an endpoint in the spec automatically changes the contents of `inventoryResponseSchemas` without editing this file.
+- The file has no hand-written rows. Its contents follow the `x-module: inventory` stamps in `openapi.yaml` and the generated routes table.
+- To change which operations are covered, change the OpenAPI `x-module` stamps and regenerate. Don't edit this file.

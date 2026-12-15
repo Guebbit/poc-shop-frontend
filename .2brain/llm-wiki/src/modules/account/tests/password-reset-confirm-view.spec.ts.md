@@ -1,36 +1,42 @@
 ---
 source: src/modules/account/tests/password-reset-confirm-view.spec.ts
-sha256: 6515f865e95ee889ae45b3fd0d32367b06a6ab11d08a48914cf54560d225011b
-signature: e97d7d6f1eb727f75a3daa584b9d179c5b20dae324bb33d2367ce35c79400adb
-generated_at: 2026-11-10T03:37:06.561771+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6515f865e95ee889ae45b3fd0d32367b06a6ab11d08a48914cf54560d225011b
+context_sha256: c183dfa0d47a1bb0e8ae080cda74b5a05af89c0d51b5306397ddfec3f807594c
+generated_at: 2026-12-14T10:25:43.260114+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/password-reset-confirm-view.spec.ts
 
 ## Purpose
-
-Tests the `PasswordResetConfirm` page in both `setup` and `reset` modes. The central assertion is the Terms-acceptance checkbox: it must be visible and unticked on the setup page, and on the reset page it must only appear after the API returns a 422 naming `termsAccepted`. Verifies that the tick is included in the `confirmPasswordReset` call only when the box is actually shown.
+Vitest spec that mounts the real `PasswordResetConfirm` page in both `setup` and `reset` modes. It verifies when the Terms-of-Service checkbox is shown and when the acceptance flag is sent. The setup page always shows the box unticked. The reset page shows it only after the API answers 422 naming `termsAccepted`. The tick is sent only while the box is visible. `confirmPasswordReset` is spied at the auth store, so no HTTP is involved.
 
 ## Key elements
+- `wireModulesIntoCore()`: called at import time to register modules into the core before the router is built.
+- `VALID_PASSWORD`: `'Str0ng!Passw0rd'`, a password the shared composition rule accepts.
+- `router`: a memory-history router using the real module routes (`collectModuleRoutes(enabledModules)`) under `/:locale`.
+- `mountPage(mode)`: spies on `useAccountAuthStore().confirmPasswordReset` before mounting. It installs the router, Vuetify and i18n, and stubs `RouterLink` as a plain `<a>`. Returns `{ wrapper, confirm }`.
+- `submit(wrapper, tick = false)`: types the password into both password inputs, optionally ticks `[data-test=password-reset-terms-accepted] input`, submits the form, then flushes promises.
+- `termsBox(wrapper)`: finds `[data-test=password-reset-terms-accepted]`.
+- `beforeEach`: sets a fresh Pinia, loads the `en` locale, and navigates to `/en/account-setup#token=a-token`.
 
-- **`mountPage(mode)`** – Mounts the real component with the app router, Vuetify, and i18n; spies on `confirmPasswordReset` *before* mounting so the store call is always captured.
-- **`submit(wrapper, tick?)`** – Fills both password fields with `VALID_PASSWORD`, optionally checks the Terms input, triggers form submit, and flushes promises.
-- **`termsBox(wrapper)`** – Locates the `[data-test=password-reset-terms-accepted]` element for assertion.
-- **`VALID_PASSWORD`** – A literal (`'Str0ng!Passw0rd'`) that satisfies the shared password composition rule.
-- **Setup-mode `describe`** – Three cases: box is present & unticked; submit without tick calls nothing; submit with tick calls the store with `true`.
-- **Reset-mode `describe`** – Two cases: box absent and `undefined` passed on success; box appears after a 422 with `field: 'termsAccepted'`, then a second submit sends `true`.
+Test cases:
+- Setup mode:
+  - The box is shown unticked.
+  - Nothing is sent until the box is ticked.
+  - Once ticked, the call is `('a-token', pw, pw, true)`.
+- Reset mode:
+  - The box is hidden and the call is `('a-token', pw, pw, undefined)`.
+  - A 422 for `termsAccepted` reveals the box, and the retry with the tick is sent as `true`.
 
 ## Relationships
-
-- **`src/modules/account/views/PasswordResetConfirm.vue`** – The component under test; mounted directly with the `mode` prop.
-- **`src/modules/account/stores/auth.ts`** – Provides `useAccountAuthStore`; its `confirmPasswordReset` action is the sole spied unit under test.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called at module scope so `collectModuleRoutes(enabledModules)` can resolve real routes for the in-memory router.
-- **`tests/support/unit/fixtures.ts`** – Supplies `aProblem(422, …)` to construct the Problem+JSON rejection that triggers the Terms-box display in reset mode.
+- `src/modules/account/views/PasswordResetConfirm.vue`: the component under test, mounted with `props: { mode }`.
+- `src/modules/account/stores/auth.ts`: `useAccountAuthStore().confirmPasswordReset` is the spied method, and its argument list (token, password, confirmation, terms flag) is asserted.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` prepares module wiring so the real routes and i18n work.
+- `tests/support/unit/fixtures.ts`: `aProblem(422, [...])` builds the rejected API problem for the reset-mode case.
 
 ## Notes
-
-- The spy is created inside `mountPage` *before* `mount()` runs. Tests that call `submit` without first calling `confirm.mockResolvedValue/RejectedValueOnce` will let the real store implementation execute—setup-mode "sends nothing" test relies on the box being absent to short-circuit, while reset-mode tests always mock first.
-- `RouterLink` is globally stubbed to a plain `<a>` because the Terms/Privacy destinations live in a module not registered on this test router.
-- `wireModulesIntoCore()` runs once at import time (not in `beforeEach`); it mutates module-level registry state.
-- The reset-mode "422 → box appears → resubmit" test models a real two-call flow: `mockRejectedValueOnce` then `mockResolvedValue` on the same spy.
+- The spy must be created before mount, which is why `mountPage` does it first.
+- The token comes from the URL hash (`#token=a-token`) set in `beforeEach`. Both modes use the same `/en/account-setup` route.
+- `RouterLink` is stubbed because the Terms and Privacy pages live in another module that this router doesn't include.
+- Reset-mode retry test: the first `confirm` call is `mockRejectedValueOnce` with the 422 problem, and later calls resolve. The test asserts only the last call (`toHaveBeenLastCalledWith`).

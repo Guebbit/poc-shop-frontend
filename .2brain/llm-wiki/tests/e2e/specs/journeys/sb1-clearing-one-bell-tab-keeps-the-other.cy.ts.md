@@ -1,34 +1,32 @@
 ---
 source: tests/e2e/specs/journeys/sb1-clearing-one-bell-tab-keeps-the-other.cy.ts
-sha256: c12728dde8ca3acdcd81abbcffca91ca89ee05ad0f9db03a79b11b5747d4db1a
-signature: 26854a56b796d1bb04c03f82875ae288b6339f65f7e98ceee6131319a29698e7
-generated_at: 2026-11-10T07:21:39.384876+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a8e618c09cddfb20729f748a3b5d2e7b9587ae4745b0d28f5208a6d182076e97
+context_sha256: 2c47d075d0992d9e2899e7ed481b68232bb45fac513a7edc297e898fb37d83a8
+generated_at: 2026-12-14T14:20:45.700904+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/sb1-clearing-one-bell-tab-keeps-the-other.cy.ts
 
 ## Purpose
-
-End-to-end test (Cypress) verifying that the notification bell's "Clear all" action is scoped to a single tab: clearing the "Mine" tab does not erase "Work" notices, and vice-versa. Reloads are used after each clear to confirm the server—not just the client—respects the per-tab scope.
+A Cypress end-to-end journey (SB1) proving that "Clear all" on one notification-bell tab empties only that tab, and that a reload confirms the server agrees. A staff member (the admin) holds one message on the "Mine" tab (a pulled product left their cart) and one on the "Work" tab (a customer opened a task). The spec declares `requires-module: account, cart, notifications, products, tasks`.
 
 ## Key elements
-
-- **`BELL` / `PANEL` / `CART_MESSAGE`** — CSS selectors and the fixed cart-notification text used to locate UI elements.
-- **`WORK_ROW(taskId)`** — Builds a selector for the specific Work-tab row whose "Open it" link targets the given task id, distinguishing it from other notifications that share the same kind text.
-- **`TAB(name)`** — Returns the selector for a tab button (`mine` or `work`).
-- **`SUBJECT`** — Unique task-subject string (`"SB1 a question about the cats"`) used so this spec's task is identifiable among all tasks.
-- **`openedTaskId()`** — Queries the admin task list by `SUBJECT`, asserts exactly one match, and returns the task id.
-- **`holdOneOnEachTab()`** — Setup helper: adds a product to the admin cart via API, deletes it as the editor (triggering a "Mine" bell message), then opens a task as a customer (triggering a "Work" bell message). Returns `{ productId, taskId }` for assertions and cleanup.
-- **`describe` / `it` blocks** — Two cases: (1) clear Mine → reload → Work row still present; (2) clear Work → reload → cart message still present and Work tab removed.
+- **Selector constants**: `BELL`, `PANEL`, `CART_MESSAGE` ("Removed from your cart"), and `TAB(name)` for the `mine`/`work` tab buttons.
+- **`WORK_ROW(taskId)`**: selects the notification's `notification-target-link` whose link target ends in `/tasks/<taskId>` (an `href$` match). The link tells this spec's work notice apart from other contact messages that share the same text.
+- **`SUBJECT`**: the task subject unique to this spec ("SB1 a question about the cats").
+- **`openedTaskId()`**: calls `GET /tasks?text=...` as admin, filters by exact subject, asserts exactly one match, and returns its id.
+- **`holdOneOnEachTab()`**: the shared setup. It logs in as admin and adds an in-stock product to the cart via the API. It then has the editor delete that product, so the cart message appears. A customer (`user`) then opens a task through `POST /tasks`. Finally it opens the bell, checks that both tabs exist and hold their message, and resolves `{ productId, taskId }`.
+- **Test 1, "clearing Mine leaves the work notice"**: clears Mine and expects the empty state. After a reload, Mine is still empty and the `WORK_ROW` for the task is still present.
+- **Test 2, "clearing Work leaves the cart message"**: clears Work. The Work tab then disappears and the cart message stays, both before and after a reload.
 
 ## Relationships
+The listed neighbor, `src/modules/cart/tests/guest-cart.property.spec.ts`, is a cart module test. This file does not import it or call it directly. The only visible link is the cart domain: this spec drives the cart through the `/cart/items` API.
 
-- **`src/modules/cart/tests/guest-cart.property.spec.ts`** — Both files exercise the **cart module** (declared in the `requires-module` comment). This e2e test posts to `/cart/items` and depends on the cart module's "product removed from cart" notification path; the property spec validates cart invariants at the unit/property level. No direct import exists between the two files; the shared dependency is the cart module's behavior.
+The spec also uses custom Cypress commands and REST endpoints (`/cart/items`, `/products/:id` DELETE, `/products/:id/restore`, `/tasks`). They are defined outside this file and are not among its graph neighbors.
 
 ## Notes
-
-- The editor (not the admin) performs the product delete, because the admin *is* the staff member receiving the bell notification; an actor never hears their own act.
-- The admin's cart is filled via API rather than the storefront UI—staff see a product table, not storefront cards—so the cart screen is out of scope for this spec.
-- Cleanup restores the product via `POST /products/:id/restore` inside each test body (not `afterEach`), keeping the restore co-located with the assertion that depends on it.
-- `WORK_ROW` disambiguates by the **link href**, not by notification text, because the task-kind text is shared with other contact messages.
+- The editor and customer act through the API as the cause. The admin's bell is the subject under test. The cart is filled by API rather than through the UI, because staff see the product table, not the storefront cards.
+- The task is opened by a different actor than the admin, because an actor never hears their own act.
+- "Clear all" on Work empties the whole tab, seeded notices included. That is why the tabs disappear, rather than only this spec's notice.
+- Each test restores the product at the end (`POST /products/:id/restore`) to leave the shop as found. `beforeEach` also resets state between two visits to `/en`.

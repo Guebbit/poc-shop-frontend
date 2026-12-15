@@ -1,30 +1,36 @@
 ---
 source: src/modules/orders/tests/e2e/keyboard.cy.ts
-sha256: ae6d573fb63b9d777df752473892133d4a2687aa0a39c2ee7d019d1e01f2beac
-signature: ae6d573fb63b9d777df752473892133d4a2687aa0a39c2ee7d019d1e01f2beac
-generated_at: 2026-11-10T05:01:34.017306+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ae6d573fb63b9d777df752473892133d4a2687aa0a39c2ee7d019d1e01f2beac
+context_sha256: 448c1fc805167aeea2f0a17e4211af1ede0cb501c8bb3b02b5663c0e6cf453c8
+generated_at: 2026-12-14T11:57:13.948651+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/e2e/keyboard.cy.ts
 
 ## Purpose
+Cypress end-to-end spec that checks the keyboard behavior of the dialogs on the order page. These dialogs are hosted for the delivery module. It follows the WAI-ARIA modal Dialog pattern:
+- Focus moves into the dialog on open.
+- Tab stays inside the dialog.
+- Escape closes it without writing.
+- Focus returns to the opener.
 
-Cypress E2E suite that verifies the WAI-ARIA modal-dialog keyboard contract (focus moves in on open, Tab stays trapped, Escape closes without submitting, focus returns to the opener) for the three dialogs hosted on the order page by the delivery and returns modules.
+The warehouse account is the one that works the delivery dialogs.
 
 ## Key elements
-
-- **`describe('order-page delivery dialogs by keyboard')`** — runs as the `warehouse` account; tests the **ship** and **hold** dialogs. The ship test first clicks `[data-test=mark-started]` to surface the open-ship button.
-- **`describe('order-page returns dialogs by keyboard')`** — runs as a plain `user` account; tests the **cancel-the-rest** (cancel-remainder) dialog on a partially-fulfilled order.
-- Each `it` block resolves a fixture order id via `cy.subjectId(...)`, visits the order route, then delegates the entire keyboard-pattern assertion to `expectDialogKeyboardPattern(openerSelector, dialogSelector)`.
-- `beforeEach` in both blocks performs `cy.visit('/en')` → `cy.restore()` → `cy.loginAs(...)` to seed a clean session.
+- **`describe('order-page delivery dialogs by keyboard')`** logs in as `warehouse`. It has two tests:
+  - **Ship dialog:** opens `order.paidExpress`, clicks `[data-test=mark-started]`, waits for `[data-test=open-ship]` to exist, then checks the pattern with opener `[data-test=open-ship]` and the `[data-test=ship-submit]` selector.
+  - **Hold dialog:** opens `order.paidExpress` and checks the pattern with opener `[data-test=open-hold]` and the `[data-test=hold-dialog]` selector.
+- **`describe('order-page returns dialogs by keyboard')`** logs in as `user`. It has one test:
+  - **Cancel-the-rest dialog:** opens `order.partiallyFulfilled` and checks the pattern with opener `[data-test=cancel-remainder-open]` and the `[data-test=cancel-remainder-dialog]` selector.
+- Each `beforeEach` runs `cy.visit('/en')`, then `cy.restore()`, then `cy.loginAs(...)`.
+- Each test resolves an order id with `cy.subjectId(...)` and visits `/en/orders/<id>`.
 
 ## Relationships
-
-- **`tests/support/e2e/dialog-keyboard.ts`** — provides the single imported helper `expectDialogKeyboardPattern`, which encapsulates the reusable assertions (focus-in, Tab trap, Escape-to-close, focus-return). This test file is purely a consumer; it never asserts those behaviors inline.
+- Imports `expectDialogKeyboardPattern` from `tests/support/e2e/dialog-keyboard`. All assertions go through it. This file only handles setup (login, restoring state, navigating to the order) and passes in two selectors: the opener and a second selector inside the dialog.
 
 ## Notes
-
-- The ship dialog requires a prior `mark-started` click; the hold dialog does not. Omitting that step will cause the `[data-test=open-ship]` query to fail.
-- The cancel-remainder dialog is exercised under a non-warehouse role, so it lives in a separate `describe` with its own login.
-- All selectors are `data-test` attributes, not CSS classes or ARIA roles—keep them in sync with the component markup.
+- The second argument to `expectDialogKeyboardPattern` differs by case. It is `ship-submit` for the ship dialog and the dialog element itself (`hold-dialog`, `cancel-remainder-dialog`) for the other two. What the helper does with it isn't visible here.
+- The ship test first clicks `mark-started`. The hold and cancel-remainder tests open their dialogs directly.
+- The returns dialog is exercised as `user`, not `warehouse`.
+- `cy.restore`, `cy.loginAs` and `cy.subjectId` are custom Cypress commands used here but defined elsewhere, not in this file.

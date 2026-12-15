@@ -1,35 +1,44 @@
 ---
 source: tests/e2e/specs/journeys/cu5b-the-cart-changed-behind-an-open-page.cy.ts
-sha256: ef8cd2341fb8a0e8b2b62676f185af944fc1f50645eb74cb28f3b7f1ad99553b
-signature: 4faa1f6e34348596fcecc06e10ebfdef606a040a3faedfd3585aab4e517f7318
-generated_at: 2026-11-10T07:01:49.373656+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ef8cd2341fb8a0e8b2b62676f185af944fc1f50645eb74cb28f3b7f1ad99553b
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:01:19.153522+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu5b-the-cart-changed-behind-an-open-page.cy.ts
 
 ## Purpose
-
-E2E test for Cucumber story CU5b: verifying that the cart page re-reads server state when the window regains focus, and that an order attempt is refused (409) when the server-side total has changed since the page rendered, after which a second confirmation at the updated total succeeds.
+A Cypress end-to-end journey (CU5b) covering a cart page that goes stale because the server changed behind it. It has two stories. In the first, another tab (played by an API call) changes a line's quantity, and the open page re-reads the cart when the window regains focus. In the second, the editor reprices a product while the page stays open. "Place order" is then refused, the page shows the new total, and a second press places the order at that total. The file declares `requires-module: account, cart, inventory, products`.
 
 ## Key elements
-
-- **`describe('CU5b · …')`** — top-level block; `beforeEach` visits `/en`, calls `cy.restore()`, and re-visits.
-- **Test 1 – "shows the server cart again when the customer comes back to the page"** — Adds 1 item via storefront, increments to 2 through the UI, then uses `cy.apiAs('user', 'PATCH', '/cart/items/…')` to set quantity to 5 as a "second tab." Dispatches a `focus` event on `window` to simulate the customer returning, then asserts the page shows 5.
-- **Test 2 – "refuses an order placed at a total the page no longer has…places it on the second press"** — Adds 1 item, selects `pickup` shipping, records the shown total in cents. As `editor`, PATCHes the product price up by `RAISE_CENTS` (1200). Clicks checkout → expects a "total changed" message, the new total rendered, the user still on `/cart`, and the cart still populated (nothing ordered). Clicks checkout again → expects the order to exist at the raised total.
-- **`RAISE_CENTS` (1200)** — price delta the editor applies, in cents.
-- **`SHOWN_UNITS` / `OTHER_TAB_UNITS` (2 / 5)** — quantities asserted in test 1.
-- **`ProductLike` / `OrderLike`** — minimal read-only slices used to type the API responses.
+- `describe('CU5b · The cart changed behind an open page')` has two `it` tests. `beforeEach` visits `/en`, restores state, then visits `/en` again.
+- **Test 1, "shows the server cart again…"**
+  - It adds `product.rich` to the cart, goes to the cart, clicks `cart-increase` and waits for the debounced `PATCH **/cart/items/*` (aliased `step`). It then expects `Quantity: 2`.
+  - It sets the quantity to 5 through an API call as `user`.
+  - It dispatches a `focus` event on `window` and expects `Quantity: 5`.
+- **Test 2, "refuses an order placed at a total the page no longer has…"**
+  - It picks the `pickup` shipping method, which needs no address, so checkout becomes enabled. It asserts the displayed total equals the product price in cents.
+  - The `editor` PATCHes the product price up by `RAISE_CENTS`.
+  - It clicks `cart-checkout` with `{ force: true }` and expects the text "The total changed from". It expects `cart-total` to show the raised total and the path to still contain `/cart`. A `GET /cart` as `user` must still have items.
+  - A second click places the order. It expects `#order-target`, then reads the order id from the location and checks via `GET /orders/:id` that `totalPrice` equals the raised total.
+- **Constants**
+  - `RAISE_CENTS = 1200`.
+  - `SHOWN_UNITS = 2`.
+  - `OTHER_TAB_UNITS = 5`.
+- `ProductLike` and `OrderLike` are minimal local interfaces for the API response slices the test reads.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the four imported helpers: `addToCartFromStorefront` (adds a product to the cart via the storefront UI), `centsOf` (reads a DOM element and returns its value in integer cents), `idFromLocation` (extracts an id from the current URL), and `shouldShowCents` (asserts a DOM element displays a given cent amount).
+- It imports four helpers from `tests/support/e2e/steps.ts`:
+  - `addToCartFromStorefront` puts a product in the cart through the storefront.
+  - `centsOf` turns the text of a selector into cents.
+  - `shouldShowCents` asserts on a displayed amount in cents.
+  - `idFromLocation` reads the order id from the URL.
 
 ## Notes
-
-- **Focus simulation** — "the customer comes back" is modelled by `win.dispatchEvent(new Event('focus'))`, not by actually switching browser tabs.
-- **`force: true` clicks** — the checkout button is clicked with `force` because leftover toasts from prior steps can overlay the page footer and block a normal click.
-- **Debounce guard** — test 1 intercepts the `PATCH /cart/items/*` request and waits for it before the API write, ensuring the "other tab" change lands *after* the UI step completes.
-- **Shipping method** — `pickup` is chosen deliberately because it requires no address, making the checkout button enabled without extra setup.
-- **Money is integer cents** end-to-end; the single `toFixed(2)` conversion happens only when sending the price to the API.
-- The `requires-module` header comment lists the back-office modules that must be seeded: `account`, `cart`, `inventory`, `products`.
+- The test waits for the debounced quantity PATCH to finish before the "other tab" writes. Without the wait, the page's own request could land after the API write.
+- The `focus` event is dispatched by hand to simulate returning to the tab.
+- Checkout clicks use `{ force: true }` because toasts from earlier steps can cover the bottom of the page.
+- The first refused press is expected to write nothing. The test asserts that the cart still has items and that the URL is still `/cart`.
+- The second press succeeds because the page now shows the new total, so it confirms that total.
+- Besides the imported helpers, the file relies on custom Cypress commands (`cy.restore`, `cy.subjectId`, `cy.subjectProduct`, `cy.loginAs`, `cy.goToCart`, `cy.apiAs`, `cy.step`) that it does not define.

@@ -1,33 +1,36 @@
 ---
 source: tests/unit/scripts/e2e/flaky-report.spec.ts
-sha256: 5e1d166395b8791ebeb78b4564b833e3e52a2156eba114a17eedac8017c96a9b
-signature: c78f72284fe9277f57e8ed517f1061b2b1080aa23999dee2cadd530c235aebb5
-generated_at: 2026-11-10T08:16:17.888553+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5e1d166395b8791ebeb78b4564b833e3e52a2156eba114a17eedac8017c96a9b
+context_sha256: c7966cebd456bedc10bf542150ab88ee0471532e7b003627e5ca06983cf88f5b
+generated_at: 2026-12-14T14:59:29.006881+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/flaky-report.spec.ts
 
 ## Purpose
-
-Unit tests for the `flaky-report` module. They verify the core filter (only tests that passed on a *later* attempt are flaky), the append/read/reset file-round-trip, and the CI-vs-local formatting of the report. The file exists to pin down the narrow "flaky" definition and ensure the report never crashes on malformed input.
+Vitest unit tests for `scripts/e2e/flaky-report.ts`, which lists e2e tests that passed only on a retry. The tests pin down the key property: only retry-passes count as flaky. First-attempt passes and tests that failed every attempt must not be reported, since including them would bury the signal. File I/O is exercised against temp directories, never the real `reports/` directory.
 
 ## Key elements
-
-- **`reportFile()`** – Helper that creates a fresh `mkdtempSync` directory under the OS temp path and returns a nested `nested/flaky.jsonl` path inside it. Tracks every created directory in `scratch` for teardown.
-- **`scratch` / `afterEach`** – Accumulates temp dirs; `afterEach` removes them all recursively and splices the array.
-- **`ENTRY`** – A single `FlakyTest` fixture (`a.cy.ts › cart › adds`, 2 attempts) reused across file-IO and formatting tests.
-- **`describe('flakyTestsIn')`** – Asserts the filter: a test that passed on attempt 2 is kept; a first-attempt pass *and* a test that failed every attempt are both excluded.
-- **`describe('the report file')`** – Covers append-accumulation (concurrent-shard simulation), no-op on empty writes, reset-to-empty, and graceful skip of an unparseable appended line.
-- **`describe('formatFlakyReport')`** – Verifies CI mode emits a `::warning file=…,title=…` annotation per test plus a header line; non-CI mode emits a plain indented list; empty input yields an empty array.
+- `reportFile()` — helper that creates a fresh temp directory (tracked in `scratch`) and returns a `nested/flaky.jsonl` path inside it. An `afterEach` hook removes the directories.
+- `ENTRY` — a sample `FlakyTest` (`spec`, `title`, `attempts: 2`) used across cases.
+- `flakyTestsIn` tests:
+  - A test that passed after multiple attempts is kept, and its title array is joined with ` › `.
+  - A first-attempt pass and an all-attempts failure are both dropped.
+- Report file tests (`recordFlakyTests`, `readFlakyTests`, `resetFlakyReport`):
+  - Entries accumulate across writes, as concurrent shards append them.
+  - Recording an empty list leaves the report reading as empty.
+  - `resetFlakyReport` returns the report to empty.
+  - A line that isn't valid JSON is skipped rather than throwing.
+- `formatFlakyReport` tests:
+  - Returns `[]` when nothing was flaky.
+  - In CI it emits a header line plus one `::warning file=…,title=Flaky e2e test::…` GitHub annotation per test.
+  - Outside CI it emits plain `  - spec › title (attempt N)` lines.
 
 ## Relationships
-
-- **`scripts/e2e/flaky-report.ts`** – The module under test. This spec imports `flakyTestsIn`, `recordFlakyTests`, `readFlakyTests`, `resetFlakyReport`, `formatFlakyReport`, and the `FlakyTest` type, exercising each in isolation against a temp-file path.
+Imports `flakyTestsIn`, `formatFlakyReport`, `readFlakyTests`, `recordFlakyTests`, `resetFlakyReport` and the `FlakyTest` type from `scripts/e2e/flaky-report.ts`, the only module under test.
 
 ## Notes
-
-- The "flaky" signal is intentionally narrow: *first-attempt pass* and *final failure* are both **not** flaky. The tests exist to guard against broadening that filter.
-- File I/O is always against a throwaway temp directory; the real `reports/` path is never touched.
-- The malformed-JSON test appends `{not json\n` with `flag: 'a'` after a valid entry, then expects `readFlakyTests` to return only the valid entry — i.e., the reader skips bad lines rather than throwing.
-- `formatFlakyReport`'s CI branch embeds the test title and spec path as GitHub annotation parameters (`file=`, `title=`); the plain branch uses a two-space indent with `›` separators.
+- The file is a JSONL store: one JSON entry per line, appended across writes.
+- The second argument to `formatFlakyReport` is a boolean that selects CI (`true`) or plain (`false`) output.
+- The report path is passed to the record, read and reset functions explicitly, which is how the tests avoid the default location.

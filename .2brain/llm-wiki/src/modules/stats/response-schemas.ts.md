@@ -1,27 +1,24 @@
 ---
 source: src/modules/stats/response-schemas.ts
-sha256: 50c693d1f57f7949aa731a16b96d789d250c7708b925dbe025204e8f8a7caa1f
-signature: 04ec843c443f2c940220437cc6d24a9e038ec89a5c20821d4ccef8177cd0100d
-generated_at: 2026-11-10T05:49:22.284741+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8ede0a9f16db6df22069e3ca762da28956b6fda8ba8f656aef7209d24a997671
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:52:13.394911+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/response-schemas.ts
 
 ## Purpose
-
-Declares the response-schema validation rows for every REST endpoint the backend `stats` domain is responsible for. It plugs into the module-manifest system so that enabling or removing the `stats` folder automatically toggles contract validation for those routes.
+Declares the response-envelope schema rows for the `stats` backend module. It selects every operation that the generated route table, built from `openapi.yaml`'s `x-module` stamps, attributes to `stats`. This lets the HTTP layer validate stats responses against the contract.
 
 ## Key elements
-
-- **`statsResponseSchemas: ResponseSchemaRoute[]`** — The single export. Produced by calling `routesForModules(schemas, ['stats'])`, which filters the shared API schema registry to only the routes stamped with the `stats` module tag (originating from `openapi.yaml`'s `x-module` metadata).
+- `statsResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built with `routesForModules(schemas, ['stats'])`, which filters the schema set down to the `stats` module's routes.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It is a leaf consumer: it imports `routesForModules` / `ResponseSchemaRoute` from `@/infrastructure/http/response-schema-map` and the schema definitions from `@api/schemas`, but no other file in the dependency graph is listed as depending on it directly.
+- `@api/schemas`: supplies the full set of schemas (imported as `schemas`) that is passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map`: provides `routesForModules` (the builder) and the `ResponseSchemaRoute` type. The type's docblock defines the two rules every row obeys.
+- The module manifest registers `statsResponseSchemas`. No manifest file is shown here.
 
 ## Notes
-
-- The file exports exactly one value; there are no functions or classes. All logic lives in the `routesForModules` helper.
-- Validation is toggled by file-system presence (folder enable/disable), not by a feature-flag or config entry. Deleting the folder removes the stats contract checks entirely.
-- The two rules every `ResponseSchemaRoute` row must satisfy are documented in the `ResponseSchemaRoute` type's docblock (in `response-schema-map`), not here.
+- The rows are not written by hand. They come from the module-to-route attribution in the generated table, so changing which operations belong to `stats` means changing the `x-module` stamps in `openapi.yaml`, not editing this file.
+- Contract validation is tied to the module. Enabling the domain turns validation on, and deleting the module folder turns it off.

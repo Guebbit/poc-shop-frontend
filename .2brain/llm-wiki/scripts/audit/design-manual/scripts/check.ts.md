@@ -1,34 +1,30 @@
 ---
 source: scripts/audit/design-manual/scripts/check.ts
-sha256: 69715d486c92a8cc5a7fe43fc69651c7342de69c19f0b07daaccc741d3a7476e
-signature: 1fe66be3d3452f8a1ff9a504ac398d0ca177937025a0981198f6812019eb90ec
-generated_at: 2026-11-10T02:22:10.625634+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:27:59.785047+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/design-manual/scripts/check.ts
 
 ## Purpose
-
-CLI entry point (`npm run audit:design:check -- <SCOPE>`) that validates the citations in a design-review report. It reads the scope's report Markdown and the capture's `manifest.json`, delegates row-level checking to `checkReport`, prints any unresolvable tile or `file:line` references, and exits non-zero so the calling skill can drop bad rows.
+A CLI script (`npm run audit:design:check -- <SCOPE>`) that validates the citations in a design review report. It loads the report and the capture manifest, then prints every row whose tile or `file:line` reference doesn't resolve. It exits 1 on any failure so the calling skill can drop the failing rows and count them.
 
 ## Key elements
-
-- **Scope argument** (`process.argv[2]`) — selects which `<SCOPE>.verified.md` / `<SCOPE>.findings.md` file to audit; missing arg exits 2.
-- **Report file resolution** — prefers `<SCOPE>.verified.md`; falls back to `<SCOPE>.findings.md` when the verifier has not yet run.
-- **`checkReport` call** (imported from `./check-report`) — receives the raw Markdown text plus two callbacks:
-  - `manifestTiles`: a `Set` of tile paths flattened from the manifest's shots.
-  - `fileExists` / `lineCount`: small `node:fs` helpers so the checker can validate `file:line` references without re-implementing I/O.
-- **Output** — one `stdout` line per failure (`row · column: reason`), followed by a summary line; exit code **1** if any failures, **0** if clean, **2** on missing inputs.
+- **`scope`**: read from `process.argv[2]`. If missing, prints a usage message to stderr and exits 2.
+- **Report file selection**: uses `<SCOPE>.verified.md` in `REPORT_DIR` if it exists. Otherwise it falls back to `<SCOPE>.findings.md`, which is what exists before the verifier has run.
+- **Manifest**: parses the capture manifest (a `manifest.json` file inside `CAPTURE_DIR`) as a `DesignCaptureManifest`.
+- **`checkReport` call**: passes the report text plus three lookups:
+  - `manifestTiles`: a `Set` of every tile `path` across all `manifest.shots`.
+  - `fileExists`: wraps `existsSync`.
+  - `lineCount`: the file's line count (split on `\n`), or `undefined` if the file is missing.
+- **Output**: one line per failure, formatted `row · column: reason`. A summary line follows: `<reportFile>: N rows checked, M problems`.
 
 ## Relationships
-
-- **`./check-report.ts`** — provides `checkReport`, the actual per-row validation logic (tile existence in the manifest, file presence, line-range validity). This file supplies it with the Markdown text, the tile-path set, and the `fileExists` / `lineCount` callbacks.
-- **`./manifest.ts`** — supplies the `CAPTURE_DIR` and `REPORT_DIR` path constants and the `DesignCaptureManifest` type. This file uses those constants to locate the report and the `manifest.json` data file, and the type to parse the JSON before extracting `shots[].tiles[].path` into the tile set passed to `checkReport`.
+- `check-report.ts`: provides `checkReport`, which holds the actual validation logic. This script only supplies the I/O and the lookups, and it prints the returned `checked` count and `failures`.
+- `manifest.ts`: provides `CAPTURE_DIR`, `REPORT_DIR` and the `DesignCaptureManifest` type, which locate the inputs and describe the manifest's shape.
 
 ## Notes
-
-- Exit-code contract is three-valued: 0 = pass, 1 = citation failures, 2 = usage or missing-file error. Callers (the skill) must distinguish 1 from 2.
-- `lineCount` reads the entire file into memory just to count lines; fine for small source files but not a streaming solution.
-- The script assumes the capture manifest lives at a fixed path (`CAPTURE_DIR/manifest.json`) regardless of scope — there is one manifest per capture, not per scope.
-- Run via `tsx` (shebang `#!/usr/bin/env tsx`), so no build step is required.
+- Exit codes: `0` means all citations resolved, `1` means one or more failures, and `2` means a usage error or a missing report or manifest file.
+- When an input is missing, the error message names the missing file. It checks the report file first and names the manifest only if the report exists.
+- Files are resolved with `existsSync` and `readFileSync` as given, so paths are interpreted relative to the process working directory unless the report cites absolute paths.
+- The manifest JSON is parsed and cast without runtime validation.

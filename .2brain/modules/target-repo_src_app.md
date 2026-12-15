@@ -1,0 +1,123 @@
+---
+tags:
+  - 2brain
+  - 2brain/module
+  - project/target-repo
+type: module
+module: src/app/
+files: 31
+updated: 2026-12-14T15:17:05.820924+00:00
+---
+
+# src/app/
+
+## Purpose
+
+`src/app/` is the application shell. It owns what surrounds every page: the router and its guards, the default layout, the navigation bar and drawer, global banners, guided tours, error handling and branding. It deliberately names no business domain. Routes, nav entries, home-page content, tour steps and dev-panel blocks are all contributed by enabled modules through the kernel registry. Removing a module therefore removes its menu entry and routes without any change here.
+
+## Key parts
+
+- **Router (`router/`)**
+  - `index.ts` builds the router. Every route sits under `/:locale`, and it also holds the shell's own routes (Home, Error), locale-less redirects, scroll behavior and navigation error handling. `afterEach` sets the tab title, the screen-reader announcement and focus.
+  - `announcer.ts` holds the live-region title and the one-shot focus flag.
+  - `anchor.ts` waits for lazily rendered `#fragment` targets.
+  - `stale-deploy.ts` reloads once when a lazy chunk 404s after a new deploy.
+  - `navigation.ts` builds sign-in and sign-up locations that carry `?continue=`.
+  - `oauth-callback.ts` turns the backend's `?locale=` redirect into a localised `OAuthCallback` route.
+- **Guards (`guards/`)**
+  - `authentications.ts` defines the `meta.access` and `meta.can` vocabulary. It provides the global guards that restore the session and enforce a route's requirement.
+  - `locale-choice.ts` keeps the i18n locale in sync with the `:locale` param. It loads dictionaries and redirects on a missing, unsupported or wrongly cased tag.
+- **Layout and views**
+  - `layouts/LayoutDefault.vue` is the single shell mounted for every `/:locale` route. It renders the skip link, health banner, navigation, hero, footer, dialog host, toasts and `<RouterView />`.
+  - `views/Home.vue` renders whatever modules put in the `home` slot.
+  - `views/Error.vue` is the generic error page.
+- **Navigation (`components/`)**
+  - `AppNavigation.vue` merges the shell's nav entries with module-contributed ones. It filters them by visitor access and renders the desktop bar, the account and admin menus, the pinned buttons and the phone drawer.
+  - The `AppNav*` components are its building blocks: `AppNavBarLink`, `AppNavIconButton`, `AppNavMenu` and `AppNavPinnedButton`.
+  - `app-nav-item.ts` holds the `AppNavItem` type. `use-focus-tooltip.ts` holds the shared tooltip behavior.
+  - `AppLanguageSwitcher.vue` and `use-language-switch.ts` provide language choice for the bar and the drawer.
+- **Banners**
+  - `AppHealthBanner.vue` warns when the API's liveness probe fails.
+  - `AppAnalyticsConsentBanner.vue` asks for analytics consent. It only shows when Umami or Faro is configured.
+- **Tours (`tours/`)**
+  - `catalogue.ts` is the pure definition of the tours and the shell's own steps, merged with module steps.
+  - `use-tour.ts` is the only file that touches driver.js, loaded dynamically.
+  - `AppTourHost.vue` opens the welcome tour on first sign-in or on `?tour=<id>`.
+- **Cross-cutting**
+  - `forget-viewer-queries.ts` clears the shared query cache and held ETags when the signed-in person changes, then refetches what the current page needs.
+  - `vue-error-handler.ts` is the last-resort `app.config.errorHandler`. It logs, reports to Faro and shows a generic notification.
+  - `utils/branding.ts` reads the product name and logo from `VITE_APP_NAME` and `VITE_APP_LOGO`.
+  - `utils/error-messages.ts` decides which error messages may be shown as themselves.
+- **Development only (`dev/`)**
+  - `DevelopmentPanel.vue` and `core-functions.ts` form the dev panel on Home. They stay out of production builds.
+
+## How it connects
+
+- **`src/kernel`:** the shell reads the kernel registry for routes, nav entries, tour steps, home-slot components and dev blocks. Guards defer to `canAccess` in `src/kernel/route-access.ts`, the same predicate nav visibility uses, so reachability and visibility stay consistent.
+- **`src/modules/account/`:** sign-in, sign-up and OAuth callback route names are plain strings, because the account module may be absent from a build. Callers check `router.hasRoute` first. The guards restore the session that the account module manages.
+- **`src/ui/`:** the shell composes the shared UI pieces (dialog host, toasts, loading indicators) in `LayoutDefault.vue`.
+- **`src/infrastructure/`:** the shell uses its observability and configuration. The health banner probes the API, the error handler reports to Faro, and the consent banner depends on Umami or Faro being configured.
+- **`docs/`:** the tour files point to `docs/understand/tours.md`.
+- **`scripts/audit/`:** related through the dependency graph. The evidence shows no specific link beyond that.
+
+## Where to start
+
+- `router/index.ts` shows how the shell assembles routes from modules and what runs on each navigation.
+- `components/AppNavigation.vue` shows how module contributions become visible navigation. Read it together with `layouts/LayoutDefault.vue` for the overall page shell.
+
+## Connected modules
+```mermaid
+flowchart LR
+    m_src_app["src/app/"]
+    m_docs["docs/<br/>25 files"]
+    m_scripts_audit["scripts/audit/<br/>40 files"]
+    m_src["src/<br/>22 files"]
+    m_src_infrastructure["src/infrastructure/<br/>54 files"]
+    m_src_modules_account["src/modules/account/<br/>113 files"]
+    m_src_ui["src/ui/<br/>58 files"]
+    m_src_app --- m_docs
+    m_src_app --- m_scripts_audit
+    m_src_app --- m_src
+    m_src_app --- m_src_infrastructure
+    m_src_app --- m_src_modules_account
+    m_src_app --- m_src_ui
+    style m_src_app stroke-width:3px
+```
+
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs|docs/]] · [[target-repo_scripts_audit|scripts/audit/]] · [[target-repo_src|src/]] · [[target-repo_src_infrastructure|src/infrastructure/]] · [[target-repo_src_modules_account|src/modules/account/]] · [[target-repo_src_ui|src/ui/]]
+
+## Files
+- `src/app/components/AppAnalyticsConsentBanner.vue` — A guest analytics-consent banner pinned to the bottom of the viewport. It asks visitors to accept or decline analytics. One answer covers usage statistics and, when Faro is configured, crash reports and page speed. The banner appears while the consent choice is `unknown`, or after the footer's "privacy choices" link reopens it. It only appears when Umami or Faro is configured.
+- `src/app/components/AppHealthBanner.vue` — A thin presentational banner that probes the API's liveness endpoint and shows a warning bar when the API is unreachable. It is deliberately "degraded", not "broken": the app still renders much without a backend (bundled dictionaries, cached pages), so this is not an error page.
+- `src/app/components/AppLanguageSwitcher.vue` — App-bar language-switcher menu. It shows a button with the current locale code (e.g. "EN") that opens a dropdown of language choices. The switching logic and choice labels live in `use-language-switch.ts`, which the phone drawer also uses to list the same choices.
+- `src/app/components/AppNavBarLink.vue` — One entry in the desktop navigation bar: a text link that shows a lucide icon followed by its full label, with an optional count badge over the icon. Because the visible text is the accessible name, it needs no `aria-label` or tooltip (unlike `AppNavIconButton`).
+- `src/app/components/AppNavIconButton.vue` — An icon-only navigation button (or link) that still has an accessible name. The label is used both as the tooltip text and as `aria-label`, so sighted users who don't recognise the glyph and screen-reader or voice-control users get the same string (WCAG 2.5.3). It is designed so a parent can use it as a `v-menu` activator.
+- `src/app/components/AppNavMenu.vue` — A generic dropdown-menu shell built around `AppNavIconButton`. It renders a list of `AppNavItem`s as an accessible `role="menu"` behind a single icon-button activator. It is used for both the account menu and the admin menu, so they share one keyboard and ARIA contract.
+- `src/app/components/AppNavPinnedButton.vue` — Renders a `pinned` navigation entry in the app bar: an icon with an optional count badge, plus optional short live detail text (e.g. a cart total) that is hidden below the `sm` breakpoint. A single accessible name combines label, badge label and detail, so screen-reader users get the same information at every width.
+- `src/app/components/AppNavigation.vue` — The app shell's navigation component. It merges the shell's own nav entries with entries contributed by enabled modules through the kernel registry. It filters them by what the current visitor may access, then renders the result as the desktop bar, the account and admin menus, the `pinned` buttons beside the account menu, and the right-hand phone drawer. The shell does not know which domains exist, so removing a module also removes its menu entry.
+- `src/app/components/app-nav-item.ts` — Defines the `AppNavItem` interface, the shape of one navigation entry already resolved for the current visitor (translated, locale-prefixed, counted). It lives in a plain `.ts` file rather than inside a `.vue` SFC because types exported from a `.vue` file can't always be resolved by TypeScript-ESLint's type-aware rules, which produced `no-unsafe-*` noise. Per its module doc, the shape is plain data with nothing SFC-specific, so it sits in a shared `.ts` file that components import.
+- `src/app/components/use-focus-tooltip.ts` — A Vue composable that manages the open state of a nav button's tooltip, driven by keyboard focus instead of `v-tooltip`'s built-in `open-on-focus` wiring. It exists so the icon button and the pinned button, which differ in what they display but not in tooltip behavior, share one implementation.
+- `src/app/components/use-language-switch.ts` — A Vue composable that backs the app's language selection. It supplies the list of languages, the active locale, each choice's label, and a `switchLanguage` action. Both the language menu in the bar and the language entries in the phone drawer use it.
+- `src/app/dev/DevelopmentPanel.vue` — The development panel shown on the Home page. It lists what the app does module by module, shows where each screen can be opened, and links to the local services around the app (API, mail, webhook receiver, statistics). It is development-only: the file and the modules' `devBlocks` data stay out of production builds. The panel only reads existing state (registry, router, session) and never fetches or asks for anything of its own.
+- `src/app/dev/core-functions.ts` — Supplies the "kernel and infrastructure" block of data for the development panel. The panel draws one block per enabled module, each declared in that module's `devBlocks`, plus this block last. It covers functionality that belongs to no module and is identical on every tier. The text is English on purpose, since the panel carries no locale key.
+- `src/app/forget-viewer-queries.ts` — Makes sure the next signed-in person never sees what the previous one read. Toolkit query keys carry no viewer and `staleTime` is an hour, so without this a cached list would be served to the next person with no request. When the signed-in person leaves or is replaced, this file clears the shared query cache and every held `ETag`, then refetches what the current page needs. It is the single place where this happens for every module, so a CRUD module needs no code of its own.
+- `src/app/guards/authentications.ts` — Route access control for the router. It defines the `meta.access` / `meta.can` vocabulary for routes and provides the two global guard functions that silently restore the session and then enforce a route's requirement. The decision itself is delegated to `canAccess` (`src/kernel/route-access.ts`), the same predicate the nav and History link use, so reachability and visibility cannot disagree.
+- `src/app/guards/locale-choice.ts` — Vue Router guard that keeps the active i18n locale in sync with the `:locale` route param. On first use of a locale it loads the bundled dictionary plus any remote overrides, and it redirects when the param is missing, unsupported, or a supported tag in the wrong casing (`/pt-br/` → `/pt-BR/`). Caches keyed on the active locale (`dependsOn` in the store) need no cleanup on a switch.
+- `src/app/layouts/LayoutDefault.vue` — The single page shell the router mounts once for every route under `/:locale`. It renders the skip link, health banner, navigation, page hero, footer, dialog host, toast stack and loading indicators, with `<RouterView />` in the middle for the matched page. Because it is mounted once rather than per view, the per-navigation focus handoff lives in `src/app/router/index.ts`'s `afterEach`, not in `onMounted` here.
+- `src/app/router/anchor.ts` — Provides a helper that waits for the element named by a link's `#fragment` to appear in the DOM. Lazy components (e.g. a slot's item, or a chunk loaded on first visit) render after the route does, so the router's scroll-to-fragment would otherwise find nothing.
+- `src/app/router/announcer.ts` — Holds small router-owned state used for accessibility after navigation. It exposes the last page title for a visually-hidden live region (so screen-reader users hear page changes, WCAG 4.1.3) and a one-shot flag for moving focus to the main landmark after a real page change. It is a module-level state holder rather than a store, because only the router writes this state and only one consumer renders it.
+- `src/app/router/index.ts` — Builds and configures the app's Vue Router instance. All routes live under a `/:locale` prefix, and every domain route is contributed by enabled modules through the kernel registry, so this file names no domain. It also owns the shell's own routes (Home, Error), locale-less redirects, scroll behavior, and global navigation error handling. Per the module doc, guards restore the session, enforce `meta.access` and sync the i18n locale, and `afterEach` sets the tab title, the a11y announcement and focus.
+- `src/app/router/navigation.ts` — Defines the sign-in and sign-up route names and helpers that build router locations carrying a `?continue=` query, so a visitor can be sent back to where they were headed after authenticating. The route names are plain strings because the account module that declares them may be absent from a given build, so callers check `router.hasRoute` first.
+- `src/app/router/oauth-callback.ts` — Builds the localised router location for the backend's locale-less `/oauth/callback` redirect. Because `NODE_FRONTEND_URL` names only an origin, the backend returns the visitor's language as a `?locale=` query parameter. This file turns that into an `OAuthCallback` route location with a proper `locale` param.
+- `src/app/router/stale-deploy.ts` — Recovers from a stale deployed build: an open tab whose asset manifest was replaced by a newer deploy, so its next lazily-imported route chunk 404s. Vite reports this as a `vite:preloadError` event. The fix is to reload the page, but only once per load, so a build that is genuinely broken still reaches the error page instead of reloading forever.
+- `src/app/tours/AppTourHost.vue` — A render-nothing Vue component (it outputs only a hidden `<span>`) that decides when a guided tour opens. It handles two triggers: the welcome tour on a browser's first sign-in, and a `?tour=<id>` query parameter that replays any tour on any route. The "?" button and the account menu request a tour by setting that same parameter.
+- `src/app/tours/catalogue.ts` — The guided-tour catalogue. It defines which tours exist, their versions, and the steps the shell itself owns (the app bar). Module-provided steps are merged with the shell's, and steps that cannot be shown are dropped. All functions are pure. DOM and driver.js interaction is handled elsewhere (see also `docs/understand/tours.md`).
+- `src/app/tours/use-tour.ts` — The single module that touches driver.js. It exposes a `useTour()` composable whose `startTour(id)` builds a tour's steps (dropping anchors not on screen), translates them, shows them, and records the tour as seen. driver.js and its CSS are loaded via dynamic import on first use, so they stay out of the boot bundle. Further docs: `docs/understand/tours.md`.
+- `src/app/utils/branding.ts` — Centralizes the two values a derived project changes to look like its own: the product name and the logo. Both come from deployment configuration (`VITE_APP_NAME`, `VITE_APP_LOGO`) and can be overridden in a running container, so rebranding requires no source edits.
+- `src/app/utils/error-messages.ts` — Decides which error-page messages may be shown as themselves and which must be replaced with one generic key. A router error's message can be free-form text (a stale chunk's URL, a caught `Error.message`). Showing it verbatim would leak implementation details into the page, the URL and Umami's pageview. This file gives a single predicate for that decision.
+- `src/app/views/Error.vue` — Generic error page view. It shows the status and message the router redirected with, and offers a button back to the Home route. The message is only displayed when it is a known i18n key. Anything else is replaced by a generic "something went wrong" message.
+- `src/app/views/Home.vue` — The Home page view. It is an empty shell that renders whatever components modules contribute to the `home` slot. With no contributions, the page shows only the layout hero (`home-page.page-title`). In development builds it also renders a development panel.
+- `src/app/vue-error-handler.ts` — Provides the Vue app's last-resort error handler, intended to be wired as `app.config.errorHandler` in `main.ts`. When a component's render, setup, or watcher throws and nothing downstream catches it, this handler logs the error, reports it to Faro, and shows the visitor a generic error notification instead of leaving a blank page.
+
+---
+[[target-repo_INDEX|← target-repo index]]

@@ -1,40 +1,32 @@
 ---
 source: src/modules/cart/guest-cart-storage.ts
-sha256: 7689d9ab6973b9da61344434f648f9dca476f88673c29d175997848d885c1c11
-signature: 019e8a727dca6a25ed1336359da404df9ffb19685b65e132e36c528d929c7799
-generated_at: 2026-11-10T03:58:31.340459+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7689d9ab6973b9da61344434f648f9dca476f88673c29d175997848d885c1c11
+context_sha256: 62859cb2da53336d940d7974a6c6bea7dc3c3c2580240fd1bf6f0b8f9f037c6f
+generated_at: 2026-12-14T10:51:51.589512+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/guest-cart-storage.ts
 
 ## Purpose
-
-Persists a guest's cart (and any in-flight merge attempt) in `localStorage` so the data survives tab closes and page reloads. It is the sole write/read path for the two guest-cart keys and wraps every access in the safe-storage helpers, so a blocked or full storage degrades gracefully rather than throwing.
+Persists a guest's cart in the browser's `localStorage` between page loads, as the `{ productId, quantity }` line list defined by the cart domain. Nothing reaches the server until the visitor signs in and `POST /cart/merge` takes it over. A second key holds the merge call still awaiting a conclusive answer, so a retry after a reload repeats the same call. `localStorage` is used instead of `sessionStorage` so a cart survives closing the tab.
 
 ## Key elements
-
-- **`GUEST_CART_STORAGE_KEY`** / **`GUEST_MERGE_ATTEMPT_STORAGE_KEY`** – The two `localStorage` keys, sourced from `BROWSER_STORAGE_NAME`.
-- **`readGuestCart(now?)`** – Reads and parses the stored cart. Applies a 30-day expiry (handled inside `parseStoredGuestCart`); if the result is empty it deletes the key as a side-effect.
-- **`writeGuestCart(lines, now?)`** – Writes `{ savedAt, lines }` under the cart key. An empty `lines` array writes `undefined`, effectively removing the key.
-- **`readMergeAttempt()`** – Returns the `MergeAttempt` still waiting for a server answer, or `undefined`.
-- **`writeMergeAttempt(attempt | undefined)`** – Persists an in-flight merge attempt; passing `undefined` clears the saved one once the call has answered conclusively.
-- **`linesOfMergeAttempt(attempt)`** – Extracts the valid `GuestCartLine[]` from a saved attempt's JSON body.
-
-All cart functions accept an optional `now` (epoch ms) defaulting to `Date.now()`, enabling deterministic tests.
+- `GUEST_CART_STORAGE_KEY`: the storage key for the cart (`BROWSER_STORAGE_NAME.guestCart`). It is also the key a `storage` event names when another tab changes the cart.
+- `GUEST_MERGE_ATTEMPT_STORAGE_KEY`: the storage key for the pending merge attempt (`BROWSER_STORAGE_NAME.guestCartMergeAttempt`).
+- `readGuestCart(now?)`: reads and validates the saved cart with `parseStoredGuestCart`. Returns an empty list if nothing is saved, the value is invalid, the cart is expired (unchanged for thirty days), or storage is unavailable. If the result is empty, it also removes the key.
+- `writeGuestCart(lines, now?)`: saves `{ savedAt: now, lines }`. An empty cart removes the key instead.
+- `readMergeAttempt()`: returns the saved `MergeAttempt`, or `undefined` if none is saved, it is invalid, or storage is unavailable.
+- `writeMergeAttempt(attempt)`: saves the in-flight attempt. Passing `undefined` removes it.
+- `linesOfMergeAttempt(attempt)`: parses the attempt's `body` back into valid `GuestCartLine`s. It returns none if the body is not a cart.
 
 ## Relationships
-
-- **`src/modules/cart/domain/index.ts`** → **`src/modules/cart/domain/guest-cart.ts`**: Supplies the `GuestCartLine` / `MergeAttempt` types and the three parsers (`parseGuestCart`, `parseMergeAttempt`, `parseStoredGuestCart`) that this module delegates all deserialization and validation to.
-- **`src/modules/cart/composables/use-guest-cart.ts`**: The reactive composable that calls these storage functions on mount and on cart mutation, and reads the merge attempt to re-issue a pending merge after a reload.
-- **`src/modules/cart/store.ts`**: The Pinia/cart store that `use-guest-cart` wires into; this file is its persistence backend for the unauthenticated path.
-- **`src/modules/cart/tests/guest-cart-storage.spec.ts`**: Direct unit tests for every export in this file.
-- **`src/modules/cart/tests/guest-cart-input-validation.spec.ts`**, **`src/modules/cart/tests/guest-cart.property.spec.ts`**: Exercise the domain parsers that this module depends on, covering edge-case payloads that would reach `localStorage`.
-- **`src/modules/cart/tests/guest-cart-store.spec.ts`**: Integration-level tests that verify the store's read/write cycle through this storage layer.
+- Imports `parseGuestCart`, `parseMergeAttempt`, `parseStoredGuestCart` and the `GuestCartLine` and `MergeAttempt` types from the cart domain (`src/modules/cart/domain/index.ts`, which exposes the guest-cart definitions in `src/modules/cart/domain/guest-cart.ts`). These do all shape validation and the expiry check.
+- Also relies on shared infrastructure helpers for guarded storage access (`readJson`, `writeJson`, `parseJsonSafe`) and for the key names (`BROWSER_STORAGE_NAME`); these are outside the cart module.
+- The store (`src/modules/cart/store.ts`) and the `src/modules/cart/composables/use-guest-cart.ts` composable sit alongside it in the cart module, and `src/modules/cart/index.ts` is the module's public entry point. This file imports none of them.
+- Tested by `src/modules/cart/tests/guest-cart-storage.spec.ts`. The store, input-validation and property specs (`guest-cart-store.spec.ts`, `guest-cart-input-validation.spec.ts`, `guest-cart.property.spec.ts`) also cover guest-cart behavior around it.
 
 ## Notes
-
-- `readGuestCart` has a **write side-effect**: when the parsed result is empty (expired or malformed), it deletes the key. Callers should not assume it is a pure read.
-- The 30-day expiry logic lives in `parseStoredGuestCart` (domain), not here; the `now` parameter is threaded through for testability.
-- The merge-attempt pattern is deliberately a "save-then-send" idempotency key: write before the HTTP call, clear after a conclusive (2xx or 4xx) response. A network error or page reload leaves the attempt in storage so the next load can retry the *same* call.
-- `localStorage` is chosen over `sessionStorage` intentionally (cross-tab, cross-session persistence for guests). The `storage` event on `GUEST_CART_STORAGE_KEY` is the signal another tab mutated the cart.
+- Every access goes through the guarded safe-storage helpers. If storage is blocked or full, the cart still works in memory for the life of the page but is not saved.
+- `now` defaults to `Date.now()` and can be passed in, which makes expiry deterministic in tests.
+- Reading an empty or expired cart has a side effect: `readGuestCart` calls `writeJson` with no value to remove the key.

@@ -1,32 +1,33 @@
 ---
 source: tests/unit/ui/page-size-select.spec.ts
-sha256: 6d9073b65d6d3a58c3dfb281d65c5c4d0dafd6803d1984983028dfae38ded8a6
-signature: a04680b31c04fb3e5599ba741eadcf5a19995689190d9c77b3509314bb786253
-generated_at: 2026-11-10T08:27:59.931350+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cf1762082e74857d370a080530134c6fbd117dbb91e6442207e2a7bc39f3cdfe
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T15:10:52.238377+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/page-size-select.spec.ts
 
 ## Purpose
-
-Unit tests for the `PageSizeSelect.vue` component, verifying that its thin wrapper logic — default size mapping, label fallback, `v-model` passthrough, and the `data-test` hook — behaves as intended without exercising Vuetify's own menu/overlay internals.
+Unit tests for `PageSizeSelect.vue`, a `v-select` wrapper over row counts used by paginated lists. The tests cover the component's own logic: the default 10/25/50 option set (overridable by callers), mapping sizes into `{ value, label }` items, the label, the test hook, and `v-model` forwarding to Vuetify's `VSelect`.
 
 ## Key elements
-
-- **`mountSelect(props?)`** — Helper that mounts `PageSizeSelect` with Vuetify + i18n plugins and a default `modelValue: 10`; optional `props` override the defaults.
-- **`describe('…the offered sizes')`** — Asserts that `VSelect`'s `items` prop equals the expected `{ value, label }` array for both the default `DEFAULT_PAGE_SIZES` set and a caller-supplied `sizes` prop.
-- **`describe('…the label')`** — Confirms the rendered text falls back to the i18n "Page size" string and renders a caller-provided `label` when given.
-- **`describe('…the test hook')`** — Verifies the component sets `data-test="page-size"` on the underlying `VSelect` so all callers inherit the selector.
-- **`describe('…the model')`** — Checks `modelValue` is forwarded to `VSelect` and that `update:modelValue` events are re-emitted unmodified.
-- **`beforeAll(() => loadLocale('en'))`** — Loads the English locale once for the i18n plugin used in every mount.
+- `mountSelect(props?)`: helper that mounts `PageSizeSelect` with `modelValue: 10` by default, plus any overriding props. It installs the `vuetify` and `i18n` plugins.
+- `beforeAll(() => loadLocale('en'))`: loads the English locale so the default label text is deterministic.
+- **The offered sizes**
+  - With no `sizes` prop, the `VSelect` `items` prop equals `DEFAULT_PAGE_SIZES` mapped to `{ value, label: String(value) }`.
+  - A caller-given `sizes` (e.g. `[20, 50, 100]`) replaces the default set.
+- **The label**
+  - The default text contains "Page size" (the shared label).
+  - A passed `label` (e.g. `'Dimensione pagina'`) is rendered instead.
+- **The test hook**: the underlying `VSelect` carries `data-test="page-size"` without the caller supplying it.
+- **The model**
+  - `modelValue` is forwarded to the `VSelect` `modelValue` prop.
+  - When the `VSelect` emits `update:modelValue`, the wrapper re-emits the value unmodified (`[[25]]`).
 
 ## Relationships
-
-No graph-neighbor files are recorded for this spec.
+This file has no graph neighbors; it is a standalone spec. It relies on the `vuetify` plugin instance, the `i18n` plugin with `loadLocale`, and `VSelect` from `vuetify/components` (used to locate the inner component) only as test setup.
 
 ## Notes
-
-- Tests deliberately **do not** open the Vuetify dropdown; they read `VSelect`'s own `items` / `modelValue` props. The comment explains the rationale: Vuetify's overlay teleports to `document.body` (same pattern as `reauth-dialog.spec.ts`), and the component under test is the mapping logic, not Vuetify's menu.
-- `DEFAULT_PAGE_SIZES` is imported from a separate `page-size-options.ts` module, keeping the test assertion in sync with the source of truth rather than hard-coding `[10, 25, 50]` in both places.
-- The `label` fallback assertion checks `wrapper.text()` (rendered output) rather than a prop, confirming the i18n pipeline actually produces the visible string.
+- Tests assert on the mounted `VSelect`'s `items` and `modelValue` props and emit rather than opening the dropdown. Vuetify's overlay teleports to `document.body`, as `v-dialog` does (compare `reauth-dialog.spec.ts` under `src/modules/<name>/tests/`). The tests target this component's mapping, not Vuetify's menu.
+- The emit test calls `vm.$emit` on the inner `VSelect` rather than simulating a user selection.

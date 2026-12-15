@@ -1,36 +1,47 @@
 ---
 source: src/modules/observability/tests/use-audit-trail.spec.ts
-sha256: 3b4364ab46811a549e8686e14fbd95b96148ed2a4e48c7755f5286259eed6ef5
-signature: 2f07ae94abcfaf2aa76f6b16becb11e969c94d401236f3006322feeb9f17eef3
-generated_at: 2026-11-10T04:56:06.206007+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a92e3af2a2a0a7b0944df28bb2259452afda694da80725c16cdc72558bb37d10
+context_sha256: c9e54bd55bec54f40e62aeceaa7eb7a1f8a8d6f49ba5eb475148d6a8990e9fd8
+generated_at: 2026-12-14T11:48:52.198695+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/use-audit-trail.spec.ts
 
 ## Purpose
-
-Vitest unit tests for the `useAuditTrail` composable. They pin the observable contract of the composable for both the **platform** (`GET /observability/audit`) and **shop** (`GET /audit`) endpoints: which API function each `endpoint` string routes to, which filters are forwarded vs. stripped, how the response envelope is split into `entries`/`total`/`pages`, and how a failed call degrades to an `error` string instead of rejecting.
+Unit tests for the `useAuditTrail` composable, which `AdminAuditTab.vue` uses for all three audit surfaces. The tests pin four behaviors:
+- Each `endpoint` reaches the right contract call.
+- `target` is merged into `tenant` requests and never sent to `platform`.
+- The response envelope is split into rows, total and pages.
+- A failing endpoint degrades to `error` instead of rejecting.
 
 ## Key elements
-
-- **`meta(totalItems, …)`** — local helper that builds a `PaginationMeta` object for mock responses.
-- **`EVENT_ITEM` / `ENTRY_ITEM`** — single-row `AuditEntryItem` fixtures (platform row has no `targetType`/`targetId`; shop row does).
-- **`apiFailure(status, message)`** — builds a Problem Details reject envelope via `aProblem` for error-path tests.
-- **`vi.mock('@api')`** — replaces both `listObservabilityAuditEntries` and `listAuditEntries` with mocks that resolve a `contractResponse`-wrapped envelope by default.
-- **`describe('useAuditTrail — platform endpoint')`** — five tests covering: correct API call + envelope split; `target`/`ownOrder` are *never* forwarded; all declared filters pass through by name; `datetime-local` `since` is converted to ISO; failure yields empty page + `error` string.
-- **`describe('useAuditTrail — shop endpoint')`** — four tests covering: correct API call + envelope split; `target` is forwarded; empty-string `target` becomes `undefined`; `ownOrder: true` is forwarded but `ownOrder: false` is omitted (sent as `undefined`).
+- **`vi.mock('@api', ...)`**: replaces `listObservabilityAuditEntries` (platform) and `listAuditEntries` (tenant) with `vi.fn` stubs. Each stub resolves a response built by `contractResponse` from the matching generated schema (`ListObservabilityAuditEntriesResponse` or `ListAuditEntriesResponse`).
+- **`meta()`**: pagination meta with page 1, pageSize 50, totalItems 1 and totalPages 1.
+- **`EVENT_ITEM` / `ENTRY_ITEM`**: `AuditEntryItem` fixtures for the platform and tenant trails. `ENTRY_ITEM` also carries `targetType` and `targetId`.
+- **`apiFailure(status, message)`**: builds a rejection envelope with `aProblem` and a `STUB_ERROR` code.
+- **`describe('useAuditTrail — platform endpoint')`**:
+  - Calls `listObservabilityAuditEntries` only, and splits the envelope into `entries`, `total` and `pages`.
+  - Never sends `target` or `credential`.
+  - Passes all other filters under their contract names: `actor`, `action`, `outcome`, `since`, `until`, `page`, `pageSize`.
+  - Converts a timezone-less `datetime-local` `since` into `new Date(...).toISOString()`.
+  - On a 500 rejection, returns `entries` as `[]`, `total` and `pages` as 0, and `error` as the message.
+- **`it.each(['platform','tenant'])`**: checks the same `until` conversion on both endpoints. It sits in the platform block but covers both.
+- **`describe('useAuditTrail — tenant endpoint')`**:
+  - Calls `listAuditEntries` only, and splits the envelope.
+  - Sends `target` and `actor`.
+  - Sends `target: undefined` when `target` is an empty string.
+  - Sends `credential` when set, and `undefined` when emptied.
 
 ## Relationships
-
-- **`src/modules/observability/composables/use-audit-trail.ts`** — the system under test; the spec imports `useAuditTrail` and exercises its returned `entries`, `total`, `pages`, `error`, and `fetchPage`.
-- **`tests/support/unit/orval-fixture-schema.ts`** — provides `contractResponse`, which wraps payload objects in the exact shape the Orval-generated response schema expects, so the mock resolves a structurally valid envelope.
-- **`tests/support/unit/fixtures.ts`** — provides `aProblem`, a small factory for RFC 7807 Problem Details objects used in the error-path test.
+- **`src/modules/observability/composables/use-audit-trail.ts`**: the unit under test. Tests call `useAuditTrail(endpoint).fetchPage(filters)` and read `entries`, `total`, `pages` and `error`.
+- **`tests/support/unit/orval-fixture-schema.ts`**: supplies `contractResponse`, which builds the mocked API responses from the generated `@api/schemas`.
+- **`tests/support/unit/fixtures.ts`**: supplies `aProblem`, used to build rejection payloads.
+- **`@api` / `@api/schemas`**: the generated client, mocked here, and its response schemas.
 
 ## Notes
-
-- **Filter absence convention:** Both `target: ''` and `ownOrder: false` are transmitted as `undefined` (key omitted), not as empty-string or literal `false`. The composable treats "off" as absence; tests assert this explicitly.
-- **`target`/`ownOrder` on platform:** The platform contract declares neither filter. The composable strips them before calling `listObservabilityAuditEntries`; tests assert the keys are *not present* in the call argument using `expect.not.objectContaining`.
-- **`since` normalization:** A `datetime-local` input yields a string with no timezone (e.g. `'2026-09-24T10:00'`). The composable converts it via `new Date(…).toISOString()` before sending; the test verifies the ISO form arrives at the API boundary.
-- **Error path never rejects:** A rejected API call is caught inside the composable and surfaced as `error.value` (a string) with `entries` reset to `[]`, `total`/`pages` to `0`. The test uses `mockRejectedValueOnce` to trigger this.
-- **`vi.clearAllMocks()` in `beforeEach`** ensures call-count assertions (`toHaveBeenCalledTimes(1)`, `.not.toHaveBeenCalled()`) are isolated per test.
+- Tests return promises (`.then`) instead of using `async/await`.
+- `vi.clearAllMocks()` runs in `beforeEach`.
+- The `expect.anything()` assertions carry an ESLint disable comment, because Vitest types that matcher as `any`.
+- The `datetime-local` test exists because that input yields no `Z` or offset, which the contract's `since` schema rejects.
+- Comments in the file say the platform trail returns the same `AuditEntryItem` shape as the tenant trail.

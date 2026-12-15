@@ -1,36 +1,34 @@
 ---
 source: src/modules/returns/components/StatedAtFields.vue
-sha256: 4468aeb021d16e9c47ca3fb05f18db40f3720a043bf23327ebfe7816efac8f38
-signature: 9a435aa285e4782ea55db514e7ccf532fd1b0129896e81fbeaa5ffca8a1b00b6
-generated_at: 2026-11-10T05:37:03.940764+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:35:08.845971+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/components/StatedAtFields.vue
 
 ## Purpose
-
-Reusable Vuetify field group that lets staff record **when** a buyer said something (a `datetime-local` picker capped to "now") and, for withdrawals, **via which channel** they said it. Extracted so the three staff-facing return forms present and validate these two fields identically.
+A shared form-field pair used by staff forms that act on behalf of a buyer. It captures when the buyer made their statement (a `datetime-local` input capped at the current minute, since the API refuses future dates) and, for withdrawals, the channel they used. Sharing it keeps the fields reading and validating the same way across the three forms.
 
 ## Key elements
-
-- **`StatedAtFields`** (default export, non-setup `<script>`) — gives the SFC a stable `name` for devtools and `<KeepAlive>`; `<script setup>` cannot declare one.
-- **Props** — `withChannel` (show/hide the channel `<v-select>`), `dateRequired` (changes label & hint), `dateErrors`, `channelErrors` (error message arrays fed into `fieldErrorProps`).
-- **`requestedAt`** (`defineModel<string>`, required) — two-way binding for the datetime string.
-- **`statedVia`** (`defineModel<string>`, default `''`) — two-way binding for the selected channel.
-- **`maxNow`** (computed) — `toLocalInput(new Date())`; sets the `:max` attribute so the API never receives a future timestamp.
-- **`channelOptions`** (computed) — maps `STATEMENT_CHANNELS` to `{ value, title }` pairs with i18n-translated titles.
-- **Template** — a flex row containing a `<v-text-field type="datetime-local">` and a conditional `<v-select>`; both wired through `fieldErrorProps` for inline error display. `data-test` attributes on both fields for E2E selectors.
+- **Named script block** – a plain `<script>` exports `{ name: 'StatedAtFields' }`, because `<script setup>` cannot declare a component name. This gives devtools and `<KeepAlive>` a stable name.
+- **Props**
+  - `withChannel`: shows the channel select, which only a withdrawal needs.
+  - `dateRequired`: switches between the required label and the optional label with a persistent hint.
+  - `dateErrors` and `channelErrors`: lists of error messages for each field.
+- **Models**
+  - `requestedAt` (string, required): the typed local date-time. Empty means "now" when the date is optional.
+  - `statedVia` (string, defaults to `''`): the chosen channel.
+- **`maxNow`**: a computed value, `toLocalInput(new Date())`, used as the date input's `max`.
+- **`channelOptions`**: a computed list built from `STATEMENT_CHANNELS`. Each item is `{ value, title }`, with the title from the i18n key `stated-at-fields.channel-<channel>`.
+- **Template**: a flex-wrap `div` (`data-test="stated-at-fields"`) holding a `v-text-field` (`stated-at-date`) and, when `withChannel` is set, a `v-select` (`stated-at-channel`). Errors are bound through `fieldErrorProps(...)`, imported via the `@/ui/vuetify/field-error.ts` alias (`src/ui/vuetify/field-error.ts`).
 
 ## Relationships
-
-- **`src/modules/returns/domain/statement.ts`** — supplies `STATEMENT_CHANNELS` (the enum-like list rendered in the channel select) and `toLocalInput` (formats a `Date` into the `datetime-local` input format used by `maxNow`).
-- **`src/modules/returns/components/ReturnRequestForm.vue`** — consumer; renders `<StatedAtFields>` without `withChannel` (a return request has no channel).
-- **`src/modules/returns/components/RecordWithdrawalDialog.vue`** — consumer; renders `<StatedAtFields>` with `withChannel` and `dateRequired`.
-- **`src/modules/returns/components/CancelRemainderDialog.vue`** — consumer; renders `<StatedAtFields>` with `withChannel` and `dateRequired`.
+- **`src/modules/returns/domain/statement.ts`**: supplies `STATEMENT_CHANNELS` (the select options) and `toLocalInput` (formats the `max` value).
+- **`CancelRemainderDialog.vue`, `RecordWithdrawalDialog.vue`, `ReturnRequestForm.vue`**: these are listed as graph neighbors and fit the "three staff forms that act for a buyer" described in the file's doc comment. This file doesn't import them.
+- **`src/modules/returns/index.ts`**: listed as a graph neighbor. This file doesn't reference it.
 
 ## Notes
-
-- `maxNow` is a `computed` whose source (`new Date()`) has no reactive dependency, so Vue caches the value after first evaluation. In practice the "max" is frozen at the moment the component first renders, not continuously ticking. For a form that lasts seconds-to-minutes this is fine; a long-lived open form could technically allow a date slightly past real-now.
-- The non-setup `<script>` block exists **only** for the `name` option. Remove it and devtools / `<KeepAlive>` lose the component's identity.
-- `statedVia` defaults to `''`, so the channel select is empty on mount even when `withChannel` is true — the form owner is responsible for validation.
+- `maxNow` is a computed with no reactive dependency (`new Date()` is not reactive). It is evaluated once and is not refreshed as time passes, so `max` can lag behind the real current time while the form stays open.
+- Error display relies on `hide-details="auto"` together with `fieldErrorProps`.
+- The channel select is only rendered when `withChannel` is true. `statedVia` is not cleared when it is hidden.
+- All labels, hints and channel titles come from `stated-at-fields.*` i18n keys.

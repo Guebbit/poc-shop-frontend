@@ -1,32 +1,36 @@
 ---
 source: src/modules/orders/tests/e2e/orders.cy.ts
-sha256: e7eac55aa8ae725000776f37d63d914a3cc5e678b5674651d37112fba90272c3
-signature: e7eac55aa8ae725000776f37d63d914a3cc5e678b5674651d37112fba90272c3
-generated_at: 2026-11-10T05:01:49.211310+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e7eac55aa8ae725000776f37d63d914a3cc5e678b5674651d37112fba90272c3
+context_sha256: 69d719a4084c9d96dae574ec0da73f3d5e619960f4af08226b5b62f4594273fc
+generated_at: 2026-12-14T11:57:27.426145+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/e2e/orders.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec that exercises the real Orders UI: it logs in as different roles, navigates the orders list and order-detail pages, and asserts on rendered rows, role-gated actions, CSV export, the order timeline, and responsive button sizing.
+Cypress end-to-end spec for the Orders module. It runs against the real app, logs in as seeded users, visits the orders list and detail pages, and asserts on rendered rows, per-role row actions, CSV export, and touch-sized action buttons.
 
 ## Key elements
-
-- **`describe('Orders')`** — top-level suite; `beforeEach` visits `/en` and calls `cy.restore()` to reset state.
-- **`describe('Orders list')`** — admin flow: page title, row count, status/total text, per-row View/Edit/Delete/Hard-delete visibility (Delete only on canceled orders, Hard-delete only on canceled + unpaid), CSV export intercept (asserts auth header + `text/csv`), and View→detail navigation.
-- **`describe('Order detail — the timeline')`** — asserts the `[data-test=order-timeline]` container exists, has ≥ 1 entry, and the first entry carries a `data-type` attribute.
-- **`describe('Orders list — a non-admin customer')`** — logs in as the seeded `user` account at `/en/orders`; asserts only `[data-test=row-view]` is present (no edit/delete/hard-delete).
-- **`describe('Orders list — on a touch screen')`** — calls `applyViewport('tablet')` then `applyViewport('desktop')` and checks that row buttons switch between `v-btn--size-large` and `v-btn--size-small`.
+- **`describe('Orders')`**: top-level suite. Its `beforeEach` visits `/en` and calls `cy.restore()` to reset state before each test.
+- **`Orders list` (admin)**: logs in as `admin`, visits `/en/sales/orders`, and waits up to 10s for at least one `[data-test=list-row]`. Tests:
+  - Page title and row count.
+  - Order status and total shown in a row.
+  - View and Edit shown on every row. Delete appears only on the canceled order and not on the paid order.
+  - Hard delete (`row-hard-delete`) appears only on the canceled unpaid order.
+  - CSV export: clicks `[data-test=orders-export]` and intercepts `GET **/orders/export*`. It expects an `authorization` or `cookie` request header, a 200 status, and a `text/csv` content type.
+  - Clicking View navigates to a URL containing `/orders/` and shows `#order-target`.
+- **`Order detail — the timeline`**: as admin, opens the paid order at `/en/orders/:id`. It expects `[data-test=order-timeline]` with at least one `order-timeline-entry`, and the first entry must have a `data-type` attribute.
+- **`Orders list — a non-admin customer`**: logs in as `user`, visits `/en/orders`, and checks that only `row-view` exists, with no edit, delete, or hard-delete.
+- **`Orders list — on a touch screen`**: calls `applyViewport('tablet')` and then `applyViewport('desktop')`, reloading the list each time. `row-view` must have class `v-btn--size-large` on tablet and `v-btn--size-small` on desktop.
 
 ## Relationships
-
-- **`tests/support/e2e/apply-viewport.ts`** — provides the `applyViewport` helper imported at the top of the file. It switches the browser's touch/pointer emulation; it is called only in the touch-screen describe block, and must be invoked before the page is loaded because the pointer state is read at list mount time.
+- Imports `applyViewport` from `tests/support/e2e/apply-viewport.ts`. It is used only in the touch-screen test to switch between the `tablet` and `desktop` viewports.
 
 ## Notes
-
-- The touch-screen block is intentionally placed **last** in the file: touch emulation leaks into subsequent tests in live Chromium (the desktop pointer is lost), so nothing may follow it.
-- `cy.subjectId('order.canceled')` / `cy.subjectId('order.paid')` are custom commands that resolve seeded order IDs by status; they let the test target a specific row without hard-coding IDs.
-- The CSV export test accepts either an `authorization` header (JWT mode) or a `cookie` header (session mode) as the auth mechanism.
-- The non-admin customer block requires no extra provisioning — the seeded `user` account already owns visible orders (its oldest is soft-deleted), mirroring the per-role visibility pattern in `src/modules/products/tests/e2e/products.cy.ts`.
+- The touch-screen suite must stay last. A comment says touch emulation leaks into later runs in live Chromium and the desktop pointer is lost.
+- The touch test calls `applyViewport` before `cy.visit` because the pointer type is read when the list mounts.
+- The row-action gating is described as depending on the `orders.update` and `orders.delete` permissions. The seeded `user` account already has visible orders, so no provisioning is needed.
+- The export test accepts either a bearer `authorization` header (JWT mode) or a session `cookie` (cookie mode).
+- The spec depends on custom Cypress commands (`cy.restore`, `cy.loginAs`, `cy.subjectId`) that are not defined in this file.
+- Delete and hard-delete tests filter the list with `?id=<subjectId>`.

@@ -1,30 +1,29 @@
 ---
 source: tests/unit/infrastructure/utils/request-ticket.spec.ts
-sha256: 4882de0e318c05733dca09d15ffcb7226a6e4a3a9c74905afe455a1c9b3dda40
-signature: 4882de0e318c05733dca09d15ffcb7226a6e4a3a9c74905afe455a1c9b3dda40
-generated_at: 2026-11-10T08:06:55.043152+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4882de0e318c05733dca09d15ffcb7226a6e4a3a9c74905afe455a1c9b3dda40
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:51:29.023489+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/request-ticket.spec.ts
 
 ## Purpose
-
-Unit tests for `createRequestTickets`, verifying that the ticket-based ordering guarantees hold regardless of network delivery order: the latest request's answer always wins, a reset invalidates all prior-era tickets, and the first answer of a new era applies cleanly.
+Unit tests for `createRequestTickets` from `src/infrastructure/utils/request-ticket.ts`. They pin down the ordering guarantees of the ticket mechanism: a later request's answer wins regardless of network delivery order, a reset invalidates everything in flight, and the first answer of a new era is applied.
 
 ## Key elements
-
-- **`createRequestTickets`** (imported from `@/infrastructure/utils/request-ticket.ts`) — the factory under test; returns an object with `take()` and `reset()` methods.
-- **`take()`** — returns a *ticket* (a callable). Calling the ticket attempts to apply that request's answer; it returns `true` if applied, `false` if superseded or reset. Also exposes `isSameEra()` to check whether the ticket belongs to the current era.
-- **`reset()`** — invalidates every ticket issued before it, starting a new era.
-- **Property-based test** (via `fast-check`) — asserts that for any permutation of 5 tickets, the set of applied indices is strictly increasing and always includes the highest index, guaranteeing the freshest request wins.
+- **`createRequestTickets()`** (under test): returns an object with `take()` and `reset()`. Each `take()` returns a claim function, which also has an `isSameEra()` method.
+- **Claim call semantics** (as the tests show): calling the claim returns `true` if its answer should be applied and `false` if it is stale.
+- **In-order test**: answers delivered in request order all return `true`.
+- **Stale-answer test**: once a newer ticket's claim has returned `true`, calling an older ticket's claim returns `false`.
+- **Newer-while-older-pending test**: a newer claim returns `true` even if an older ticket is still outstanding.
+- **Property test (fast-check)**: for every permutation of 5 tickets, the claims that return `true` form a strictly increasing sequence in ticket order, and the last applied is always ticket 4 (the freshest). It uses a fixed seed (`20_261_005`) so runs are deterministic.
+- **Reset tests**: a ticket taken before `reset()` returns `false` from its claim, and `isSameEra()` is `false`. The first ticket taken after a reset returns `true`, and `isSameEra()` is `true`.
+- **Era-retention test**: a ticket that lost to a fresher answer still reports `isSameEra() === true`, since no reset happened.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The only dependencies are the module under test, `vitest` and `fast-check`.
 
 ## Notes
-
-- The deterministic tests use `seed: 20_261_005` in the `fc.assert` call; changing the seed may surface different permutations.
-- `isSameEra()` is intentionally still `true` for a ticket whose *answer* was superseded by a newer ticket in the same era — it only flips to `false` after a `reset()`. This distinction is easy to conflate.
-- The tests call tickets as plain functions (`ticket()`) rather than through an explicit `.apply()` method; the API surface is a callable object.
+- Losing to a fresher answer (`false` from the claim) and belonging to an old era (`isSameEra() === false`) are separate states. Only `reset()` changes the era.
+- The property test uses `toSorted` and `Array#at`, so it needs a runtime that supports ES2023.

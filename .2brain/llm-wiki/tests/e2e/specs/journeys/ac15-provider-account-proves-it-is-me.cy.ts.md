@@ -1,32 +1,32 @@
 ---
 source: tests/e2e/specs/journeys/ac15-provider-account-proves-it-is-me.cy.ts
-sha256: ac1d9c74e66a190cc1680985c36eee28986d71e8f2072b99ae15f1a7430a4fbd
-signature: ac1d9c74e66a190cc1680985c36eee28986d71e8f2072b99ae15f1a7430a4fbd
-generated_at: 2026-11-10T06:45:37.348004+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a5edd372beed7f8e1bddaa994e44f617831c78565284e253290007838b6b6968
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:44:50.231932+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/ac15-provider-account-proves-it-is-me.cy.ts
 
 ## Purpose
-
-End-to-end journey test for AC15: verifies that a provider (OAuth) account—which has no password—can re-authenticate via a mailed code during checkout. The test walks the full happy-and-unhappy path: sign-in through the fake provider, fill a cart, let the critical window lapse, receive the re-auth dialog, reject a wrong code, accept the correct code, and confirm the original checkout proceeds to order confirmation.
+Cypress journey test for AC15. An account created through a (fake) OAuth provider has no password. When checkout needs a fresh login, the re-auth dialog offers a mailed code instead, and a correct code lets the original checkout carry on. The dialog's own behaviors (send cooldown, wrong code) are covered by AC26. The test runs only in the demo build, because the fake OAuth provider exists only there.
 
 ## Key elements
-
-- **`PAST_CRITICAL_MS`** (400 000) — Time to travel past the 300 s critical window but still inside the 600 s access-token lifetime; used with `cy.travel` to expire the "fresh-login" grace period.
-- **`PROVIDER_EMAIL`** (`oauth.demo@example.com`) — The pre-verified address the fake provider returns; also the mailbox where the test reads the correct 6-digit code.
-- **`describe('AC15 · A provider account proves it is still the owner')`** — Single test suite; `beforeEach` visits `/en`, restores demo state, and revisits.
-- **Single `it` block** — One long sequential journey broken into six `cy.step` milestones (sign-in → cart → window lapse → dialog inspection → code send/wrong/right → checkout completes with 201).
+- `// requires-module:` header: the modules this journey needs (account, cart, delivery, inventory, orders, payments, products).
+- `PAST_CRITICAL_MS` (400,000 ms): moves the demo clock past the 300 s critical window but inside the 600 s access-token life.
+- `PROVIDER_EMAIL` (`oauth.demo@example.com`): the pre-verified address the fake provider returns. The test reads the mailed code from this address.
+- `describe('AC15 …')` with a `beforeEach` that visits `/en`, restores state, then visits `/en` again.
+- A single `it` that runs these steps:
+  1. Skips unless demo.
+  2. Signs in via `[data-test=oauth-fake]`, adds `product.rich` to the cart, and picks pickup shipping. It then adds a billing address through the address dialog, because a new account has none and the invoice needs one.
+  3. Moves the demo clock by `PAST_CRITICAL_MS`, clicks checkout, and expects `POST **/cart/checkout` to return 401 and `reauth-dialog` to appear.
+  4. Asserts the dialog has no password field and shows the code field. It then clicks send.
+  5. Types the mailed code for `PROVIDER_EMAIL` and submits. It expects `POST **/account/reauth` to return 200 and the retried checkout to return 201, then expects `#order-target` to exist.
 
 ## Relationships
-
-- Imports **`addToCartFromStorefront`** and **`fillAddressDialog`** from `tests/support/e2e/steps.ts` to add a product and populate the billing-address form without duplicating UI interactions.
+- Imports `addToCartFromStorefront` and `fillAddressDialog` from `tests/support/e2e/steps.ts`. These are shared step helpers for adding a product to the cart and filling the address dialog.
 
 ## Notes
-
-- **Demo-only gate:** `cy.skipUnlessDemo()` at the top of the test means it is silently skipped outside the demo environment.
-- **Fake OAuth provider:** The `[data-test=oauth-fake]` button and the entire `cy.travel` clock manipulation exist only in the demo backend; this test will not run against production.
-- **`force: true` on the checkout click:** A "address saved" toast can overlay the checkout button; the force flag is a workaround for that overlap, not a sign of a disabled state.
-- **Cooldown is server-driven:** After "send code," the button is disabled by the server's own cooldown—no client-side timer is tested here.
-- **Error assertion detail:** The wrong-code rejection is checked to *not* mention "password," confirming the dialog's wording stays in code-language (relevant because the account has no password).
+- The checkout click uses `{ force: true }` because the "address saved" toast can cover the button.
+- The test waits on the same `@checkout` alias twice: first for the 401, then for the 201 retry after re-auth.
+- The test also uses custom Cypress commands (`cy.restore`, `cy.skipUnlessDemo`, `cy.step`, `cy.travel`, `cy.goToCart`, `cy.typeMailedTwoFactorCode`). Their definitions are not in this file.

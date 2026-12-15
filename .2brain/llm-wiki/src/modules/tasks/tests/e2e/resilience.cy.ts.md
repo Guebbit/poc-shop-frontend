@@ -1,29 +1,27 @@
 ---
 source: src/modules/tasks/tests/e2e/resilience.cy.ts
-sha256: 9c7c9b90001349f4e330483f22bd9683ae61dde78acd4580a7d907cbdd723089
-signature: 9c7c9b90001349f4e330483f22bd9683ae61dde78acd4580a7d907cbdd723089
-generated_at: 2026-11-10T05:58:32.931212+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9c7c9b90001349f4e330483f22bd9683ae61dde78acd4580a7d907cbdd723089
+context_sha256: b16aed7059b08b112c54efd3bf21ba0f56b1376d27ca88139961362ec28725fa
+generated_at: 2026-12-14T13:01:25.850363+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/tests/e2e/resilience.cy.ts
 
 ## Purpose
-
-The tasks module's contribution to the shell-level resilience sweep. It verifies that the public contact form and the staff inbox route render without console errors and fit the viewport. It deliberately asserts no specific content, deferring to the central resilience spec for that rationale.
+Cypress spec covering the Tasks module's share of the shell's central resilience sweep (`tests/e2e/specs/resilience.cy.ts`). It checks that the public contact form and the staff inbox render, log nothing unexpected, and fit the viewport, whatever the inbox holds. Like the central file, it names no specific value.
 
 ## Key elements
-
-- **`describe` block** — groups two resilience tests under a single heading; runs `cy.visit('/en')` + `cy.restore()` in `beforeEach` to reset state.
-- **`it('serves the contact form…')`** — calls `assertRouteIsHealthy('/en/contact', '#contact-page')` to confirm the visitor-facing route is error-free and viewport-safe.
-- **`it('serves the staff inbox…')`** — logs in as `admin` via `cy.loginAs`, then calls `assertRouteIsHealthy('/en/tasks', '#tasks-page')`.
+- `describe('the contact form and the inbox render whatever the inbox holds')`: the single suite.
+- `beforeEach`: visits `/en`, then calls `cy.restore()`.
+- Test "serves the contact form to a visitor…": calls `assertRouteIsHealthy('/en/contact', '#contact-page')` with no login.
+- Test "serves the staff inbox…": runs `cy.loginAs('admin')`, then `assertRouteIsHealthy('/en/tasks', '#tasks-page')`.
 
 ## Relationships
-
-- **Imports** `assertRouteIsHealthy` from `tests/support/e2e/resilience.ts`, the shared helper that performs the actual health assertion (console-error check + viewport check) for a given route and root selector.
+- Imports `assertRouteIsHealthy` from `tests/support/e2e/resilience`. That shared helper performs the actual checks, and this file only supplies the route and the page-root selector.
 
 ## Notes
-
-- The file intentionally does **not** assert specific text or values — that is by design, as stated in the header comment. Adding value assertions here would duplicate or conflict with the central spec's conventions.
-- The inbox test requires admin authentication (`cy.loginAs('admin')`); the contact form test does not.
-- Both tests rely on `cy.restore()` in `beforeEach` to clear any prior session/storage state.
+- Routes are locale-prefixed (`/en/...`).
+- The contact test is anonymous and the inbox test is authenticated as `admin`.
+- The relative import path climbs five levels to reach the repo-root `tests/` directory.
+- `cy.restore()` and `cy.loginAs()` are custom Cypress commands whose definitions are not in this file.

@@ -1,29 +1,22 @@
 ---
 source: tests/unit/infrastructure/http/passive.spec.ts
-sha256: ea55881159f362be566d238212396153e82656c994b763f98a29e2350e782e65
-signature: ea55881159f362be566d238212396153e82656c994b763f98a29e2350e782e65
-generated_at: 2026-11-10T07:59:19.196776+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:47:01.470017+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/passive.spec.ts
 
 ## Purpose
-
-Unit tests for `asPassive`, the helper that injects a `Session-Passive: true` header into outgoing HTTP request configs. The tests lock in the merge contract so that every self-made read (refresh, abilities, notifications sync) is correctly marked as passive on the server without clobbering caller-provided options.
+Unit tests for `asPassive`, the helper that merges a `Session-Passive: true` header into a request config. Self-made reads (refresh, abilities, notifications sync) go through it so the server does not count them as the person acting.
 
 ## Key elements
-
-- **`describe('asPassive')`** — the sole test suite in this file.
-- **`it('adds the header to an empty config')`** — asserts that calling `asPassive()` with no argument returns exactly `{ headers: { 'Session-Passive': 'true' } }`.
-- **`it('keeps what the caller already set, headers included')`** — asserts that a pre-populated config (e.g. `{ timeout: 5, headers: { 'X-Other': '1' } }`) is preserved and the passive header is appended alongside existing headers, rather than replacing them.
+- `describe('asPassive')`: the single test suite, importing `asPassive` from the module under test (`src/infrastructure/http/passive.ts`, referenced via the `@/infrastructure/http/passive.ts` alias).
+- Test "adds the header to an empty config": `asPassive()` with no argument returns `{ headers: { 'Session-Passive': 'true' } }`.
+- Test "keeps what the caller already set, headers included": given `{ timeout: 5, headers: { 'X-Other': '1' } }`, the result keeps `timeout` and `X-Other` and adds `Session-Passive: 'true'` alongside them.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors. The file depends only on `vitest` and the module under test.
 
 ## Notes
-
-- The test file uses a JSDoc module comment that restates the intent of `asPassive`; the actual implementation lives in `src/infrastructure/http/passive.ts` (not under `tests/`).
-- The merge is shallow: existing header keys are kept, and `Session-Passive` is set as a sibling key. If a caller already set `Session-Passive` to a different value, these tests do not cover that case — the expected behavior is simply overwritten to `'true'`.
-- The import uses an explicit `.ts` extension (`@/infrastructure/http/passive.ts`), consistent with the project's ESM/NodeNext-style resolution.
+- The header value is the string `'true'`, not a boolean.
+- The tests check only the empty case and the merge with existing `headers` and other config keys. They don't cover a caller-supplied `Session-Passive` header or immutability of the input.

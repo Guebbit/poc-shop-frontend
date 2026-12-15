@@ -1,35 +1,33 @@
 ---
 source: src/modules/stock-alerts/components/NotifyMeButton.vue
-sha256: 49be772fa757098ed5b8c2b62259673732778eb121c5d58d111fb8f578b801ce
-signature: 0c6dba640ac5ce9e035dd794d6f739709d013ca49c917445307b301a00317bd0
-generated_at: 2026-11-10T05:54:22.938013+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:55:52.896151+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stock-alerts/components/NotifyMeButton.vue
 
 ## Purpose
-
-A slot-injected button that lets a signed-in shopper request (or cancel) a stock-restock notification for a product that is currently not buyable (sold out, off sale). It is contributed to the `product-actions` slot by the stock-alerts module manifest; the products module that owns the page and card never imports it directly.
+A "Notify me" button for a product. The stock-alerts module's manifest contributes it to the `product-actions` slot. The products module owns the page and card and never imports it. A signed-in shopper sees it only where the product can't be ordered (sold out or off sale). Once they've asked, it reads "you'll be told" and lets them cancel. A failed request blocks only this button, in place.
 
 ## Key elements
-
-- **`defineProps<{ product: Product }>`** — the product the shopper wants to hear about.
-- **`offered()`** — returns `true` when `product.buyable` is falsy; the button is only rendered for non-orderable products (or ones already asked).
-- **`handleToggle()`** — clears any prior error, then calls `alerts.cancel(product.id)` if already asked, otherwise `alerts.ask(product.id)`. Catches rejections into the local `reportError` (per-button blocking error).
-- **`onMounted` hook** — if the shopper is signed in, fires `alerts.ensureStockAlerts()` so a shared grid read populates `isAsked` state without each button issuing its own request.
-- **Template visibility guard** — `v-if="isAuth && (offered() || alerts.isAsked(product.id))"` ensures guests and buyable products never see the button.
-- **`useBlockingError`** — local per-button error state (`message`, `report`, `clear`); a failed ask/cancel blocks only this button in place.
-- **`loading` (from store via `storeToRefs`)** — doubles as a disable guard to prevent double-clicks.
+- **Prop `product: Product`**: the product the shopper wants to hear about.
+- **`offered()`**: true when `availabilityOf(product.id)?.availability === 'out_of_stock'`. Unknown availability and orderable products are not offered the button.
+- **`handleToggle()`**: clears the error, then calls `alerts.cancel(product.id)` if the product is already asked, otherwise `alerts.ask(product.id)`. A rejection goes to `reportError`.
+- **`onMounted` hook**: if the shopper is signed in (`isAuth`), calls `alerts.ensureStockAlerts()` to load what was already asked. The read is shared, so a grid of buttons costs one read.
+- **Template**:
+  - It renders only when `isAuth && (offered() || alerts.isAsked(product.id))`.
+  - A tonal `v-btn` with a `Bell` icon (`data-test="notify-me"`). It uses the `secondary` color and the "told" label when asked, and the default label otherwise.
+  - The button is disabled while `loading` is true.
+  - An inline error alert (`data-test="notify-me-error"`) shows the error message.
 
 ## Relationships
-
-- **`src/modules/stock-alerts/store.ts`** — provides `useStockAlertsStore`; this component reads `isAsked`, `loading` and calls `ask`, `cancel`, `ensureStockAlerts`.
-- **`src/infrastructure/locale-overrides.ts`** — part of the i18n setup; this component resolves its user-facing strings through `useI18n().t()`, which depends on the locale configuration this file provides.
-- **`src/modules/stock-alerts/tests/notify-me-button.spec.ts`** — unit tests that mount this component and assert its toggle, visibility, and error-blocking behavior.
+- **`src/modules/stock-alerts/store.ts` (`useStockAlertsStore`)**: supplies `isAsked`, `ask`, `cancel`, `ensureStockAlerts` and the `loading` flag. `loading` is the in-flight guard against double-clicks.
+- **`src/modules/stock-alerts/index.ts`**: the module entry. The header comment says the module's manifest contributes this component to the `product-actions` slot.
+- **`src/modules/stock-alerts/tests/notify-me-button.spec.ts`**: the component's spec.
+- **`src/infrastructure/locale-overrides.ts`**: a graph neighbor. The component doesn't import it. It uses the translation keys `notify-me.button` and `notify-me.button-told` via `vue-i18n`.
 
 ## Notes
-
-- The component is **not imported by the products module**. It is wired in through the module manifest's `product-actions` slot registration, so the products card knows nothing about stock alerts.
-- `ensureStockAlerts` is intentionally fire-and-forget (`void`); the store toasts a failure once rather than rejecting, so no per-button error path is needed for the initial read.
-- The button is disabled (not hidden) while a request is in flight; the `loading` flag comes from the shared store, so a second rapid click on the *same* product is guarded, but a click on a *different* product's button is independent.
+- Once a product is asked, the button stays visible even if it is no longer out of stock, so the shopper can still cancel.
+- `loading` comes from the store and is shared. Any in-flight alert call disables every `NotifyMeButton` on the page, not just the one clicked.
+- Errors are local to each button. The shared `ensureStockAlerts` read doesn't use this error path. An ESLint comment says it never rejects and toasts a failure once.
+- Availability comes from `availabilityOf` in the products module. The component imports from it, but the products module doesn't import the component.

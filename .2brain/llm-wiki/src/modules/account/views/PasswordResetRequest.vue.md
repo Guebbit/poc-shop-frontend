@@ -1,34 +1,35 @@
 ---
 source: src/modules/account/views/PasswordResetRequest.vue
-sha256: f6199d86272c010f70d57ec70be6a1a91963ccc7e70056fef0a4e4dabfd25ccb
-signature: f6199d86272c010f70d57ec70be6a1a91963ccc7e70056fef0a4e4dabfd25ccb
-generated_at: 2026-11-10T03:47:27.317465+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cd96e5fb2c295148c4efcd2e2724e5974cf34f50aac6d5aa1e1957c204b461b9
+context_sha256: e005d033b5fad79f27876042c1855654f152e0b219305d63a577b3853501d04a
+generated_at: 2026-12-14T10:36:17.304344+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/views/PasswordResetRequest.vue
 
 ## Purpose
-
-Public-facing page where a visitor enters their email to request a password-reset token. The response is deliberately identical whether or not the account exists, to prevent username/email enumeration.
+Public page where a visitor enters their email to request a password-reset email. It validates the email, optionally attaches a human-check (antibot) token, calls the backend, and shows a success toast. The header comment says the same acknowledgement is shown whether or not the account exists (enumeration safety).
 
 ## Key elements
-
-- **`submitForm`** — entry point on submit; clears any prior blocking error, runs toolkit validation, then calls `requestPasswordReset` with the antibot token. Catches API errors: mapped field errors go to the field, unmapped errors land in the blocking-error alert under the button.
-- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`) — owns form state, per-field error surfacing, `isSubmitting`, `handleSubmit`, and `applyServerErrors`. Revalidates when `locale` changes.
-- **`useBlockingError`** — a small reactive block for API failures that name no specific field; rendered by `InlineErrorAlert` in the `#after-submit` slot.
-- **`requestPasswordReset`** (destructured from `useAccountAuthStore`) — the store action that actually POSTs to the backend.
-- **`humanCheck` / `withAntibotToken`** — the `HumanCheck` widget's token is attached unconditionally to every request because the endpoint is always behind `humanChallengeGate`.
-- **`card` ref / `formElement`** — passes the mounted `FormCard`'s `<form>` element into the toolkit's validation helpers via the `formElement` callback.
+- **Named component block**: a plain `<script>` exports `name: 'PasswordResetRequestPage'`, which gives the SFC a stable name for devtools and `<KeepAlive>`.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): holds the `{ email }` form state and validates it against `usersSchema.pick({ email: true })`.
+  - It revalidates when the locale changes (`revalidateOn: locale`).
+  - Its `formElement` is read from the `FormCard` ref.
+  - On invalid input it shows a `generic.fix-errors` toast.
+- **`submitForm`**: clears any previous blocking error, then calls `handleSubmit`. The handler runs `requestPasswordReset(email, withAntibotToken(antibotToken))` and then shows the `password-reset-request-page.success` toast. A rejection goes to `applyServerErrors`, which maps errors to the fields the server named. Anything unmapped goes to `reportRequestError`.
+- **`useBlockingError`**: provides `requestError`, `requestErrorType`, `reportRequestError` and `clearRequestError`. It keeps non-field API failures next to the submit button instead of in a toast.
+- **`humanChecks = useSlot('human-check')`** and **`antibotToken`**: each human-check component is rendered dynamically, and its `@solved` event stores the token. The checks attach unconditionally because the endpoint is always guarded by `humanChallengeGate`.
+- **Template**: a `FormCard` containing a `v-text-field` for the email and the human-check components. An `InlineErrorAlert` in the `#after-submit` slot shows the blocking error. The card's back link goes to the `Login` route through `routerLinkI18n`.
+- **Test hooks**: `data-test="password-reset-email"` and `data-test="password-reset-request-error"`.
 
 ## Relationships
-
-- **`src/modules/account/stores/auth.ts`** — provides `useAccountAuthStore`, whose `requestPasswordReset` action is the sole API call this page makes.
-- **`src/modules/account/tests/password-reset-request-view.spec.ts`** — unit/e2e test suite that asserts the enumeration-safety behaviour (identical acknowledgement for known vs. unknown addresses) and form interaction.
+- `src/modules/account/stores/auth.ts`: supplies `useAccountAuthStore().requestPasswordReset`, which sends the reset email.
+- `src/infrastructure/utils/logger.ts`: this file does not use it directly.
+- `src/modules/account/tests/password-reset-request-view.spec.ts`: the spec for this view.
+- `src/modules/account/views/TwoFactorChallenge.vue`: a sibling view in the same module. The file shows no direct interaction with it.
 
 ## Notes
-
-- Component name is declared in a **separate** plain `<script>` block because `<script setup>` cannot set `name`; required for devtools and `<KeepAlive>`.
-- `HumanCheck` is mounted unconditionally (not conditionally after a bot-refusal), matching the server-side `humanChallengeGate` that guards the route at all times.
-- Two `eslint-disable` comments suppress `@typescript-eslint/no-unsafe-*` rules; they exist because ESLint cannot resolve the SFC instance type of `InstanceType<typeof FormCard>` / `InstanceType<typeof HumanCheck>` even though both components `defineExpose` the needed members.
-- The page has no `<style>` block; visual layout is entirely from `FormCard` and Vuetify.
+- Field errors appear only when `showErrors` is true; otherwise `fieldErrorProps` gets an empty array.
+- The `eslint-disable` on `formElement` works around TypeScript-ESLint failing to resolve the `FormCard` instance type.
+- `form.value.email!` is a non-null assertion; the `{ email: '' }` initial value and schema validation run before the handler.

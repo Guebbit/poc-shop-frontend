@@ -1,30 +1,33 @@
 ---
 source: src/modules/stats/tests/e2e/roles.cy.ts
-sha256: 90d9b0066c0738cab33f9c9fc94b68bfdbf9101ad32e5242aeb2b4138ab1e243
-signature: 90d9b0066c0738cab33f9c9fc94b68bfdbf9101ad32e5242aeb2b4138ab1e243
-generated_at: 2026-11-10T05:51:10.365535+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 90d9b0066c0738cab33f9c9fc94b68bfdbf9101ad32e5242aeb2b4138ab1e243
+context_sha256: d3b9fdbd1aaf4586ad3d85087598aa4466738aa4261861580ddc6cf9e8ae15e2
+generated_at: 2026-12-14T12:53:32.917721+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/e2e/roles.cy.ts
 
 ## Purpose
-
-End-to-end permission sweep for the stats module. It registers a list of stats pages and asserts that, for every known persona, the browser's access decisions (redirect, 403, or allow) agree with that persona's own `can` rules. It lives alongside the module it tests so that deleting the module also removes its sweep.
+Cypress e2e spec that checks role-based access to the sales stats pages. Each persona visits the listed pages, and the browser's behavior must match what that persona's own permission rules say. It sits inside the stats module, so deleting the module also deletes its sweep. The file is only the case list. The sweep logic lives in the shared helper.
 
 ## Key elements
-
-- **`sweepRoles('stats', …)` call** — The single top-level invocation. Passes the module name `'stats'` and an array of page descriptors to the shared helper; the helper iterates personas and drives the Cypress session for each entry.
-- **`sales dashboard` descriptor** — Route `/en/sales/stats`; requires `['read', 'Stats']`; declares `menuHref` (for verifying nav visibility) and `pageRoot` (`#stats-dashboard-page`) used by the helper to confirm the page rendered.
-- **`one product sales` descriptor** — Dynamic route built from `cy.subjectId('product.rich')` → `/en/sales/stats/products/:id`; same permission pair; `pageRoot` is `#stats-product-sales-page`. No `menuHref`, so menu-visibility checks are skipped for this entry.
+- `sweepRoles('stats', [...])`: the only call. It is imported from `tests/support/e2e/role-sweep` and given the module name `'stats'` and an array of cases.
+- Case **sales dashboard**:
+  - route `/en/sales/stats`
+  - permission `['read', 'Stats']`
+  - `menuHref: '/en/sales/stats'`
+  - `pageRoot: '#stats-dashboard-page'`
+- Case **one product sales**:
+  - `route` is a function. It calls `cy.subjectId('product.rich')` and builds `/en/sales/stats/products/${id}`.
+  - permission `['read', 'Stats']`
+  - `pageRoot: '#stats-product-sales-page'`
+  - no `menuHref`
 
 ## Relationships
-
-- **`tests/support/e2e/role-sweep.ts`** (imported) — Provides the `sweepRoles` function that orchestrates the actual persona iteration, login, navigation, and assertion logic. This file supplies only the case data; all browser interaction lives in the helper.
+- Depends on `tests/support/e2e/role-sweep.ts` for `sweepRoles`. The helper consumes the case objects (`name`, `route`, `can`, `menuHref`, `pageRoot`). The file itself does not show how the helper uses them.
 
 ## Notes
-
-- The `route` field can be either a static string or a function returning a Promise (as in the product-sales entry, which resolves a fixture ID). The helper handles both shapes.
-- `can` arrays are the single source of truth for what permission a persona needs; the helper does not re-derive them.
-- Because this file is a pure data declaration with no `describe`/`it` blocks of its own, test reporters will show the suite names coming from `role-sweep.ts` rather than from here.
-- The file is `@module`-annotated with no named exports; it is a side-effect test file that runs on import.
+- `route` can be a plain string or a function that returns a Cypress chain. The dynamic case resolves the product id at run time through `cy.subjectId`, which is a custom command.
+- Only the dashboard case declares `menuHref`. The product page has none.
+- Both cases use the same permission, `['read', 'Stats']`.

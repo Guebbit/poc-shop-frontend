@@ -1,38 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/op8-day-in-the-stock-room.cy.ts
-sha256: 375ad5731332756d60b56f5ae0d904c39949f36f1c8b232fa8a56857d57623f9
-signature: 5086f3cd695e555ee4d73bd73a99c77a7ec86fb048a1d899910b898af7028c7a
-generated_at: 2026-11-10T07:20:00.430757+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c54ff745f902061cc56fc9aa91c3ebb855f73e2a00a899686f90bb915311dfe7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:19:09.049459+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op8-day-in-the-stock-room.cy.ts
 
 ## Purpose
-
-End-to-end Cypress journey test for the warehouse stock-room workflow (OP8). It verifies that recording a delivery, writing off damaged units, filtering the inventory board to low-stock items, and reading the movement ledger with notes all stay consistent for a single product, and that the product page reflects the final count.
+Cypress end-to-end journey "OP8 · A day in the stock room". As the `warehouse` user, it records a delivery, writes off damaged units, uses the low-stock filter on the inventory board, and checks that the movement ledger shows each movement with its note. It requires the modules `account`, `inventory`, `orders` and `products` (see the `// requires-module` header).
 
 ## Key elements
-
-- **`STARTING_UNITS` (3), `DELIVERED` (10), `DAMAGED` (2)** — Story constants; the starting count is deliberately below the `NODE_LOW_STOCK_THRESHOLD` (5) so the low-stock board has exactly one matching row.
-- **`ProductLike`** — Minimal `{ id, available }` shape used for API assertions.
-- **`pickProduct(field, title)`** — Helper that clears an autocomplete input (to dismiss the "All products" default), types the title, and clicks the matching listbox option.
-- **`describe('OP8 · A day in the stock room')`** — Single test with five `cy.step` blocks:
-  1. Board lists the product as low stock (after checking `levels-low-only`).
-  2. Receipt of `DELIVERED` units with a note; API asserts `available === 13`.
-  3. Adjustment of `−DAMAGED` units with a note; API asserts `available === 11`.
-  4. Product no longer appears under the low-stock filter (row should not exist).
-  5. Ledger filtered by product shows 3 movement rows; further filtered by "adjust" reason shows 1 row containing the note text. Clicking a board row's history link also surfaces at least one movement.
+- `STARTING_UNITS` (3), `DELIVERED` (10), `DAMAGED` (2): the story's quantities. The starting count is deliberately under the low-stock threshold (`NODE_LOW_STOCK_THRESHOLD`, 5), so the low-stock filter finds exactly one row.
+- `ProductLike`: the minimal `{ id, available }` shape read from the inventory levels API.
+- `pickProduct(field, title)`: clears the stock-form autocomplete identified by `data-test`, types the product title, and clicks the matching option in the `[role=listbox]`.
+- `describe('OP8 …')` with a `beforeEach` that runs `cy.visit('/en')`, `cy.restore()`, then `cy.visit('/en')` again.
+- The single `it` creates a uniquely titled product (`E2E OP8 <timestamp>`) with `cy.createProduct({ title, onHand: 3 })`, then runs these steps:
+  1. Logs in as `warehouse`, opens `/en/inventory`, ticks "low only", and expects the product's row.
+  2. Submits a receipt of 10 with the note "OP8 supplier delivery". It then polls `GET /inventory/levels/:id` via `cy.apiAs('admin', …)` until `available` is 13.
+  3. Submits an adjustment of -2 with the note "OP8 dropped pallet". The poll then expects `available` to be 11.
+  4. Reloads, ticks "low only", and expects the product's row to be gone.
+  5. Filters the ledger by product and expects 3 `movement-reason` entries (opening stock, receipt, adjustment). It then filters by the "adjust" reason, expects 1 entry, and expects the page to contain the adjustment note.
+  6. Revisits the board and clicks the first `level-history` control, expecting at least one movement entry.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. The `requires-module` header comment declares runtime dependencies on the `account`, `inventory`, `orders`, and `products` backend modules.
+No dependency-graph neighbors; the file imports nothing and has no tracked interactions with other files.
 
 ## Notes
-
-- **Board table vs. row:** When no product is low-stock, the board removes the table entirely. Assertions must target `[data-test=level-row]` (absent) rather than the table element.
-- **Autocomplete "All products" default:** The product filter retains "All products" as its visible text until a user selects an option, so `pickProduct` must `.clear()` before typing.
-- **Opening stock is a ledger entry:** The initial stock of 3 units is itself a movement row, which is why the unfiltered ledger shows 3 rows (opening + delivery + adjustment), not 2.
-- **Product page caching:** The guest-facing product page is cached for one hour and does *not* follow inventory changes in real time; that behavior is owned by OP21, not this test.
-- **Checkbox interactions** use `{ force: true }` because the inputs are toggled in a form context where Cypress's default actionability checks can interfere.
-- **State isolation:** `beforeEach` calls `cy.restore()` (snapshot restore) before re-visiting, so each run starts from a clean database.
+- The count is verified as staff see it, through the admin API and the inventory board. A guest's product page is cached for an hour and does not follow the change. The header comment says OP21 owns that side, even though the `it` title mentions "the product page follows".
+- `pickProduct` filters with `input:not([type=hidden])` because Vuetify 4.3 renders a hidden `<input>` for each selected value ahead of the search box. It clears the field first because the ledger filter holds "All products" as its text until something else is chosen.
+- The low-only checkbox is toggled with `{ force: true }`.
+- When no row is low, the board drops its table. The "no longer low stock" assertion therefore targets the `level-row` rather than the table.
+- The opening stock counts as a movement, which is why the unfiltered product ledger shows 3 entries rather than 2.

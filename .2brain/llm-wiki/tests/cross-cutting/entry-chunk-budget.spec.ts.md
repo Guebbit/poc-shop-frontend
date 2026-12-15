@@ -1,34 +1,37 @@
 ---
 source: tests/cross-cutting/entry-chunk-budget.spec.ts
-sha256: 88eadcf028082a9c9f0424dfadc29144cc0873359ba9d665c1b27fd523108cb1
-signature: eab2a92bdafe7bb599daa488109e2b40102ccccb576b8ae52c91079bb9fbf2fa
-generated_at: 2026-11-10T06:36:38.284990+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:36:42.369503+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/cross-cutting/entry-chunk-budget.spec.ts
 
 ## Purpose
-
-Guards the production entry-chunk size against silent bloat. It runs a real `vite build` (forced to `NODE_ENV=production`) into a scratch temp directory, then asserts that the single JS file named by `index.html`'s `<script type="module">` tag stays under a raw-byte budget, and that the generated Zod schema chunk remains a separate, lazily-loaded file rather than being inlined into the entry graph.
+A Vitest spec that runs a real production `vite build` into a temp directory and checks that the JavaScript a first-time visitor downloads stays within size budgets. It exists to stop heavy code, such as the generated `@api/schemas` Zod contract, from slipping back into the first-paint bundle. It also checks that development-only UI and text are absent from the production output.
 
 ## Key elements
-
-- **`ENTRY_CHUNK_BUDGET_BYTES`** (`480 * 1024`) — the raw-byte ceiling for the entry chunk. Chosen with headroom over the current ~397 KB but well below the pre-fix 767 KB so a large dependency re-entering the entry graph fails the test.
-- **`entryScriptPath(html)`** — extracts the `/assets/<file>.js` path from `index.html`'s module `<script>` tag via regex. Throws if the tag shape changes.
-- **`beforeAll` hook** — creates a temp dir (`mkdtempSync` under `os.tmpdir()`), invokes the locally-installed `vite` binary (`node_modules/.bin/vite build --outDir …`) with `NODE_ENV=production`, and reads the resulting `index.html`. Timeout is 120 s.
-- **`afterAll` hook** — removes the temp directory recursively.
-- **Test: "stays under the raw-byte budget"** — stats the entry JS file and asserts its size ≤ `ENTRY_CHUNK_BUDGET_BYTES`, formatting the failure message in KB.
-- **Test: "does not eagerly load the response-schema contract chunk"** — confirms a `schemas.zod-*.js` file exists in `assets/` (the lazy split is still happening) and that its filename does **not** appear in `index.html` (no `<script>` or `<link rel="modulepreload">` reference), i.e. it is not fetched on first load.
+- `ENTRY_CHUNK_BUDGET_BYTES` – raw budget for first-paint JS: 720 KiB.
+- `GZIP_BUDGET_BYTES` – gzip budget: 307 KiB. It is the published 2026 target for a phone that is usable in 3 s.
+- `ROOT` – repo root, resolved two levels above the file.
+- `entryScriptPath(html)` – extracts the `src` of the `<script type="module">` tag from `index.html`. It throws if no tag is found.
+- `firstPaintScripts(html)` – returns the entry script plus every `<link rel="modulepreload">` href. Together these are the JS set fetched before the app runs.
+- `beforeAll` – creates a temp dir and runs the locally installed `vite` binary with `build --outDir <tmp>` and `NODE_ENV=production`. The timeout is 120 s. It then reads `index.html`.
+- `afterAll` – deletes the temp dir.
+- Tests:
+  - **Raw budget** – sums the file sizes of the first-paint scripts and asserts they are within the raw budget.
+  - **Gzip budget** – sums per-file `gzipSync` sizes at level 1, which matches nginx's default. It logs a `console.info` line with the stricter derived targets (2 s phone ≈175 KiB, 1 s desktop ≈110 KiB, 1 s phone ≈50 KiB). Only the 307 KiB limit fails the test.
+  - **Schema chunk** – asserts that an `assets/schemas.zod-*.js` chunk exists, so the test fails if the split stops happening. It also asserts the chunk's name does not appear in `index.html`.
+  - **Development panel** – asserts that no `DevelopmentPanel-*` asset exists and that no built asset contains the string `dev-panel`. A canary check confirms the `DevelopmentPanel.vue` source really contains that marker.
+  - **Module development blocks** – gathers the text from each enabled module's `devBlocks`: the first line's text, plus any `detail()` output. It asserts that none of that text appears in any built `.js` file.
 
 ## Relationships
-
-None (no graph neighbors listed).
+- Imports `enabledModules` from `@/modules` to collect the dev-block texts to search for.
+- Runs the project's Vite build, so it depends on the Vite config and on the build output shape of `index.html` and the `assets` directory.
 
 ## Notes
-
-- The build is invoked against the **local** `node_modules/.bin/vite` binary, not via `npx`, so the test has zero network/npm resolution dependency.
-- `NODE_ENV` is explicitly overridden to `production` because Vitest sets it to `test`, which would produce a dev build (larger, and different import graph — e.g. `isReportOnly()` branches would be excluded).
-- Gzip size is deliberately **not** budgeted: raw size is what a static-import regression changes directly, and gzip ratios vary with interleaving, making the assertion noisier without adding a distinct check.
-- The schema-laziness test inspects `index.html` (the browser's parse-time fetch list), **not** the entry chunk's source text — a dynamic `import()` inside the entry JS is the expected lazy mechanism and would not trigger a false failure.
-- `ROOT` is derived from `import.meta.dirname` (two levels up from `tests/cross-cutting/`), so the file must remain at that path for the relative binary lookup to work.
+- The build is forced to `NODE_ENV=production`. Vitest's `test` value would produce a dev build that inflates the output and hides production-only imports.
+- The raw and gzip tests are both needed. The schema chunk is large raw (about 561 KiB) but small gzipped (about 42 KiB), so a gzip-only budget would let it in.
+- The schema test inspects the HTML shell, not the entry chunk's source, because a dynamic `import()` in the entry is the intended lazy load.
+- The dev-text test requires every collected text to be at least 12 characters, so short strings don't cause false matches. It reads only `.js` files, since source maps carry original source text.
+- Measured sizes quoted in the header comment: 767 KB raw / 171 KB gzip before lazy loading, and 407 KB raw / 132 KB gzip after.
+- The build runs the local `vite` binary directly rather than `npx`, so the unit-test suite does not depend on npm resolving or fetching anything.

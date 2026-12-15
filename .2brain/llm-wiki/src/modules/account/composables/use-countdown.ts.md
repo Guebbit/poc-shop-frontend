@@ -1,37 +1,37 @@
 ---
 source: src/modules/account/composables/use-countdown.ts
-sha256: c31b31c37dcbe93ec1fa65b37590289d69d5467cc8d5a4f93123b09e4288b88c
-signature: cdb391443e90ecd02a15a76a9e85066815f189b50933d51c3ed9d7a257d525f1
-generated_at: 2026-11-10T03:23:51.876432+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1caff83be3b7ef960a8c4eaaacc9d58697d5502b4bff60c39fcb6304c28f612a
+context_sha256: 1f0c0aaa01a9def03b14d5d77d096f459fb7cd9f7dd0cbd87ea9f270461f6255
+generated_at: 2026-12-14T10:13:02.923765+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/composables/use-countdown.ts
 
 ## Purpose
-
-A single ticking "seconds left" primitive whose value is always derived from a server-provided deadline (epoch-ms or ISO timestamp), never from a client-guessed duration. The `setInterval` exists only while a deadline is active, so idle components carry no timer. Used across the account module for challenge expiries, delivered-code expiries, and resend cooldowns.
+Provides a single ticking "seconds left" primitive for Vue, plus helpers built on it. The countdown is derived from a server-supplied deadline rather than a client-guessed duration, and the `setInterval` runs only while a deadline is set. It serves the login challenge, an enrollment's delivered code, and the store-owned resend cooldown, which differ only in where the deadline comes from.
 
 ## Key elements
-
-- **`useCountdown(deadline: Ref<number | undefined>)`** — Core composable. Accepts a reactive epoch-ms deadline; returns `{ secondsLeft }`, a `ComputedRef<number>` that ticks once per second down to `0`. Internally maintains a `now` ref refreshed by a `setInterval`, started/stopped reactively via a `flush: 'sync'` watcher on `deadline`. Cleans itself up on scope disposal.
-- **`useExpiryCountdown(expiresAt: Ref<string | undefined>)`** — Thin adapter: parses an ISO string with `Date.parse` inside a `computed` and delegates to `useCountdown`. This is the entry point for any API field spelled as an ISO timestamp (such as a challenge's `expiresAt`).
-- **`useCountdownAnnouncement(secondsLeft, message, expiredMessage)`** — Screen-reader companion. Watches `secondsLeft` and updates a single `announcement` ref only when the value crosses one of the thresholds in `ANNOUNCEMENT_THRESHOLDS` (`0, 10, 30, 60`). Intended for a `role="status"` live region *separate* from the visible ticking number.
-- **`ANNOUNCEMENT_THRESHOLDS`** — Ascending `[0, 10, 30, 60]` const array. Ascending order is load-bearing: `Array#find` picks the first mark `>=` the current second, which only works correctly when the list is sorted low-to-high.
+- **`useCountdown(deadline)`**: takes a `Ref<number | undefined>` holding an epoch-ms deadline. Returns `{ secondsLeft }`, a computed that is the whole seconds remaining (`Math.ceil`), or `0` once the deadline has passed or when there is none.
+  - A `flush: 'sync'` watcher on `deadline` stops any running tick. If the deadline is defined, it refreshes `now` immediately and starts a 1s interval.
+  - The interval is cleared on a new deadline, when `secondsLeft` reaches zero, and via `onScopeDispose`.
+- **`useExpiryCountdown(expiresAt)`**: wraps `useCountdown` for ISO timestamp strings (`Ref<string | undefined>`), parsing with `Date.parse`. An empty or undefined value means no deadline. Returns the same `{ secondsLeft }`.
+- **`useCountdownAnnouncement(secondsLeft, message, expiredMessage)`**: returns `{ announcement }`, a `ref<string>` for a screen-reader live region. It updates only when a threshold is crossed (60, 30, 10, or expired at 0), not on every tick.
+  - `message(threshold)` receives the threshold crossed, not the exact second.
+  - `expiredMessage()` is a getter, so a locale switch mid-countdown is picked up when it fires.
+- **`ANNOUNCEMENT_THRESHOLDS`** (not exported): `[0, 10, 30, 60]`.
 
 ## Relationships
-
-- **`src/modules/account/views/TwoFactorChallenge.vue`** — Consumes `useExpiryCountdown` with the challenge's `expiresAt` ISO string; also feeds the resulting `secondsLeft` into `useCountdownAnnouncement` for its live region.
-- **`src/modules/account/components/TwoFactorEnroll.vue`** — Uses `useExpiryCountdown` for the delivered verification code's own expiry timestamp.
-- **`src/modules/account/stores/two-factor.ts`** — Owns a resend-cooldown deadline (epoch ms) and calls `useCountdown` directly; the store's long-lived scope is the "drift" case the `flush: 'sync'` watch addresses.
-- **`src/modules/account/views/Profile.vue`** — Renders countdown output for account-related timers via the exported composables.
-- **`src/modules/account/tests/use-countdown.spec.ts`** — Unit tests covering tick behaviour, threshold announcements, cleanup on scope dispose, and the ISO-parsing adapter.
+The neighbors are listed as related in the dependency graph. The file itself imports only from `vue`, and the neighbors' contents are not shown here.
+- `src/modules/account/tests/use-countdown.spec.ts` is the spec for this file.
+- The module's consumers are the login challenge, an enrollment's delivered code, and the store-owned resend cooldown. These plausibly map to `src/modules/account/views/TwoFactorChallenge.vue`, `src/modules/account/components/TwoFactorEnroll.vue` and `src/modules/account/stores/two-factor.ts`, but the file does not name them.
+- `src/modules/account/index.ts` and `src/modules/account/views/Profile.vue` are also graph neighbors; this file does not describe how they use it.
 
 ## Notes
-
-- **`flush: 'sync'` is intentional and load-bearing** in both the `deadline` watcher and the `secondsLeft` watcher. A default (pre/queue) flush would let one render cycle read a stale `now`, producing a one-second drift — significant for the long-lived store case. Do not "simplify" this away.
-- **`secondsLeft` uses `Math.ceil`**, so the displayed value is always ≥ 0 and never rounds a 999 ms remainder down to 0 early.
-- **The interval is stopped inside the `computed`** when `remaining <= 0`. This means the `computed` has a side effect (clearing the interval); it is safe because `stop()` is idempotent, but it means the computed is *not* a pure derivation.
-- **`announcedThreshold` is a plain `let`, not a `ref`.** It is read-and-written only inside the watcher callback and never rendered, so reactivity is unnecessary. Don't convert it to a `ref` "for consistency" — it would trigger extra reactivity cycles.
-- **The announcement is a *band*, not an exact hit.** If a tab stall skips from 65 s to 25 s, the 30 s band is still announced once. The visible number will jump; the announcement will not.
-- **`expiredMessage` is a getter (function), not a pre-computed string**, so a locale switch mid-countdown is picked up at announcement time rather than captured at setup.
+- `now` is reset to `Date.now()` synchronously when a deadline is set. This avoids drift, since the scope (for example a long-lived store) may have been created long before. Without `flush: 'sync'`, one flush cycle would read a stale `now`.
+- `secondsLeft` calls `stop()` from inside the computed when it reaches zero. This is a side effect in a computed, and it relies on the computed being read.
+- `ANNOUNCEMENT_THRESHOLDS` is deliberately ascending. The lookup uses `Array#find` to get the tightest mark with `seconds <= mark`. A descending list would match 60 for every value down to 31 and never reach 30.
+- Announcements use bands, so a jump such as 65 to 25 still announces the 30s mark once. `announcedThreshold` prevents repeats while `secondsLeft` stays inside a band.
+- `announcement` is never cleared. The last text persists until the next threshold, or indefinitely once expired, because an emptied live region announces nothing.
+- The announcement is meant for a separate live region. The visible ticking number should stay outside any live region so screen readers are not flooded.
+- Both `useCountdown` and `useCountdownAnnouncement` register watchers and `onScopeDispose`, so call them within a Vue effect scope (component setup or a store).

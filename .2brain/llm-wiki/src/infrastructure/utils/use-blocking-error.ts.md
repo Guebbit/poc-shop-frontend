@@ -1,32 +1,30 @@
 ---
 source: src/infrastructure/utils/use-blocking-error.ts
-sha256: c016af4cb58ac0efe05698ac1c9ccd727415afbde484571f0b58d95a870928d0
-signature: ae5f0a17cd97ab24cc6ffe7a38fb01bcb9ae08817d8e5a4a3058ec645d98d6b6
-generated_at: 2026-11-10T03:14:34.176942+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 718687aafab764a476afa7dba4441f3ce8638a2ea8d70efd8e2da558d252592f
+context_sha256: 2432c1cab85807e82accd10ae11676fa13e38353152032c575375c1b001dd3e6
+generated_at: 2026-12-14T10:04:36.656582+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/use-blocking-error.ts
 
 ## Purpose
-
-A Vue composable that gives a single blocked workflow (save, delete, refund, lookup) its own local error state. Instead of pushing a message into the shared toast queue, the message stays attached to the form or panel that was stopped, rendered by `InlineErrorAlert`. Real failures are still captured in Faro; expected-absence warnings are not. It lives in `infrastructure/utils` rather than `ui/composables` because it reaches into the observability store, which the UI tier is not allowed to import (eslint tier-boundary rules).
+A Vue composable holding the error state for a single blocked workflow (a failed save, delete, refund or lookup, or a lookup that returned nothing). It is the inline counterpart to toast-based error handling: the message stays next to the form or panel it blocked, and real failures are still reported to Faro. It lives in `infrastructure` rather than `ui/composables` because it touches observability, which the `ui` tier may not import (per the ESLint tier boundary rules).
 
 ## Key elements
-
-- **`useBlockingError()`** — The composable. Returns a `UseBlockingErrorReturn` object containing reactive `message` / `type` refs and three actions.
-- **`UseBlockingErrorReturn`** (interface) — Describes the composable's return shape: `message: Ref<string | undefined>`, `type: Ref<'error' | 'warning'>`, `report`, `warn`, `clear`.
-- **`report(error: unknown)`** — Sets `type` to `'error'`, derives the user-facing string via `getErrorMessage`, and forwards the raw error to `useObservabilityStore().captureException` (Faro).
-- **`warn(text: string)`** — Sets `type` to `'warning'` and stores the already-translated `text` directly. Does **not** report to Faro; intended for "lookup returned nothing" situations.
-- **`clear()`** — Resets `message` to `undefined`. Typically called by the caller just before retrying.
-- **`message` / `type` refs** — Read by `InlineErrorAlert` to decide whether and how to render. `type` is meaningless while `message` is unset.
+- `useBlockingError()` — factory returning a fresh, independent error state each call.
+- `UseBlockingErrorReturn` — the return type:
+  - `message: Ref<string | undefined>` — current message; `undefined` before any failure or after `clear`.
+  - `type: Ref<'error' | 'warning'>` — tone of the message (defaults to `'error'`). Read by `InlineErrorAlert` and meaningless while `message` is unset.
+  - `report(error)` — sets `type` to `'error'`, sets `message` via `getErrorMessage(error)`, and calls `useObservabilityStore().captureException(error)` with the original value.
+  - `warn(text)` — sets `type` to `'warning'` and `message` to the already-translated `text`. Nothing is sent to Faro.
+  - `clear()` — resets `message` to `undefined`, typically before the next attempt.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — Graph neighbor. Not imported directly by this file; the connection is indirect, most likely through `errors.ts` (imported for `getErrorMessage`) or through the observability store's capture pipeline, either of which may delegate structured logging to the logger.
+- Pairs with `InlineErrorAlert` (`src/ui/molecules/`), which renders the message.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not import it or call it directly.
 
 ## Notes
-
-- **Caller clears on success.** The composable only ever writes `message` via `report` or `warn`; the view is responsible for setting it back to `undefined` after a subsequent successful call. `clear()` is provided as a convenience for the "about to retry" moment.
-- **`report` vs `warn` is an observability decision, not just a cosmetic one.** `report` → Faro; `warn` → no Faro capture. Do not use `report` for an expected-empty lookup.
-- **Tier boundary is load-bearing.** Moving this file into `ui/composables` would violate the eslint rule that prevents `ui` from importing observability. See `eslint.config.ts` and `docs/theory/request-flow.md` for the full pairing guidance.
+- `report` is the only path that reaches the error monitor. `warn` is for expected absences, such as a lookup matching nothing.
+- `report` and `warn` never reset `message` themselves. Callers must call `clear()` before retrying, or reset it on success.
+- `docs/understand/request-flow.md` explains whether a call site should use this inline pairing or the toast one.

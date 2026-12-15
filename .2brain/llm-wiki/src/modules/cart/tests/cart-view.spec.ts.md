@@ -1,47 +1,54 @@
 ---
 source: src/modules/cart/tests/cart-view.spec.ts
-sha256: 175461f7ed40958593e5633f0d4ecfa355febe1b3cf5fafd83844b29458d107e
-signature: df24af27b84ee8c19828dbf524208550140d18c41834e80d28bc4d2bec8155d0
-generated_at: 2026-11-10T04:03:33.180661+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4923208a1eaab6f22415903d8454142e0bb992a6c84ecc56f6bacb4dbecade83
+context_sha256: 3f1d4dee2d4bc8c773d262c088f0e0fb241563fd5c56c22b302b76d0f4ae5a7d
+generated_at: 2026-12-14T10:56:13.666429+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-view.spec.ts
 
 ## Purpose
-
-Integration test suite that mounts the real `SignedInCart.vue` component against a real memory-history router and verifies that the checkout screen handles each of the seven documented refusal codes (from `docs/modules/cart-checkout.md`) with distinct, specific UI responses rather than a single generic toast. It also covers the order button's terms/privacy-link placement and an in-flight guard.
+Vitest spec that mounts the real signed-in cart page (`SignedInCart.vue`) against a real memory-history router and checks that checkout answers each of the seven refusals documented in `docs/modules/cart-checkout.md` distinctly, rather than showing one generic toast. It follows the same template as `product-view.spec.ts`: a real router over the enabled modules' routes, stubbed store fetches, and a cart seeded directly into the store.
 
 ## Key elements
-
-- **`A_CART`** — The canonical non-empty cart fixture (one line, `p1` × 2, `in_stock`, `checkoutable: true`, two shipping options) that every case starts from unless overridden.
-- **`heldWith(items)`** — Builds a `CartResponse` from `[productId, quantity, availability]` tuples, setting `canIncrease` and `checkoutable` the way the server would (buyable = `in_stock` | `preorder` | `backorder`).
-- **`checkoutRejection(status, code, details?)`** — Produces a reject-envelope-shaped object (`{ status, errors: [{ code, message, details }] }`) matching what `classifyCheckoutError` reads from the API.
-- **`mountCart({ report, held, attach, products })`** — Core mount helper: seeds the cart store, stubs `fetchCart`/`setShippingMethod`/`clearCart`/product reads, spies on `cart.checkout` **before** mounting (because `SignedInCart` destructures it at setup), stubs `ShippingSelector`/`AddressPicker`/`PaymentMethodSelector`, and returns `{ wrapper, checkoutSpy, clearSpy, cart }` after a flush.
-- **`vi.mock('@api', …)`** — Wraps the real `checkout` in `vi.fn(actual.checkout)` so only the in-flight-guard test can make it genuinely pending; `getAccount` always rejects with `'offline'` unless a case overrides.
-- **`vi.mock('@/infrastructure/http/keepalive.ts')`** — Stubs `sendKeepalive` to assert what the page hands it on `pagehide`.
-- **`beforeAll` route pre-loading** — Resolves `/en/orders/o1` through the router and eagerly invokes lazy-loaded route components so a trailing navigation never leaves an import in flight during teardown.
-- **Test blocks** — `describe('the order button')` (terms link placement), `describe('the checkout refusals')` (CART_CHANGED refetch + naming, CART_CHANGED refetch-failure blocking, CART_TOTAL_CHANGED old/new totals, and further cases in the truncated portion).
+- **`wireModulesIntoCore()`**: called at the top level to wire the modules into the core before any test runs.
+- **`vi.mock` of `@/infrastructure/http/keepalive.ts`**: stubs `sendKeepalive`, so tests can assert what the page hands it on `pagehide`.
+- **`vi.mock` of `@api`**: wraps `checkout` in `vi.fn(actual.checkout)`, which calls the real implementation unless a test overrides it. It exists for the in-flight-guard test, which needs a genuinely pending API call. Other cases spy on the store's own `checkout`.
+- **`A_CART`**: the shared non-empty `CartResponse` (one line `p1` × 2, EUR, `standard` and `pickup` shipping options).
+- **`LINE_STOCK` and `heldWith(items)`**: stock situations (`in-stock`, `short`, `sold-out`, `preorder`, `ships-later`) and a builder that derives `canIncrease` and `checkoutable` from `[productId, quantity, situation]` tuples.
+- **`checkoutRejection(status, code, details?)`**: builds a reject-envelope-shaped error in the form `classifyCheckoutError` reads.
+- **`mountCart({ report, held, attach, products })`**: the main helper.
+  - It seeds the cart store (`cart`, `mergeReport`) and stubs `fetchCart` and `setShippingMethod`.
+  - It spies on `checkout` and `clearCart` before mounting, because the component destructures them at setup.
+  - It seeds products and mounts `SignedInCart` with the router, vuetify and i18n.
+  - It provides a `cart-notices` slot via `SLOTS_KEY`, stubs `ShippingSelector`, `AddressPicker` and `PaymentMethodSelector`, and resolves with `{ wrapper, checkoutSpy, clearSpy, cart }`.
+  - `attach: true` attaches to the document for axe checks.
+- **`NoticeStub` / `noticeSignals`**: a stand-in notice component that records each `refreshSignal` value the cart raises.
+- **`ShippingSelectorStub`**: emits `pickup` and `requiresAddress: false` on mount, which enables the checkout button.
+- **`pictureOf(product)`**: returns the `src` of the cart line's image.
+- **Lifecycle hooks**:
+  - `beforeAll` preloads the lazily loaded order route components.
+  - `afterAll` flushes and then awaits `vi.dynamicImportSettled()`.
+  - `beforeEach` clears session storage and mocks, creates a fresh Pinia, signs in viewer `u1`, loads the `en` locale and navigates to `/en/cart`.
+- **`describe('a line’s picture')`**: the visible cases check that the small picture is used, and that the full picture is used when there is no small one. The rest of the file is not shown here.
 
 ## Relationships
-
-- **`src/modules/cart/components/SignedInCart.vue`** — The component under test; mounted directly with real Pinia, Vuetify, i18n, and router plugins.
-- **`src/modules/cart/store.ts`** — Seeded with `A_CART` or `heldWith(…)`; its `checkout`, `fetchCart`, `setShippingMethod`, and `clearCart` methods are spied on before mount.
-- **`src/modules/cart/composables/use-checkout-draft.ts`** — Imported for `readCheckoutDraft`/`writeCheckoutDraft` (draft persistence assertions, likely in truncated cases).
-- **`src/modules/cart/domain/index.ts` / `src/modules/cart/domain/merge-report.ts`** — Provides the `MergeReportLine` type used to seed the merge-report lines on the store and the merge-report alert UI under test.
-- **`src/modules/products/tests/products-store.ts`** — `seedProducts` and `spyOnProductReads` populate the products store so cart lines can resolve product names.
-- **`src/modules/cart/tests/mount-cart-page.ts`** — Supplies `AddressPickerStub` and the shared memory-history `router`.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` called at module scope to register cart routes on the shared router.
-- **`tests/support/unit/mounted-vm.ts`** — `emitOn` and `nextRenderTick` helpers for component interaction.
-- **`tests/support/unit/axe.ts`** — `axeViolations` for accessibility assertions on attached wrappers.
-- **`tests/support/unit/fixtures.ts`** — `NO_PRODUCT_ACTIONS` constant for product-action edge cases.
-- **`tests/support/stub.ts`** — `asStub` for the session viewer stub in `beforeEach`.
-- **`src/modules/cart/tests/guest-cart.property.spec.ts` / `src/modules/cart/tests/merge-report-alert.spec.ts`** — Sibling test files covering adjacent cart-view concerns (guest merge, merge-report alert) not duplicated here.
+- **`src/modules/cart/components/SignedInCart.vue`**: the component under test.
+- **`src/modules/cart/store.ts`**: `useCartStore` is seeded and spied on (`fetchCart`, `setShippingMethod`, `checkout`, `clearCart`).
+- **`src/modules/cart/domain/index.ts`**: supplies the `MergeReportLine` type for the merge-report fixture. `src/modules/cart/domain/merge-report.ts` and `src/modules/cart/tests/merge-report-alert.spec.ts` are neighbors, but only the type import is visible here.
+- **`src/modules/cart/composables/use-checkout-draft.ts`**: `readCheckoutDraft` and `writeCheckoutDraft` are imported.
+- **`src/modules/cart/tests/mount-cart-page.ts`**: provides the shared `router` and `AddressPickerStub`.
+- **`src/modules/products/tests/products-store.ts`**: `seedProducts` and `spyOnProductReads` populate the products store that cart lines join to.
+- **`tests/support/*`**:
+  - `tests/support/unit/wire-modules.ts` provides `wireModulesIntoCore`.
+  - `tests/support/unit/fake-session.ts` provides `signInForTest`.
+  - `tests/support/unit/mounted-vm.ts` provides `emitOn` and `nextRenderTick`.
+  - `tests/support/unit/axe.ts` provides `axeViolations`.
+  - `tests/support/stub.ts` provides `asStub`.
+- `src/modules/cart/tests/guest-cart.property.spec.ts` and the `tests/e2e/specs/journeys/ac7-delete-account-with-open-orders.cy.ts` e2e journey are graph neighbors, but no interaction with them is visible in the shown content.
 
 ## Notes
-
-- **Spy-before-mount is mandatory.** `SignedInCart.vue` destructures store methods at `setup()` time. Installing a spy after mount replaces the store's own property but leaves the component's captured reference pointing at the original. Every case must configure the spy returned by `mountCart`, never re-spy the store.
-- **`ShippingSelector` stub emits on mount.** It fires `update:modelValue('pickup')` + `update:requiresAddress(false)` in its `mounted` hook purely to unblock the checkout button's `disabled` binding; the real shipping-method round-trip is covered in `store.spec.ts`.
-- **`defineComponent` at top level, not inline in `stubs`.** TypeScript-ESLint cannot fully resolve `this.$emit` typing when the call sits inside `mount()`'s contextual object literal.
-- **Teardown safety.** The `beforeAll` pre-loads lazy order routes and `afterAll` calls `vi.dynamicImportSettled()` after a `flushPromises` to guarantee no navigation's dynamic import is still in flight when Vitest tears down the environment.
-- **`checkout` is only genuinely async in one case.** The `vi.mock('@api')` wraps the real implementation, so `cart.checkout` calls resolve immediately in all other tests; only the in-flight-guard test relies on a truly pending promise to set `cart.loading`.
+- Spies on store methods that the component captures at setup (`checkout`, `clearCart`) must be installed before mounting. Re-spying afterward has no effect on the component's captured reference.
+- The order-page route component is preloaded through the router rather than imported from `orders`. This avoids a pending dynamic import when the environment is torn down.
+- `cart.loading` is real TanStack-tracked state, so only a genuinely pending API call can make it true. This is why the `@api` `checkout` wrapper exists.

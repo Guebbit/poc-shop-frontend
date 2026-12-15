@@ -1,37 +1,45 @@
 ---
 source: src/modules/delivery/components/FulfillmentOrderCard.vue
-sha256: 78d1af1c5be04aa5c18ff0bb1598b7400e1ebfd77bb7c97cbd59bbd4400d8b82
-signature: 9e22d53ba62b62be63bf725c17139341e96cea7a9e695b7a05c7f6a712ca671a
-generated_at: 2026-11-10T04:14:21.383946+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:07:45.179607+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/components/FulfillmentOrderCard.vue
 
 ## Purpose
-Renders a single fulfillment order as a Vuetify card in Shopify-admin style: header with number/status/hold chips, date context (expected, promised, last notice), line-item progress, action buttons driven by the server-supplied `actions` object, and a list of shipments cut from the order. It owns the two dialog triggers (ship, hold) and the two dialog-less writes (fulfill, release), and bubbles a `moved` event so the parent page can re-fetch.
+A card for one fulfillment order, meaning the group of order lines that ship together, laid out like Shopify's admin. It shows the status, hold reason and notices, expected and promised dates, per-line progress (shipped, canceled, remaining), and the shipments cut from the order. Buttons are shown only when the record's own `actions` flags allow them. The server is the authority and refuses actions that don't apply.
 
 ## Key elements
-- **Props** — `fulfillmentOrder` (the record), `shipments` (oldest-first list of shipments), `orderAddress` (optional one-line address passed to each `ShipmentRow`).
-- **Emit `moved`** — fired after any successful mutation (fulfill, release, ship, hold) so the owning page refreshes.
-- **`statusLabel`** — computed chip text; maps `on_hold` without a reason to the buyer-facing "Delayed" label.
-- **`hasNoDateYet` / `promisedDate`** — computed pairs that surface the original promise (`agreedAt`) once `expectedAt` has diverged or been cleared.
-- **`run(move, success)`** — internal helper that clears card-level error state, awaits a store call, toasts on success, emits `moved`, or reports the error inline via `useBlockingError`.
-- **`markFulfilled` / `release`** — thin wrappers over `run` for the two dialog-less store actions.
-- **`offerShip`** — computed gate (`fulfillmentOrder.actions.ship`) controlling visibility of the Ship button.
-- **Template sections** — header chips, hold notice/reason/message/note paragraphs, expected/promised/last-notice dates, cancel-reason chip, `<ul>` of line items, action-button row, `InlineErrorAlert`, shipments `<ul>`, and the two dialogs.
-- **`data-test` attributes** — every meaningful element carries a stable `data-test` hook for the spec.
+- **Props**: `fulfillmentOrder` (`FulfillmentOrder`), `shipments` (`Shipment[]`, oldest first), and optional `orderAddress`, which is passed down to each shipment row.
+- **Emit `moved`**: fired after any successful move so the owning page can re-read the order.
+- **`offerShip`**: computed from `fulfillmentOrder.actions.ship`.
+- **`statusLabel`**: the status chip text. An `on_hold` order with no `holdReason` and a `holdNotice` other than `awaiting_stock` reads as "Delayed". Otherwise the label is `status-<status>`.
+- **`hasNoDateYet`**: true when `agreedAt` is set but `expectedAt` is not, which happens when a preorder's release date was cleared.
+- **`promisedDate`**: `agreedAt`, shown only when it differs from `expectedAt`.
+- **`run(move, success)`**: shared helper for dialog-less writes. It clears the card error, calls the store, toasts the success message, emits `moved`, and on failure reports the error through `reportCardError`.
+- **`markFulfilled` / `release`**: call `deliveryStore.fulfill` and `deliveryStore.release` through `run`.
+- **`shipOpen` / `holdOpen`**: control the visibility of the two dialogs.
+- **Template**:
+  - Status, digital, and hold-reason chips.
+  - An awaiting-stock line or a hold-notice alert.
+  - Hold message and hold note.
+  - Expected, no-date, promised, and last-notice lines.
+  - A cancel-reason chip.
+  - The list of lines with shipped, canceled, and quantity figures.
+  - Ship, fulfill, hold, and release buttons.
+  - An inline error alert and the shipment list.
+  - The two dialogs.
+  - Most elements carry `data-test` attributes.
 
 ## Relationships
-- **`store.ts`** — the delivery Pinia store; the card invokes its mutation actions for dialog-less writes and reads its `loading` ref (via `storeToRefs`) to disable all buttons while any delivery call is in flight.
-- **`ShipmentRow.vue`** — rendered once per shipment in the card's shipments list; forwards the child's `moved` event upward.
-- **`ShipItemsDialog.vue`** — opened by the Ship button; its `shipped` event is re-emitted as `moved`.
-- **`HoldDialog.vue`** — opened by the Hold button; its `held` event is re-emitted as `moved`.
-- **`fulfillment-order-card.spec.ts`** — the component's unit/integration test; targets the `data-test` attributes throughout the template.
+- **`store.ts`** (`useDeliveryStore`, imported as `../store.ts`): supplies `fulfill` and `release`, plus the `loading` flag via `storeToRefs`. `loading` disables all buttons.
+- **`HoldDialog.vue`**: bound with `v-model="holdOpen"` and given the fulfillment order. Its `held` event triggers `moved`.
+- **`ShipItemsDialog.vue`**: bound with `v-model="shipOpen"` and given the fulfillment order. Its `shipped` event triggers `moved`.
+- **`ShipmentRow.vue`**: rendered for each shipment with `shipment` and `order-address`. Its `moved` event is re-emitted.
+- **Not used in this file**: `logger.ts`, `single-flight.ts`, and `ShipmentPanel.vue` appear as graph neighbors but are not imported here. `index.ts` and `fulfillment-order-card.spec.ts` are not referenced in this file's content. The spec presumably exercises the `data-test` hooks, but that isn't visible here.
 
 ## Notes
-- Button visibility is **server-driven**: each button is gated by `fulfillmentOrder.actions.*`. The frontend never infers permissions from status alone.
-- The `loading` ref from the store is shared across the entire delivery module; a single in-flight call disables every button in every card simultaneously.
-- `useBlockingError` provides **card-local** inline error (shown in `InlineErrorAlert`), distinct from the toast used on success. Dialog-based errors (ship/hold) are handled inside those dialogs.
-- The "Delayed" label logic: `on_hold` + no `holdReason` + `holdNotice !== 'awaiting_stock'` → shows the buyer-friendly term. If `holdNotice` is `awaiting_stock`, a plain paragraph is shown instead of a warning alert.
-- The component is purely presentational + one thin action layer; no data fetching happens here.
+- Buyers never see staff's hold reason, so a held group without one shows as "Delayed" rather than as a hold status.
+- The expected-date and no-date lines are hidden once the status is `closed`.
+- The card's own error state covers only the dialog-less buttons (fulfill, release). The dialogs handle their own failures.
+- The shop only informs the buyer, so no question is posed to them.

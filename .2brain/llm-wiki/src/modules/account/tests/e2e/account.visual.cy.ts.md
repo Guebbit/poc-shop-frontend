@@ -1,36 +1,31 @@
 ---
 source: src/modules/account/tests/e2e/account.visual.cy.ts
-sha256: 34c2a5ea7872e7c3090b839ff638043e45aa84e9de875e7b2325ee5d7d251798
-signature: 34c2a5ea7872e7c3090b839ff638043e45aa84e9de875e7b2325ee5d7d251798
-generated_at: 2026-11-10T03:32:04.424965+00:00
-model: ollama:qwen3.8:27b
+source_sha256: afa814858f5eae1c00504316ecd8c714329a32cbca781fd870c12be8c84811ab
+context_sha256: a554abe3ee70a2d6b877d571a129ef25fc6aaedfb6eb49e78f9b2fdedcad5b81
+generated_at: 2026-12-14T10:20:36.375491+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/e2e/account.visual.cy.ts
 
 ## Purpose
-
-Declares the list of screens (routes, viewports, and state-setup steps) that the account module's visual-regression sweep will snapshot. All machinery (viewport cycling, baseline comparison, re-recording) lives in the shared `visual-sweep.ts` helper; this file only *names* what to photograph and how to reach each state.
+Declares which account-module screens are snapshotted by the visual-regression sweep. The sweep mechanism lives in `tests/support/e2e/visual-sweep.ts`; this file only lists screens, routes, ready selectors, viewports, and elements to redact. Baselines are stored in `__snapshots__/` beside the file. It is not part of `npm run complete`. Run it with `npm run test:e2e:visual`. Re-record with `npm run test:e2e:visual:update`, and only after inspecting the diff image.
 
 ## Key elements
-
-- **`sweepVisual('account', […])`** — single-screen sweep: the login page (`/en/login`) at `desktop` and `phone` viewports, gated on `#login-page` being ready.
-- **`sweepVisual('account — signed in', […], 'user')`** — three sub-cases, all phone-only:
-  - `profile, 2FA panel off` — shorthand tuple form (name, route, selector); captures the default profile view.
-  - `profile, add-address dialog` — object form with a `prepare` callback that opens the address dialog and waits for it to be visible.
-  - `profile, 2FA backup codes` — `prepare` drives a full email-2FA enrollment flow (click add → type mailed code → confirm) to surface the backup-codes screen; `redact` blanks the `li` elements under `[data-test=backup-codes-list]` because codes are random per enrollment.
-- **`sweepVisual('account — 2FA login challenge', […])`** — one case; `prepare` logs in, enrolls 2FA, logs out, then re-logs in and submits credentials to land on the in-memory challenge page (unreachable via a plain `cy.visit`).
-- **`seedAccount('user')`** — imported from `scenario.ts`; provides the seeded account's email/password so `prepare` callbacks can fill forms and `typeMailedTwoFactorCode` can retrieve the OTP.
+- `sweepVisual('account', [...])`: signed-out `login` screen (`/en/login`, ready on `#login-page`) at `desktop` and `phone` viewports.
+- `PROFILE_REDACT`: selector list (`[data-test=profile-about] dd`) masking the about card's dates. They are stamped at seed time, and the clock freeze covers only the browser.
+- `PROFILE_REDACT_IF_PRESENT`: `[data-test=consultation-row]`. These rows exist only after staff has read the profile, so they may be absent.
+- `sweepVisual('account — signed in', [...], 'user')`: sweeps as the `user` role with two cases.
+  - `profile, 2FA panel off`: plain `/en/profile` (ready on `#profile-page`) with the redaction lists applied.
+  - `profile, 2FA backup codes`: a `prepare` hook runs a real email 2FA enrollment through the UI. It also redacts the randomly generated `[data-test=backup-codes-list] li` entries.
+- `sweepVisual('account — 2FA login challenge', [...])`: signed-out sweep. Its `prepare` enrolls email 2FA, logs out, and submits the login form to reach `#two-factor-challenge-page`.
 
 ## Relationships
-
-- **`tests/support/e2e/visual-sweep.ts`** — provides `sweepVisual`, the function this file calls three times. It handles viewport iteration, waiting on `readySelector`, invoking `prepare`, applying `redact`, taking snapshots, and comparing against baselines.
-- **`tests/support/e2e/scenario.ts`** — provides `seedAccount`, which returns the seeded test account object (email, password, etc.) used inside the `prepare` callbacks to drive login and 2FA enrollment.
+- `tests/support/e2e/visual-sweep.ts`: provides `sweepVisual`, which consumes the case objects (`name`, `route`, `readySelector`, `viewports`, `prepare`, `redact`, `redactIfPresent`) and the optional role argument.
+- `tests/support/e2e/scenario.ts`: provides `seedAccount`, used to get the seeded `user` account's email and password inside `prepare` hooks.
+- Custom Cypress commands are used in `prepare`: `skipUnlessMailbox`, `typeMailedTwoFactorCode`, `loginAs`, `enrollEmailTwoFactor`, `logout`. They are defined elsewhere.
 
 ## Notes
-
-- Baseline PNGs live in `__snapshots__/` **beside this file**; deleting the account module removes its snapshots automatically.
-- Not included in `npm run complete`. Run with `npm run test:e2e:visual`; re-record with `npm run test:e2e:visual:update` **only after visually inspecting the diff image**.
-- Cases that depend on a live mailbox use `cy.skipUnlessMailbox()` inside `prepare`, so they are silently skipped in environments without mail infrastructure (e.g., some CI runners).
-- The 2FA backup-codes and challenge cases are state that Pinia holds in memory — they cannot be reached by `cy.visit` alone, hence the multi-step `prepare` sequences.
-- Shorthand `[name, route, selector]` arrays are valid entries in the screen list alongside full object entries; use the object form when you need `viewports`, `prepare`, or `redact`.
+- The 2FA cases call `cy.skipUnlessMailbox()` and are skipped when no mailbox is available.
+- The 2FA challenge is claim-check state held in the Pinia store's memory. `cy.visit` alone cannot reach it, which is why `prepare` drives the real flow.
+- Backup codes are random on every enrollment, so the snapshot pins layout, not content.

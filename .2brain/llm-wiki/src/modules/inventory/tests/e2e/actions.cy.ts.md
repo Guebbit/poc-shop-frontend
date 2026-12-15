@@ -1,33 +1,34 @@
 ---
 source: src/modules/inventory/tests/e2e/actions.cy.ts
-sha256: 6c53d8f3d421f0b5c19a925a3e770f3cc20318997d91efd607a792c4476c7349
-signature: 39bc88f61fb56d9e2122b894c9483ba01e4d5320db05084e1542f404baf98050
-generated_at: 2026-11-10T04:32:59.000488+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 42cf83d4bf8da0058d9f3aa9cf675f6e6cb7e333c36c1e4116113eef2701875d
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T11:18:32.165346+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-E2E test suite for the inventory module's user-facing actions, driven through the shared `actionTable` runner. It verifies three empty-state renderings (stock-movement ledger, preorder level board, preorder order board) and two error-then-retry form flows (stock receipt, stock adjustment).
+Cypress e2e spec for the inventory module's action scenarios, declared as a table and executed by the shared `actionTable` runner. It covers two things. The first is empty states for three list screens. The second is error recovery for the stock receipt and stock adjustment forms: the form stays open and keeps the typed values, and a retry succeeds.
 
 ## Key elements
-
-- **`emptyPage`** (const) — canonical paged response with zero items; reused as the intercepted body for all three empty-state cases.
-- **`pickInStockProduct(field: string)`** (private helper) — types a product title into an autocomplete input identified by a `data-test` attribute and selects the matching option from the listbox.
-- **`actionTable('inventory', […])`** call — registers five cases:
-  - 3 × `kind: 'empty'` — intercept the paged GET, validate the body against a Zod schema, then assert the empty-state copy is visible and no rows/pager exist.
-  - 2 × `kind: 'form'` — `prepare` fills the receipt/adjust form, `trigger` submits, the runner injects a failure on the intercepted POST, asserts the alert message and that typed values survive, then retries and expects success.
+- `emptyPage`: a schema-shaped empty paged response (`items: []`, page 1, pageSize 10, zero totals). The empty-state rows use it as their stubbed body.
+- `pickInStockProduct(field)`: a helper that gets the `product.inStock` subject product via `cy.subjectProduct`. It types the title into the `[data-test=<field>]` autocomplete input and clicks the matching option in the listbox. The selector excludes `input[type=hidden]` because Vuetify 4.3 renders a hidden input per selected value ahead of the search box.
+- `actionTable('inventory', [...])`: the call that registers five admin-persona rows:
+  - **Empty rows** (`kind: 'empty'`). Each stubs a GET list read with `emptyPage` and checks the body against a Zod schema (`ListStockMovementsResponse`, `ListPreorderLevelsResponse` or `ListPreorderFulfillmentOrdersResponse`). Each expects `.v-empty-state` copy and no `[data-test=list-row]` rows.
+    - Ledger: `/en/inventory`, intercepting `/inventory/movements`.
+    - Preorder products: `/en/sales/preorders`, intercepting `/inventory/preorders`.
+    - Preorder orders: `/en/sales/preorders?tab=orders`, intercepting `/delivery/fulfillment-orders`.
+  - **Form rows** (`kind: 'form'`) on `/en/inventory`:
+    - Stock receipt: intercepts `POST /inventory/levels/{productId}/receive`, alert `receipt-error`, message "The receipt failed", control `receipt-submit`.
+    - Stock adjustment: intercepts `POST /inventory/levels/{productId}/adjust`, alert `adjust-error`, message "The adjustment failed", control `adjust-submit`.
+    - Both form rows have a `prepare` step that unchecks `levels-low-only`, picks an in-stock product, and fills quantity/delta and note. Both have a `trigger` step that clicks submit.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — provides the `actionTable` runner. Each case object in the array is consumed by that runner to set up interception, drive the UI, and perform assertions. This file is the sole consumer here.
-- **`contracts/rest/schemas.zod.ts`** — exports `ListStockMovementsResponse`, `ListPreorderLevelsResponse`, and `ListPreorderFulfillmentOrdersResponse`, imported here to schema-validate the intercepted empty responses in the three `kind: 'empty'` cases.
+- Depends on `tests/support/e2e/action-table.ts` for `actionTable`. That runner consumes the row fields used here: `name`, `persona`, `route`, `intercept`, `kind`, `emptyBody`, `emptySchema`, `empty`, `prepare`, `trigger`, `alert`, `message`, `valuesNotCompared`, `control`.
 
 ## Notes
-
-- The file is a side-effect module (`@module`); it exports nothing. All behavior is executed at import time via the `actionTable` call.
-- `valuesNotCompared` on both form cases documents a known autocomplete quirk: the search input is rewritten after selection, so a strict value-equality check on that field would be a false negative.
-- All cases run as the `admin` persona; no other personas are exercised in this file.
-- `pickInStockProduct` relies on the custom `cy.subjectProduct` command (defined elsewhere in the test support layer) to fetch a known in-stock product.
+- Both form rows set `valuesNotCompared` with the reason "the product autocomplete rewrites its search text once a product is chosen". The runner therefore skips comparing the typed values after the failure for those rows.
+- The `levels-low-only` filter is unchecked with `{ force: true }` before the product is chosen. I take this to be so the in-stock product appears on the list, but the file doesn't say.
+- The receipt and adjustment rows share the `/en/inventory` route with the ledger empty-state row.
+- `cy.subjectProduct` is a custom Cypress command used by `pickInStockProduct` and is not defined in this file.

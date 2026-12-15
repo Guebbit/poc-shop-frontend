@@ -1,41 +1,50 @@
 ---
 source: src/modules/stats/components/ChartWithTable.vue
-sha256: 424c650c4c25b6adc2f554c9c51845028c79e510944ed2ebef1152af7601a497
-signature: e0c5943bd02e4b29225f2a5e2309faf35758bdb6a9bb5f31e5ea6244ef9b4f26
-generated_at: 2026-11-10T05:45:54.868839+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 424c650c4c25b6adc2f554c9c51845028c79e510944ed2ebef1152af7601a497
+context_sha256: ac9a8776f8c5d873f31164544b935b4299ec1c59723d18a861cede4ba7cae8bc
+generated_at: 2026-12-14T12:49:15.850324+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/ChartWithTable.vue
 
 ## Purpose
-
-Reusable chart-block component that renders a single `ChartModel` in one of three interchangeable forms — a Mermaid diagram (xy or pie), an accessible HTML table, or a downloadable CSV file — all derived from the same data. It exists so that every stats view gets a consistent title bar, chart/table toggle, and CSV export without repeating the logic.
+Renders one chart block for the stats module: a Mermaid picture, a toggle that swaps the picture for an accessible table, and a client-side CSV download. The picture, the table and the CSV are all derived from a single `ChartModel`.
 
 ## Key elements
-
-- **Props** (`chart: ChartModel`, `kind: 'xy' | 'pie'`, `labelTitle: string`, `fileName: string`) — describe what to draw and how to name the export.
-- **`asTable`** (`ref<boolean>`) — toggles between the Mermaid picture and the `<v-table>` view.
-- **`definition`** (computed) — delegates to `pieChartSource` or `xyChartSource` to produce the Mermaid source string passed to `MermaidChart`.
-- **`table`** (computed) — calls `chartTable(chart, labelTitle)` to get `{ header, rows }` shared by both the visible table and the CSV.
-- **`hasData`** (computed) — `chart.labels.length > 0`; gates the toggle/CSV buttons and the empty-state paragraph.
-- **`downloadCsv`** — builds a CSV string via `toCsv` and triggers a browser download with `downloadBlob` from `@guebbit/js-toolkit`; no server route involved.
-- **Template** — a `<section>` with title, toggle button (icon swaps between `ChartColumn`/`Table2`), CSV button, an empty-state `<p>`, a `<v-table>` (with `v-focusable-scroll`), or `<MermaidChart>`.
+- **Component name block**: a separate `<script>` block exports `name: 'ChartWithTable'`. This gives the component a stable name for devtools and `<KeepAlive>`, because `<script setup>` can't declare one.
+- **Props**:
+  - `chart: ChartModel`: the data.
+  - `kind: 'xy' | 'pie'`: bars and lines over labels, or shares of a whole.
+  - `labelTitle: string`: the title of the first table column.
+  - `fileName: string`: the CSV file name, without extension.
+- **`asTable`**: a `ref(false)` that decides whether the table replaces the picture.
+- **`definition`**: a computed Mermaid source. It uses `pieChartSource` for `pie` and `xyChartSource` otherwise.
+- **`table`**: a computed `{ header, rows }` from `chartTable(chart, labelTitle)`.
+- **`hasData`**: true when `chart.labels.length > 0`.
+- **`downloadCsv`**: builds the CSV with `toCsv(header, rows)` and saves it as `<fileName>.csv` (`text/csv`) through `downloadBlob` from `@guebbit/js-toolkit`.
+- **Template**:
+  - A `<section>` labelled by the chart title (`data-test="chart-block"`) with an `<h3>` title.
+  - A toggle button (`chart-toggle`, sets `aria-pressed`) and a CSV button (`chart-csv`). Both render only when there is data.
+  - An empty-state message (`chart-empty`) when there is no data.
+  - A `v-table` (`chart-table`) when `asTable` is set. It has an `sr-only` caption, column headers with `scope="col"`, and the first cell of each row as a `<th scope="row">`.
+  - Otherwise, `<MermaidChart>`.
 
 ## Relationships
-
-- **`src/modules/stats/components/MermaidChart.vue`** — child component rendered when `asTable` is `false`; receives the computed `definition` string and the chart title as `label`.
-- **`src/modules/stats/domain/index.ts`** — barrel import target (`../domain`) that re-exports `chartTable`, `pieChartSource`, `xyChartSource`, `toCsv`, and the `ChartModel` type used by this component.
-- **`src/modules/stats/domain/chart.ts`** — provides `chartTable` and the `ChartModel` type.
-- **`src/modules/stats/domain/mermaid.ts`** — provides `pieChartSource` and `xyChartSource` for generating Mermaid diagram source.
-- **`src/modules/stats/domain/csv.ts`** — provides `toCsv` for serializing the table into a CSV string.
-- **`src/modules/stats/views/StatsProductSales.vue`** — parent view that instantiates this component for each chart block in the stats page.
-- **`src/modules/stats/components/OperationsSection.vue`** / **`src/modules/stats/components/ProductsSection.vue`** / **`src/modules/stats/components/SalesSection.vue`** — sibling section components in the same stats module that compose or sit alongside instances of `ChartWithTable`.
-- **`src/modules/stats/tests/chart-with-table.spec.ts`** — unit/integration test covering this component's rendering and interactions.
+- **`MermaidChart.vue`**: the child that draws `definition`. It receives the chart title as its `label`.
+- **`../domain`** (`chart.ts`, `csv.ts`, `mermaid.ts`, re-exported by `index.ts`):
+  - supplies `ChartModel`;
+  - `chartTable` comes from `chart.ts`;
+  - `toCsv` comes from `csv.ts`;
+  - `pieChartSource` and `xyChartSource` come from `mermaid.ts`.
+- **`OperationsSection.vue`, `ProductsSection.vue`, `SalesSection.vue`, `StatsProductSales.vue`**: sit alongside this component in the stats graph and are its likely consumers. They aren't visible in this file.
+- **`src/modules/stats/tests/chart-with-table.spec.ts`**: the test file for this component. The `data-test` attributes are the likely hooks.
+- **`src/modules/stats/index.ts`**: the module entry point in the graph.
+- **`@/ui/directives/focusable-scroll`**: provides `vFocusableScroll`, applied to the table and given the chart title.
 
 ## Notes
-
-- Uses a dual-script pattern (`<script>` + `<script setup>`) solely to set a stable `name: 'ChartWithTable'` for devtools and `<KeepAlive>`; the setup block itself cannot declare a component name.
-- The CSV is generated entirely client-side from the already-computed table rows; no API call is made.
-- Accessibility: the table is the intended non-visual alternative to the chart. The `<v-table>` carries a `sr-only` `<caption>`, `scope="row"` on first-column cells, and the `v-focusable-scroll` directive for keyboard users.
-- When `hasData` is `false`, both the toggle and CSV buttons are removed from the DOM (not just hidden), and a localized "no data" message is shown instead.
+- The table is the accessible alternative to the drawn chart. It is also the source of the CSV, so the CSV matches what is on screen.
+- The CSV is built in the browser. The component's comment says an aggregate has no personal data, so no server route is needed.
+- An empty chart (no labels) shows an empty state, not a blank frame, and both buttons are hidden.
+- Display strings use vue-i18n keys under `stats-page.*` (`show-chart`, `show-table`, `download-csv`, `no-data`).
+- The toggle icon is `ChartColumn` or `Table2`, depending on `asTable`. The download icon is `Download`. All come from `lucide-vue-next`.

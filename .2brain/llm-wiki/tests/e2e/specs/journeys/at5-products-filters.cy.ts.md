@@ -1,28 +1,31 @@
 ---
 source: tests/e2e/specs/journeys/at5-products-filters.cy.ts
-sha256: a547859e788e6037bf60b0fda65fd39410d8a45e4e3905364fcb7ce540f9d951
-signature: a547859e788e6037bf60b0fda65fd39410d8a45e4e3905364fcb7ce540f9d951
-generated_at: 2026-11-10T06:51:38.018653+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a547859e788e6037bf60b0fda65fd39410d8a45e4e3905364fcb7ce540f9d951
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:51:33.622806+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at5-products-filters.cy.ts
 
 ## Purpose
-E2E test (Cypress) verifying that the staff-facing products list correctly narrows results when the **active/inactive**, **deleted**, **ID**, and **price-range** filters are applied, and that **reset** restores the full list. Seeded witness products (`product.inactive`, `product.softDeleted`, `product.rich`, `product.inStock`) serve as assertions for inclusion/exclusion under each filter state.
+Cypress end-to-end journey "AT5 · Products list filters" for staff. It checks that the Active, Deleted, id and price-range filters each narrow the products list to matching rows, and that "reset" restores the full list. The seeded inactive and soft-deleted products serve as witnesses. Each must appear under its own filter and vanish under the opposite one.
 
 ## Key elements
-- **`beforeEach`** – Restores seed data, logs in as `admin`, enables network tracking, navigates to `/en/products`, and waits for the network to settle.
-- **`it('active, deleted, id and price range narrow the list, and reset restores it')`** – Single sequential test exercising all four filters. Uses `listedIds()` to snapshot the full ID list, then asserts inclusion/exclusion after each filter + `submitSearch()` / `resetSearch()` cycle.
-- **Filter selectors** – `[data-test=filter-active]`, `[data-test=filter-deleted]`, `[data-test=filter-id] input`, `[data-test=filter-min-price] input`, `[data-test=filter-max-price] input`.
-- **Witness subjects** – `product.inactive`, `product.softDeleted`, `product.rich`, `product.inStock` resolved via `cy.subjectId()` / `cy.subjectProduct()`.
+- **Header `// requires-module: account, products`**: declares the modules this spec depends on.
+- **`beforeEach`**: visits `/en`, runs `cy.restore()`, logs in with `cy.loginAs('admin')`, and starts `cy.trackNetwork()`. It then visits `/en/products` and calls `cy.settleNetwork()`.
+- **Single `it` test**: resolves the seeded subject ids `product.inactive`, `product.softDeleted` and `product.rich` with `cy.subjectId`. It captures the full list with `listedIds()` as the baseline `all`, then runs these steps with `cy.step`:
+  1. **Inactive only**: picks "Inactive" in `[data-test=filter-active]`. The inactive id must be listed and the rich id must not. It then picks "Active", which must exclude the inactive id. After `resetSearch()` the list must deep-equal `all`.
+  2. **Deleted only**: picks "Deleted only" in `[data-test=filter-deleted]`. The soft-deleted id must be listed and the rich id must not. It then picks "Not deleted", which must exclude the deleted id and leave no `[data-test=row-deleted]` element.
+  3. **Id**: types the rich id into `[data-test=filter-id] input`. The list must deep-equal `[richId]`.
+  4. **Price range**: loads `product.rich` and `product.inStock` with `cy.subjectProduct`. It first asserts their prices differ, then types the rich price into both the min-price and max-price inputs. The rich product must remain and the in-stock product must drop out. After reset the list must deep-equal `all`.
 
 ## Relationships
-- **`tests/support/e2e/steps.ts`** – Imports `listedIds` (returns the array of visible product row IDs), `submitSearch` (triggers the form submission), and `resetSearch` (clears all filter inputs and resubmits). All filter-interaction assertions in this file are built on these three helpers.
+Imports `listedIds`, `resetSearch` and `submitSearch` from `tests/support/e2e/steps.ts`. These helpers read the ids of the currently listed rows, submit the filter form, and reset the search. The spec uses them for all list assertions and filter actions. This is the only file it imports from.
 
 ## Notes
-- The test runs all four filter scenarios in **one** `it` block, sequentially. A failure in an early section (e.g., active filter) still leaves the test in a reset state before the next section, but the test is not split into independent cases.
-- Full-list assertions use `should('deep.equal', all)`, requiring **exact** order and membership—fragile if the backend changes row ordering.
-- The price-range sanity check asserts `other.price !== rich.price` via a plain `expect` before interacting with the UI; if the seed data ever gives both products the same price, the test will fail at the assertion rather than in the UI.
-- The `deleted` section additionally asserts that `[data-test=row-deleted]` is absent when "Not deleted" is selected—a UI-flag check beyond the ID-list assertion.
-- The `// requires-module: account, products` comment signals that both the account (login) and products (seed data) modules must be loaded before this spec runs.
+- The whole journey is one long test with deeply nested `cy.subjectId` callbacks, so a failure aborts the later filter steps.
+- The `cy.*` commands used (such as `cy.restore`, `cy.loginAs`, `cy.subjectId`, `cy.pickOption`, `cy.step`) are not defined or imported in this file.
+- The price-range step relies on the seeded `product.rich` and `product.inStock` having different prices. An `expect` guards this.
+- Filter selectors use `data-test` attributes.
+- `resetSearch()` is called between steps, so each filter starts from the unfiltered list.

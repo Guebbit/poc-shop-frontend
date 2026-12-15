@@ -1,34 +1,27 @@
 ---
 source: src/modules/wishlist/routes.ts
-sha256: 20d0fce291c037b4fef68286dd0cd22b38fd1f437afa97acda713b2cf0cfe0d6
-signature: 20d0fce291c037b4fef68286dd0cd22b38fd1f437afa97acda713b2cf0cfe0d6
-generated_at: 2026-11-10T06:19:06.153399+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:21:42.219181+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/routes.ts
 
 ## Purpose
-
-Defines the single route record for the wishlist module so the app router can mount it under the module's registered path. It exists to decouple route declarations from the module bootstrap and to give the wishlist view a lazy-loaded, authenticated entry point.
+Defines the route table for the wishlist module. It contains a single authenticated route, and the module registry merges it into the app router under the module's registered path.
 
 ## Key elements
-
-- **default export (route array)** — A single-element array of `RouteRecordRaw` objects. Declares one route:
-  - `path: 'wishlist'` — the segment appended to the module's base path.
-  - `name: 'Wishlist'` — programmatic-navigation identifier.
-  - `meta.access: 'auth'` — signals the router guard that authentication is required.
-  - `meta.title` — i18n key (`wishlist-page.page-title`) for the page title.
-  - `component` — lazy import of `./views/Wishlist.vue`.
-- **`satisfies RouteRecordRaw[]`** — enforces Vue Router's route-record shape at compile time while preserving the literal array type for downstream consumers.
+- **Default export**: a `RouteRecordRaw[]` array, typed with `satisfies` so the literal shape is kept while still being checked against vue-router's type.
+- **Wishlist route**:
+  - `path: 'wishlist'` (relative, with no leading slash)
+  - `name: 'Wishlist'`
+  - `meta: { access: 'auth', title: 'wishlist-page.page-title' }`
+  - `component`: lazy-loaded with `() => import('./views/Wishlist.vue')`, which resolves to `src/modules/wishlist/views/Wishlist.vue`
 
 ## Relationships
-
-- **`src/modules/wishlist/module.ts`** — Registers this file's default export with the module registry, which in turn merges the route into the global app router.
-- **`src/modules/wishlist/tests/routes.spec.ts`** — Unit-tests the route table exported here (path, name, meta, component reference).
+- `src/modules/wishlist/module.ts` is the module's entry point. The file's doc comment says the module registry merges these routes into the app router, so this array is presumably what `module.ts` registers.
+- `src/modules/wishlist/tests/routes.spec.ts` is the spec for this route table.
 
 ## Notes
-
-- The `path` value is **relative** (`'wishlist'`, no leading slash). The full URL depends on whatever base path the module registry assigns in `module.ts`.
-- The component is a dynamic `import()`, so the Vue SFC is only fetched when the route is actually navigated to.
-- `meta.access: 'auth'` is a convention consumed by a global `beforeEach` guard; it is not enforced by Vue Router itself.
+- `meta.access: 'auth'` marks the route as requiring an authenticated user. The guard that enforces it is not in this file.
+- `meta.title` is a translation key (`wishlist-page.page-title`), not literal text.
+- The path is relative because the app router mounts it under the module's registered path.

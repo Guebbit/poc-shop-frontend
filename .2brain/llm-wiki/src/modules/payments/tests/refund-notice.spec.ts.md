@@ -1,30 +1,33 @@
 ---
 source: src/modules/payments/tests/refund-notice.spec.ts
-sha256: b712a860cea2b760697c18062a2f969742c1a58047fc0fb0cf6ac9340c0255e0
-signature: b712a860cea2b760697c18062a2f969742c1a58047fc0fb0cf6ac9340c0255e0
-generated_at: 2026-11-10T05:16:32.214616+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a969cef177ce8de6a4b27fd2aab69eee954530e431f4c5b19d5fa834dc89c33b
+context_sha256: ba26ebd464f9ef1c996537063dadc45294d0a46f6282fcaaa065294dde86bbe6
+generated_at: 2026-12-14T12:17:15.994191+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/refund-notice.spec.ts
 
 ## Purpose
-Vitest spec that verifies the operator-facing toast message (`text` + `EToastType`) produced by `refundNotice` for each refund outcome: succeeded, pending (hand-paid), failed-with-reason, and failed-without-reason. It pins down which next-action hint ("Mark returned" vs. "retried automatically") appears based on whether the server listed the record as settleable.
+Vitest unit tests for `refundNotice`, which builds the message (text plus toast type) shown to an operator after they request a refund. The tests pin down the three outcomes: money returned, a refund on file but not yet done, or a refusal. The next step shown to the user must be the one the server names (`actions.settleRefundByHand`), not one the client works out itself.
 
 ## Key elements
-- **`wireModulesIntoCore()`** (module-scope, one-time) — wires i18n modules into the core so the `translate` function from `@/i18n` is available to the function under test.
-- **`beforeEach(() => loadLocale('en'))`** — resets the active locale to English before each case.
-- **`describe('refundNotice')`** — four `it` blocks:
-  - *succeeded* → expects `{ text: 'Refund requested', type: EToastType.SUCCESS }`.
-  - *pending (hand-paid)* → expects text to contain "Mark returned" and type `SUCCESS`.
-  - *failed, reason `'declined'`* → expects `WARNING`, "The bank declined the refund", and "press Mark returned" when the record id is in the settleable list; "retried automatically" when it is not.
-  - *failed, no `failureReason`* → expects text to contain "no usable reason given".
+- `wireModulesIntoCore()`: called at module load to set up the modules the test needs.
+- `beforeEach(() => loadLocale('en'))`: loads the English locale before each test, so the assertions can use literal English strings.
+- `describe('refundNotice')` has four cases:
+  - **Succeeded refund:** with `status: 'succeeded'` and no settleable ids, the result is exactly `{ text: 'Refund requested', type: EToastType.SUCCESS }`. The fourth argument is the key `'payments-list-page.refund-done'`.
+  - **Pending, hand-paid refund:** with `status: 'pending'` and the record id in the third argument, the text contains `Mark returned` and the type is `SUCCESS`. It is reported as on file, not done.
+  - **Failed refund (`failureReason: 'declined'`):** the type is `WARNING` and the text contains `The bank declined the refund`.
+    - If the id is in the third argument, the text also contains `press Mark returned`.
+    - If that list is empty, the text contains `retried automatically`.
+  - **Failed refund with no reason:** the text contains `no usable reason given`, so no reason is invented.
 
 ## Relationships
-- **`src/modules/payments/refund-notice.ts`** — the module under test; the spec imports and exercises its single export `refundNotice(translate, record, settleableIds, localeKey)`.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore`, which registers the i18n plugin so that `translate` resolves real locale strings during the test run.
+- Tests `refundNotice` from `src/modules/payments/refund-notice.ts`. It is called as `refundNotice(translate, refund, settleableIds, doneKey)`.
+- Uses `wireModulesIntoCore` from `tests/support/unit/wire-modules.ts` for test setup.
+- Uses `loadLocale` and `translate` from `@/i18n`, and `EToastType` from `@guebbit/vue-toolkit`.
 
 ## Notes
-- The fourth argument to `refundNotice` is a locale-key string (e.g. `'payments-list-page.refund-done'`); some cases pass the sentinel `'x'` because the assertion targets the translated text, not the key.
-- The settleable-ids array (3rd arg) is the server-provided list of records the operator can act on; the spec asserts that the "Mark returned" hint appears **only** when the record id is present in that list, reinforcing that the client never invents a next step.
-- `wireModulesIntoCore()` runs once at import time (module scope), not per-test; a fresh locale load is what resets state between cases.
+- The third argument of `refundNotice` is a list of record ids. The tests treat it as the server's list of refunds that can be settled by hand. Only ids on that list get the "Mark returned" guidance.
+- The fourth argument is a translation key. It is used in the succeeded case and is a placeholder (`'x'`) in the failed cases.
+- The assertions depend on exact English copy, so changing the translations can break these tests.

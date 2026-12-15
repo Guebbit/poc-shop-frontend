@@ -1,38 +1,38 @@
 ---
 source: src/infrastructure/utils/errors.ts
-sha256: 0e248c8c7feea7be3061c786a9e2b97e50f04a3c15ca5e35f11eb325b47cea3a
-signature: 5f0d4288049266ecef3d6e778ed3cd8b6306f51418adc2be80031c2e3e37e1bd
-generated_at: 2026-11-10T03:11:30.803492+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8dee6cd2878a632bbe1d207877f613b82ed8ccd5a6dd74b0a5a76a75932b0c02
+context_sha256: 157b351dd5312718dd3e3cc86af49675cbb20e45d8c0b1e2f96fe78fdae6540d
+generated_at: 2026-12-14T10:02:31.950089+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/errors.ts
 
 ## Purpose
-
-Shared error-handling primitives for the entire app. It turns an unknown rejected value (the RFC 9457 problem-details envelope from `onResponseReject`) into a user-facing sentence, classifies the failure (transport vs. answered, retryable, absent, idempotency-safe, etc.), and exposes the toast+Faro pair (`notifyErrorMessages`) that AMBIENT calls (list refreshes, background polls) use. Its sibling `useBlockingError` reuses `getErrorMessage` for BLOCKED workflows that render inline instead.
+Shared error-handling helpers for the app. It binds the app's fallback wording to the toolkit's `extractErrorMessage`, classifies rejected API calls (no answer vs. answered, retryable, idempotency-related), and provides `notifyErrorMessages`, the toast + Faro pair used for ambient failures (list refreshes, background polls). Blocked workflows (save, delete, lookup) use `useBlockingError` instead, which reuses `getErrorMessage` but keeps the error local and renders it through `InlineErrorAlert`. See `docs/understand/request-flow.md` for choosing between them.
 
 ## Key elements
-
-- **`getErrorMessage(error, fallback?)`** – Returns the best message: the API's own `errors[0].message` → `detail` → toolkit `extractErrorMessage` → i18n fallback. Exported for `useBlockingError` and `useAsyncAction`.
-- **`isTransportFailure(error)`** – `true` when no HTTP response arrived (`status === 0` or missing). The only failures reported to Faro/Umami.
-- **`absentIs(error, ...statuses)`** – `true` when the API *answered* with one of the given statuses (e.g. 404 = "nothing there").
-- **`rethrowUnlessAbsent(error, ...statuses)`** – Catches an error; if it is not one of the listed "absence" statuses, rethrows. Shared by stores to prevent silently swallowing real failures.
-- **`isRetryableFailure(error)`** – Transport failure **or** status ≥ 500. Safe to retry under the same idempotency key.
-- **`keepsIdempotencyKey(error)`** – Narrower than the above: transport failure **or** `409 + IDEMPOTENCY_IN_FLIGHT`. A 5xx does *not* keep the key (the API replays the stored failure).
-- **`hasErrorCode(error, ...codes)`** – Checks `errors[].code` in the envelope for specific API error codes.
-- **`isPreconditionFailed(error)`** – Status 412 (ETag/`If-Match` mismatch); caller must reload, not resend.
-- **`isRateLimited(error)`** – Status 429.
-- **`notifyErrorMessages(addMessage, error)`** – Calls the message sink (toast/feedback store) with `getErrorMessage(error)`, then forwards the raw error to `useObservabilityStore().captureException()`.
-- **`firstApiMessage`** (module-private) – Reads `errors[0].message` then `detail` from the envelope; deliberately ignores `title` to avoid surfacing untranslated status phrases.
+- `getErrorMessage(error, fallback?)`: returns the API's own sentence (`errors[0].message`, then `detail` from the RFC 9457 problem body), otherwise the toolkit's `extractErrorMessage`. The fallback defaults to `translate('api-errors.unknown')`. The problem `title` is deliberately never shown.
+- `isAnswered(error)`: type guard for a rejection whose numeric `status` is non-zero. `onResponseReject` writes `status: 0` only when no response arrived.
+- `isTransportFailure(error)`: `true` when nothing answered. These are the only failures reported to analytics, because the server already records any answered failure.
+- `absentIs(error, ...statuses)`: `true` when the API answered with one of the given statuses, e.g. a 404 that means "nothing there".
+- `isRetryableFailure(error)`: `true` for a transport failure or a 5xx.
+- `keepsIdempotencyKey(error)`: `true` when the same `Idempotency-Key` should be resent. That means a transport failure or `409 IDEMPOTENCY_IN_FLIGHT`.
+- `isGatewayFailure(error)`: a 5xx whose `instance` is not a string, meaning a gateway or proxy answered rather than the API.
+- `isOutcomeUnknown(error)`: `409 IDEMPOTENCY_OUTCOME_UNKNOWN`.
+- `hasErrorCode(error, ...codes)`: `true` if any `errors[].code` in the envelope matches.
+- `rethrowUnlessAbsent(error, ...statuses)`: lets an "absent" answer through and rethrows anything else. It is documented as the rule three stores share.
+- `notifyErrorMessages`: the toast + Faro helper for ambient failures. It is described in the module doc, but its code is past the visible part of the file.
 
 ## Relationships
-
-- **`use-admin-observability.ts` / `use-audit-trail.ts`** (composables in `src/modules/observability/composables/`): consume the shared error-wording contract provided here. They call `notifyErrorMessages` (or `getErrorMessage`) so that admin-dashboard and audit-trail failures render the same sentence and report through the same Faro pipeline, keeping observability reporting consistent across ambient call sites.
+- Imports `extractErrorMessage` from `@guebbit/js-toolkit`, `ERROR_CODES` from `@api/error-codes` (for the idempotency codes), and `translate` from `@/i18n`.
+- Also imports `useObservabilityStore` from the observability store module.
+- Consumes the reject envelope built by `onResponseReject` in the HTTP interceptors.
+- Paired with `useBlockingError`, which calls `getErrorMessage`.
+- The graph neighbors `use-admin-observability.ts`, `use-audit-trail.ts` and `use-consultations.ts` (under `src/modules/observability/composables/`) are related through the dependency graph. The visible content does not show which exports they use.
 
 ## Notes
-
-- **Two pairing paths, one wording.** AMBIENT failures → `notifyErrorMessages` (toast + Faro). BLOCKED failures → `useBlockingError` in `src/infrastructure/utils/use-blocking-error.ts` (inline `InlineErrorAlert` + Faro). Both call `getErrorMessage`, so the user sees identical text regardless of path.
-- **`isRetryableFailure` ≠ `keepsIdempotencyKey`.** A 5xx is retryable *but* the idempotency key must be dropped (the server stored the failed attempt and will replay it). Only transport failures and `409 IDEMPOTENCY_IN_FLIGHT` preserve the key.
-- **Fallback is i18n-bound.** The default fallback is `translate('api-errors.unknown')`; the toolkit intentionally returns `''` for unreadable rejections so the *tone* decision stays in app code, not in `@guebbit/js-toolkit`.
-- **`absentIs` guards against transport failures.** A 404 on a dropped connection (status 0) is *not* treated as absence; the caller should retry, not show an empty state.
+- `isAnswered` is the single place `status` is proved to be a number. The other helpers read it without their own casts.
+- `isRetryableFailure` and `keepsIdempotencyKey` differ on purpose. A 5xx is retryable, but its stored answer is replayed under the same key, so the key is not kept.
+- `isGatewayFailure` relies on the absence of `instance`. A real app 500 whose request id was never minted is misread as a gateway failure. The documented cost is one extra replay.
+- The empty-string result from the toolkit's extractor is intentional. The wording for an unreadable rejection is decided here, not in the toolkit.

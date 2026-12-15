@@ -1,29 +1,26 @@
 ---
 source: src/modules/delivery/components/ShippingMethodName.vue
-sha256: 5997b7cc8c52bfa54e44c5c80540a003eab7b81f1ee8570db1e26724576c8666
-signature: 53313e2bb45e82c8644456c737d4f424d2f9f10c84fb64f68dcb629714f68032
-generated_at: 2026-11-10T04:16:53.431594+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5997b7cc8c52bfa54e44c5c80540a003eab7b81f1ee8570db1e26724576c8666
+context_sha256: 8c70e09364daf85ffa51a5c274608acf2c4c993694a835de884c015e523d743a
+generated_at: 2026-12-14T11:09:36.712784+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/components/ShippingMethodName.vue
 
 ## Purpose
-
-Renders a human-readable display name for a shipping method by translating its stable ID (e.g. `standard` → "Standard") via i18n. It exists as the single point through which any order-facing UI shows a method name, so that a raw ID never reaches the end user. If no translation is registered for the current deployment, it falls back to displaying the ID itself.
+A small Vue component that renders a shipping method's human-readable name from its stable id (e.g. `standard` → "Standard"). Orders freeze the method id, so anything showing a method to a person should go through this component instead of printing the id. If the deployment has no translation for a method, the id itself is shown rather than a raw translation key.
 
 ## Key elements
-
-- **`id` (prop, `string`)** — The shipping method identifier exactly as the order stores it.
-- **`name` (computed)** — Builds the i18n key `shipping-selector.method-${id}`, checks existence with `i18n.te()`, and returns the translated string or the raw `id` as a fallback.
-- **Template** — A single `<span data-test="shipping-method-name">` that outputs `name`. The `data-test` attribute is the stable hook for e2e tests.
+- **`id` prop** (`string`, required): the shipping method id as carried by the order.
+- **`i18n`**: `useI18n()` instance, used for `te` (key existence check) and `t` (translate).
+- **`name` computed**: builds the key `shipping-selector.method-${id}`. Returns `i18n.t(key)` if `i18n.te(key)` is true, otherwise returns `id`.
+- **Template**: a single `<span data-test="shipping-method-name">` containing `name`.
 
 ## Relationships
-
-- **`src/modules/delivery/index.ts`** — The delivery module's barrel file re-exports this component, making it available to consumers importing from the delivery module rather than reaching into `components/` directly.
+- `src/modules/delivery/index.ts` is the module's entry point and is the only listed graph neighbor. The file itself doesn't show how the two are connected.
 
 ## Notes
-
-- Translation keys follow the fixed prefix `shipping-selector.method-` concatenated with the prop value. Adding a new shipping method requires a matching key in the i18n locale files; otherwise the raw ID is shown (intentional, not an error).
-- The component is intentionally stateless and has no local reactivity beyond the `computed`—it is safe to render many times per page without side effects.
-- The `data-test` attribute is part of the public test contract; renaming or removing it will break existing e2e selectors.
+- Translation keys follow the `shipping-selector.method-<id>` convention. New methods need a matching entry in the locale messages, or they display as their raw id.
+- The `id` prop is destructured directly from `defineProps`, and `name` reads it inside `computed`.
+- Tests can target the component with the `data-test="shipping-method-name"` attribute.

@@ -1,38 +1,43 @@
 ---
 source: src/modules/products/tests/e2e/uploads.cy.ts
-sha256: c7f755986363706ed9a03f7d0fac1dbe26ad5530fe0519491028370c56e01809
-signature: b7ad51bb03f50ce24f1aa04f2d57d1205d82e6e0a89bf4ebae4431de168b486f
-generated_at: 2026-11-10T05:24:21.162644+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f102b53ba3c648ffb10418f050d6b46edf946de864e0455efb146646bd0d10b
+context_sha256: c194cc8f57bff4c4b7369a72fe522c18e4656d3a5868d3088131f949276d0081
+generated_at: 2026-12-14T12:24:21.965100+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/uploads.cy.ts
 
 ## Purpose
-
-Cypress e2e spec covering image upload through the product forms (edit, create) and the live-backend storage/serving pipeline. It lives in the products module rather than the central `tests/e2e/specs/uploads.cy.ts` because it exercises the shared upload mechanism (`FormImageUpload.vue`, `multer`, the digest/thumbnail worker) specifically through a product form, and the "Live backend" block reuses the hydrated edit form.
+Cypress end-to-end spec for image upload through the products module's forms (edit and create), plus a "Live backend" block that reuses the hydrated edit form. It lives in the module rather than in the central `tests/e2e/specs/uploads.cy.ts` because it exercises the shared upload mechanism (`FormImageUpload.vue`, `multer`, the digest/thumbnail worker) through a product form. The central file keeps basic upload coverage for builds with no catalogue.
 
 ## Key elements
-
-- **`THUMBNAIL_PATH`** – Regex matching the thumbnail sibling of `UPLOAD_PATH` (e.g. `/images/thumbs/v1/<name>.webp`), optionally prefixed with an API host.
-- **`toFetchableUrl(path, apiUrl)`** – Returns `path` as-is if already absolute; otherwise prepends `apiUrl`. Prevents a doubled origin that would 404.
-- **`expectNoPendingLocalPreview()`** – Asserts no `<img[alt="Image preview"]>` carries a `blob:` src. Deliberately checks for absence of blob URLs rather than absence of an image, because a seeded product may legitimately show a server image.
-- **`openHydratedProductEditForm()`** – Looks up any in-stock product by role (`cy.subjectProduct`), visits its edit route, and gates on the hydrated title appearing in `[data-test=translation-title-field] input`.
-- **`typeTitle(title)`** – Types into the same `data-test` field, asserting it is enabled first.
-- **`selectSampleImage()`** – Selects `tests/e2e/fixtures/sample-image.png` on the hidden file input (with `{ force: true }` for Vuetify's visual hiding).
-- **`describe('Product edit')`** – Five tests: accept-attribute correctness, immediate blob preview, full upload→imageUrl render, local-file cleanup after upload, client-side type rejection without API call, and ordinary save without an image.
-- **`describe('Product create')`** – Four tests: route disambiguation from `products/:id`, create-with-image, create-without-image (JSON branch), and titleless-submit validation.
-- **`describe('Live backend')`** – Profile-gated test(s) that verify `multer` fileFilter, magic-byte re-check, random stored name, and `express.static` serving from `public/`.
+- **`THUMBNAIL_PATH`**: regex for the thumbnail sibling of `UPLOAD_PATH`. It allows an optional API host prefix and matches `/images/thumbs/v1/<name>.webp`.
+- **`toFetchableUrl(path, apiUrl)`**: prepends `apiUrl` only when the path isn't already absolute, which avoids a doubled origin.
+- **`expectNoPendingLocalPreview()`**: asserts no `img[alt="Image preview"]` has a `blob:` `src`. It checks for "no blob URL" instead of "no image", because seeded products can already have an image.
+- **`openHydratedProductEditForm()`**: gets an in-stock product via `cy.subjectProduct('product.inStock')` and visits `/en/products/:id/edit`. It waits until `[data-test=translation-title-field] input` has the product's title. `#product-edit-page` exists before hydration, so it is not a usable readiness gate.
+- **`typeTitle(title)`**: types into the active language tab's title field, found by `data-test`.
+- **`selectSampleImage()`**: selects `tests/e2e/fixtures/sample-image.png` on `input[type=file]` with `force: true`, since Vuetify hides the real input.
+- **`describe('Image upload')`**: its `beforeEach` visits `/en` and calls `cy.restore()`. It contains these groups:
+  - **Product edit** (logs in as admin and opens the hydrated edit form). It covers:
+    - the `accept` attribute (`image/png,image/jpeg,image/webp`);
+    - an immediate `blob:` preview;
+    - the upload round trip, which polls for a served image `src` matching `UPLOAD_PATH`;
+    - the blob being dropped after save and the file input cleared;
+    - rejecting a wrong-type file (`not-an-image.txt`) with no PATCH/PUT/POST to `/products/**`, checked with `cy.intercept` and `@productWrite.all`;
+    - saving a plain field edit without an image.
+  - **Product create** (logs in as admin and visits `/en/products/create`). It covers:
+    - `products/create` not being mistaken for a product id;
+    - creating with an image;
+    - creating without one (the JSON branch);
+    - validation errors on an empty title.
+  - **Live profile only**: begins after the shown excerpt. Its leading comment says it covers the real pipeline (multer `fileFilter`, the magic-byte re-check in `identifyImageFile()`, the random stored name, and `express.static` serving `public/`).
 
 ## Relationships
-
-- **`tests/support/e2e/images.ts`** – Imports `pollForImageSource` (retry loop that re-requests the page until the image src matches, needed because the async digest worker's writeback is not reflected by a simple `.should()` re-read) and `UPLOAD_PATH` (regex for the served image URL). `THUMBNAIL_PATH` in this file mirrors the same optional-host-prefix pattern defined alongside `UPLOAD_PATH` there.
+- Imports `pollForImageSource` and `UPLOAD_PATH` from `tests/support/e2e/images.ts`. The upload test uses them to reload and poll until the preview `src` matches the served-image path.
 
 ## Notes
-
-- **Selecting form fields:** Always use `[data-test=translation-title-field] input` and drill into `input`. The page's first text input is actually the "add language" `v-select` picker rendered by Vuetify ahead of the form; typing into it opens the picker and swallows input after the first space.
-- **Readiness gate:** `#product-edit-page` exists before hydration and is not a valid gate. The hydrated title value is the real signal; submitting on an unhydrated form fails validation identically to a broken image field.
-- **Multipart assertion strategy:** The spec does not use `cy.intercept` to prove the body was multipart. Instead it asserts the consequence—the API returns a server path and the preview `src` becomes that path—which is transport-agnostic.
-- **Polling vs. `.should()`:** After upload, the digest worker's writeback is asynchronous. `pollForImageSource` reloads the page between reads because `.should()` retries only re-query the DOM of a page that never changes on its own.
-- **Demo vs. live profile:** The demo profile keeps uploads in memory and digests inline; the live profile uses a broker and queued digests. Most tests pass on both; the "Live backend" block is `cy.skipUnless`-gated to the live profile only.
-- **Blob-URL check vs. existence check:** A seeded product legitimately has an image. Tests assert "no `blob:` src" (nothing locally picked is pending) rather than "no image element," so they hold on both profiles.
+- Multipart upload is not asserted with `cy.intercept`. The test checks the outcome instead: the preview `src` becomes a server path, which only happens if a `File` part arrived.
+- Title fields are selected by `data-test` plus ` input` and never as "the first text input". The tab bar's "add language" `v-select` renders as a text input ahead of the form and would swallow typed text.
+- With a broker, the first response is a pending placeholder and nothing re-fetches by itself, so the poll reloads the page between reads. The demo profile digests inline.
+- `THUMBNAIL_PATH` and `toFetchableUrl` are defined in the visible portion. They are presumably used by the live-profile tests, which are not shown.

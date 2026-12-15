@@ -1,35 +1,42 @@
 ---
 source: tests/e2e/specs/journeys/at5-payments-filters.cy.ts
-sha256: 4647f5116a310af371407835ef7c28b9854d4da93c012916368104a8f689b8b7
-signature: d77e3f8254cafb3ef4e57bb7de4d002f3f13d2f67709c3a657096759776b0d41
-generated_at: 2026-11-10T06:51:26.704139+00:00
-model: ollama:qwen3.8:27b
+source_sha256: acc665c648dd2405811ade1b977522aefc25940c500378005fb762bf4ab0d7bc
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:51:20.868339+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at5-payments-filters.cy.ts
 
 ## Purpose
-
-E2E spec that verifies every filter on the Sales → Payments page (payments tab and refunds tab) actually narrows the row list to matching entries and empties it when the filter window contains no data. It relies on seeded subjects to supply known payment attributes, then asserts inclusion and exclusion by order id.
+Cypress end-to-end journey "AT5 · Payments and refunds filters". It checks that each filter on the admin payments page narrows the list to rows that actually match, and that a filter window holding nothing empties the list. It is tagged `requires-module: account, orders, payments`. The tests run against seeded subjects, which must appear in the filtered list.
 
 ## Key elements
-
-- **`PaymentLike`** – interface describing the subset of a payment object the tests read (provider, method, reference, amount, createdAt, receivedAt).
-- **`listedOrders(link)`** – helper that queries all rows' order-link elements (`data-test`) and returns the array of order ids parsed from each `href`.
-- **`narrowedTo(apply, included, excluded)`** – helper that runs a filter function, clicks the payments search submit, asserts the listed orders include the expected ids and exclude the others, then clicks reset.
-- **`describe` block / `beforeEach`** – restores fixtures, logs in as admin, navigates to `/en/sales/payments`, and waits for the "all payments" panel.
-- **First `it` (payments filters)** – exercises method, provider, order-id, reference, amount (min = max), created window, and received window filters; uses `narrowedTo` and inline assertions.
-- **Second `it` (refunds filters)** – switches to the refunds tab and exercises status, reason, order-id, and created-window filters with the same include/exclude pattern.
+- `PaymentLike` is an interface for the part of a payment the filters are checked against: `provider`, `method`, `reference`, `amount`, `createdAt` and `receivedAt`.
+- `listedOrders(link)` reads the `data-test` order links in the list rows. It returns a chain that yields the order ids, taken from each `href` after `/orders/`, in list order. The rows show the order number rather than the id, so the id has to come from the link.
+- `narrowedTo(apply, included, excluded)` applies a filter and clicks `payments-search-submit`. It asserts that the listed orders include and exclude the given ids, then clicks `payments-search-reset`.
+- `beforeEach` visits `/en`, calls `cy.restore()`, logs in as `admin` and opens `/en/sales/payments`. It waits for `payments-all` to be visible.
+- Payments test covers these filters:
+  - **Method:** cash lists the cash payment and not the card one.
+  - **Provider:** every row contains the card provider, and an unknown provider gives no `payment-row`.
+  - **Order id:** exactly the chosen order.
+  - **Reference:** only the payment that carries it.
+  - **Amount:** a min/max range set to the card amount.
+  - **Created window:** around the card payment, then a `to` date of 2000-01-01 that empties the list.
+  - **Received window:** around the cash payment. It falls back to `createdAt` if `receivedAt` is missing.
+- Refunds test opens the refunds tab and covers these filters:
+  - **Status:** `Succeeded` lists the refunded order.
+  - **Reason:** `Cancellation` lists it, and `Goodwill` gives no `refund-row`.
+  - **Order id:** the list deep-equals `[refundedId]`.
+  - **Created window:** `to` set to 2000-01-01 empties the list.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – imports `dayShifted` (shifts a date string by ±N days for window filters) and `paymentOfOrder` (fetches the seeded payment record for a given order id and admin role).
+- Imports `dayShifted` and `paymentOfOrder` from `tests/support/e2e/steps.ts`.
+  - `dayShifted(date, ±1)` builds the created and received window bounds.
+  - `paymentOfOrder<PaymentLike>('admin', orderId)` fetches the seeded payment for an order.
 
 ## Notes
-
-- Header comment declares `requires-module: account, orders, payments`; the test will fail if those modules are absent from the seed.
-- `beforeEach` calls `cy.restore()` before logging in, so every test starts from a clean fixture state.
-- Order ids are extracted from the anchor `href` by splitting on the literal string `/orders/`; this couples the test to the URL shape of the order detail route.
-- The provider-filter assertion is written inline (not via `narrowedTo`) because it checks that every row's text contains the provider name, then verifies an unknown provider yields zero rows.
-- The received-window step falls back to `cash.createdAt` when `receivedAt` is undefined, which can silently widen the window if the seed omits the field.
-- All selectors use `data-test` attributes; there are no CSS-class or text-based selectors.
+- The test throws `AT5: a seeded order has no payment` if either seeded order has no payment.
+- The reference check is skipped when neither payment has a reference.
+- The amount test excludes the cash order only when its amount differs from the card amount.
+- Each filter step ends with a reset click, so the next step starts from an unfiltered list. The final received-window step and the final refunds step don't reset.

@@ -1,45 +1,35 @@
 ---
 source: src/modules/products/tests/schemas.spec.ts
-sha256: f4adff731ab30767e89450b44df8e18e783269687feb22fd8a8a5e8058a17ad2
-signature: 6261cd08af9ab97469554eccb0beeeae0ff8a4e86e560b2ada4164ab92bffccd
-generated_at: 2026-11-10T05:31:15.504737+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f69b724bdd0854fb97105e212a746e8997d6d15987f343614c2800c4b8158209
+context_sha256: e92e53843995b2b02a1dba76401e74859e3f8c4cd3afa8224881923672a7752f
+generated_at: 2026-12-14T12:30:12.988158+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/schemas.spec.ts
 
 ## Purpose
-
-Vitest suite that pins down the **shape rules** of `productsSchema` — specifically the `price` format and the per-locale `translations` structure. It is the companion to `schemas-i18n.spec.ts` (which covers error *messages*); this file covers the *rules* themselves.
+Vitest spec for `productsSchema` in `src/modules/products/schemas.ts`. It pins the validation rules for the product form: the price format and the per-locale `translations` map. Error message wording is not tested here. The file header says that belongs to a separate i18n spec.
 
 ## Key elements
-
-- **`validProduct`** – minimal valid payload used as the mutation base for nearly every assertion.
-- **`describe('productsSchema')`** – top-level suite. Covers:
-  - Acceptance of a minimal valid product.
-  - Price format: accepts non-negative decimal strings (`'0'`, `'1.500'`, `' 5 '`), rejects negatives, scientific notation, non-decimals, and empty string.
-  - Price type: must be a **string**; a bare number fails.
-  - Missing `price` or missing `translations` is rejected; an empty `translations: {}` is accepted.
-  - Optional fields (`id`, `active`, `requiresShipping`, `onHand`, `imageUrl`, `createdAt`, `updatedAt`) accept both `null` and `undefined` (see Notes).
-  - `imageUrl`: empty string rejected, `null` accepted.
-  - Optional fields pass through `parse` unmodified.
-- **`describe('translations — one locale slot')`** – per-locale rules:
-  - Title required and non-empty; description optional.
-  - Each locale validated independently (one bad title doesn't mask another).
-  - A locale slot may be `null` (the "delete" signal) without triggering the title rule.
-  - Error `issues[].path` includes the locale key (e.g. `['translations','it','title']`) so the UI can attribute the error to the correct tab.
-  - A locale slot that is neither an object nor `null` is rejected.
-- **`withTitle(length)`** – helper that builds a valid product with an English title of exactly `length` characters.
-- **`describe('productsSchema title bound')`** – boundary test: accepts a title at `createProductBodyTranslationsTitleMax`, rejects one character past it.
+- **`validProduct`**: baseline passing payload (`price: '1.00'`, one `en` translation with a title). Tests override one field at a time.
+- **`describe('productsSchema')`**: the main suite. It covers:
+  - **Required fields**: `price` and `translations` are required. An empty `translations` map is valid, because having no tab open is a form-flow concern and not a schema one.
+  - **Price**: it must be a string, not a number. Accepted: `'0'`, `'0.00'`, `'19.90'`, `'1000'`, `'1.500'`, `' 5 '`. Rejected: `'-1'`, `'-0.01'`, `'1e3'`, `'1.5.5'`, `''`, `'abc'`.
+  - **Optional fields**: `id`, `active`, `requiresShipping`, `imageUrl`, `createdAt` and `updatedAt` accept both `null` and `undefined` (`nullish`), because the API returns `null` for unset fields. An empty-string `imageUrl` is rejected, and `null` is the only way to clear it. Supplied optional values such as `id` and `active` survive parsing.
+- **`describe('translations — one locale slot')`**: covers the locale slot rules.
+  - A locale may have a title with or without a description.
+  - Every locale is validated independently.
+  - A `null` locale is accepted as the delete signal, and the title rule is not applied to it.
+  - A non-object, non-null slot is rejected.
+  - A failing title's issue path is `['translations', '<locale>', 'title']`, so a component can tell which tab owns the error.
+- **`withTitle(length)`**: helper that builds a valid product whose `en` title has the given length.
+- **`describe('productsSchema title bound')`**: uses `createProductBodyTranslationsTitleMax` from `@api/schemas`. A title of that length passes and one character more fails.
 
 ## Relationships
-
-- **`src/modules/products/schemas.ts`** – the sole import under test. Exports `productsSchema` (Zod schema) whose `safeParse` and `parse` methods are called by every assertion in this file.
+- Imports `productsSchema` from `../schemas` (`src/modules/products/schemas.ts`), the only unit under test.
+- Imports `createProductBodyTranslationsTitleMax` from `@api/schemas`, the API contract. The header says the form must not be looser than that contract. The title maximum is taken from the contract and not hard-coded.
 
 ## Notes
-
-- **Price is a string, not a number.** The form binds a text `<input>`; a numeric value on the wire indicates a serialization bug. The schema enforces this with a Zod string schema + regex, and the test asserts `price: 10` (number) is rejected.
-- **`nullish`, not `optional`.** All server-supplied fields use `.nullish()` so they accept both `null` (what the API returns for unset fields) and `undefined`. A schema using only `.optional()` would reject its own GET response.
-- **Empty `translations` is valid by design.** "No tab open" is a form-flow concern, not a schema constraint; the schema accepts `{}`.
-- **`null` as a locale value is the delete signal.** It bypasses the title/description sub-schema entirely.
-- **Title max is contract-derived, not hardcoded.** The boundary test reads `createProductBodyTranslationsTitleMax` from `@api/schemas`, so updating the API contract automatically shifts the test's acceptance threshold.
+- Tests only check `success` and `path`, not message text.
+- Price whitespace (`' 5 '`) is accepted by the schema.

@@ -1,35 +1,42 @@
 ---
 source: src/modules/payments/tests/use-order-refund.spec.ts
-sha256: 6846cd7732ea8a1b02d98001104a4acf98f0149b9d3f9c4d05698110448e00e0
-signature: ba56383469d29d9c46183cc2e9a6ecb21adafcfd4eee1ee3df77f18419d8222d
-generated_at: 2026-11-10T05:17:56.083419+00:00
-model: ollama:qwen3.8:27b
+source_sha256: df8b5ef016c587b487803a374167e4248e12b7b5bd7991ab44024c1471523e71
+context_sha256: 05bdee89aa86081998143692c842de20b2607be44ba0660c86e8d0dd53eae185
+generated_at: 2026-12-14T12:18:07.513306+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/use-order-refund.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useOrderRefund` composable. It pins the behavioral contract that the composable **decides nothing**: refund availability is always read back from the server's `actions.refund` field, amount formatting follows a fixed two-decimal shape, and failure paths produce operator-facing warnings rather than unhandled rejections.
+Vitest spec for the `useOrderRefund` composable, the operator's refund control. It pins one idea: the composable decides nothing itself. `canRefund` and the other flags are read from the server's `actions.*` on the payment record, so API rule changes move the UI without client edits.
 
 ## Key elements
-
-- **`payment(refund, owed?)`** – Local fixture builder. Returns a payment object whose `actions.refund` boolean and `refunds` array (derived from `owed` ids) drive the composable's state.
-- **`responses`** – Module-level `Record<string, unknown>` holding canned HTTP bodies keyed by `"METHOD /url"`. Each test (or `beforeEach`) sets the stubs it needs before acting.
-- **`vi.mock('@/infrastructure/http')`** – Replaces `orvalMutator` with a function that looks up `responses`; unknown keys reject with `aProblem(404, …)` matching the store's error-envelope contract.
-- **`settled()`** – `Promise.resolve().then(…)` microtask flush that lets the composable's immediate watcher resolve before assertions run.
-- **Test cases** cover: failed read → toast + control closed; `canRefund` true when server allows; `canRefund` false after a successful refund refreshes the record; amount string normalization (`"7"` → `"7.00"`); refund refusal → warning naming the next step; settleable list populated from `actions.settleByHand` and emptied after settle; empty payment list → no control; `ref(undefined)` → no-op without a broken URL.
+- **`payment(refund, owed, recordLateTransfer)`**: builds a payment fixture through `aPayment`. `refund` sets `actions.refund` and flips `displayStatus` and `amountRefunded` to match. `owed` becomes both the pending `refunds` entries and `actions.settleRefundByHand`. `recordLateTransfer` sets `actions.recordLateTransfer`.
+- **`responses`**: a map of canned replies keyed by `METHOD /url`. `beforeEach` resets it with the order's payments list, a succeeded refund POST, and `GET /payments/p1` returning a payment with the refund closed.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator`. A missing stub rejects with `aProblem(404, ...)`. A hit resolves through `parseOrvalFixture`.
+- **`sentBodies()`**: returns the request bodies sent to `/payments/p1/refunds`, oldest first.
+- **`settled()`**: a microtask tick that lets the immediate watcher's fetch finish.
+- **Test cases**:
+  - A failed payment read shows a toast and keeps `canRefund` false.
+  - `canRefund` and `canRecordLateTransfer` follow the server's actions.
+  - `canRefund` goes false after a refund, because the refreshed record says so.
+  - A paid-outside refund sends `paidOutside`, with an optional amount. An ordinary refund sends no `paidOutside` key.
+  - Typed amounts are normalized to two places (`12.5` becomes `12.50`, `7` becomes `7.00`).
+  - A failed refund returns a `warning` notice containing "press Mark returned".
+  - `settleable` lists the hand-paid refunds the server names and drops one once it is settled.
+  - An order with no payments, or no order id, offers nothing. With no order id, `refund()` resolves `undefined`.
 
 ## Relationships
-
-- **`src/modules/payments/composables/use-order-refund.ts`** – The system under test; every assertion targets the reactive values and `refund`/`settle` functions it exposes.
-- **`tests/support/unit/fixtures.ts`** – Supplies `aProblem`, the shared error-envelope builder used by both the mock's 404 fallback and explicit failure stubs.
-- **`tests/support/unit/orval-fixture-schema.ts`** – Provides `parseOrvalFixture`, which validates each canned response body against the Orval-generated schema before it is returned, catching fixture drift.
-- **`tests/support/unit/wire-modules.ts`** – Called once at module scope (`wireModulesIntoCore()`) to register the i18n / store / HTTP modules the composable expects in the Pinia container.
+- **`../composables/use-order-refund`**: the unit under test.
+- **`@/infrastructure/http`** (`src/infrastructure/http/index.ts`): `orvalMutator` is mocked, so no real HTTP happens. Tests also inspect its calls.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates each stubbed response against the method and url.
+- **`tests/support/unit/fixtures.ts`**: provides `aProblem`, which builds the error-envelope rejections.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at module load, before the mocks and tests.
+- **`payment-fixtures.ts`** (same `tests` folder): supplies `aPayment`, which `payment()` wraps.
 
 ## Notes
-
-- The composable uses an **immediate watcher** that fires on setup; the `settled()` helper (a single microtask tick) is sufficient, but any test that chains further async work (e.g. `refund()` then re-read) must thread the promise chain explicitly rather than relying on `flushPromises` alone.
-- The refusal test calls `loadLocale('en')` before asserting on the warning text; without it the i18n string is not yet available and the `toContain` check would fail.
-- `vi.clearAllMocks()` in `beforeEach` resets `orvalMutator` call history, but `responses` is **reassigned** (not cleared) — a test that needs a different set of stubs must overwrite the relevant keys explicitly.
-- The `ref(undefined)` guard test exists to prevent a regression where a missing `orderId` would produce a malformed URL (`/payments/undefined/refunds`) instead of a safe no-op.
+- Each test sets up a fresh Pinia in `beforeEach`.
+- Only the "refusal as a warning" test calls `loadLocale('en')`, because it asserts on translated text.
+- The first test uses `flushPromises()` and the others use the single-tick `settled()`.
+- The 404 stub rejects with the API's error envelope on purpose. The store reads `status` from it to tell "no payment yet" apart from a real failure.

@@ -1,38 +1,42 @@
 ---
 source: src/modules/stats/components/MermaidChart.vue
-sha256: 920d7df08f61eeb4e67994cc6640a632cf63db859bb9305188951bef16c21e55
-signature: eaba806a6625fcf7ef90c1c392c45cea4f14d05f52f613618ebc0ba67be606c4
-generated_at: 2026-11-10T05:46:05.756622+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7f968d5282e882714e01bdaeb3afdad4445568514e1becf953dd8e25ba39a3d7
+context_sha256: 3c5347782bf8d807ba89db8023db6f5687b2e1779512fe1c86e3823938f6cdd3
+generated_at: 2026-12-14T12:49:31.364502+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/MermaidChart.vue
 
 ## Purpose
-
-Renders a Mermaid diagram (supplied as a source string) as an inline SVG inside the stats module. It exists so the stats page can display charts without bundling the Mermaid library into the app entry—Mermaid is lazy-imported per-chart-mount, and the SVG is injected as a parsed DOM node rather than raw HTML.
+A Vue component that renders Mermaid diagram source as an inline SVG. Mermaid is loaded lazily with a dynamic `import()` when a chart mounts, so it stays out of the entry bundle. Rendering is locked down: the SVG is attached as a parsed DOM node rather than via `innerHTML`, and Mermaid runs at `securityLevel: 'strict'`.
 
 ## Key elements
-
-- **Props** — `definition: string` (Mermaid source) and `label: string` (accessible name).
-- **`render()`** — Dynamically imports `mermaid`, calls `mermaid.initialize` + `mermaid.render`, then replaces the host element's children with the parsed SVG root. Catches errors by setting `failed` to `true`.
-- **`renderCounter`** — Monotonically increasing guard so a slow earlier render never overwrites a newer one.
-- **`unmounted`** — Boolean set in `onBeforeUnmount`; checked before any DOM write to avoid touching a removed component.
-- **`host` (ref)** — The `<div>` the SVG is attached to; also carries `role="img"` and `:aria-label`.
-- **`failed` (ref)** — Drives the "chart failed" message in the template; the sibling table view still shows the data.
-- **`watch`** on `[props.definition, theme.current.value.dark]` — Re-renders when the source or light/dark mode changes.
-- **Dual `<script>` blocks** — The non-setup block exists solely to declare `name: 'MermaidChart'` (needed for `<KeepAlive>` / devtools, since `<script setup>` cannot set it).
+- **Named script block**: a plain `<script>` exporting `{ name: 'MermaidChart' }`, which gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare one itself.
+- **Props**:
+  - `definition`: the Mermaid source string, expected to come from `src/modules/stats/domain/mermaid.ts` and never from raw user text.
+  - `label`: the chart's accessible name.
+- **`render()`**:
+  - Increments `renderCounter`.
+  - Imports `mermaid`.
+  - Calls `mermaid.initialize` with `startOnLoad: false`, `securityLevel: 'strict'` and `suppressErrorRendering: true`. The theme is `'dark'` or `'default'`, taken from Vuetify's current theme.
+  - Calls `mermaid.render` with the id `${idPrefix}-${counter}`.
+  - Parses the resulting SVG with `DOMParser` as `text/html` and swaps its first body element into `host` with `replaceChildren`.
+  - Sets `failed` to `true` on any error.
+- **`idPrefix`**: a random per-chart prefix, so ids of charts on the same page don't collide.
+- **`failed`**: a ref that shows a `role="status"` line with the i18n key `stats-page.chart-failed` (`data-test="stats-chart-failed"`).
+- **`watch`**: re-renders when `definition` or the Vuetify dark flag changes.
+- **`onMounted` / `onBeforeUnmount`**: the first render runs on mount. Unmount sets the `unmounted` flag.
+- **Template**: a `data-test="stats-chart"` wrapper with horizontal overflow. Inside it, the host `div` has `role="img"`, `:aria-label="label"` and `min-h-32`.
 
 ## Relationships
-
-- **`src/modules/stats/domain/mermaid.ts`** — Produces the `definition` string passed to this component's `definition` prop. The comment in the prop explicitly notes the source comes from that module and is never raw user text.
-- **`src/modules/stats/components/ChartWithTable.vue`** — Parent/companion component; the `label` prop is described as the chart's accessible name whose underlying data lives in that component's "show as table" view.
-- **`src/modules/stats/tests/mermaid-chart.spec.ts`** — Unit tests for this component (render success, render failure, unmount safety, etc.).
+- `src/modules/stats/domain/mermaid.ts` is the source of the `definition` strings, per the prop doc comment. This file doesn't import it.
+- `ChartWithTable.vue`: the `label` prop doc says the chart's data is in the "show as table" view. That view and the table are not part of this file.
+- `index.ts`, `mermaid-chart.spec.ts` and `mermaid-chart-import-fails.spec.ts` are neighbors in the graph. The file itself shows no code that touches them. The import-failure spec fits the `.catch` path that sets `failed`.
 
 ## Notes
-
-- **Security:** `securityLevel: 'strict'` is set on every render; the SVG is parsed via `DOMParser` and attached with `replaceChildren`—never `innerHTML`. No clickable nodes or raw HTML in labels.
-- **Code-splitting:** The `import('mermaid')` call keeps the library out of the entry bundle; it ships only in the stats route chunk.
-- **Theme reactivity:** Re-renders on dark-mode toggle by watching `theme.current.value.dark` and passing Mermaid's `'dark'` / `'default'` theme names.
-- **`suppressErrorRendering: true`** — A syntax error in the definition throws (caught by the `.catch` handler) instead of drawing Mermaid's default error graphic into the DOM.
-- **`data-test` attributes** — `stats-chart` and `stats-chart-failed` are the hooks used by the spec file.
+- **Stale renders**: `renderCounter` is checked after each async step. If the component has unmounted, or a newer render has started, the older result is discarded and never touches the DOM.
+- **Parsing as HTML**: the SVG is parsed as `text/html`, not `image/svg+xml`. Mermaid's HTML labels (`<br>`, `<i>`) aren't well-formed XML and would produce a parse error.
+- **Failure handling**: `render()` doesn't reject. It records failure in `failed`, which is why the floating-promise lint rules are disabled at the call sites.
+- **Failure and the previous drawing**: on failure the earlier SVG, if any, isn't cleared. Only the status line is shown.
+- **Re-initialising**: `mermaid.initialize` runs on every render so the theme is applied each time.

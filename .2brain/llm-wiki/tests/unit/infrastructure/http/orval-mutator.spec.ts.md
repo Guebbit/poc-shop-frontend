@@ -1,32 +1,26 @@
 ---
 source: tests/unit/infrastructure/http/orval-mutator.spec.ts
-sha256: d90c935b62b9e0f3f0b16c1b9d14049853a546b45dc610065152323adcdaafa8
-signature: 5c27f61f50f5614afdb02493b06735baa95fa02db6b7a6e63a5286f7720e87d3
-generated_at: 2026-11-10T07:59:09.494913+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:46:54.948153+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/orval-mutator.spec.ts
 
 ## Purpose
-
-Unit-tests the header and option merge logic inside `orvalMutator` (exported from `src/infrastructure/http/index.ts`). It is the only spec that drives the mutator with **both** a generated `config` and a caller `options` object sharing overlapping header keys, proving that `config` wins on conflict — a precedence the antibot token and multipart boundary paths rely on.
+Unit tests for the header and option merging that `orvalMutator` (`src/infrastructure/http/index.ts`) performs before handing a request to axios. No other spec exercises this directly: they either mock `orvalMutator` or drive it through MSW without passing both a generated `config` and a caller `options` with overlapping headers. The tests prove that `config` takes precedence over `options`, which the antibot token and the upload progress path depend on.
 
 ## Key elements
-
-- **`okResponse(data)`** – local helper that returns a minimal `AxiosResponse` stub (only `.data` is read by `orvalMutator`). Uses `asStub<InternalAxiosRequestConfig>({})` to satisfy the type.
-- **`describe('orvalMutator')`** – four tests:
-  - *keeps the caller's own option headers alongside the generated config's* – verifies both header sets coexist when keys differ.
-  - *lets the generated config's header win over the caller option's, for the same key* – asserts `config.headers` overrides `options.headers` for an identical key (e.g. `Content-Type`).
-  - *merges non-header options and config, config winning on conflict* – confirms scalar options like `timeout` and `signal` are merged with config-wins precedence.
-  - *resolves with the unwrapped response body, not the whole axios response* – asserts the returned value is `response.data`, not the full `AxiosResponse`.
+- `okResponse(data)`: builds a minimal `AxiosResponse` with the given `data`. `orvalMutator` reads only `.data`.
+- Test "keeps the caller's own option headers alongside the generated config's": checks that headers from `config` (`X-Generated`) and from `options` (`X-Caller-Option`) both appear in the sent request.
+- Test "lets the generated config's header win…": with `Content-Type` set in both, checks that the `config` value (`application/json`) wins over the `options` value (`multipart/form-data`).
+- Test "merges non-header options and config…": checks that `url` from `config` and `timeout` from `options` both reach the request.
+- Test "resolves with the unwrapped response body…": checks that the promise resolves to the response `data` (`{ id: 'p1' }`), not the whole axios response.
 
 ## Relationships
-
-- **`tests/support/stub.ts`** – imports `asStub`, a utility that casts an empty object to a given type without runtime cost; used to fill the `config` field of the `okResponse` helper.
+- `tests/support/stub.ts`: supplies `asStub`, used to build the empty `InternalAxiosRequestConfig` inside `okResponse`.
 
 ## Notes
-
-- The spy target is `instance.request`, not MSW handlers. The test inspects the **first argument** passed to `request` (i.e. the config `orvalMutator` assembles); it never asserts on a network round-trip.
-- All four tests follow the same pattern: `vi.spyOn(instance, 'request').mockResolvedValue(okResponse(…))`, then call `orvalMutator(config, options)`, then read `request.mock.calls[0]?.[0]`.
-- The file's docblock explicitly calls out that no other spec exercises the two-argument merge path; if `orvalMutator`'s signature or merge order changes, these tests are the regression guard.
+- The tests spy on `instance.request` (imported from `@/infrastructure/http/client.ts`) instead of using MSW. They inspect the config object `orvalMutator` builds (`request.mock.calls[0]?.[0]`), not the network behavior.
+- Every test returns its promise rather than using `async`/`await`.
+- The spy is created with `vi.spyOn` in each test. The file does not restore or reset mocks itself, so any cleanup depends on the Vitest configuration.
+- The third test's title says "config winning on conflict", but its assertions check only that non-header values pass through. No conflicting key is asserted.

@@ -1,41 +1,54 @@
 ---
 source: src/modules/returns/components/ReturnRequestForm.vue
-sha256: 07917405fa7b5e73197e1f5161034849462e80796bd98e4ae256fed8c2e594b5
-signature: 64753a10e9383e8c0d0d430af2142f015d31a19156cd2fc5acad9ede12441bf2
-generated_at: 2026-11-10T05:36:31.679431+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c08d59c3f96079e1df0bada79b69309adcfc229b92d34e857ef8d1f2fa330e62
+context_sha256: 2a8cb934afeb7b6605201e7563fb4064eac0cbd4a65045324d83e03206bbe4b5
+generated_at: 2026-12-14T12:34:26.650559+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/components/ReturnRequestForm.vue
 
 ## Purpose
-Customer (and staff) form for opening a return via `POST /returns` with a reason other than withdrawal. Lets the user pick which order lines to send back, how many of each, a reason, an optional note, an optional remedy preference, and (staff-only) the date the buyer asked. The right of withdrawal lives in the sibling `WithdrawalPanel`; this form covers defective goods, wrong items, or "other," including partial returns.
+The customer-facing form for opening a return (`POST /returns`) with a reason other than `withdrawal`. It covers faulty or wrong goods, other reasons, and sending back only part of an order. The right of withdrawal stays a separate reason-free button in `WithdrawalPanel`. Staff can also use it for a buyer who phoned. The server re-checks every limit, so the form only blocks impossible requests.
 
 ## Key elements
-- **Props** — `orderId`, `lines` (returnable products with remaining quantity), `reasons` (server-allowed reasons), `staff` (enables date field and waives deadline), `exceptions` (past-deadline reasons staff may waive).
-- **`expanded` / `collapse()`** — toggle between a single button and the full form; collapsing resets form state and clears any blocking error.
-- **`schema` (zod)** — validates `reason`, `note`, `preferredRemedy`, `requestedAt`, and `lines` (record of productId → quantity string). Quantity is a string in the form and coerced to a number at submit time.
-- **`reasonChoices` / `reasonOptions`** — filters the fixed `REASONS` constant (`defective`, `wrong_item`, `other`) against the server-supplied `props.reasons`.
-- **`choosesRemedy` / `remedyOptions`** — shows a remedy select only when `hasRemedyChoice` is true for the chosen reason.
-- **`isLineShut`** — for non-staff users, a line with `withdrawable: false` (Art. 16 goods) is unticked when reason is `other`.
-- **`reasonIsException`** — computed flag when the chosen reason appears in `props.exceptions`; informational only, the server makes the final call.
-- **`watch` on `form.value.reason`** — prunes lines that the new reason disallows so a blocked item is never submitted.
-- **`submit()`** — validates via `useStructureFormValidation`, maps the form into the store's `openReturn` payload (narrowing strings to union types, trimming note, converting date via `localToIso`), toasts on success, emits `'opened'`, or surfaces a blocking alert on unhandled server errors (e.g. bare 409).
-- **`useBlockingError`** — holds a single server-level message that cannot be tied to a specific field.
+- **Props**: `orderId`, `lines` (`ReturnOptionLine[]`, each with the quantity still returnable), `reasons` (the reasons the server still allows), and optional `staff` and `exceptions` (reasons already past their deadline).
+- **Emit**: `opened`, fired after a return is opened successfully so the owning page can re-read the order and list.
+- **Named block**: a separate `<script>` block sets `name: 'ReturnRequestForm'`. It gives devtools and `<KeepAlive>` a stable name.
+- **`REASONS` / `reasonChoices` / `reasonOptions`**: the selectable reasons are `defective`, `wrong_item` and `other`, filtered by `props.reasons`. `withdrawal` is deliberately excluded.
+- **`schema`** (zod): validates the following fields.
+  - `reason` must be one of the allowed choices.
+  - `note` uses `returnNoteSchema`.
+  - `preferredRemedy` is a plain string.
+  - `requestedAt` is empty or a valid, not-future date (`isStatedInTime`).
+  - `lines` is a record of productId to quantity string. It must be non-empty, and each quantity must be an integer from 1 up to the remaining amount (`isValidQuantity` / `remainingOf`).
+- **`useStructureFormValidation`**: provides `form`, `formErrors`, `showFormErrors`, `handleSubmit`, `applyServerErrors` and `resetForm`. It re-validates when the locale changes, and an invalid submit shows a `generic.fix-errors` toast.
+- **`choosesRemedy` / `remedyOptions`**: `hasRemedyChoice` decides whether the chosen reason lets the buyer state a preferred remedy. The options come from `REMEDIES`.
+- **`isLineShut`**: for non-staff, the reason `other` shuts lines that are not `withdrawable`. A `watch` on the reason unticks any line the new reason shuts.
+- **`reasonIsException`**: a preview of whether the chosen reason is past its deadline, so opening it would record an exception.
+- **`isPicked` / `setPicked` / `setQuantity`**: manage the ticked lines. Ticking defaults to the full remaining quantity, and the record is replaced rather than mutated so validation sees the change.
+- **`expanded` / `collapse`**: the form starts collapsed behind one button. `collapse` resets the form, clears the error and closes it.
+- **`submit`**: validates, then calls `openReturn`. The payload has these parts.
+  - It always carries `orderId`, `reason` and the ticked `lines`.
+  - It carries the trimmed `note` only when it is non-empty.
+  - It carries `preferredRemedy` only for remedy-eligible reasons.
+  - It carries `requestedAt` only for staff, converted with `localToIso`.
+
+  On success it shows a toast, collapses the form and emits `opened`. On failure it calls `applyServerErrors`, falling back to `reportOpenError` for unmapped errors.
+- **`useBlockingError`**: holds a server refusal that can't attach to a field (such as a closed window or an excluded line).
 
 ## Relationships
-- **`src/modules/returns/store.ts`** — calls `openReturn` to dispatch the API request; reads `loading` to disable the submit button in-flight.
-- **`src/modules/returns/schemas.ts`** — reuses `returnNoteSchema` and `returnNoteMax` for the note field's validation and length cap.
-- **`src/modules/returns/domain/remedy.ts`** — imports `REMEDIES` (ordered list) and `hasRemedyChoice` to gate the remedy select.
-- **`src/modules/returns/domain/statement.ts`** — imports `isStatedInTime` (date validation) and `localToIso` (local → ISO conversion for staff-supplied dates).
-- **`src/modules/returns/components/StatedAtFields.vue`** — rendered sub-component for the staff "date the buyer asked" input.
-- **`src/modules/returns/components/WithdrawalPanel.vue`** — sibling component handling the reason-free withdrawal button; this form explicitly excludes `withdrawal` from its reason list.
-- **`src/modules/returns/tests/return-request-form.spec.ts`** — unit/integration tests for this component's validation, submit, and edge-case behavior.
-- **`src/modules/returns/tests/withdrawal-panel.spec.ts`** — tests the sibling panel; shares the same store and option context but is not imported here.
+- **`src/modules/returns/store.ts`**: `useReturnsStore` supplies `openReturn` and the `loading` ref, which prevents double submits.
+- **`src/modules/returns/schemas.ts`**: supplies `returnNoteSchema` and `returnNoteMax`.
+- **`src/modules/returns/domain/statement.ts`**: supplies `isStatedInTime` and `localToIso` for the staff "day asked" date.
+- **`src/modules/returns/domain/remedy.ts`**: supplies `hasRemedyChoice` and `REMEDIES`.
+- **`src/modules/returns/components/StatedAtFields.vue`**: imported by this component for the staff date input.
+- **`src/modules/returns/components/WithdrawalPanel.vue`**: the sibling that owns the withdrawal path, which this form excludes. Both components have their own specs (`return-request-form.spec.ts`, `withdrawal-panel.spec.ts`).
+- **`src/modules/returns/tests/return-request-form.spec.ts`**: tests this component.
+- **`@guebbit/vue-toolkit`**: the notifications store and the form validation composable.
 
 ## Notes
-- `reason` starts as an empty string (not a default) so the form never implies a reason the customer didn't pick; the zod schema uses `z.string().refine(...)` rather than `z.enum` to allow that initial empty state.
-- `lines` is a flat `Record<string, string>` in the form (productId → quantity-as-string) and is converted to an array of `{ productId, quantity }` only at submit time.
-- Ticking a line pre-fills the quantity to the full remaining amount; the customer is expected to lower it. The record is **replaced** (spread) rather than mutated so the zod validator sees the change.
-- `onUnmapped` in `applyServerErrors` catches rejections that carry no field-level message (bare 409, closed window) and routes them to the blocking alert; without it the customer would see no feedback at all.
-- The staff flag also disables `isLineShut`, so a staff member can tick Art. 16-excluded lines even with reason `other`.
+- `reason` starts empty on purpose, because a default reason would be a claim the customer never made.
+- `onUnmapped` also runs for rejections with no field or form message, such as a bare 409. In that case the blocking alert is the only thing the user sees.
+- `reasonIsException` is only a preview. The server judges the deadline on the day the buyer asked.
+- Staff are never blocked by `isLineShut`.

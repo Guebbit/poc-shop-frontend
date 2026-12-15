@@ -1,31 +1,38 @@
 ---
 source: src/modules/products/translations-body.ts
-sha256: 151b5cf81f97a0096707efdc1f99c599a4db4b71728c5ee7489559a1c59036e3
-signature: 9fef486a7df3952c743fbe51cfb4ad579309dc17fb08edbdcc701c594b590392
-generated_at: 2026-11-10T05:33:27.999339+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9027b35b7dee91b35f8c2b3d52d5cfa1dc85a091a5c8778ce89b5619140ba4be
+context_sha256: 8eca071d2d85dae7850ee1b1803833919cc049b9d1811f6590953f99c87602e1
+generated_at: 2026-12-14T12:32:03.139552+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/translations-body.ts
 
 ## Purpose
-
-Transforms the product form's per-locale translation entries into the exact JSON body the API contract expects, handling the difference between creating a new product (omit blank fields) and patching an existing one (explicitly send `null` to clear fields).
+Converts a product's translations between the form's shape and the API's wire shape. The form keeps one map with a tab per language (default language first). The API instead puts the default language in the product's top-level `title`/`description` and sends only the other languages in `translations`. The file also handles the one place a blank field is spelled differently: it is left out on create and sent as `null` on PATCH (RFC 7396, the only way to clear a field).
 
 ## Key elements
-
-- **`isBlank`** (internal) — Returns `true` when a description is `undefined`, empty, or whitespace-only.
-- **`toCreateTranslations`** — Builds the `POST /products` body. Blank descriptions are omitted entirely; a locale whose entry is `null` is dropped from the output (nothing to clear on a new product).
-- **`toPatchTranslations`** — Builds the `PATCH /products/{id}` body (RFC 7396 JSON Merge Patch). Blank descriptions are sent as `null` (the only way to clear them); a locale whose entry is `null` is kept as `null` (deletes that locale on the server).
+- `toFormTranslations(source, translations, fallbackLocale)`: builds the form map for a loaded product. It puts the stored default-language `source` under the `fallbackLocale` key (if present) and spreads the other languages' rows after it.
+- `toCreateFields(translations, fallbackLocale)`: builds the `POST /products` body fields.
+  - Returns `title`, a `description` only when not blank, and `translations` for the non-default locales.
+  - Drops any locale whose entry is `null`.
+  - Omits blank descriptions inside each locale.
+- `toPatchFields(translations, fallbackLocale)`: builds the `PATCH /products/{id}` body fields.
+  - Returns `title`, `description` and `translations`.
+  - A blank description becomes `null`, at the top level and in each locale.
+  - A locale entry that is `null` stays `null`, which deletes that locale.
+- `defaultFields` (private): pulls the default-language slot out as `{ title, description }`. The title falls back to `''` if the slot is missing.
+- `isBlank` (private): true for an `undefined`, empty or whitespace-only description.
 
 ## Relationships
-
-- **`ProductCreate.vue`** — Consumes `toCreateTranslations` to serialize the form before submitting a new product.
-- **`ProductEdit.vue`** — Consumes `toPatchTranslations` to serialize the form before submitting an update.
-- **`translations-body.spec.ts`** — Unit-tests both exported functions and the `isBlank` helper.
+- Imports `ProductTranslationFields`, `ProductTranslationsPatch` and `ProductTranslationsWrite` from `@types`.
+- `src/modules/products/views/ProductCreate.vue` and `src/modules/products/views/ProductEdit.vue` are neighbors in the graph. Their roles fit the create and edit flows, which would use the create/patch builders, and the edit view would use `toFormTranslations` to load a product. The file itself doesn't show how they call it.
+- `src/modules/products/tests/translations-body.spec.ts` is the spec for this module.
+- `src/modules/products/index.ts` is the module's entry point and is a graph neighbor of this file. The file doesn't show whether it re-exports these functions.
 
 ## Notes
-
-- The API contract enforces `minLength: 1` on description strings, so this module never sends an empty or whitespace-only string — it either omits the key (create) or sends `null` (patch).
-- The `null`-as-locale-entry convention (delete a locale) is only meaningful on PATCH; on CREATE it is silently dropped.
-- Both functions are pure and synchronous — no side effects, no async I/O.
+- The contract refuses `''` everywhere, so descriptions are only ever omitted (create) or `null` (patch). Titles are passed through as-is.
+- A whitespace-only description counts as blank.
+- The default-language title becomes `''` if its slot is missing, so the caller has to make sure that slot exists.
+- On create, a `null` locale is dropped because there is nothing to delete yet. On patch, it is kept as `null` to delete the locale.
+- Both builders drop the default locale from `translations`, because it travels as the top-level fields.

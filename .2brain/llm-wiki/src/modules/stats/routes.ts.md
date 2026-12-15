@@ -1,31 +1,28 @@
 ---
 source: src/modules/stats/routes.ts
-sha256: 5b29c4cffabbb23f3e6486afbe3f35e86843fb779096906e9d2d5e8c20ada3eb
-signature: 5b29c4cffabbb23f3e6486afbe3f35e86843fb779096906e9d2d5e8c20ada3eb
-generated_at: 2026-11-10T05:49:28.877882+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b29c4cffabbb23f3e6486afbe3f35e86843fb779096906e9d2d5e8c20ada3eb
+context_sha256: efc01e2cfce4fc0263c8be8a0540b76f1d4c81dc731655753cef33b01f72ea99
+generated_at: 2026-12-14T12:52:22.322203+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/routes.ts
 
 ## Purpose
-
-Defines the two route records for the stats domain (a general dashboard and a per-product sales view). Both views are lazy-loaded via dynamic `import()` so the chart library they depend on is fetched only when a user actually navigates to one of the pages.
+Defines the route table for the stats domain: two admin pages, a dashboard and a per-product sales view. Both components are lazy-loaded with dynamic `import()`, so the chart library behind them only downloads when one of the pages is opened.
 
 ## Key elements
-
-- **default export** — An array of two `RouteRecordRaw` entries, type-checked with `satisfies RouteRecordRaw[]`.
-  - `StatsDashboard` (`/sales/stats`) → lazy-imports `./views/StatsDashboard.vue`.
-  - `StatsProductSales` (`/sales/stats/products/:productId`) → lazy-imports `./views/StatsProductSales.vue`; sets `props: true` so the `:productId` route param is injected as a component prop.
-- Both routes carry `meta: { access: 'auth', can: ['read', 'Stats'] }`, meaning an authenticated user with the `read:Stats` permission (granted to manager/admin roles server-side) may access them.
+- **Default export**: an array of `RouteRecordRaw` entries, checked with `satisfies RouteRecordRaw[]`.
+- **`StatsDashboard`**: path `sales/stats`, loads `src/modules/stats/views/StatsDashboard.vue`. Title key is `stats-page.page-title`.
+- **`StatsProductSales`**: path `sales/stats/products/:productId`, loads `src/modules/stats/views/StatsProductSales.vue`. It sets `props: true`, so `productId` is passed to the component as a prop. Title key is `stats-page.product-sales-title`.
+- **Route `meta`**: both routes use `access: 'auth'`, `can: ['read', 'Stats']`, and a `title` i18n key.
 
 ## Relationships
-
-- **`src/modules/stats/module.ts`** — Imports the default export from this file to register the two routes with the Vue Router instance for the stats module.
-- **`src/modules/stats/tests/routes.spec.ts`** — Unit-test file that exercises the route table (paths, names, meta, lazy-load shape).
+- `src/modules/stats/module.ts` is the module entry point in the same directory. This file is a route table and doesn't import the module file or anything else at runtime. It only imports the `RouteRecordRaw` type from `vue-router`.
+- `src/modules/stats/tests/routes.spec.ts` is the spec for this route table.
+- The view components under `src/modules/stats/views/` are loaded lazily and are not imported eagerly.
 
 ## Notes
-
-- The permission is expressed as the two-element array `['read', 'Stats']` in `meta.can`, not a string. Ensure any router guard that consumes this meta splits the array into the `action` + `subject` pair.
-- `props: true` is only set on `StatsProductSales`; the dashboard route has no dynamic params and omits it.
-- Titles reference i18n keys (`stats-page.page-title`, `stats-page.product-sales-title`) rather than literal strings.
+- The paths have no leading slash, so they are relative. They're presumably nested under a parent route that is registered elsewhere.
+- The `read:Stats` permission is granted by the server to manager and admin. The subject has no own-rows rule, so the plain `read` action works as the staff-only door.
+- `meta.access`, `meta.can` and `meta.title` are consumed elsewhere, such as a router guard and the title handling. This file only declares them.

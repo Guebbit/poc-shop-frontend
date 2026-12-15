@@ -1,30 +1,26 @@
 ---
 source: src/infrastructure/http/download.ts
-sha256: e00f8ed5cd0ada4db918a1ce10b85d4e0fd3cf6737a8ecb2d15335aac37e7c36
-signature: 358d1d74568321cfcf5a2753c9149344250f6e05eae1c1e5d631eb141b813942
-generated_at: 2026-11-10T03:02:58.500172+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 05943c0036fc0a0a3fb1b5ead9c25c39eaa2c42455fd5d179e70beb03ef2b1fb
+context_sha256: 571c66f166dc4693fafc6b7026dfa8b24774fd6bf6608fd4c1b8aa2bd2189593
+generated_at: 2026-12-14T09:57:14.883378+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/download.ts
 
 ## Purpose
-
-Client-side download helper that turns a blob `AxiosResponse` carrying a `Content-Disposition` header (RFC 6266 / 8187) into a `File` object bearing the server-specified name. Call sites then save `file.name` without inventing one. It is a leaf of the HTTP tier: it imports only the `content-disposition` parser and `@guebbit/js-toolkit`.
+Client-side download support for the shared axios instance. The server names every file it sends via `Content-Disposition` (RFC 6266), so this file turns a blob response carrying that header into a `File` bearing the server's name. Call sites then save `file.name` rather than inventing one. It is a leaf of the http tier: it imports only the header parser (`content-disposition`), `downloadBlob` from `@guebbit/js-toolkit`, and the axios `AxiosResponse` type, nothing else from the app.
 
 ## Key elements
-
-- **`filenameOf(header)`** *(internal)* — Extracts `parameters.filename` via `content-disposition.parse`. Returns `undefined` on a malformed header instead of throwing, so a successful download is never lost to a server-side header slip.
-- **`onDownloadResponse(response)`** — Axios response interceptor. If `response.data` is a `Blob` and the `content-disposition` header is a string with a valid filename, it replaces the body with `new File([blob], name)`. All other responses pass through untouched.
-- **`saveDownload(file)`** — Saves a downloaded file to disk via `downloadBlob` from `@guebbit/js-toolkit`. Throws `TypeError` if the argument is not a `File` (i.e. the server never named it), rather than silently saving under an invented name.
+- `filenameOf(header)` (internal): parses a `Content-Disposition` value with `content-disposition`'s `parse` and returns `parameters.filename`, which includes the RFC 8187 `filename*` form. It returns `undefined` if the header is malformed (`parse` throws, caught locally) or names no file.
+- `onDownloadResponse(response)` (exported): a response interceptor. If `response.data` is a `Blob` and the `content-disposition` header is a string with a usable filename, it replaces `response.data` with `new File([blob], name, { type: blob.type })`. In every other case the response passes through untouched. It always returns the response.
+- `saveDownload(file)` (exported): saves a download under `file.name` by calling `downloadBlob(file, file.name)`. It throws a `TypeError` if the argument is not a `File`.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — Registers `onDownloadResponse` as a response interceptor on the shared axios instance.
-- **`src/modules/orders/composables/use-order-documents.ts`** — Consumes `saveDownload` (and the resulting `File`) to persist order-document downloads in the browser.
+- `src/infrastructure/http/install.ts`: a graph neighbor in the same http tier. This file does not reference it, so no interaction is visible here. The module doc only says the interceptor is wired onto the shared axios instance elsewhere.
+- `src/modules/orders/composables/use-order-documents.ts`: a graph neighbor on the consumer side. This file does not reference it. It is the kind of call site `saveDownload` is meant for.
 
 ## Notes
-
-- `content-disposition.parse` is the only way to read the header; it throws on malformed input, so `filenameOf` wraps it in `try/catch` (the sole use of a restricted `catch` in this file, with an inline eslint-disable).
-- `saveDownload` deliberately uses `instanceof File` rather than a cast. A plain `Blob` means the header was missing/malformed **or** the browser could not read it (CORS `exposedHeaders` not set). Throwing makes that condition visible instead of hiding it behind a guessed filename.
-- The module is side-effect-free on import; all behaviour is activated only when `index.ts` wires the interceptor.
+- `saveDownload` narrows with `instanceof File` and never casts. A plain `Blob` means the answer had no usable `Content-Disposition`, or the browser could not read it (see the API's CORS `exposedHeaders`). Saving it under an invented name would hide that, so it throws instead.
+- A malformed header does not fail the request. The plain `Blob` is kept and the failure only shows up later in `saveDownload`.
+- The `try/catch` in `filenameOf` carries an ESLint `no-restricted-syntax` disable, because `parse` has no non-throwing form.

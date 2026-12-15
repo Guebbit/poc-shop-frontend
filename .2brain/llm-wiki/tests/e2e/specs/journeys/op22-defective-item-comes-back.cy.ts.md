@@ -1,35 +1,39 @@
 ---
 source: tests/e2e/specs/journeys/op22-defective-item-comes-back.cy.ts
-sha256: b6b56df89d50b8bd33260921edc6d6e6473b053a4632364554db8b0bfe2210e3
-signature: 911d1d0f0d9a94ca92721d614c048b0fbae2511c239df230edc93ea83d3de1bd
-generated_at: 2026-11-10T07:14:22.125819+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b6b56df89d50b8bd33260921edc6d6e6473b053a4632364554db8b0bfe2210e3
+context_sha256: 326cd4685141cf07152a73fcdae0df8f42eae6974be10d7dd7c4803b7a361fcd
+generated_at: 2026-12-14T14:13:30.013860+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op22-defective-item-comes-back.cy.ts
 
 ## Purpose
-
-End-to-end journey test for **OP22 · A defective item comes back**. It exercises the non-withdrawal return path: a customer reports faulty goods, support either approves or declines (with a coded reason + message), the warehouse receives the approved parcel, and the customer verifies both outcomes, the full refund (delivery included), the inventory restock, a credit note, and the mailed notifications. The test also confirms role isolation (support cannot "receive", warehouse cannot "approve") and that a declined return releases its quantity back into the returnable options.
+A Cypress end-to-end journey (OP22) for the non-withdrawal return path: a customer reports faulty goods, support answers (approves one request, declines the other with a coded reason and message), the warehouse receives the approved parcel, and the customer then sees both outcomes. It checks that each role is offered only its own actions, that the refund covers the full payment including delivery with no deduction, and that the side effects (inventory restock, credit note, mails) happen. Opening a request is out of scope (CU31's story). The file is tagged `requires-module: account, inventory, orders, payments, returns`.
 
 ## Key elements
-
-- **`DECLINE_CODE_LABEL`** / **`DECLINE_REASON`** — The coded reason label and free-text message support selects when declining; reused in UI assertions and mail verification.
-- **`SEEDED_CANCELLATIONS`** (= 1) — Count of seeded withdrawal-cancellation returns that appear alongside the two test subjects; used to size list assertions.
-- **`ReturnLike`**, **`OptionsLike`**, **`PaymentLike`** — Minimal structural types for API responses consumed in this test (return status/lines, returnable options, payment amounts).
-- **`filterReturnsBy(filter, label)`** — Selects an option in the status/reason `<select>` and clicks the search button to narrow the returns list.
-- **`listShows(ids, others?)`** — Asserts the returns list length and that each expected return row exists by its `href$` selector, never by DOM position.
-- **`describe('OP22 · A defective item comes back')`** — Single `it` block that walks the full journey across four roles (support → warehouse → customer) using `cy.step` narration, `cy.apiAs` for state checks, and UI interactions for actions.
+- `DECLINE_CODE_LABEL` / `DECLINE_REASON`: the coded reason ("No defect found") and the free-text message support uses when declining.
+- `SEEDED_CANCELLATIONS`: the seed holds one extra closed withdrawal cancellation, so unfiltered lists show that many more rows.
+- `ReturnLike`, `OptionsLike`, `PaymentLike`: minimal local types for the API responses the test reads.
+- `filterReturnsBy(filter, label)`: picks a `status` or `reason` filter option and clicks search.
+- `listShows(ids, others)`: asserts the number of `return-open` rows and that each expected return id appears, matched by each row's link address (`href$`), not by position.
+- The single `it` runs the whole story, with each phase marked by `cy.step`:
+  1. Support filters the queue.
+  2. Support approves the first return and declines the second. The decline first fails with "A reason is required" and leaves the return `requested`.
+  3. The list is re-filtered by Declined and Approved.
+  4. The warehouse receives the approved return. The receive form shows no deduction and the refund remedy is pre-checked. The return ends `closed`.
+  5. The refund equals the payment amount in cents. The inventory ledger shows a "Restock" movement against the order, and there is exactly one credit note.
+  6. The customer sees both returns, the decline reason and message, and no staff actions.
+  7. The customer was mailed "approved", "refunded" and "declined" messages, and the decline mail contains the reason.
+  8. A declined request releases its quantity: it is returnable again via the options API and in the order's request form.
 
 ## Relationships
-
-- **`scripts/e2e/mail-message.ts`** — Provides `mailMentions`, used to assert the decline reason text appears in the "Your return was declined" email body.
-- **`tests/support/e2e/steps.ts`** — Provides `centsOf` (read a money element in cents), `creditNotesOf` (fetch credit notes for an order), `orderMailTo` (fetch/verify a specific order email), and `paymentOfOrder` (fetch the payment record for an order). All four are called during the refund and mail-verification steps.
+- `scripts/e2e/mail-message.ts`: supplies `mailMentions`, used to check that the decline mail contains `DECLINE_REASON`.
+- `tests/support/e2e/steps.ts`: supplies `centsOf` (reads the refund amount from the UI), `creditNotesOf`, `orderMailTo` and `paymentOfOrder`, used for the refund, credit-note and mail assertions.
 
 ## Notes
-
-- The test requires the modules `account`, `inventory`, `orders`, `payments`, `returns` (see the `requires-module` comment) — these must be enabled in the e2e environment or the test will fail at seed time.
-- `cy.subjectId('return.requested')` and `cy.subjectId('return.requestedSecond')` pull the two seeded return IDs; the test relies on the seed providing exactly two "requested" defective-goods returns plus one closed withdrawal cancellation.
-- Refund assertion compares the UI refund in **cents** against `payment.amount × 100`, confirming delivery is included (no handling deduction for faulty goods).
-- The declined-return re-request check uses `check({ force: true })` on checkboxes because the elements may be partially obscured in the order detail view.
-- Role isolation is verified by asserting the *absence* of the other role's action buttons (`return-receive-form` on support, `return-approve` / `return-decline-form` on warehouse).
+- The test also uses custom Cypress commands defined elsewhere (`cy.restore`, `cy.subjectId`, `cy.loginAs`, `cy.switchUser`, `cy.apiAs`, `cy.pickOption`, `cy.step`).
+- The return ids come from seeded subjects `return.requested` and `return.requestedSecond`.
+- `beforeEach` visits `/en`, restores the seed with `cy.restore()`, then visits again.
+- The roles used are `support`, `warehouse`, `user` and `admin` (admin only for payment and credit-note lookups).
+- Staff-only controls are asserted absent for the wrong role (support has no receive form, the warehouse has no approve or decline, the customer has no staff action buttons).

@@ -1,49 +1,45 @@
 ---
 source: src/modules/wishlist/store.ts
-sha256: 7b3888ad8847c9f6688b7637d5b509ae4c62da862e8a931cfeba565972e52e34
-signature: 6ef738e8fc4f1af864d31026a686a6c60142371514c54601eb7e44829153f71b
-generated_at: 2026-11-10T06:19:28.905220+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a2925185cb7524825b39a1edee66e2fe09b3d4bfcf0773e9b48056f80e1d5a5e
+context_sha256: 6e3c90e9ecaf49dda707dc3dd943c78c6c690912cdf4471a72d4b4d44d282647
+generated_at: 2026-12-14T13:22:00.359777+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/wishlist/store.ts
 
 ## Purpose
-
-Pinia store (`useWishlistStore`) for the wishlist module. It holds the visitor's saved product ids and exposes toggle, fetch, and move-to-cart actions. Every mutating action replaces the local `items` list wholesale with the payload the API returns, and `moveToCart` additionally refetches the cart store so the header badge reflects the write immediately.
+Pinia store (`useWishlistStore`) holding the visitor's saved products as id-only `WishlistItem` lines. Every mutating action replaces the local list wholesale with the payload the API returned. `moveToCart` also refetches the cart store, so the header badge can't lag behind the write.
 
 ## Key elements
-
-- **`useWishlistStore`** – The Pinia store (setup-style, key `'wishlist'`). Exposes `items`, `isSaved`, `loading`, `fetchWishlist`, `ensureWishlist`, `addToWishlist`, `removeFromWishlist`, `moveToCart`.
-- **`items`** (`ref<WishlistItem[]>`) – The saved lines; always overwritten in full by an API response, never mutated in place.
-- **`tickets`** (`createRequestTickets()`) – Ordering guard: a slow, older response is discarded if a newer one has already landed; reset on viewer change.
-- **`replaceItems(call)`** – Internal helper that runs a request through `fetchAny`, checks the ticket, and assigns `data.items` to `items`.
-- **`shared`** (local `let`) – In-flight or completed promise for a single `GET /wishlist`; lets many heart icons share one network call. Invalidated on failure or viewer change.
-- **`savedProductIds`** (`computed`) – A `Set` of product ids for O(1) membership checks.
-- **`isSaved(productId)`** – Boolean lookup used by heart-icon components.
-- **`fetchWishlist`** – Always hits the server via `getWishlist()`.
-- **`ensureWishlist`** – Caches the first successful read (or a failure); toasts an error once on failure then forgets the cache. Never rejects.
-- **`addToWishlist(productId)`** – Calls `createWishlistItem({ productId })`; idempotent server-side.
-- **`removeFromWishlist(productId)`** – Calls `deleteWishlistItem(productId)` to remove a saved line.
-- **`moveToCart(productId)`** – Calls `moveWishlistItemToCart(productId)`, then calls `useCartStore().fetchCart()` to keep the badge in sync.
-- **`useResetOnViewerChange`** – Clears `tickets`, `items`, and `shared` when the logged-in viewer changes.
+- **`useWishlistStore`**: the only export. It's a setup-style Pinia store with id `'wishlist'`.
+- **`items`**: a `ref<WishlistItem[]>` of the saved lines.
+- **`loading`**: the loading flag from the toolkit's `useStructureRestApi` (resource key `wishlist`, shared `queryClient`). Its `fetchAny` wraps every API call.
+- **`isSaved(productId)`**: an O(1) lookup backed by the computed `savedProductIds` Set. Heart icons read it.
+- **`fetchWishlist()`**: always calls `getWishlist` on the server.
+- **`ensureWishlist()`**: a memoized read for components that only need to know what's saved.
+  - The first call fetches, and later calls reuse that promise, so many hearts cost one `GET /wishlist`.
+  - On failure it toasts once via `notifyErrorMessages`, clears the cached promise, and resolves `undefined`. It never rejects.
+- **`addToWishlist(productId)`**: calls `createWishlistItem({ productId })`. The server treats this as idempotent.
+- **`removeFromWishlist(productId)`**: calls `deleteWishlistItem`.
+- **`moveToCart(productId)`**: calls `moveWishlistItemToCart`, stores the returned list, then awaits `useCartStore().fetchCart()`. It resolves with the `CartWarning[]` from the answer. The array is empty on success. If stock held the product back, it holds a warning and the line stays saved.
+- **`replaceItems(call)`** (internal): runs a call through `fetchAny`. It takes a ticket from `tickets` and writes `items` only if that ticket is still the latest.
 
 ## Relationships
-
-- **`@api`** (`getWishlist`, `createWishlistItem`, `deleteWishlistItem`, `moveWishlistItemToCart`) – Generated REST client calls used by every action.
-- **`@/modules/cart`** (`useCartStore`) – Imported solely so `moveToCart` can refetch the cart after the server-side move.
-- **`@guebbit/vue-toolkit`** (`useStructureRestApi`, `useNotificationsStore`) – Provides the `loading`/`fetchAny` wrapper and the notification sink for error toasts.
-- **`@/infrastructure/query-client`** (`queryClient`) – Passed into `useStructureRestApi` so requests participate in the app-wide query cache.
-- **`@/infrastructure/utils/use-reset-on-viewer-change`** – Hooks the store's reset logic to the viewer-change event.
-- **`@/infrastructure/utils/request-ticket`** (`createRequestTickets`) – Supplies the ordering primitive.
-- **`src/modules/wishlist/views/Wishlist.vue`** – Primary consumer; renders the saved lines and calls the store's actions.
-- **`src/modules/wishlist/components/WishlistToggle.vue`** – Heart-icon component; reads `isSaved` and calls `addToWishlist` / `removeFromWishlist` / `ensureWishlist`.
-- **Tests** (`store.spec.ts`, `store-ordering.spec.ts`, `move-to-cart-checkout-key.spec.ts`, `wishlist-toggle.spec.ts`, `wishlist-view.spec.ts`) – Cover store behavior, ticket ordering, move-to-cart cart refresh, and component interactions.
+- **`src/modules/wishlist/views/Wishlist.vue`** and **`src/modules/wishlist/components/WishlistToggle.vue`** are the consumers. The toggle is the "heart" that `isSaved` and `ensureWishlist` serve, and the view joins the saved ids against its own product data.
+- **`src/modules/wishlist/index.ts`** is the module entry point for the store.
+- **`@/modules/cart`**: `moveToCart` calls `useCartStore().fetchCart()`. This is the store's only dependency on cart.
+- **`@api`**: the generated client calls `getWishlist`, `createWishlistItem`, `deleteWishlistItem` and `moveWishlistItemToCart`.
+- **Infrastructure helpers**:
+  - `createRequestTickets` orders concurrent answers.
+  - `useResetOnViewerChange` clears state when the viewer changes.
+  - `notifyErrorMessages` reports errors.
+  - `queryClient` is shared with the REST slice.
+- **Tests** in `src/modules/wishlist/tests/` cover this store: `store.spec.ts`, `store-ordering.spec.ts` and `move-to-cart-checkout-key.spec.ts`. The toggle and view specs (`wishlist-toggle.spec.ts`, `wishlist-view.spec.ts`) exercise it through the components.
 
 ## Notes
-
-- **Wholesale replace, never merge.** The store never splices or patches `items`; it trusts the API payload as the single source of truth. Do not add optimistic local mutations.
-- **`ensureWishlist` vs. `fetchWishlist`.** Components that only need "is this saved?" should use `ensureWishlist` (deduplicates, swallows errors). `fetchWishlist` is the explicit "always ask the server" path (e.g. pull-to-refresh in `Wishlist.vue`).
-- **`shared` is a `let`, not a `ref`.** It is internal cache bookkeeping and is intentionally not exposed on the store's public API.
-- **Ticket ordering is store-local.** It guards only this store's `items`; it does not coordinate with the cart store's own in-flight requests.
-- **`moveToCart` chains two async calls.** The returned promise resolves only after *both* the wishlist move and the cart refetch complete; callers awaiting it will not see a stale badge.
+- **Stale answers are dropped.** A slower, older response never overwrites a newer one. A viewer change calls `tickets.reset()`, which invalidates responses still in flight for the previous person.
+- **Viewer change reset.** It clears `items` and the cached `shared` promise, so the next person's hearts ask the server afresh.
+- **Return values differ by action.** Actions resolve with the list the store holds after the call. If a newer answer already landed, that is the newer list rather than the call's own payload. `moveToCart` resolves with warnings instead.
+- **No cart payload is invented.** The cart is refetched from the server rather than patched locally.
+- **`ensureWishlist` is the only action that swallows errors.** The other actions leave error handling to `fetchAny` and the caller.

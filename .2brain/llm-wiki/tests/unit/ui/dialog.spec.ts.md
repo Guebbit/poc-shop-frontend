@@ -1,32 +1,26 @@
 ---
 source: tests/unit/ui/dialog.spec.ts
-sha256: 51ce9fec618625056dcbcca9d5bc0cee5a9f0a8c628597a7b2522c3bdd906835
-signature: 51ce9fec618625056dcbcca9d5bc0cee5a9f0a8c628597a7b2522c3bdd906835
-generated_at: 2026-11-10T08:25:01.176640+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T15:08:48.131503+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/dialog.spec.ts
 
 ## Purpose
-
-Unit test suite for the `useDialogStore` Pinia store. It verifies the store's core contract: `confirm` enqueues a question and returns a Promise, and `answer` resolves the next queued question with the viewer's boolean decision — in strict FIFO order, one click per question.
+Unit tests for `useDialogStore`, a Pinia store that holds a queue of confirmation questions, each answered by exactly one promise. The store is imported through the `@/ui/dialog.ts` module alias. The tests exercise the store directly, with no component tree. The host component is described as a thin Vuetify wrapper, so the contract lives in the store: `confirm` resolves with the viewer's answer, in order, and a dismissal is `false`.
 
 ## Key elements
-
-- **`beforeEach`** — resets to a fresh Pinia instance (`setActivePinia(createPinia())`) before each test.
-- **`describe('useDialogStore')`** — top-level suite containing five `it` blocks:
-  - *queues the question* — asserts `store.confirm({ message, color })` pushes a matching entry onto `store.queue`.
-  - *resolves true / resolves false* — asserts the Promise returned by `confirm` settles with `true` or `false` respectively after `store.answer(...)`.
-  - *FIFO ordering* — enqueues two questions, answers them sequentially, and verifies each Promise resolves with its own answer and the queue drains to zero.
-  - *ignores answer with nothing asked* — asserts `store.answer(true)` on an empty queue does not throw.
+- `beforeEach`: installs a fresh Pinia with `setActivePinia(createPinia())`, so each test gets an isolated store.
+- **queues the question**: `confirm({ message, color })` adds one entry to `store.queue` that matches the given options.
+- **carries the link**: a `link` (`to`, `label`, `note`) is passed through unchanged to the queued item. When no link is given, the item has no `link` property.
+- **accept / decline**: `store.answer(true)` resolves the pending `confirm` promise with `true`, and `answer(false)` resolves it with `false`.
+- **ordering**: `answer` resolves only the first question in the queue, so one click answers one question. Questions resolve in the order they were asked, and the queue ends up empty.
+- **`declineAll`**: resolves every pending question with `false` and empties the queue.
+- **empty queue**: calling `answer(true)` with nothing asked does not throw.
 
 ## Relationships
-
-No graph neighbors are defined for this file. It imports `useDialogStore` from `@/ui/dialog.ts`, `vitest` for the test API, and `pinia` for store isolation, but none of these are tracked as graph edges.
+Its only import from the codebase is `useDialogStore` from `@/ui/dialog.ts`. The other imports are `vitest` and `pinia`. The dependency graph lists no neighbors, so there are no other tracked interactions.
 
 ## Notes
-
-- The `// eslint-disable-next-line @typescript-eslint/no-floating-promises` on the first test is intentional: that test only checks queue state and never awaits the Promise.
-- The store is designed so a dismissal (closing the dialog) is equivalent to answering `false`; there is no `undefined`/`null` resolution path.
-- Tests use `return expect(answer).resolves.toBe(...)` rather than `await` to keep Vitest's native async assertion handling.
+- Tests that don't await `confirm` use `void` and an ESLint disable for `no-floating-promises`. The stated reason is that `confirm` settles with the viewer's answer and never rejects.
+- Async tests return the `expect(...).resolves` assertion or a `Promise.all` chain instead of using `async`/`await`.

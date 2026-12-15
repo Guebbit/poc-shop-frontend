@@ -1,32 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/cu11-cancel-paid-order.cy.ts
-sha256: 676048025f56f181c8fa17d2cf843b1eef31bafb79bb3273ef7ef3498508b3f5
-signature: 492e8688c8a4fc59a8e48430aa32c39aa163e5ccf045a8ff8f45d3578ab10b3e
-generated_at: 2026-11-10T06:54:22.433217+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 50af54084ff9650f2bea4ccf63c43fc6a708b235fff7fa280c89d34de45b0a0f
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:54:31.601485+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu11-cancel-paid-order.cy.ts
 
 ## Purpose
-
-Cypress E2E test for the CU11 journey: a customer cancels a paid, not-yet-dispatched order and verifies the three downstream effects — full card refund, inventory restoration, and credit-note issuance. It also confirms the buyer receives two emails (cancellation and refund) and that the order page reflects the new state.
+A Cypress end-to-end journey (CU11) in which a customer cancels a paid, not-yet-dispatched order. It checks that cancelling asks for confirmation once, then that three things follow: the card is refunded in full, the units return to inventory, and a credit note is issued against the invoice. It also checks that the buyer receives two emails. The story uses the seeded `order.paid`, so it spends no card budget.
 
 ## Key elements
-
-- **`PaymentLike`** – interface narrowing a payment to `displayStatus`, `status`, `amount`, `amountRefunded` for assertion use.
-- **`OrderLike`** – interface narrowing an order to `status` and `items[].quantity`.
-- **`unitsAvailable(productId)`** – helper that calls the admin API `GET /products/:id` and extracts `available` as a number; needed because the shopper product page only shows an in-stock flag, never the count.
-- **`describe` / `it` block** – single test that walks through: reading pre-state → confirming the cancel dialog (and verifying a declined dialog changes nothing) → asserting `canceled` status → polling for `refunded` payment → verifying two emails → asserting stock increased by the ordered quantity → asserting a credit note exists and is downloadable.
-- **`beforeEach`** – restores a clean DB snapshot, visits `/en`, then restores again to ensure a stable starting page.
+- `// requires-module: account, inventory, orders, payments, products`: header declaring the modules the journey depends on.
+- `PaymentLike` / `OrderLike`: minimal local interfaces for the payment and order fields the test reads (`displayStatus`, `status`, `amount`, `amountRefunded`, `items[].quantity`).
+- `unitsAvailable(productId)`: reads `available` from `GET /inventory/levels/:productId` as `admin`. The shopper's product page shows only in-stock flags, not counts.
+- `describe` / `it`: a single scenario. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Scenario steps:
+  1. Log in as `user`. Record the shelf count before cancelling and the order's total unit quantity. Assert the order is `paid` and that no credit-note row exists yet.
+  2. Click cancel, then decline in the dialog (`app-dialog-cancel`). The order stays `paid`.
+  3. Click cancel again and confirm (`app-dialog-confirm`). The cancel button disappears and the order becomes `canceled`.
+  4. Poll the payment until `displayStatus` is `refunded` and `amountRefunded` equals `amount`. After a reload the page shows "Refunded".
+  5. Check the two emails: "Your order was cancelled" and "Your refund has been issued".
+  6. Check that the admin-read stock equals the previous count plus the order's units, and that the product page still shows "In stock".
+  7. Check that exactly one credit note exists. The order page lists one `order-credit-note-row`, and the download button is enabled.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — source of all four imported helpers: `creditNotesOf` (polls for credit notes against an order), `eventually` (polls a function until a predicate passes, used for the async refund), `orderMailTo` (asserts a specific email arrived for an order), `paymentOfOrder` (fetches the payment linked to an order). The test relies entirely on these for cross-module reads; no other file is imported.
+- Imports `creditNotesOf`, `eventually`, `orderMailTo` and `paymentOfOrder` from `tests/support/e2e/steps.ts`. These cover polling a value until it satisfies a predicate, fetching the order's payment, asserting the order mail, and fetching the credit notes.
 
 ## Notes
-
-- The refund and credit note are written *after* the cancel request returns, so both are read with polling (`eventually` for the refund, `.should()` on `creditNotesOf` for the note) rather than a single immediate assertion.
-- `cy.subjectId('order.paid')` and `cy.subjectId('product.rich')` resolve seeded fixture IDs; the test never creates its own order or product.
-- The cancel flow is exercised twice: first the dialog is opened and *declined* (verifying no state change), then opened and *confirmed*. Both use the same `[data-test=order-cancel]` trigger.
-- The `requires-module` comment at the top lists the backend modules the test depends on: `account`, `inventory`, `orders`, `payments`, `products`.
+- The refund and the credit note are written asynchronously after the cancel request, so the test polls with `eventually` and `creditNotesOf(...).should(...)` instead of asserting immediately.
+- Seeded subjects are `order.paid` and `product.rich`.
+- Payment creation is not exercised here. The file defers it to other journeys (N1 and CU1).
+- Stock is compared as `before + units`, so the test does not depend on absolute inventory values.

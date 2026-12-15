@@ -1,37 +1,31 @@
 ---
 source: src/modules/notifications/types.ts
-sha256: 1afafa98393ca837ce6d954267471bcc173712ed84da71d26c2bb568fd5c5199
-signature: d647d95cd45c229f205988e86d150b6df0c763165cf6a3bc66d17c96979a342c
-generated_at: 2026-11-10T04:50:42.454999+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d363f0ff2c7e10c49c955e101f884d5ed98224ba4a40874d6351ecbee037ce9e
+context_sha256: d4e88a773058b4a9dd97381f4f8cb3573ada3a692ca4ec8b9ee74d5d65642f66
+generated_at: 2026-12-14T11:43:14.699845+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/types.ts
 
 ## Purpose
-
-Defines the presentation-layer shape for the notification bell panel. It is a view-only projection assembled from the toolkit's message store — no API endpoint returns these objects directly, and no logic lives here.
+Declares the view-only shape used by the notification bell's panel. It describes what the panel renders, assembled from the toolkit's message store. No endpoint returns these shapes directly.
 
 ## Key elements
-
-- **`InboxItem`** (exported interface) — one row in the bell panel. Fields:
-  - `id` – server / toolkit message id.
-  - `text` – fully localised sentence ready to render.
-  - `type` – `EToastType` variant used for row colouring (`info` is pre-mapped to `primary`).
-  - `createdAt` – ISO timestamp string as sent by the server.
-  - `target?` – optional `NoticeTarget` linking the row to a screen, when the build ships that route and the reader may open it.
-  - `unread` – whether the owner has not yet opened the bell since arrival.
-  - `audience` – `NotificationAudience` (`own` | `staff`); the panel's tabs split on this.
+- `InboxItem` is the only export. It is an interface for one row of the bell's panel, with these fields:
+  - `id` is the notification's server id, which is also the toolkit message id.
+  - `text` is the finished sentence, already in the reader's language.
+  - `type` is an `EToastType` from `@guebbit/vue-toolkit`. The panel colours the row by it, and `info` is already mapped to `primary`.
+  - `createdAt` is the ISO string the server sent for when it wrote the notification.
+  - `target?` is an optional `NoticeTarget` for the screen the notice is about. The bell links to it only when this build ships the route and the reader may open it.
+  - `unread` is true if the owner has not opened the bell since the notification arrived.
+  - `audience` is a `NotificationAudience` from `@types`. `own` means the notice is about the reader as a person or buyer. `staff` means it is a work notice sent because the reader's role does that work. The panel's tabs split on this field.
 
 ## Relationships
-
-- **`src/modules/notifications/store.ts`** – Consumes `InboxItem` as the item shape for the store's exposed state / selectors that feed the bell panel.
-- **`@guebbit/vue-toolkit`** – Source of the `EToastType` enum used for the `type` field.
-- **`@types`** – Source of the `NotificationAudience` type.
-- **`@/kernel/registry`** – Source of the `NoticeTarget` type.
+- Imports the `NoticeTarget` type from `./notice-registry`, which supplies the type of `target`.
+- Imports `EToastType` from `@guebbit/vue-toolkit` and `NotificationAudience` from `@types`.
+- `index.ts` and `store.ts` are graph neighbors. The file content doesn't show how they use `InboxItem`.
 
 ## Notes
-
-- This file is types-only; it has no runtime exports and should be imported with `import type` to avoid pulling in side-effects.
-- The `type` field is *already* mapped (`info` → `primary`) by the time it reaches this shape, so the panel should not re-map.
-- `target` is genuinely optional: many notifications (e.g. buyer messages) carry no navigable destination, so panel code must guard for `undefined`.
+- The file contains types only, with no runtime code. All imports are `import type`.
+- `target` is typed `NoticeTarget | undefined`, so it can be omitted or set to `undefined` explicitly.

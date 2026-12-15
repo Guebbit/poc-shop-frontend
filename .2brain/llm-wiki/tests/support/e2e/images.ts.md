@@ -1,33 +1,29 @@
 ---
 source: tests/support/e2e/images.ts
-sha256: a67bd1ca130961334645132f9fa40137ab92ac0a2a54e8a6e2802f4af6f05b74
-signature: 748287dbfc105284da6473bb14bf6ea9c79df9181fe4132c12fd50f0f05b92e6
-generated_at: 2026-11-10T07:30:55.572616+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d5192bfafb8b1e0b2e15c6c2de1191ce8f387287f993102c0a78ba6eedf14e02
+context_sha256: e43fe3d92ba70057cac8f1e824f440458a177b9508a52887b3751419b712d16a
+generated_at: 2026-12-14T14:26:59.554398+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/images.ts
 
 ## Purpose
-
-Shared helper for every e2e spec that uploads an image. Because a RabbitMQ broker runs the image digest asynchronously off the HTTP request, a page's first paint can still show a pre-digest (or placeholder) value. This file provides a reload-and-re-read polling loop (`pollForImageSource`) and a canonical regex (`UPLOAD_PATH`) for recognising a post-digest upload, so specs don't each reimplement the wait.
+Shared Cypress helper for specs that upload an image. A RabbitMQ broker runs the image digest off the request, so a page's first paint may show the pre-digest `src`. Neither app pushes the update, so the helper reloads the page between reads until the final `src` appears or a deadline passes.
 
 ## Key elements
-
-- **`UPLOAD_PATH`** (exported `RegExp`) – Matches the API's upload path shape: optional `http(s)://host` prefix, then `/images/<owner-hex>-<24-hex-hash>.<ext>` (`png|jpg|jpeg|webp`). Deliberately does **not** match paths under `seed/` (seeded images are not uploads).
-- **`pollForImageSource(selector, pattern, deadline?)`** (exported `Cypress.Chainable<string>`) – Reloads the page and re-reads the element's `src` until it matches `pattern` or `deadline` elapses. On each pass it first asserts the `src` is not the bundled `no-image-placeholder`, then either resolves immediately (pattern matched) or waits 500 ms, reloads, and recurses. Defaults to a 15 s deadline.
-- **`DIGEST_TIMEOUT_MS`** (module-private, 15 000) – Upper bound on how long a spec will wait for the broker to finish digesting.
-- **`DIGEST_POLL_INTERVAL_MS`** (module-private, 500) – Pause between successive reload-and-read cycles.
+- `UPLOAD_PATH` (exported `RegExp`): matches the path the API returns for an uploaded file, `<owner>-<24-hex-content-hash>.<ext>`. The extension is png, jpg, jpeg or webp. An optional `http(s)://host` prefix is allowed, and the owner is variable-length hex. Seeded images under `seed/` deliberately do not match.
+- `pollForImageSource(selector, pattern, deadline?)`: exported recursive Cypress helper that returns `Cypress.Chainable<string>`.
+  - It first waits for the element's `src` to be non-empty and not contain `no-image-placeholder`.
+  - If `src` matches `pattern`, or `Date.now() >= deadline`, it yields the last `src` read, matching or not. Otherwise it waits 500 ms, reloads and recurses.
+  - `deadline` defaults to now plus 15 s.
+- `DIGEST_TIMEOUT_MS` (15 000) and `DIGEST_POLL_INTERVAL_MS` (500): module-private tuning constants.
 
 ## Relationships
-
-- **`tests/e2e/specs/uploads.cy.ts`** and **`src/modules/products/tests/e2e/uploads.cy.ts`** – Upload-focused specs that import `UPLOAD_PATH` / `pollForImageSource` to assert the final image after an upload.
-- **`tests/e2e/specs/journeys/ac14-my-details-and-my-picture.cy.ts`** – Journey spec that uploads a profile picture and uses this module to wait for the post-digest `src`.
-- **`tests/e2e/specs/journeys/cu12-buy-again-catalogue-changed.cy.ts`** – Journey spec that relies on the same polling helper after a catalogue image is uploaded.
+The neighbouring specs are `note.cy.ts`, the products `uploads.cy.ts`, `ac14-my-details-and-my-picture.cy.ts`, `cu12-buy-again-catalogue-changed.cy.ts` and `tests/e2e/specs/uploads.cy.ts`. They sit next to this file in the dependency graph, and the header comment says the helper is shared by every spec that uploads an image. They presumably use `UPLOAD_PATH` and `pollForImageSource` to wait for a settled image `src`. The file itself imports nothing and relies on the global `cy` and `Cypress` types.
 
 ## Notes
-
-- The polling strategy is **reload-based**, not XHR-interception: neither front-end app pushes the digest result, so the only reliable signal is a fresh page load.
-- A freshly loaded page briefly shows a bundled `no-image-placeholder` image while the record is still arriving; `pollForImageSource` explicitly rejects that value before testing against the caller-supplied pattern.
-- The `cy.wait` inside the polling loop carries an `eslint-disable` for `cypress/no-unnecessary-waiting`; the wait is intentional and bounded by `deadline`, not an arbitrary sleep.
-- In a single-origin deployment there is no API-host prefix; `UPLOAD_PATH` handles both cases via the optional `(?:https?:\/\/[^/]+)?` group.
+- Without a broker, the first read already matches and the helper returns immediately.
+- The function yields the last `src` even on timeout. It does not fail, so the caller's assertion decides pass or fail.
+- Waiting out the placeholder is needed because a freshly loaded page paints the bundled placeholder until the record arrives. A record whose digest is pending carries a pending image, which is not the placeholder.
+- The `cy.wait` is intentional and has an ESLint disable comment. It is bounded by `deadline` instead of a fixed wait.

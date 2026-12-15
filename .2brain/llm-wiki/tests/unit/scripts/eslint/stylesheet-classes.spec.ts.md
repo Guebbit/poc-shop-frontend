@@ -1,29 +1,31 @@
 ---
 source: tests/unit/scripts/eslint/stylesheet-classes.spec.ts
-sha256: 2aefcb23fa4167a7f557570a1eef83dfd015a1abcb1dd67ecf878020baee9883
-signature: 2aefcb23fa4167a7f557570a1eef83dfd015a1abcb1dd67ecf878020baee9883
-generated_at: 2026-11-10T08:20:05.545437+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2aefcb23fa4167a7f557570a1eef83dfd015a1abcb1dd67ecf878020baee9883
+context_sha256: f2c954868e860989f9f21459df91b8345272677d71af19a0c5044626a821c501
+generated_at: 2026-12-14T15:03:37.914998+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/eslint/stylesheet-classes.spec.ts
 
 ## Purpose
-
-Unit tests for the `scripts/eslint/stylesheet-classes` module, which extracts the set of CSS class names the app defines so the `no-unknown-classes` ESLint rule can differentiate a legitimately styled class from a typo.
+Vitest unit tests for `scripts/eslint/stylesheet-classes`, which reads the app's own CSS classes so the `no-unknown-classes` lint rule can tell a class the app styles from a typo. A global class is valid everywhere. A scoped class is valid only in its own SFC.
 
 ## Key elements
-
-- **`describe('classesOfCss')`** — Verifies that `classesOfCss` collects class names from selectors, `:deep(...)` wrappers, and `@media`-nested rules, while ignoring numeric values (`margin:0.5rem`) and bare type selectors.
-- **`describe('readStylesheetClasses')`** — Builds a throwaway repo tree (global `.css` file, scoped SFC, unscoped SFC, style-less SFC) in a temp dir, then asserts that `readStylesheetClasses` classifies classes into `global` vs. `scopedByFile` correctly.
-- **`describe('ignorePatterns')`** — Confirms that `ignorePatterns` returns a fully anchored, regex-escaped pattern (e.g. `^a\.b$`) for each class name.
+- **`classesOfCss` tests**
+  - Collects class selectors from plain selectors, comma lists, `:deep(...)` and rules nested in `@media`. Pseudo-classes such as `:focus-visible` don't affect the result.
+  - Ignores numbers in values (`0.5rem`) and type selectors, so those return an empty set.
+- **`readStylesheetClasses` tests**
+  - Build a throwaway repo root in the OS temp dir. It contains a `src/styles/main.css` file and three fixture SFCs under `src/ui`, written only for the test and not part of the real repository. One fixture has a `<style scoped>` block, one has an unscoped `<style>` block, and one has no style block. The tests call `readStylesheetClasses(root)` once.
+  - Assert that CSS files and unscoped `<style>` blocks contribute to `found.global`.
+  - Assert that the scoped fixture's classes, including `:deep` ones, go into `found.scopedByFile` under its repo-relative path, and not into `global`.
+  - Assert that the unscoped fixture has no `scopedByFile` entry.
+- **`ignorePatterns` test**: each name becomes an anchored, regex-escaped pattern. `a.b` gives `^a\.b$`, which does not match `aXb`.
 
 ## Relationships
-
-- **`scripts/eslint/stylesheet-classes.ts`** — The sole module under test. This spec imports `classesOfCss`, `ignorePatterns`, and `readStylesheetClasses` from it and asserts on their return shapes (`Set<string>`, `Map<string, Set<string>>`, string).
+- Imports `classesOfCss`, `ignorePatterns` and `readStylesheetClasses` from `scripts/eslint/stylesheet-classes.ts` and tests them directly.
+- The file header names the `no-unknown-classes` rule as the consumer of this module. That rule is not imported or exercised here.
 
 ## Notes
-
-- The temp directory (via `mkdtempSync`) is created at `describe` scope and **never cleaned up**; it lives in the OS temp path for the duration of the process.
-- File fixtures are written synchronously with `writeFileSync` before any `it` runs, so all tests in the `readStylesheetClasses` block share the same on-disk state.
-- Assertions use `.toSorted()` (non-mutating, ES 2023) rather than `.sort()` to avoid mutating the `Set` iterator.
+- The fixture directory is created with `mkdtempSync` at describe time. It is never cleaned up.
+- The tests use `toSorted()`, so set contents are compared order-independently.

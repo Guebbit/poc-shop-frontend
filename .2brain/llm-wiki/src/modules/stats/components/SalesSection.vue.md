@@ -1,42 +1,45 @@
 ---
 source: src/modules/stats/components/SalesSection.vue
-sha256: e14cefa7ba701d93039820045b183840b866e315a0a9295a0181e6070dea6113
-signature: c6fa68867de149808d16625620fe08f8b1751769a949c14bc55791fb2ae6c14f
-generated_at: 2026-11-10T05:47:11.034765+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 35a761131cfc76b8aec2f090ec0d93e204038b661004e726b428857b39d66f74
+context_sha256: e6e3fab1791e1acadf57adaad1d4a05a74e45b3e2caa49f06965e9d6136cf03f
+generated_at: 2026-12-14T12:50:15.604154+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/SalesSection.vue
 
 ## Purpose
-
-Presentational Vue SFC that renders the sales section of the stats dashboard: one block per currency containing headline stat cards (with period-over-period change), two over-time charts (total sales as bars, orders as a line), and a detailed revenue table. It formats pre-computed API figures and exports CSV; it performs no aggregation of its own.
+Renders the sales block of the stats dashboard, with one group per currency. Each group has headline cards that compare against the previous period, two over-time charts (total sales and orders), and a revenue table with CSV export. It is presentational: it formats figures the API already computed and does no sums of its own.
 
 ## Key elements
-
-- **`CARD_FIELDS`** – `as const satisfies` array of the six stat cards (totalSales, netSales, orders, averageOrderValue, netUnits, refunds) with their i18n keys and a `money` flag that controls `formatCurrency` vs. raw string.
-- **`figureNumber`** – Coerces a money string or count to `number`; used only to feed `percentChange`, never for display.
-- **`groups`** (computed) – Maps `props.sales.currencies` into `{ group, cards, charts }` objects ready for the template loop.
-- **`changeText`** – Turns a `percentChange` fraction (or `undefined`) into a localized "no prior / flat / ±X% vs. previous" sentence.
-- **`chartsOf`** – Builds two `ChartModel` objects from a currency's buckets: a bar chart for total sales and a line chart for orders, with localized labels/titles and `Number()` applied only at the chart-series boundary.
-- **`COLUMNS`** – `as const satisfies` array defining the seven revenue-table columns (orders, gross, reversals, net, taxes, shipping, total).
-- **`downloadRevenue`** – Serialises one currency's bucket rows to CSV via `toCsv` and triggers a download through `downloadBlob` from `@guebbit/js-toolkit`.
-- **Template** – Per-currency `<section>` with `CardMaterialStat` cards, two `ChartWithTable` children, a Vuetify `v-table` for the revenue breakdown, and a "Download CSV" button. Includes an empty-state paragraph when `sales` is absent or has no currencies.
+- **Component name**: a separate plain `<script>` block sets `name: 'SalesSection'`, because `<script setup>` can't declare a name. The name is used by devtools and `<KeepAlive>`.
+- **`props.sales`** (optional `SalesStats`): the response of `GET /stats/sales`. Before the first load it is undefined.
+- **`CARD_FIELDS`**: the six cards, in row order: total sales, net sales, orders, average order value, net units and refunds. Each entry has a field key, an i18n title and a flag for money formatting.
+- **`figureNumber`**: converts a figure (money text or count) to a number. It is used only for the percent-change calculation.
+- **`groups`** (computed): maps each currency group to `{ group, cards, charts }`. Each card has a title, a formatted value and a subtitle.
+- **`changeText`**: builds the card subtitle from a change fraction. It returns the "none" text when the change is undefined and the "flat" text when `isFlat` is true. Otherwise it returns a signed percentage in a "vs previous" sentence.
+- **`chartsOf`**: builds two `ChartModel`s per currency, using bucket labels from `formatBucketStart` with the period's time zone (default `UTC`) and interval (default `day`).
+  - `sales` is a bar series of `totalSales`, with the currency as the y-axis title.
+  - `orders` is a line series of order counts, on a separate axis because counts and money do not share one.
+- **`COLUMNS`**: the revenue table columns: orders, gross, reversals, net, taxes, shipping and total.
+- **`downloadRevenue`**: builds a CSV with `toCsv` and saves it as `revenue-<currency>.csv` through `downloadBlob`. It uses the same period labels as the screen.
+- **Template**:
+  - A section with a heading and an empty-state message shown when there is no data.
+  - Per currency, a `CardMaterialStat` for each card, two `ChartWithTable`s, a CSV button and a `v-table` of revenue buckets.
+  - A footnote.
+  - `data-test` hooks: `stats-sales`, `sales-empty`, `sales-currency`, `sales-cards`, `card-<key>`, `revenue-csv`, `revenue-table` and `sales-note`.
 
 ## Relationships
-
-- **`src/modules/stats/components/ChartWithTable.vue`** – Child component; receives a `ChartModel` and renders the chart + its companion table (used twice per currency group).
-- **`src/modules/stats/domain/index.ts`** – Barrel from which `isFlat`, `percentChange`, and `toCsv` are imported.
-- **`src/modules/stats/domain/chart.ts`** – Source of the `ChartModel` type that shapes the data passed to `ChartWithTable`.
-- **`src/modules/stats/domain/csv.ts`** – Provides `toCsv`, the CSV serialiser used by `downloadRevenue`.
-- **`src/modules/stats/domain/figures.ts`** – Provides `isFlat` and `percentChange` helpers for the card subtitles.
-- **`src/modules/stats/views/StatsDashboard.vue`** – Parent view; supplies the optional `sales: SalesStats` prop.
-- **`src/modules/stats/tests/sections.spec.ts`** – Unit/integration tests that exercise this component's rendering and CSV logic.
+- **`src/modules/stats/domain/index.ts`** (with `chart.ts`, `csv.ts` and `figures.ts` behind it): supplies `percentChange`, `isFlat`, `toCsv` and the `ChartModel` type.
+- **`src/modules/stats/bucket-label.ts`**: `formatBucketStart` turns bucket start values into period labels.
+- **`src/modules/stats/components/ChartWithTable.vue`**: renders each chart with its data table. It is given `kind="xy"`, a label title and a file name (`total-sales-<currency>` or `orders-<currency>`).
+- **`src/modules/stats/views/StatsDashboard.vue`**: the parent view. It passes `sales`, as implied by the prop's role.
+- **`src/modules/stats/tests/sections.spec.ts`**: a test file that exercises the section.
+- **`src/modules/stats/index.ts`**: the module entry.
+- **External UI**: `CardMaterialStat`, the `vFocusableScroll` directive, the formatters `formatCurrency` and `formatPercent`, `downloadBlob` from `@guebbit/js-toolkit` and the Vuetify `v-table`, `v-btn` and `v-spacer`.
 
 ## Notes
-
-- **Money values are strings** from the API. `Number()` is applied only at the chart-series boundary and for `percentChange` arithmetic; display paths always use the original string through `formatCurrency`.
-- **Dual `<script>` blocks** are intentional: the plain block declares `name: 'SalesSection'` (needed for `<KeepAlive>` / devtools), while all logic lives in `<script setup>`.
-- **`downloadRevenue` reuses `charts.sales.labels`** for the CSV period column, so the exported file's first column matches exactly what the screen shows.
-- **`sales` prop is optional** (`sales?: SalesStats`); the component renders a "no data" message when it is `undefined` or contains zero currency groups.
-- **`v-focusable-scroll`** directive is applied to the revenue table to support keyboard-navigable scrolling with a labelled fallback.
+- Money amounts are strings. `Number(...)` is applied only at two boundaries: the chart values and the percent-change inputs. Nothing is summed after that, and the table and CSV use the original strings.
+- Each currency is kept separate. Charts, the table and the CSV are per currency.
+- In the revenue table, `orders` is shown as a plain count and every other column goes through `formatCurrency`.
+- The CSV rows use the raw `figures` values, not the formatted ones.

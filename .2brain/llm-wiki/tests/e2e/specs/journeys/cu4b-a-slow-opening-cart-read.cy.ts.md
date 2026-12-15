@@ -1,33 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/cu4b-a-slow-opening-cart-read.cy.ts
-sha256: b683280b2824eef9916c5f023c28f1f018a7ff6fe57cf115dabb90debdccd0fd
-signature: 9c056dbab9cfff8a7e386fe8070c28c7af369e65d55c2e24c873a9e2fa990d07
-generated_at: 2026-11-10T07:01:16.531784+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b683280b2824eef9916c5f023c28f1f018a7ff6fe57cf115dabb90debdccd0fd
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:00:47.687271+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu4b-a-slow-opening-cart-read.cy.ts
 
 ## Purpose
-
-E2E journey test for the "CU4b" scenario: a customer opens the cart page via the app bar (route change, not reload) and picks a shipping method while the initial `GET /cart` read is still in flight. Verifies that the radio button reflects the server's current state and the checkout button stays enabled, regardless of which response (read vs. pick) arrives last.
+A Cypress end-to-end journey (CU4b) that checks the cart page stays consistent when the `GET /cart` read it opened with is slow. A customer adds a product, opens the cart through the app bar (a route change, not a reload), and picks a delivery method while that read is still pending. The radio must show what the server holds, whatever order the answers arrive in, and "Place order" must stay enabled.
 
 ## Key elements
-
-- **`holdAnswers(method, url, alias, delayMs)`** – Local helper that intercepts a matching request and sets a response delay via `response.setDelay()`, then aliases it for `cy.wait()`. Not exported.
-- **`describe('CU4b · A slow cart read around a shipping pick')`** – Suite containing two tests:
-  - *read slower than the pick*: 2 s delay on `GET **/cart`; user clicks the pickup radio before the read resolves; asserts radio stays checked and checkout is enabled after the read lands.
-  - *pick slower than the read*: 1 s delay on the read, 3 s delay on `PUT **/cart/shipping-method`; asserts the radio does not uncheck when the (stale) read arrives first, then confirms it is still checked once the pick's response finally lands.
-- **`beforeEach`** – Visits `/en`, calls `cy.restore()` (reset state), visits `/en` again to get a clean page.
+- `holdAnswers(method, url, alias, delayMs)`: registers a `cy.intercept` that lets the real backend answer, then delays the response with `response.setDelay(delayMs)`. It aliases the route so tests can `cy.wait` on it.
+- Test 1, "keeps the delivery method picked while the opening read was still out":
+  - The opening `GET **/cart` is held for 2000 ms.
+  - The test picks `shipping-method-pickup` right after opening the cart page.
+  - It asserts the radio is checked both before and after `@openingRead` answers.
+  - It asserts `cart-checkout` is not disabled.
+- Test 2, "keeps the pick when the read answers first, with no method, and the pick answers last":
+  - The `GET **/cart` read is held for 1000 ms.
+  - The `PUT **/cart/shipping-method` pick is held for 3000 ms.
+  - The radio must stay checked after the read answers (`@openingRead`) and after the pick answers (`@pick`).
+  - Checkout must remain enabled.
+- `beforeEach`: visits `/en`, restores state, then visits `/en` again.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – Imports `addToCartFromStorefront` to seed a cart via the storefront flow before navigating to the cart page. This is the sole dependency on a graph-neighbor file.
+- Imports `addToCartFromStorefront` from `tests/support/e2e/steps.ts`. Both tests call it after logging in, so the cart store holds a cart before the cart page is opened.
 
 ## Notes
-
-- The `requires-module: account, cart, inventory, products` comment indicates this spec depends on four backend services being available; the backend is **not** mocked—only response timing is artificially slowed.
-- `holdAnswers` intercepts and delays the real response rather than stubbing a body, so the assertion logic tests genuine server payloads.
-- The two tests cover complementary race orders (read-last vs. pick-last); both assert on `[data-test=shipping-method-pickup] input` and `[data-test=cart-checkout]` selectors.
-- Delays are generous (1 000–3 000 ms) to avoid flakiness from timing-sensitive assertions.
-- The spec also calls several custom Cypress commands (`cy.loginAs`, `cy.goToCart`, `cy.step`, `cy.restore`) registered elsewhere in the support layer.
+- The file header declares `// requires-module: account, cart, inventory, products`.
+- Delays are injected on purpose, but the backend really answers every request. Nothing is mocked.
+- The `GET` alias is `openingRead` in both tests. Opening the cart page from the app bar is meant to draw immediately from the cart store, so the picker is clickable while the read is outstanding.
+- The two cases cover the two orderings: read slower than the pick, and pick slower than the read. In the second, the older read must not wipe the radio and the newer pick answer must not be lost.

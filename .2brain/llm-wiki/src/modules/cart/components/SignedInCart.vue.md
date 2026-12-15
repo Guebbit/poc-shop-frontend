@@ -1,53 +1,46 @@
 ---
 source: src/modules/cart/components/SignedInCart.vue
-sha256: e8d8d97a3911b08eb45e8bb7b68a414e03120654982f24d53a8a4ea169ebc5be
-signature: e8d8d97a3911b08eb45e8bb7b68a414e03120654982f24d53a8a4ea169ebc5be
-generated_at: 2026-11-10T03:54:27.684461+00:00
-model: ollama:qwen3.8:27b
+source_sha256: db6b6f320fd8e33ab5697f735adc777fcf259f5820256d04c8c145aebd7b5d8e
+context_sha256: 4fc6ff67460f50c3919456470f5530be605e2224271f502243286c4d92fe1722
+generated_at: 2026-12-14T10:48:50.062924+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/components/SignedInCart.vue
 
 ## Purpose
-
-The signed-in cart page. Renders the shopper's line items (via `CartLineCard`), a shipping/payment/address section, and a gated checkout button. Layers a debounced local quantity stepper on top of the store's update endpoint so rapid clicks collapse into one request per line, and reacts to server-side checkout refusals (short stock, unavailable items, open-order limit, purchase hold) with targeted UI updates rather than a single generic error.
+The cart page for a signed-in visitor. It renders the store's cart lines and summary, and it drives shipping-method selection, address and payment choice, checkout notes, and checkout itself. It also shows the refusal states a failed checkout leaves behind. A debounced local stepper (`useLineQuantity`) sits on top of the store's quantity update, so rapid clicks collapse into one request per line.
 
 ## Key elements
-
-- **Component name block (`<script>`)** — gives the SFC a stable `name: 'SignedInCart'` for devtools and `<KeepAlive>`; `<script setup>` cannot declare one itself.
-- **`shippingMethodId` (ref) + two watchers** — mirrors `cart.shipping.selected` into local state and, on shopper-initiated change, calls `setShippingMethod` immediately (server-validated). A refusal reverts to the previous choice and toasts a classified error.
-- **`shipsToAddress` (computed)** — true when the cart requires shipping *and* the chosen method needs an address; the single condition under which billing can be "same as shipping."
-- **`canCheckout` (computed)** — gates the checkout button: requires `cart.checkoutable`, a billing entry (always, unless a shipping address is set), a shipping method when `cartShipping.required`, and an address when the method demands one.
-- **`placing` (ref)** — synchronous double-click guard; set before any async work so a second press in the same task is blocked.
-- **`runCheckout`** — calls `store.placeOrder`, then on success toasts and navigates to the new order's page (via `useOrderLink`); on refusal delegates to `useCheckoutRefusals.handleRefusal`.
-- **`shortfallText`** — maps a `CheckoutShortfallLine` (fewer left / out of stock / unavailable) to a specific i18n key.
-- **`openOrderTargets` (computed)** — resolves the ids from a `CART_OPEN_ORDER_LIMIT_REACHED` refusal into routable links (empty when the build ships no order page).
-- **`hasLaterLine` (computed)** — true when any line is preorder or backorder; drives a single "these lines won't ship now" notice near the shipping picker.
-- **Checkout draft persistence** — `notes`, `paymentMethodId`, `addressId` are written to per-viewer storage on every change (`writeCheckoutDraft`) and restored on mount (`readCheckoutDraft`); cleared by checkout completion and logout.
-- **`useCheckoutRefusals`** — centralises the refused-checkout UI state (`insufficientStockLines`, `unavailableLines`, `openOrderIds`, `holdSignal`, `checkoutError`) and exposes `handleRefusal` + `resetRefusals`.
-- **`useCartStockPoll` / `useCartFocusRefresh`** — background stock polling and a window-focus refresh so stale stock or price data is re-fetched when the shopper returns.
+- **Named script block**: `export default { name: 'SignedInCart' }` gives the SFC a stable name for devtools and `<KeepAlive>`. A separate `<script setup lang="ts">` holds the logic.
+- **Store bindings**: actions from `useCartStore()` (`fetchCart`, `updateCartItem`, `removeCartItem`, `clearCart`, `setShippingMethod`, and `checkout` aliased as `placeOrder`). Reactive state via `storeToRefs`: `cart`, `cartItems`, `cartSummary`, `cartShipping`, `loading`. `loading` guards checkout and clear against double-clicks.
+- **`useProductLines()`**: batched product join (`loadProducts`, `productOf`, `titleOf`, `lineLabel`, `statusOf`) reading the shared products dictionary.
+- **`shipsLater` / `hasLaterLine`**: flag preorder or backordered lines so the page can say once, near the shipping choice, that a faster method does not bring them forward.
+- **`shippingMethodId`**: mirrors `cart.shipping.selected` through a `watch`. A second `watch` persists each change with `setShippingMethod`. On failure it classifies the error with `classifyCheckoutError`, shows a toast (weight-range or generic message) and reverts to the previous choice.
+- **`firstReadSettled`**: until the first cart read settles, the page shows a skeleton rather than the empty state, so the footer does not drop when lines arrive.
+- **`shippingMethodRequiresAddress` / `shipToCountries`**: values mirrored out of `ShippingSelector`, because `cart` may not reach `delivery`'s store directly. `shipToCountries` narrows `AddressPicker`'s add-address dialog.
+- **Checkout form refs**: `addressId`, `billingAddressId`, `paymentMethodId` and `notes`. The first, third and fourth are seeded from `readCheckoutDraft(viewer.id)`. A `watch` writes `notes`, `paymentMethodId` and `addressId` back with `writeCheckoutDraft`.
+- **`shipsToAddress`**: true for a physical basket under a method that needs an address. Only then can billing be "same as shipping".
+- **`canCheckout`**: requires `cart.checkoutable`. If nothing ships to an address, a billing address must be chosen. If shipping is required, a method must be chosen, plus an address when the method demands one.
+- **`useCheckoutRefusals`**: exposes `insufficientStockLines`, `unavailableLines`, `openOrderIds`, `holdSignal`, `checkoutError`, `resetRefusals` and `handleRefusal`. A refused shipping method clears `shippingMethodId`.
+- **Stock-refusal watch**: reloads product details for the refused lines, because "off sale" and "removed" are read from products. A failed read is swallowed.
+- **`shortfallText`**: builds the per-line message for a refused line (fewer left, none left, or off sale).
+- **`privacyLink`**: a router-resolved link to `StaticPrivacy`, or `undefined` if the build has no `site` module, in which case the title is plain text.
+- **`cartNotices`**: `useSlot('cart-notices')` renders notices other modules contribute above the lines, such as the purchase-hold notice from `orders`.
 
 ## Relationships
-
-- **`src/modules/cart/store.ts` (useCartStore)** — single source of truth for `cart`, `cartItems`, `cartSummary`, `cartShipping`, `loading`; the page calls `fetchCart`, `updateCartItem`, `removeCartItem`, `clearCart`, `setShippingMethod`, and `checkout` on it.
-- **`src/modules/cart/components/CartLineCard.vue`** — renders each individual line (title, price, availability, quantity stepper).
-- **`src/modules/cart/components/CartEmptyState.vue`** — shown in place of the line list when the cart has no items.
-- **`src/modules/cart/components/MergeReportAlert.vue`** — displayed when a cart merge produced a report the shopper should see.
-- **`src/modules/cart/composables/use-line-quantity.ts`** — provides the debounced stepper logic; the page passes the store's `updateCartItem` as the commit callback.
-- **`src/modules/cart/composables/use-checkout-refusals.ts`** — owns the refusal-state machine; the page supplies `onShippingMethodRefused` to clear the picker.
-- **`src/modules/cart/composables/use-cart-stock-poll.ts`** — polls stock so `availability` labels stay current without a full cart refetch.
-- **`src/modules/cart/composables/use-cart-focus-refresh.ts`** — re-fetches the cart when the browser tab regains focus.
-- **`src/modules/cart/composables/use-checkout-draft.ts`** — read/write/clear helpers for the per-viewer localStorage draft.
-- **`src/modules/cart/domain/index.ts`** — re-exports `MIN_LINE_QUANTITY`, `classifyCheckoutError`, and the `CheckoutShortfallLine` type used throughout the page.
-- **`src/modules/cart/domain/checkout-errors.ts`** — provides the error classification (`classifyCheckoutError`) consumed when a shipping-method or checkout request is refused.
-- **`src/infrastructure/utils/logger.ts`** — infrastructure logging utility available to the module.
-- **`src/modules/cart/tests/cart-view.spec.ts` / `src/modules/cart/tests/cart-line-price.spec.ts` / `src/modules/cart/tests/mount-cart-page.ts`** — unit and integration tests that mount or render this component.
+- **`src/modules/cart/store.ts`**: source of cart state and all cart write actions.
+- **`CartEmptyState.vue`, `CartLineCard.vue`, `MergeReportAlert.vue`**: child components for the empty state, each line and the merge report.
+- **`use-line-quantity.ts`**: the debounced stepper and its clamping.
+- **`use-checkout-refusals.ts`**: refusal state and handling.
+- **`use-cart-stock-poll.ts`, `use-cart-focus-refresh.ts`**: imported to keep the cart fresh.
+- **`use-checkout-draft.ts`**: `readCheckoutDraft`, `writeCheckoutDraft` and `clearCheckoutDrafts`.
+- **`use-line-warning-text.ts`**: per-line warning text.
+- **`../domain`** (`checkout-errors.ts`, `index.ts`): `MIN_LINE_QUANTITY`, `classifyCheckoutError` and the `CheckoutShortfallLine` type.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbour. The visible part of the file does not show how it is used.
+- **Other modules**: `delivery` (`ShippingSelector`), `payments` (`PaymentMethodSelector`), `addresses` (`AddressPicker`) and `products` (`useProductLines`). It also uses the session store for the viewer, plus `useDialogStore`, `singleFlight`, `sendKeepalive`, `useBlockingError` and `formatCurrency`.
 
 ## Notes
-
-- The file uses **two script blocks**: a plain `<script>` solely to set `name` (required for `<KeepAlive>` matching) and the main `<script setup>` for all logic. Omitting the first block breaks KeepAlive.
-- `shippingMethodId` is **dual-source**: it mirrors the cart's `shipping.selected` *and* drives a `PUT` on change. The "skip if already selected" guard in the change-watcher prevents a redundant request when the mirror-watcher fires.
-- `placing` is set **synchronously** (before `await`), unlike `loading` which flips inside a later microtask — this is the intentional double-press guard documented in `docs/modules/cart-checkout.md`.
-- The checkout draft is keyed by `viewer.id` but falls back to `readCheckoutDraft('')` (anonymous key) when there is no viewer; writes are skipped entirely when `viewer` is falsy.
-- `notes` is normalised to `undefined` when blank so the API contract never receives an empty string for an omitted field.
-- The component imports cross-module UI (`ShippingSelector`, `PaymentMethodSelector`, `AddressPicker`, `PurchaseHoldNotice`) and product utilities (`useProductLines`) — it is a composition root, not a leaf.
+- `cart` does not depend on `site`, so the privacy link is looked up through the router (`localizedLinkIfRouted`) rather than imported.
+- The checkout draft is stored in the tab's own storage. Per the file's comments, checkout and logout (`module.ts`) drop it. The `watch` skips writes when there is no `viewer`, and the draft read falls back to `readCheckoutDraft('')`.
+- `canCheckout` uses the cart's own `shipping.required` flag rather than re-deriving it from the lines, because the server has already decided.

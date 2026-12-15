@@ -1,35 +1,38 @@
 ---
 source: tests/unit/ui/list-pagination.spec.ts
-sha256: 3998c3f6fef037ec235dd1518ea1c3165b07716a209f3e8d2fd194106812647a
-signature: 823bdc4e9200551925feb2e2cce09d6644c2b4b432160c31bae657908c51458c
-generated_at: 2026-11-10T08:27:30.171800+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c9d6e78649a28b98e53aee1c3908d60ae6ef0f3af58db5fa15a5c57d261524bd
+context_sha256: b5a646282845c91c8a6fd5aca21e1755b508a8135fd65614a472e8f61ffceac7
+generated_at: 2026-12-14T15:10:22.901895+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/list-pagination.spec.ts
 
 ## Purpose
-
-Spec for the `ListPagination.vue` molecule, whose entire logic is a single `v-if="length > 1"` gate over Vuetify's `v-pagination`. The spec exists to pin the three render boundaries (0 pages, 1 page, 2 pages) that a happy-path example would miss, plus the component's model contract, aria-label forwarding, focus-fallback behavior, and test-hook attribute.
+Vitest unit spec for `ListPagination.vue`, a thin wrapper over Vuetify's `v-pagination`. The component's main logic is a `v-if="length > 1"` guard, so the spec focuses on boundary cases (0, 1, 2 pages) and also covers the v-model, the aria label, the focus fallback and the test hook.
 
 ## Key elements
-
-- **`mountPager`** – local helper that mounts `ListPagination` with the Vuetify plugin and optional prop overrides.
-- **`isRendered`** – asserts presence/absence of the `.v-pagination` element (i.e. whether the `v-if` admitted rendering).
-- **`mountAttached`** – variant of `mountPager` that sets `attachTo: document.body`; required so `document.activeElement` works inside the focus-fallback tests.
-- **`describe('…the render boundary')`** – six cases: `length` 0, 1, 2, 50, omitted (default 0), and negative (−1). All assert the `v-if` outcome.
-- **`describe('…the model')`** – verifies default active page is "1", that `modelValue: 3` highlights "3", that clicking the second button emits `update:modelValue` with `2`, and that `total-visible="7"` caps the button count (≤ 9 items for 500 pages).
-- **`describe('…the name')`** – confirms a caller-supplied `ariaLabel` lands on the `<nav>` element.
-- **`describe('…the focus fallback')`** – two cases proving that when the pager disappears (length drops below 2), focus moves to `<main>` by default or to a caller-supplied `focusFallback` selector. Uses `vi.waitFor` to poll `document.activeElement`.
-- **`describe('…the test hook')`** – asserts the `data-test` attribute defaults to `pagination` and can be overridden via the `testId` prop.
+- `mountPager(props)`: mounts `ListPagination` with the Vuetify plugin and the given props.
+- `mountAttached(props)`: same, but uses `attachTo: document.body`. The focus tests need this because `document.activeElement` only points inside an attached tree.
+- `isRendered(wrapper)`: checks whether `.v-pagination` exists.
+- **Render boundary** tests:
+  - Nothing renders for `length` 0, 1, omitted (the default is 0) or -1.
+  - The pager renders for 2 and for 50.
+- **Model** tests:
+  - The active page defaults to 1.
+  - It reflects `modelValue`.
+  - Clicking a page button emits `update:modelValue` with the new page (button index 1 gives 2).
+  - With `length: 500`, at most 9 `.v-pagination__item` elements render (the component uses `total-visible="7"`).
+- **Name** test: the `ariaLabel` prop is forwarded to the `nav` element's `aria-label`.
+- **Focus fallback** tests:
+  - A focused page button inside the pager loses its element when `length` drops from 2 to 1. Focus then moves to `<main>` by default.
+  - If a `focusFallback` selector is passed, focus moves to that element instead. Both tests use `vi.waitFor` to wait for the move.
+- **Test hook** test: `data-test="pagination"` is the default, and the `testId` prop overrides it.
 
 ## Relationships
-
-- **`tests/support/unit/mounted-vm.ts`** – provides `nextRenderTick`, used in every async test (model, focus-fallback, name) to flush Vue's render cycle before asserting on the DOM.
+- Imports `nextRenderTick` from `tests/support/unit/mounted-vm.ts`, used to wait for the render to settle after mounting.
 
 ## Notes
-
-- The file's header comment frames the spec as boundary-driven: the three critical cases are `length` 0, 1, and 2. The 1-page case is called out as the common real-world failure (a search narrowing to one page) and the one a `>= 1` guard would get wrong.
-- `mountAttached` must be used (not `mountPager`) for the focus-fallback block; without `attachTo: document.body`, the component's internal `root.value?.contains(document.activeElement)` guard can never evaluate to true.
-- The focus-fallback tests mutate `document.body.innerHTML` directly and rely on `vi.waitFor` to poll until focus has actually moved—there is no single deterministic tick to await.
-- The "caps visible buttons" test asserts `≤ 9` (7 page items + prev/next arrows), reflecting the component's `total-visible="7"` attribute; it is a layout/performance guard for long admin lists, not a pixel-perfect count.
+- The tests assume Vuetify's markup: `.v-pagination__item`, `.v-pagination__item--is-active`, and the first item button being the "previous" arrow.
+- The focus tests overwrite `document.body.innerHTML` to supply the fallback target. The wrappers they mount are never unmounted.
+- The negative-length test documents guard behavior for a nonsense value. The spec says it is not reachable through the API.

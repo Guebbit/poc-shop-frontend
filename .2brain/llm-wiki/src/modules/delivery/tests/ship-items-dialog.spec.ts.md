@@ -1,37 +1,38 @@
 ---
 source: src/modules/delivery/tests/ship-items-dialog.spec.ts
-sha256: da02bfdd88ca573c99eeadcbd163bff480cc6bc6bb7842be244f888dc59dd02c
-signature: cba33ac6885947f8c609d167d73fe11684678225af679014dd0d6772c7559616
-generated_at: 2026-11-10T04:20:11.527015+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 320978ccd5edef72e1f59ad548fda7ed4f82038e3f9651a01e88fc1e6bc4240f
+context_sha256: a1af2ebcc92f35f75075e84b669557a63f5cbf9fe17bb5574cab203cb595d800
+generated_at: 2026-12-14T11:12:30.612634+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/delivery/tests/ship-items-dialog.spec.ts
 
 ## Purpose
-
-Vitest spec that mounts `ShipItemsDialog.vue` with `VDialog` stubbed to render inline and the delivery store's `ship` action spied. It verifies the user-facing contract of the shipping form: quantity defaults, submit gating, optional tracking-code handling, and error retention on refusal. Arithmetic correctness is explicitly deferred to `ship-lines.spec.ts`.
+Vitest spec for `ShipItemsDialog.vue`, the dialog staff use to cut a shipment from a fulfillment order. It mounts the real component with `v-dialog` stubbed to render inline and the store's `ship` action spied, so only the dialog's behavior is exercised. The line arithmetic is deliberately left to `ship-lines.spec.ts`.
 
 ## Key elements
-
-- **`SHIPPABLE`** – fixture: a `FulfillmentOrder` with one line, 2 units remaining, and `actions.ship: true`. Used as the default dialog target across all tests.
-- **`openDialog(fulfillmentOrder)`** – helper that spies `useDeliveryStore().ship`, mounts the dialog with `modelValue: false`, then flips to `true` to trigger the re-seed transition. Returns `{ wrapper, ship }` for assertions.
-- **`describe('the quantities')`** – three cases: defaults equal remaining units; typed values are forwarded as explicit lines to `ship` and emit `shipped` + close the dialog; exceeding remaining shows `[data-test=ship-lines-invalid]` and disables submit.
-- **`describe('the tracking code')`** – optional on untracked methods (trimmed before being sent); on tracked methods the hint text appears but submit is *never* disabled.
-- **`describe('a refusal')`** – when `ship` rejects, the error text renders in `[data-test=ship-items-error]`, no `shipped` event fires, and the dialog stays open (`update:modelValue` not emitted).
-- **`beforeEach`** – resets Pinia (`setActivePinia(createPinia())`) and loads the `en` locale.
+- `SHIPPABLE`: a fixture fulfillment order (`aFulfillmentOrder`) with `ship: true`. Per its doc comment, it is an open group with one line, 2 units remaining, and the ordinary ship door on.
+- `openDialog()`: spies on `useDeliveryStore().ship` (resolving `aShipment()`). It mounts the dialog closed and then sets `modelValue: true`, because opening is the transition that re-seeds the form. It resolves to `{ wrapper, ship }`.
+- `beforeEach`: creates a fresh Pinia and loads the `en` locale.
+- `describe('the quantities')`:
+  - Quantities default to the remaining amount (`2`) and the field is labelled "Quantity of Shirt".
+  - Submitting after typing `1` calls `ship('fo1', { lines: [{ productId: 'p1', quantity: 1 }] })`. It also emits `shipped` once and `update:modelValue` with `false`.
+  - Typing `5` (more than remains) shows `ship-lines-invalid` and disables `ship-submit`.
+- `describe('the tracking code')`:
+  - The code is optional on an untracked method, and `'  TRK-1 '` is sent as `trackingCode: 'TRK-1'`.
+  - Submit is never disabled, even on a tracked method, where the text "Express is tracked: add the code now" is shown.
+- `describe('a refusal')`: a rejected `ship` (`DELIVERY_LINES_INVALID`) shows the message in `ship-items-error`. No `shipped` or `update:modelValue` event is emitted, so the dialog stays open.
 
 ## Relationships
-
-- **`ShipItemsDialog.vue`** – the component under test; imported and mounted directly.
-- **`store.ts`** – `useDeliveryStore` is called to obtain the `ship` action that is spied/mocked in every test.
-- **`fixtures.ts`** – supplies `aFulfillmentOrder` and `aShipment` used to build the `SHIPPABLE` fixture and the mock resolve value.
-- **`mounted-vm.ts`** – `nextRenderTick` is awaited after form submission to let reactive updates settle before asserting.
-- **`wire-modules.ts`** – `wireModulesIntoCore()` is called at module level to register Vuetify/i18n side-effects before any mount.
+- `src/modules/delivery/components/ShipItemsDialog.vue`: the component under test. It is mounted with props `modelValue` and `fulfillmentOrder`, and it is driven through `data-test` selectors and the form `submit` event.
+- `src/modules/delivery/store.ts`: `useDeliveryStore().ship` is spied on and mocked. Tests assert the call arguments and never reach a real backend.
+- `src/modules/delivery/tests/delivery-fixtures.ts`: supplies `aFulfillmentOrder` and `aShipment`.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called once at module load.
+- `tests/support/unit/mounted-vm.ts`: `nextRenderTick(wrapper)` is awaited after submits so async results render before assertions.
+- Also uses the app's `i18n` and `loadLocale` from `@/i18n`, and the `vuetify` plugin from `@/ui/vuetify`.
 
 ## Notes
-
-- The dialog is always opened via a **prop flip** (`modelValue: false → true`), not by calling an internal method. Tests must use this transition because the form re-seeds quantities on open.
-- `VDialog` is stubbed with a bare `<slot />` template; any dialog-specific Vuetify behaviour (transitions, teleport) is absent.
-- The spec uses `data-test` selectors rather than CSS classes, so refactoring the component's styling won't break tests as long as those attributes remain.
-- `ship` is spied on the **active Pinia instance** (created in `beforeEach`), not on a globally shared store—adding a test that creates its own Pinia mid-suite will silently break the spy.
+- `VDialog` is stubbed as `<div><slot /></div>` so the content renders inline.
+- The tests are written as promise chains returned from `it`, rather than `async`/`await`.
+- The assertions on the "Express is tracked" text and the product title "Shirt" depend on fixture data and English locale strings.

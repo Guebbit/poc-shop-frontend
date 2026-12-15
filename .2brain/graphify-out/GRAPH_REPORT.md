@@ -1,589 +1,635 @@
-# Graph Report - .  (2026-11-10)
+# Graph Report - .  (2026-12-14)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 12026 nodes · 17571 edges · 718 communities (508 shown, 210 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 534 edges (avg confidence: 0.77)
-- Token cost: 30,760 input · 41,240 output
-
-## Graph Freshness
-- Built from commit: `d80f8749`
-- Run `2brain check /target-repo` to check if the graph is stale.
-- Run `2brain /target-repo` after code changes.
+- 9745 nodes · 16658 edges · 764 communities (542 shown, 222 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 606 edges (avg confidence: 0.76)
+- Token cost: 319,017 input · 9,894 output
 
 ## Community Hubs (Navigation)
-- Zod API Schemas
-- Account Data Models
-- API Client Functions
-- AsyncAPI Generated Schemas
-- Module Routing & Auth
-- Currency & Auth E2E
-- Test Stubs & Specs
-- Login View & i18n
-- Product Store Tests
-- Design Capture & Classification
-- Contract Mismatch & E2E
-- Order Disputes & Payments
-- Webhook & Backorder E2E
-- Cart Fixtures & Store
-- Auth E2E Tests
-- Cart & Fulfillment Specs
-- Test Infrastructure Config
-- Package Scripts
-- Password Reset & Profile Specs
-- Link Token Confirmation
-- Admin Audit & Cart Specs
-- Test Spec Organization
-- Checkout Attempt Storage
-- Order & Return E2E
-- Order Timeline Component
-- CSS Class Scanning
-- Cypress Custom Commands
-- Email Schema Validation
-- Visual & A11y Tests
-- Subscription Status UI
-- Device & Password E2E
-- Account Export View Specs
-- Email Filtering Utilities
+- Auth Session Tests
+- Sign-In and Cart Tests
+- Account Journey E2E Specs
+- Cart Refresh and Retry
+- Profile and OAuth Stores
+- Email Verification and Reauth Tests
+- Login Anti-bot and OAuth Tests
+- Accessibility and Visual E2E
+- Cross-Module Journeys and Webhooks
+- Profile Privacy E2E
+- Store Test Fixtures
+- Password and Two-Factor E2E
+- Order Cancellation and Returns E2E
+- Audit Scripts
+- Login Redirect and Restore
+- CSS Scan Checks
+- Signup and Credential Tests
+- Test Setup and MSW
+- Cypress Spec Sharding
+- Shallow Test Candidates
+- App Config and Idempotency
+- Lighthouse Baseline Ratchet
+- Reauth Dialog
+- Avatar and Audit Tab Tests
+- Dialog Accessibility E2E
+- Two-Factor Enrollment
+- Mail Message Parsing
+- Order Edit Rules
+- Lighthouse Browser Measurement
+- Terms and Password Schemas
+- Backorder and Held Accounts E2E
 - Mutation Testing Baseline
-- Two-Factor Enrollment UI
-- External Dependencies
-- Layout Check System
-- Backorder & Delivery E2E
-- Product Multipart API
-- Touch Probe Analysis
-- A11y Coverage Analysis
-- Project Configuration Files
-- Config & Idempotency
-- Wishlist & Cart Operations
-- Order Edit Component
+- Antibot Backend Runner
+- Order Create and User Access
+- Layout Check Specs
+- Runtime Dependencies
+- Cypress Custom Commands
+- Signed-In Cart View
+- ESLint Architecture Rules
+- Cypress Browser Config
+- Entity Translation Drafts
 - Return Staff Actions
-- REST Contract Definitions
-- API Key Schemas
-- Orders List Component
-- Entity Translations
-- Signed-In Cart Component
-- ESLint Configuration
-- Reference Validation
-- OAuth & Password Specs
-- Webhook Schemas
-- Shallow Test Generation
-- Preorder & Payments Specs
-- Design Policy Checks
-- Profile Two-Factor UI
-- Notifications & Merge Specs
-- AsyncAPI Type Generation
-- Cart UI Components
-- Movement Ledger Component
-- Opening Stock & Inventory
-- Dictionary & Locale Aggregation
+- Paired Backend Audit Twin
+- Orders List View
+- Tooling Path Globs
+- Locale Entries Screen
+- Release Date Confirmation
+- Architecture and House Rules
+- Email Verification Banner
+- TypeScript App Config
+- Design Screenshot Capture
+- Address Forms
+- Profile Two-Factor Panel
+- Preorder Fulfillment Fixtures
 - Admin Audit Tab
-- Mutation Testing Reports
-- Audit Evaluation
-- Product Edit Component
-- Products List Component
-- Test TypeScript Config
-- Translations Body Handling
-- Return Request Form
-- Role & Permission Tests
-- Record Withdrawal Dialog
-- Withdrawal Panel Component
-- User Edit Component
-- Users List Component
-- Contract & Test Config
-- CSS Scan & Allowances
-- Locales Dictionary Component
-- Order Hero Component
-- Task Inbox Component
-- Backend Runner & Scratch
-- App Navigation Component
-- Analytics & Privacy E2E
-- Publication & Examples
-- Entry Form Dialog
-- Locale Entries Component
-- Order View Testing
-- Notifications Bell Component
-- Calendar Period Utils
-- User Access Dialog
-- User Summary Component
-- Route Table Generation
-- Search & List Responses
-- Webhook Sink & Testing
-- Tour Schema Definitions
-- Audit Browser & Collection
-- i18n Runtime
-- Profile Component
-- List View E2E Tests
-- API Action Capture
-- Mutation Testing Config
-- Spec Identity Checking
-- Reauth OTP Dialog
-- Default App Layout
-- Checkout Error Handling
-- Example Transition Flow
-- Payment Panel UI
-- Offline Payment Recording
-- Translated Entity Forms
-- Product Stats Dashboard
-- Stock Alert Notifications
-- OAuth Login Redirect
-- Cart Store & Merge
-- Visual Regression Tests
-- Shipping Address Form
-- Payment Refund Drawer
-- CI/CD Pipeline Config
-- Error Codes & Rate Limits
-- Test Capture Scoping
-- Device Session Management
-- Preorder Fulfillment Table
-- File Download Handling
-- Notification Screen Schemas
-- App Module Registry
-- Realtime Observability Dashboard
-- Viewport Test Matrix
-- Template Directive Analysis
-- Performance Baseline Tracking
-- Response Schema Registry
-- Fulfillment Order Cards
-- Shop Notice Descriptions
-- Profile Session Management
-- Terms & Password Reset
-- Example Edit Form
-- Preorder Products Table
-- Timeline Entry Descriptions
-- Payments Table View
-- Product Lines Management
-- Task Detail View
-- Webhooks Management
-- SSE Event Channels
-- Locale Key Scanning
-- Browser Storage Rules
-- Tailwind Build Pipeline
-- Formatting Utilities
-- Example Status Actions
-- Stock Inventory Board
-- Preorders Board View
+- Order Timeline and Reorder
+- Products List View
+- Language Switching
+- Dictionary Cell Editing
+- Guest Cart
+- Touch Findings Audit
+- Action Table Journeys
+- Movement Ledger
+- Payments and Transfers Tables
 - Cancel Remainder Dialog
-- Contact Form Schema
-- User Role Creation
-- Dev Dependencies
-- Product Sales Stats
-- Chart CSV Export
-- API Tags Locales
-- Accessibility Hover Directive
-- Test Report Buckets
-- Form Schema Shaping
-- Connected Accounts
-- Shipment Delivery Row
-- App Navigation Tests
-- CI Jobs API Lint
-- Flaky Test Report
-- Nav Button Tooltip
-- Language Switch Locale
-- Password Change
-- Example Creation Schema
+- Default Layout
+- OAuth Buttons and Connections
+- Task Inbox
+- Dictionary Flattening
+- Password Strength and Deletion
+- Contract Test Data
+- Design Policy Lint
+- Mutation Test Runner
+- Module Registry
+- Role Sweep Tests
+- Vitest TypeScript Config
+- Design Capture Bands
+- AsyncAPI Type Generation
+- Test Port Allocation
+- i18n Runtime
+- Account Picker Order Create
+- Held Accounts View
+- Payment Drawer
+- Payment Panel
+- Return Request Form
+- User Edit View
+- Subscription Status Chip
+- Chart With Table
+- Device Session Login
+- Dialog and Table Tests
+- Locales Dictionary Board
+- Notes Publication List
+- Layout Findings Gate
+- Unused Locale Keys
+- Browser Storage Docs
+- Visual Regression Specs
+- Preorder Fulfillment Table
+- Notification Links
+- Notifications Bell Tests
+- Order Target View
+- Withdrawal Panel
+- User Summary Store
+- Screenshot Capture Matrix
+- App Navigation Bar
+- HTTP Problem Interceptors
+- Antibot Human Check
+- Inventory Store Tests
+- Language Form Dialog
+- Dictionary Aggregation and Coupling
+- Translated Entity Forms
+- List Filter E2E Tests
+- Checkout Attempt Storage
+- Guest Cart View
+- Notifications Bell
+- Order Disputes Banner
+- Product Create Form
+- User Access Dialog
+- Users List View
+- Wishlist Toggle
+- Tooling and Tech Stack
+- CSS Findings Report
+- Reference Link Checker
+- Ship Items Dialog
+- Preorder Products Table
+- Order Timeline
+- Stock Availability Tracking
+- Refunds and Offline Payments
+- Payment Dispute Tests
+- Product Card Lines
+- Webhook Create Schemas
+- TOTP Test Helpers
+- Stock Board
+- Note Status Actions
+- Webhook Target View
+- Webhook Sink Testing
+- Locale Formatters
+- Cart Line Components
+- Locales List View
+- Realtime Observability Store
+- Contact Form
+- Webhook Event Options
+- Design Capture Helper
+- Profile Password Change
 - Stock Movement Form
+- Shop Notices
+- Held Accounts Badge
+- Privacy and Operator Info
+- Tool Config Files
+- Audit Skills and Reports
+- Citation Check Report
+- Module Registry Generator
+- CSS Source Auditing
+- Repo Reference Lint
+- Idle Session Dialog
+- Checkout Refusal Handling
+- Analytics Event E2E
+- Module Routes and Slots
+- Note Target View
+- Record Offline Payment
+- Action Failure E2E
+- Credential and Account Storage
+- Tier Parity Check
+- Mobile Template Lint
+- Fulfillment Order Card
+- Note Create Schemas
+- Note Edit View
+- Payment Webhook Harness
+- Shop Settings Store
+- Permission Vocabulary Generator
+- Route Table Generator
+- Max Depth Lint Rule
+- Copy Terms Rules
+- Telemetry Payload Sanitizing
+- API Error Helpers
+- Layout and Touch E2E
+- Preorders Board
+- Note Transition Tests
+- User Create Form
+- Webhook Deliveries Filters
+- Wishlist View
+- Dev Dependencies
+- Scripts and Test Reference
+- Store and Response Schemas
+- TypeScript Include Globs
+- Copy Terms JSON Schema
+- Clean Tree Check
+- CLI and Upload Types
+- Line Quantity Updates
+- Field Autofill Lint
+- Navigation Link Lint
+- Test Report Results
+- API Key Create
+- API Keys List
+- Shipment Row
+- Uploads and Note E2E
+- Order Edit View Tests
+- Product Target View
+- Utility Collision Tests
+- Stats Products Section
+- Task Detail View
+- Accessibility Coverage Spec
+- Rate Limit Journeys
+- App Navigation Tests
+- E2E Journey Helpers
+- Flaky Test Reporting
+- No Hover-Only Lint Rule
+- Focus Tooltip Nav Buttons
+- Router and Navigation
+- Form Body Shaping
+- Profile Sessions
 - Attention List
 - Payments List
-- Permission Vocabulary
-- Permission Rule Generation
-- Capture Matrix Planning
-- Check Citation Report
-- Spec Generation Render
-- Shard Process Verdict
-- Cypress Journey Steps
-- Antibot API Errors
-- Telemetry API Reject
+- Return Targets
+- Returns List
+- Notices and Module Shapes
+- UI Guidelines Register
+- HTTP Client and Downloads
+- Spec Generation Rendering
+- Docs Fact Checking
+- E2E Shard Runner
+- Template Lint Helpers
 - Scoped Logger
+- Sign-in Journeys
 - Address Form Dialog
-- Profile Avatar Upload
-- User Signup
-- Resilience E2E Tests
-- Delivery Hold Dialog
-- Lost Delivery Report
-- Ship Items Dialog
+- Products Store
+- Route Resilience Checks
+- Hold Dialog
+- Report Lost Dialog
 - Entries Import Dialog
-- Notification Inbox Lifecycle
-- Admin Overview KPIs
-- Refunds Table
-- Product Detail View
-- Chart Table CSV
-- Webhook Delivery Filters
-- Entrypoint Security Tests
-- Docker CI Infrastructure
-- Operation Module Generation
-- Permission Vocabulary Render
-- Decimal Money Math
-- Add To Cart
-- Shipment Fulfillment Panel
-- Example Target Page
-- Cypress E2E Tests
-- Order Reference Search
-- Task Notice Outbox
-- Awaiting Transfers Table
-- Image Upload Tests
-- Shop Configuration
-- Commerce E2E Tests
-- Dev Dependencies
-- Static Pages Schema
-- Payment Webhook Handling
-- Module Manifest Registry
-- Error Handling Utilities
-- Password Strength Meter
-- Human Verification Check
+- Locale Entries View
+- Admin Overview Tab
+- Purchase Hold Notice
 - Dictionary Cell Editor
-- Admin Observability Panel
-- Order Refund Tests
-- Product Card Shelf
-- Returns List View
-- Webhook Deliveries Panel
-- Generic Data Table
-- Route Name Coupling
-- Project Documentation Guides
-- Token Refresh Session
-- Idle Session Dialog
-- Inbox Notifications Store
-- Step-Up Reauth Flow
-- Address Picker Dialog
-- Profile Address Management
-- Lighthouse Test Cases
-- Operations Dashboard Section
-- Translation Tabs Panel
-- Project Architecture Overview
-- Package Configuration
-- Error Code Generation
-- Upload Type Generation
-- Schema Description Stripping
-- Demo Test Removal
-- Layout Audit Findings
-- Analytics Environment Audit
-- Test Case Discovery
-- Order JSON Schema
-- Browser Storage Contract
-- ETag Caching Layer
-- HTTP Problem Interceptors
-- Address Store Tests
-- Account Export Download
-- Cart Store Tests
-- Shipping Method Selector
-- Backorder Limit Dialog
-- Audit Metadata Detail
-- Order Reorder Domain
-- Notices Translation Tests
-- Sales Dashboard Section
-- Response Schema Mapping
-- Guest Cart Merging
-- Module Coupling Audit
-- Demo Module Removal
-- Line Quantity Checkout
-- App Tour Definitions
-- Product Validation Schemas
-- Return Target View
-- Task Badge Store
-- Purchase Hold Dialog
-- Form Image Upload
-- Lazy Image Component
-- Form Idiom Audit
-- Mutation-Safe Import Audit
-- Published Language Audit
-- Authorization Contracts
-- Project Documentation
-- Frontend Library Types
-- Source Mutation Scope
-- CSS Audit Report
-- Route Access Control
-- Router Configuration
-- App Tour Host
-- About Page
-- Observability Configuration
-- Sort Token Utilities
-- Profile Data Export
-- Purchase Hold Notice
-- Form Validation Schemas
-- Account Restore Challenge
-- Ship Lines Logic
-- Release Date Confirm
-- Dialog Host Queue
-- Badge Naming Audit
-- Task Kind Definitions
-- System API Endpoints
-- Favicon Assets
-- Browser Storage Schema
-- Visual Snapshot Testing
-- SSE Client Infrastructure
-- Password Reset Form
-- Transfer Instructions Panel
-- Order Note Schemas
-- Review Badge Store
-- User Validation Schemas
-- Webhooks Badge Store
-- CI Gate Coverage
-- Double-Press Order Actions
-- Route Access Control
-- Tool Ignore Patterns
-- Browser Storage Schema
-- Verification Banner Cooldown
-- Browser Storage Table
-- Locale Choice Logic
-- FAQ Page
-- Session Management
-- Safe Storage Utilities
-- Shipping Method Display
-- Timeline Domain Types
-- Dispute Banner
-- Mermaid Chart Rendering
-- Tour Button
-- Theme Color Types
-- Module Map Parsing
-- Analytics Consent Banner
-- Idle Session Dialog
-- Language Switcher
-- Tour Host
-- Robots Entrypoint
-- Upload Idempotency
-- Preorder Stock Listings
-- Catalogue Navigation Tags
-- Storage Kinds
-- App Language Switcher
-- Auth Navigation Redirects
-- Static Pages
-- Analytics Consent Store
-- Image Upload Validation
-- Inbox Notices
-- Order Link
-- Password Change Sessions
-- Logger Module
-- Published Example View
-- Dialog Keyboard Navigation
-- Row Actions Hook
-- Page Size Options
-- List URL State
-- Module Registry Specs
-- Keyboard-Only Purchase
-- Audit Trail
-- Reauth Dialog Errors
-- SSE Client Tests
-- Module Registry Routes
-- Theme Color Meta
 - Product Sales Stats
-- Payment Refund Listings
-- Link Token Parsing
-- Commerce Navigation Tags
-- Analytics Faro Config
-- Consent Necessity
+- Users Schemas
+- Data Table
+- Axe and Tour Tests
+- Orders Payments Returns Modules
+- Package Scripts Reference
+- Development Panel
+- Contract Validation
+- Money Arithmetic
+- Link Token Confirmation
+- Session Refresh Tests
+- Add To Cart Button
+- Shipment Panel
+- Work Notices
+- Payments Refund Tests
+- Static Info Pages
+- Webhook Deliveries
+- Cookies and Browser Storage
+- Architecture and HTTP Layer
+- Design and Audit Guidelines
+- Allowed Install Scripts
+- Static Pages Schema
+- ETag Caching
+- Profile Avatar
+- Profile Permissions
+- Reauth Dialog Tests
+- Address Picker
+- Module Routes and Config
+- Admin Observability
+- User Purchase Hold Dialog
+- Orders Schemas
+- Products Schemas
+- Record Withdrawal Dialog
+- Stats Period Form
+- Operation Module Generator
+- Antibot and Error Envelope
+- Shop Work Counts
+- Locale Preference Module
+- Idle Session Dialog
+- Profile Addresses
+- API Keys Store
+- Operations Section
+- Calendar and Period
+- Translation Tabs
+- Cookies and Frontend Links
+- Realtime SSE Client
+- Modules and Slots
+- Mermaid Diagram Setup
+- Package Manifest
+- Cypress TypeScript Config
+- Node TypeScript Config
+- Session Store
+- Account Export Download
+- Shipping Selector
+- Backorder Limit Dialog
+- Watch Availability
+- Audit Metadata Detail
+- Sales Bucket Labels
+- Mermaid Chart
+- Webhooks Badge Store
+- Webhooks Store
+- Dialog Host Focus
+- Form Idiom Tests
+- Route Name Coupling
+- Cart Checkout and Fulfillment
+- Leave Guard & Dialogs
+- Browser Storage Kinds
+- Error Code Generation
+- Schema Description Stripping
+- Submit Button Lint Rule
+- Locale Registry Tests
+- API Key Schemas
+- Stock Count Availability
+- Order Reference Search
+- Refund Cancel Form
+- List URL State
+- Image Upload Field
+- Lazy Image Loading
+- Mutation-Safe Imports Test
+- Sitemap Document Test
+- Warning Watcher Helper
+- Module Extension Points
+- Domain Layer & Access
+- Session Refresh Handling
+- Products & Shop Modules
+- Guided Tours
+- Schema Metadata Fields
+- Vitest & Vite Config
+- Shared Rules Generator
+- No Number Input Rule
+- Spec Header Checks
+- Tour Host Component
+- Tour Catalogue
+- Telemetry Config
+- Sort Utilities
+- Profile Data Export
+- Password Reset Request
+- Payments Store Tests
+- Shop Landing Page
+- Stock Alerts Page
+- Record Route Registration
+- Locale Plurals Test
+- Module Map Test
+- Router Core Tests
+- Authorization & Step-Up
+- Docs Site Config
+- Brand Icon Set
+- Visual Snapshot Sizing
+- Profile Addresses
+- Profile Consultations
+- Admin Overview Tab
+- Audit Log View
+- Transfer Instructions Panel
+- Translations Body Mapping
+- Order Note Schemas
+- Fullscreen Dialog & Icons
+- Form Card Component
+- Theme Types
+- Badge Name Test
+- New Language Journey
+- Double-Press Money Journey
+- Frontend Links Test
+- Router Tests
+- HTTP Request Tests
+- Idempotency Tests
+- Locale Overrides Tests
+- Route Access Tests
+- Architecture Layers
+- Observability & Operations
+- Route Access Authentication
+- Pseudo Locale
+- Session Credential
+- Safe Storage
+- Audit Target Routes
+- Opening Stock Field
+- Keyboard-Only Purchase Journey
+- Module Routes Tests
+- FAQ Page
+- Helpdesk Link
+- Tour Button
+- Response Schema Map
+- Analytics Consent Banner Test
+- Language Switcher Test
+- Tour Host Test
+- Robots Entrypoint Test
+- Shop Tasks & Holds
+- Storage Choices Schema
+- Browser Storage Schema
+- Schema Property Patterns
+- Language Switcher Menu
+- Analytics Consent Store
+- Upload Validation
+- Reauth Dialog Errors Test
+- Address Schemas
+- Dialog Keyboard Pattern
+- Published Note View
+- Task Badge
+- Row Actions Composable
+- Page Size Select
+- List URL State Test
+- Module Registry Test
+- Slots Test
+- Module Template & Translations
+- Link Token Cleanup
+- Security.txt Test
+- Analytics Config Properties
+- Consent Necessity Schema
+- Schema Field Constraints
+- Release Please Config
+- ESLint Candidate Rules
 - App Navigation Menu
-- Route Announcer
+- Viewer Query Reset
+- Route Announcements Focus
 - Stale Deploy Recovery
-- Home Page
-- Reauth Methods
-- Runtime Config
-- Tour Seen Tracking
-- Slot System
-- Work Counts
-- Purchase Hold Notice
-- Post-Login Redirect
-- Realtime Observability
-- Audit Log Page
-- Test Card Picker
+- Runtime Configuration
+- Tour Seen Storage
+- Realtime Observability Tests
 - Product Edit Missing Record
-- Touch-Friendly Sizing
+- Task Kind Enum
+- Deleted Filter Options
+- Touch Friendly Sizing
+- Legal Checklist Item
+- Legal Placeholder
 - List Pagination
 - List Search Actions
+- Static Page Links
 - Dialog Shell
 - Secret Reveal Modal
-- Module File Shapes
-- Schema i18n
-- Order Housekeeping
-- Frontend Link Resolution
-- Formatter Properties
-- Slots Spec
-- Form Card
+- ESLint Suppressions Tests
+- Schema i18n Tests
+- Viewport Matrix Tests
+- Double Press Money E2E
+- Order Housekeeping E2E
+- SSE Client Connection Tests
+- Form Card Tests
+- List URL State Tests
 - TypeScript Config
-- Payment Dispute Types
-- Runtime Config Generation
-- Robots Generation
-- Overlay Attachment
-- API Freshness CI
-- AsyncAPI Validation
-- Legal Placeholder Page
-- Operator Identity Display
-- Static Page Navigation
-- Error Page Component
-- Language Label Utilities
+- Runtime Config Script
+- Robots Generation Script
+- Stats and Dependency Docs
+- Error Page View
 - Theme Preference Storage
-- Day Range Date Utils
+- Day Range Helpers
 - Image URL Resolution
-- Request Ticket Creation
+- Request Tickets
+- Audit Flags Registry
+- Terms Page
 - Address Form Dialog Tests
-- Preorder Row Data
+- Payment Status Chip
+- Module Slots Routes
 - List Search Composable
-- Dialog Store Management
-- Copy Button Component
-- Sort Select Component
-- Card Detail Component
-- Card Info Component
-- Data Table Header Types
-- Example Template Tests
+- Server Sort Composable
+- Copy Button
+- Sort Select
+- Card Detail
+- Card Info Accent
+- Data Table Headers
+- Entry Chunk Budget
 - Mutation Scope Tests
-- E2E Typo Fix Test
-- E2E Sale Removal Test
-- E2E Flags Form Test
-- JSDOM Test Environment
+- Notes Template Tests
+- Dictionary Typo E2E
+- Taken Off Sale E2E
+- Checkout Reload E2E
+- Flags Through Form E2E
+- Cypress Accessibility Commands
+- Quiet jsdom Environment
+- ResizeObserver Stub
 - Error Page Tests
 - Health Banner Tests
-- Verification Banner Tests
-- Analytics Consent Tests
-- Missing Record Hook Tests
+- Runtime Config Entrypoint Tests
+- Pseudo Locale Tests
+- Formatter Property Tests
+- Missing Record Tests
+- Check Baseline Tests
 - Repo Root Resolution Tests
 - Dialog Shell Tests
+- Legal Placeholder Tests
 - Secret Reveal Modal Tests
-- Copy Clipboard Hook Tests
-- List URL State Tests
-- Payment Refund Types
-- Return Request Types
-- Upload Type Definitions
+- Copy to Clipboard Tests
+- Home and Dev Panel
 - Security.txt Generation Script
+- Contracts and Endpoints Reference
 - Shell Helper Script
-- After-Sale Delivery Tags
-- Shop Operations Tags
+- Browser Storage Rules
 - Analytics Consent Banner
-- App Health Banner
-- Staff Enrollment Banner
-- Tour Guide Composable
-- Error Message Utilities
-- Privacy Page Component
-- Locale Preference Storage
-- Inventory Ledger Component
-- Deleted Filter Options
-- Leave Guard Composable
+- Health Banner
+- Product Tour Composable
+- Known Error Messages
+- Static Page Routes
+- Inbox Notices
+- Route Link Helpers
+- Returns Terms Items
+- Nav Badges E2E
+- Operator Config E2E
+- Browser Storage Row
 - Item Detail Field
-- Material Stat Card
+- Card Material Stat
 - Vite Environment Types
-- Entry Chunk Budget Test
-- Page Density Test
-- Pinned Browser Image Test
-- E2E Audit Filter Test
-- E2E Timeline Test
-- E2E Warehouse Shift Test
-- E2E Stock Room Test
-- Browser Storage Table Test
+- Pinned Browser Image
+- Record Targets Routing
+- Customer Timeline E2E
+- Keyboard Warehouse Shift E2E
+- Stock Room Day E2E
 - Authentication Restore Tests
-- Staff Enrollment Banner Tests
 - Vue Error Handler Tests
-- Ambient Error Hook Tests
+- Browser Storage Tests
+- Ambient Error Tests
+- Registered Cypress Tasks
 - Copy Button Tests
+- Dialog Host Tests
 - Record Aside Card Tests
-- Altcha CAPTCHA Dependency
-- AsyncAPI Parser Dependency
-- Accessibility Testing Library
-- Chrome Launcher Dependency
-- Commit Lint CLI
-- Commit Lint Config
-- Return Closure Types
-- Cross-Env Dependency
-- Cypress Testing Framework
-- Cypress Accessibility Plugin
+- Altcha Captcha
+- AsyncAPI Modelina
+- Axe Accessibility Core
+- Chrome Launcher
+- Commitlint Conventional Config
+- Cypress E2E Runner
+- Cypress Axe
+- Cypress Grep
 - Cypress Real Events
+- Dependency Cruiser
+- Webhook Secret Reveal
+- TypeScript Project References
 - ESLint Core
 - ESLint Comments Plugin
-- ESLint TS Resolver
+- ESLint TypeScript Resolver
 - ESLint JS Config
-- Tailwind CSS Linting
-- Module Boundary Linting
-- Cypress Linting
-- JSDoc Linting
-- Unicorn Linting
-- Vue Linting
-- Property-Based Testing
-- API Schema Linting
-- ESLint Globals
-- Git Hooks
-- Apply Patch Hook
-- Commit Message Hook
-- Husky Setup
-- Post Apply Patch Hook
-- Post Checkout Hook
-- Post Commit Hook
-- Post Commit Hook
-- Post Merge Hook
-- Post Rewrite Hook
-- Pre Apply Patch Hook
-- Pre Auto GC Hook
-- Pre Commit Hook
-- Pre Merge Commit Hook
-- Pre Push Hook
-- Pre Rebase Hook
-- Prepare Commit Msg Hook
-- Jiti Runtime
-- Code Duplication Detection
-- DOM Testing Environment
-- Dead Code Detection
-- Dead Code Config
-- Performance Auditing
-- Staged Linting
-- API Mocking
-- Task Runner
-- Example Documentation
-- API Client Generation
-- Two-Factor Authentication
-- Vue Query
-- Vuetify UI
-- Image Comparison
-- PNG Processing
-- CSS Processing
-- CSS Selector Parsing
-- Code Formatting
-- Spectral CLI
-- Spectral Formatters
-- Mutation Testing
-- Mutation Test Runner
+- Better Tailwind Lint
+- ESLint Boundaries Plugin
+- ESLint Cypress Plugin
+- ESLint Regexp Plugin
+- ESLint Unicorn Plugin
+- ESLint Vue Plugin
+- Vue Accessibility Lint
+- Fast-Check Property Testing
+- Globals Package
+- Husky Git Hooks
+- Applypatch-Msg Hook
+- Commit-Msg Hook
+- Husky Shell Helper
+- Post-Applypatch Hook
+- Post-Checkout Hook
+- Post-Commit Hook
+- Post-Merge Hook
+- Post-Rewrite Hook
+- Pre-Applypatch Hook
+- Pre-Auto-GC Hook
+- Pre-Commit Hook
+- Pre-Merge-Commit Hook
+- Pre-Push Hook
+- Pre-Rebase Hook
+- Prepare-Commit-Msg Hook
+- Jiti Runtime Loader
+- JSCPD Duplicate Detection
+- JSDOM Test Environment
+- Knip Unused Code
+- Knip Configuration
+- Lighthouse Audits
+- Lint-Staged
+- MDIT Vue Shared
+- Npm-Run-All2
+- Orval Client Generator
+- OTP Library
+- Mermaid Diagrams
+- Vue Framework
+- Vuetify UI Library
+- Pixelmatch Image Diff
+- PNGJS Image Handling
+- PostCSS
+- PostCSS Selector Parser
+- Prettier Formatting
+- Pseudo-Localization
+- Puppeteer Core
+- Start-Server-And-Test
+- Stryker Vitest Runner
+- Stylistic ESLint Plugin
 - Tailwind Vite Plugin
-- Node TypeScript Config
-- TypeScript Execution
-- jsdom Types
+- Node TSConfig Base
+- TSX Runner
 - Lodash Types
 - Node Types
-- PNG Types
-- QR Code Types
+- PNGJS Types
+- TypeScript Compiler
 - TypeScript ESLint
-- Vite Build
-- Vue DevTools
+- Vite Bundler
+- Vue Devtools Plugin
 - Vuetify Vite Plugin
-- Vue Vite Plugin
-- Documentation Site
-- Vitest Testing
-- Vitest Linting
-- Vue TS ESLint
+- VitePress Docs
+- Vitest Runner
+- Vitest ESLint Plugin
+- Vue ESLint TypeScript Config
 - Vue ESLint Parser
 - Vue Test Utils
-- Vue TypeScript Check
-- YAML Parsing
-- Navigation Items
-- Legal Page
-- Terms Page
+- Vue TSC Type Checking
+- Vue TSConfig Base
+- YAML Parser
+- Static Pages Rules
+- App Navigation Item
+- Core Functions Block
 - Query Client
-- Address Validation
-- Country Codes
-- Feature Modules
-- Account API Schemas
-- API Keys Schemas
-- Cart API Schemas
-- Delivery API Schemas
-- Example API Schemas
-- Inventory API Schemas
-- Locales API Schemas
-- Notifications API Schemas
-- Admin API Schemas
-- Order Response Schemas
-- Payment Response Schemas
-- Product Response Schemas
+- ISO Country Codes
+- Account Privacy Text
+- Account Response Schemas
+- Address Length Limits
+- Addresses Response Schemas
+- API Keys Response Schemas
+- Cart Response Schemas
+- Delivery Terms Text
+- Delivery Response Schemas
+- Inventory Terms Text
+- Inventory Response Schemas
+- Locales Response Schemas
+- Notes Response Schemas
+- Notifications Response Schemas
+- Admin Response Schemas
+- Orders Privacy Text
+- Orders Terms Text
+- Orders Response Schemas
+- Payments Terms Text
+- Payments Response Schemas
+- Products Response Schemas
 - Returns Response Schemas
+- Shop Terms Text
 - Shop Response Schemas
 - Shop Tasks Response Schemas
 - Stats Response Schemas
 - Stock Alerts Response Schemas
+- Tasks Privacy Text
 - Tasks Response Schemas
 - Users Response Schemas
 - Webhooks Response Schemas
@@ -591,280 +637,259 @@
 - Focusable Scroll Directive
 - Row Deleted Chip
 - Table Loading Bar
-- Dialog Width Constants
+- Dialog Width Limit
 - Item Detail Hero
-- Item Detail Layout
-- Image Test Fixtures
-- Lost Parcel Test
-- Note Withdrawal Test
-- Static Pages Navigation Test
-- Keepalive Fetch Test
-- Telemetry Config Test
-- Error Capture Test
-- Sort Utility Test
-- Blocking Error Hook Test
-- Order Number Link Test
-- Leave Guard Hook Test
-- Failure Notification Action
-- CodeQL Security Workflow
-- Lighthouse Audit Workflow
-- Tour Definitions
-- Static Page Definitions
-- Browser Storage Constants
-- Stats Period Selector
-- Account Deletion Panel
-- Release Date Edit Tests
-- Product Edit Withdrawal
-- Product Edit Purchasable
-- Product Edit Tax Class
-- Schema Properties
+- Upload Test Fixtures
+- Lost Parcel Journey
+- Withdrawn Note Journey
+- Counter Sale Journey
+- Navigation Static Pages Journey
+- Config Telemetry Tests
+- Error Handling Tests
+- Form Tests
+- Sort Tests
+- Blocking Error Tests
+- Order Number Link Tests
+- Leave Guard
+- Env Example Config
+- No-Image Placeholder
+- Browser Storage Name
+- Static Pages
 
 ## God Nodes (most connected - your core abstractions)
-1. `orvalMutator()` - 365 edges
-2. `wireModulesIntoCore()` - 186 edges
-3. `error()` - 120 edges
-4. `parseOrvalFixture()` - 81 edges
-5. `asStub()` - 79 edges
-6. `aProblem()` - 64 edges
-7. `scripts` - 61 edges
-8. `eventually()` - 44 edges
-9. `contractRequest()` - 36 edges
-10. `useCartStore` - 35 edges
+1. `wireModulesIntoCore()` - 233 edges
+2. `asStub()` - 148 edges
+3. `error()` - 142 edges
+4. `signInForTest()` - 105 edges
+5. `orvalMutator()` - 97 edges
+6. `parseOrvalFixture()` - 95 edges
+7. `aProblem()` - 79 edges
+8. `scripts` - 61 edges
+9. `eventually()` - 54 edges
+10. `contractBody()` - 45 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `loginTotpCodeFor()` --indirect_call--> `served()`  [INFERRED]
-  scripts/e2e/totp.ts → tests/unit/ui/form-image-upload.spec.ts
-- `readScenario()` --indirect_call--> `error()`  [INFERRED]
-  scripts/lighthouse/run.ts → src/infrastructure/utils/logger.ts
-- `omitNulls()` --indirect_call--> `key()`  [INFERRED]
-  src/infrastructure/utils/forms.ts → tests/cross-cutting/module-map.spec.ts
-- `useLineQuantity()` --indirect_call--> `stored()`  [INFERRED]
-  src/modules/cart/composables/use-line-quantity.ts → tests/unit/scripts/contracts/shared-rules.spec.ts
-- `reportOf()` --indirect_call--> `name()`  [INFERRED]
-  tests/unit/scripts/mutation/overlay.spec.ts → src/modules/shop-tasks/tests/notices.spec.ts
+- `render()` --indirect_call--> `error()`  [INFERRED]
+  docs/.vitepress/theme/MermaidDiagram.vue → src/infrastructure/utils/logger.ts
+- `normalizeContext()` --indirect_call--> `value()`  [INFERRED]
+  src/infrastructure/observability/store.ts → scripts/lighthouse/evaluate.ts
+- `useServerSort()` --indirect_call--> `value()`  [INFERRED]
+  src/ui/composables/use-server-sort.ts → scripts/lighthouse/evaluate.ts
+- `forgetQueriesOnViewerChange()` --indirect_call--> `visitor()`  [INFERRED]
+  src/app/forget-viewer-queries.ts → tests/unit/kernel/route-access.spec.ts
+- `reads()` --indirect_call--> `orvalMutator()`  [INFERRED]
+  tests/unit/app/forget-viewer-queries.spec.ts → src/infrastructure/http/index.ts
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Contract-First Generation Pipeline (OpenAPI/AsyncAPI → Client → Stores → Views)** — openapi_yaml, asyncapi_yaml, contracts, src_infrastructure, src_app, src_ui [EXTRACTED 0.90]
-- **AsyncAPI Module Fragments Merged into Bundled Contract** — asyncapi_yaml, src_modules_observability_asyncapi_yaml, src_modules_orders_asyncapi_webhooks_yaml, src_modules_delivery_asyncapi_webhooks_yaml, src_modules_payments_asyncapi_webhooks_yaml, src_modules_returns_asyncapi_webhooks_yaml, src_modules_users_asyncapi_webhooks_yaml, src_modules_notifications_asyncapi_yaml, src_modules_example_asyncapi_webhooks_yaml, src_modules_webhooks_asyncapi_yaml, src_modules_shop_tasks_asyncapi_notifications_yaml, shared_contracts_asyncapi_root_yaml [EXTRACTED 0.95]
-- **Docker Deployment Modes (Dev vs Production)** — docker_compose_yml, docker_compose_production_yml, docker_dockerfile, docker_dockerfile_production, docker_dockerfile_docs, docker_docker_entrypoint_d [EXTRACTED 0.90]
-- **API Domain Families** — openapi_family_core, openapi_family_catalogue, openapi_family_buying, openapi_family_after_sale, openapi_family_running_shop, openapi_family_example [EXTRACTED 0.95]
-- **System Probe Endpoints** — openapi_gethealth, openapi_getlivez, openapi_getreadyz, openapi_getconfig [EXTRACTED 0.90]
-- **CI Composite Actions** — github_actions_notify_failure, github_actions_paired_backend, github_actions_setup_node_and_install [EXTRACTED 0.85]
-- **Security & Supply-Chain Pipeline** — github_workflows_ci_audit, github_workflows_codeql_analyze, github_workflows_image_scan_build_and_scan [EXTRACTED 0.90]
-- **Contract Freshness Guard (spec → generated code)** — github_workflows_ci_api_freshness, github_workflows_ci_asyncapi_types_freshness, github_workflows_ci_lint_openapi, github_workflows_ci_lint_asyncapi [EXTRACTED 0.90]
-- **Paired Backend Integration Pattern** — github_workflows_e2e_live_test, github_workflows_lighthouse_job, github_actions_paired_backend [INFERRED 0.85]
-- **Nightly Test Quality Workflows** — github_workflows_mutation, github_workflows_order_random, github_workflows_visual [EXTRACTED 0.95]
-- **Shared CI Setup Actions** — github_workflows_order_random, github_workflows_pr_title, github_workflows_release, github_actions_setup_node_and_install [EXTRACTED 0.90]
-- **Authorization Model (Rules, Roles, Vocabulary)** — contracts_authorization_keys, contracts_authorization_roles, api_permission_vocabulary, src_kernel_step_up_generated [EXTRACTED 0.95]
-- **Guebbit Favicon and Brand Icon Set** — public_favicon_safari_pinned_tab_svg, public_favicon_android_chrome_192x192_png, public_favicon_android_chrome_512x512_png, public_favicon_apple_touch_icon_png, public_favicon_favicon_16x16_png, public_favicon_favicon_32x32_png, public_favicon_mstile_150x150_png, public_images_guebbit_logo_colored_png [INFERRED 0.85]
-- **Foundation Group Modules** — src_modules_tasks_module, src_modules_users_module, src_modules_webhooks_module [EXTRACTED 0.95]
-- **E2E Image Validation Fixtures** — tests_e2e_fixtures_not_an_image, tests_e2e_fixtures_sample_image [INFERRED 0.70]
+- **Scheduled workflows reporting via notify-failure** — github_workflows_audit, github_workflows_codeql, github_workflows_mutation, github_workflows_order_random, github_workflows_visual, github_workflows_lighthouse, github_workflows_image_scan, github_actions_notify_failure_action [EXTRACTED 0.95]
+- **Workflows that check out the paired backend** — github_workflows_ci, github_workflows_e2e_live, github_workflows_visual, github_workflows_lighthouse, github_actions_paired_backend_action [EXTRACTED 0.90]
+- **Backend-owned contract synced into this repo** — concept_backend_owns_contract, openapi, asyncapi, concept_contract_first_pipeline [EXTRACTED 0.90]
+- **Modules that contribute to shell or sibling slots instead of importing** — docs_modules_antibot, docs_modules_addresses, docs_modules_notifications, docs_modules_observability, docs_modules_cart [INFERRED 0.80]
+- **Session credential, cookies and step-up flow** — concept_session_cookie, concept_isauth_hint_cookie, concept_session_modes, concept_step_up_dialog_flow, concept_step_up_reauth [INFERRED 0.75]
+- **Cart write and checkout integrity mechanisms** — concept_checkout_idempotency_key, concept_cart_answers_in_order, concept_guest_cart_merge, concept_checkout_refusals [INFERRED 0.80]
+- **Components the order page mounts from sibling modules** — docs_modules_payments_paymentpanel, docs_modules_returns_withdrawalpanel, docs_modules_orders [EXTRACTED 0.90]
+- **Modules contributing buttons to the product-actions slot** — docs_modules_products_productactionsslot, docs_modules_wishlist, docs_modules_stock_alerts [EXTRACTED 0.90]
+- **Consent-gated telemetry documentation** — operate_consentGate, docs_operate_observability, docs_operate_umami [EXTRACTED 0.85]
+- **Contract-first codegen pipeline (backend specs to regenerate to generated clients)** — docs_reference_package_scripts_backend_owned_specs, docs_reference_package_scripts_regenerate, scripts_contracts_generate_asyncapi_types, contracts_asyncapi_generated, docs_reference_package_scripts_check [EXTRACTED 0.85]
+- **HTTP transport: interceptors, single-flight, step-up and reauth prompt** — src_infrastructure_http_interceptors, src_infrastructure_http_single_flight, src_infrastructure_http_step_up, src_infrastructure_http_reauth_prompt, src_infrastructure_session [EXTRACTED 0.80]
+- **Sharded e2e runner (run-shards, balancer, process, verdict, durations)** — scripts_e2e_run_shards, scripts_e2e_shard_balancer, scripts_e2e_shard_process, scripts_e2e_shard_verdict, scripts_e2e_spec_durations [EXTRACTED 0.85]
+- **Browser storage inventory sources** — src_infrastructure_browser_storage, shared_rules_browser_storage_yaml, contracts_cookies_yaml, docs_understand_browser_storage [EXTRACTED 0.90]
+- **Module system core concepts** — src_kernel_registry, src_kernel_slots, concept_module_barrel, src_modules_notes, docs_understand_modules [INFERRED 0.80]
+- **Session and route access control flow** — src_infrastructure_session, src_kernel_route_access, src_infrastructure_http, docs_understand_security, docs_understand_sitemap [INFERRED 0.75]
+- **Guebbit favicon and brand icon set** — public_favicon_android_chrome_192x192, public_favicon_android_chrome_512x512, public_favicon_apple_touch_icon, public_favicon_favicon_16x16, public_favicon_favicon_32x32, public_favicon_mstile_150x150, public_favicon_safari_pinned_tab, public_images_guebbit_logo_colored [EXTRACTED 0.90]
+- **Audit skills governed by RULES.md** — scripts_audit_rules, scripts_audit_accessibility_manual_skill, scripts_audit_cast_honesty_skill, scripts_audit_code_shape_skill, scripts_audit_comments_skill, scripts_audit_css_invasive_skill, scripts_audit_ddd_drift_skill, scripts_audit_design_manual_skill [EXTRACTED 0.95]
+- **Open web-defence findings on this frontend** — docs_understand_web_attack_defences_csp_open, docs_understand_web_attack_defences_sri_open, docs_understand_web_attack_defences_nginx [INFERRED 0.70]
+- **Audit skills governed by shared RULES.md** — scripts_audit_silent_failures_skill, scripts_audit_spec_drift_skill, scripts_audit_spec_gaps_skill, scripts_audit_suite_bloat_skill, scripts_audit_test_honesty_skill, scripts_audit_ui_guidelines_skill, scripts_audit_unused_locale_keys_skill, scripts_audit_rules [EXTRACTED 0.95]
+- **Browser storage declarations joined by regenerate** — shared_rules_browser_storage, src_modules_account_browser_storage, src_modules_cart_browser_storage [EXTRACTED 0.90]
+- **Copy terms merged from shared and module YAML** — shared_rules_copy_terms, src_modules_cart_copy_terms, tests_cross_cutting_copy_style_spec [EXTRACTED 0.85]
 
-## Communities (718 total, 210 thin omitted)
+## Communities (764 total, 222 thin omitted)
 
-### Community 0 - "Zod API Schemas"
-Cohesion: 0.00
-Nodes (2141): ActivateLocaleParams, activateLocalePathLocaleRegExp, ActivateLocaleResponse, activateLocaleResponseAppsItemRegExp, activateLocaleResponseBaseLanguageRegExp, activateLocaleResponseIdRegExp, activateLocaleResponseTagRegExp, ActivateUserByIdParams (+2133 more)
-
-### Community 1 - "Account Data Models"
-Cohesion: 0.00
-Nodes (1021): Abilities, Account, AccountDeletion, AccountExport, AccountExportActions, AccountExportResponse, AccountExportResponseInvoicing, AccountExportResponseRolesItem (+1013 more)
-
-### Community 2 - "API Client Functions"
-Cohesion: 0.01
-Nodes (303): activateLocale(), activateUserById(), addCartItem(), addOrderNote(), adjustStock(), approveReturn(), archiveExample(), assignTask() (+295 more)
-
-### Community 3 - "AsyncAPI Generated Schemas"
-Cohesion: 0.01
-Nodes (224): AnonymousSchema101, AnonymousSchema102, AnonymousSchema105, AnonymousSchema109, AnonymousSchema110, AnonymousSchema113, AnonymousSchema117, AnonymousSchema118 (+216 more)
-
-### Community 4 - "Module Routing & Auth"
-Cohesion: 0.03
-Nodes (87): LoginOutcome, useAccountAuthStore, PendingRestore, useAccountDeletionRestoreStore, RFC-9110, useAccountProfileStore, LoginChallenge, useAccountTwoFactorStore (+79 more)
-
-### Community 5 - "Currency & Auth E2E"
-Cohesion: 0.03
-Nodes (59): cents(), sumCents(), NEWCOMER, OWNER, answerDialog(), answerWithCustomerPassword(), HealthLike, AuditRowLike (+51 more)
-
-### Community 6 - "Test Stubs & Specs"
-Cohesion: 0.03
-Nodes (70): searchOrders(), GetShopWorkSummaryResponse, catalogAnswers(), mountPage(), router, mounted, router, batchedIdCalls() (+62 more)
-
-### Community 7 - "Login View & i18n"
+### Community 0 - "Auth Session Tests"
 Cohesion: 0.02
-Nodes (42): addMessage, { push }, query, redirectAfterLogin, score, links, offered, startLink (+34 more)
+Nodes (158): orvalMutator(), requestedUrls(), USER, linksOf(), person(), requests(), calls(), gateNextCall() (+150 more)
 
-### Community 8 - "Product Store Tests"
-Cohesion: 0.22
-Nodes (9): answerLocales(), lastBody(), lastFormData(), lastRequest(), localeReads(), PRODUCT, productReads(), respondWithItems() (+1 more)
-
-### Community 9 - "Design Capture & Classification"
-Cohesion: 0.05
-Nodes (60): bandsOf(), classifyFixed(), FixedBox, FixedClass, stepsFor(), estimatedTokensOf(), recordDesignShot(), RecordShotRequest (+52 more)
-
-### Community 10 - "Contract Mismatch & E2E"
-Cohesion: 0.04
-Nodes (37): isContractMismatch(), withScenario(), confirmLinkOf(), newUndoLink(), ExportData, exportLinkOf(), keysOf(), EDITED (+29 more)
-
-### Community 11 - "Order Disputes & Payments"
-Cohesion: 0.04
-Nodes (42): disputes, { orderId }, { payment }, methodId, { methods }, onAmbientError, paymentsStore, { t } (+34 more)
-
-### Community 12 - "Webhook & Backorder E2E"
-Cohesion: 0.06
-Nodes (39): ReceivedWebhook, InboxLike, CartLines, OrderLike, OrdersPage, AuditRowLike, replayButtonOf(), replayInTheLog() (+31 more)
-
-### Community 13 - "Cart Fixtures & Store"
-Cohesion: 0.10
-Nodes (33): getCart(), IN_FLIGHT_RETRY_DELAYS_MS, aCart(), SHIPPING_OPTIONS, Action, CartStore, Held, issue() (+25 more)
-
-### Community 14 - "Auth E2E Tests"
-Cohesion: 0.05
-Nodes (33): signInAsAdmin(), loginFromAnotherDevice(), FacetsBody, AccountLike, DETAILS, BY_HAND, IMPORTED, LocaleRow (+25 more)
-
-### Community 15 - "Cart & Fulfillment Specs"
-Cohesion: 0.05
-Nodes (38): EMPTY_CART, IN_STOCK, useDeliveryStore, mountCard(), openDialog(), mountTable(), router, openDialog() (+30 more)
-
-### Community 16 - "Test Infrastructure Config"
-Cohesion: 0.06
-Nodes (47): A11Y_REPORT_DIRECTORY, setupNodeEvents(), TOUCH_REPORT_DIRECTORY, viteEnvironment, LaunchBrowser, LaunchOptions, windowFor(), WindowSize (+39 more)
-
-### Community 17 - "Package Scripts"
+### Community 1 - "Sign-In and Cart Tests"
 Cohesion: 0.03
-Nodes (61): scripts, audit:css, audit:design:capture, audit:design:check, audit:design:plan, audit:duplicates, audit:locale-keys, audit:shallow (+53 more)
+Nodes (82): signedIn(), updateAccountMock, KEY, signIn(), EMPTY_CART, IN_STOCK, signIn(), signIn() (+74 more)
 
-### Community 18 - "Password Reset & Profile Specs"
-Cohesion: 0.04
-Nodes (29): mountPage(), router, EXPORT, mountComponent(), statusIs(), { push }, ARMED_TOTP, EXAMPLE (+21 more)
+### Community 2 - "Account Journey E2E Specs"
+Cohesion: 0.03
+Nodes (62): cents(), sumCents(), NEWCOMER, OWNER, answerDialog(), answerWithCustomerPassword(), OrderLike, readLine() (+54 more)
 
-### Community 19 - "Link Token Confirmation"
-Cohesion: 0.07
-Nodes (23): { addMessage }, card, { form, formErrors, showFormErrors, isSubmitting, handleSubmit, applyServerErrors }, LinkTokenForm, {
-    message: spendError,
-    type: spendErrorType,
-    report: reportSpendError,
-    clear: clearSpendError
-}, props, route, router (+15 more)
+### Community 3 - "Cart Refresh and Retry"
+Cohesion: 0.05
+Nodes (65): useCartFocusRefresh(), isTabVisible(), useCartStockPoll(), useLineWarningText(), MergeReportLine, IN_FLIGHT_RETRY_DELAYS_MS, isMergeRefusedForGood(), MERGE_REFUSED_FOR_GOOD (+57 more)
 
-### Community 20 - "Admin Audit & Cart Specs"
-Cohesion: 0.04
-Nodes (50): listAuditEntries(), CART, summaryPage(), router, EMPTY_PAGE, mountTab(), mountWith(), router (+42 more)
+### Community 4 - "Profile and OAuth Stores"
+Cohesion: 0.03
+Nodes (77): analyticsConsentText, { profile }, { t }, useAccountAuthStore, useAccountOAuthLinksStore, RFC-9110, useAccountProfileStore, useAccountSessionsStore (+69 more)
 
-### Community 21 - "Test Spec Organization"
+### Community 5 - "Email Verification and Reauth Tests"
+Cohesion: 0.03
+Nodes (65): resendEmailVerificationMock, held, mountWith(), getReauthMethodsMock, reauthMock, sendReauthCodeMock, changeLanguageMock, currentRoute (+57 more)
+
+### Community 6 - "Login Anti-bot and OAuth Tests"
+Cohesion: 0.03
+Nodes (44): mountLogin(), refusal(), providers, currentQuery, RESPONSES, checkCallCount(), router, calls() (+36 more)
+
+### Community 7 - "Accessibility and Visual E2E"
 Cohesion: 0.06
-Nodes (41): ALL_SPEC_GLOBS, ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS, VISUAL_SPEC_GLOBS, liveShardFiles(), liveShardSlices(), parseSliceRequest(), SliceRequest (+33 more)
+Nodes (31): PROFILE_REDACT, PROFILE_REDACT_IF_PRESENT, OrderLike, ProductLike, readAsStaff(), answerAs(), answerDialog(), OrderLike (+23 more)
 
-### Community 22 - "Checkout Attempt Storage"
-Cohesion: 0.10
-Nodes (36): CheckoutAttempt, checkoutKeyFor(), endCheckoutAttempt(), readCheckoutAttempt(), writeCheckoutAttempt(), useGuestCart(), checkoutFingerprint(), emptyCart() (+28 more)
+### Community 8 - "Cross-Module Journeys and Webhooks"
+Cohesion: 0.06
+Nodes (40): tests/cross-cutting/journey-headers.spec.ts, Journeys: stories crossing modules (requires-module header, id prefixes), webhookSink / webhooksReceived webhook receivers, ReceivedWebhook, UserLike, InboxLike, CartLines, AuditRowLike (+32 more)
 
-### Community 23 - "Order & Return E2E"
-Cohesion: 0.05
-Nodes (34): OrderLike, OrderLike, PaymentLike, OrderLike, PaymentLike, ReturnLike, OptionsLike, PaymentLike (+26 more)
-
-### Community 24 - "Order Timeline Component"
-Cohesion: 0.05
-Nodes (41): OrderSortItem, { addMessage }, entries, hasOlder, i18n, lines, load(), loading (+33 more)
-
-### Community 25 - "CSS Class Scanning"
-Cohesion: 0.07
-Nodes (48): Allowance, CheckInfo, childrenOf(), classesIn(), classesOf(), ClassSource, classSourceOf(), classTokens() (+40 more)
-
-### Community 26 - "Cypress Custom Commands"
+### Community 9 - "Profile Privacy E2E"
 Cohesion: 0.04
-Nodes (14): MailedEmail, Chainable, adminApi(), apiAs(), ApiKeyLike, Chainable, Cypress, CypressWithRunnableState (+6 more)
+Nodes (40): loginFromAnotherDevice(), DeliveriesBody, addLine(), storedConsent(), VISITOR, AccountLike, DETAILS, Agreement (+32 more)
 
-### Community 27 - "Email Schema Validation"
-Cohesion: 0.07
-Nodes (38): RFC-5321, VALIDATED_FIELDS, buildValue(), checksOf(), clampStringLength(), createRandom(), definitionOf(), EMAIL_SHAPES (+30 more)
-
-### Community 28 - "Visual & A11y Tests"
-Cohesion: 0.07
-Nodes (19): sizesFor(), NAV_TOOLTIP_SHOWN, A11ySweepEntry, A11ySweepRoute, auditAt(), captureA11y(), captureShot(), isNarrow() (+11 more)
-
-### Community 29 - "Subscription Status UI"
-Cohesion: 0.05
-Nodes (43): status, STATUS_COLOR, { subscription }, { t }, filterOfStatus(), statusOfFilter(), SubscriptionStatus, SubscriptionStatusFilter (+35 more)
-
-### Community 30 - "Device & Password E2E"
-Cohesion: 0.08
-Nodes (24): Device, DeviceResponse, armEmailFromPanel(), Persona, signInAndConnectProvider(), Agreement, agreementOf(), VISITOR (+16 more)
-
-### Community 31 - "Account Export View Specs"
+### Community 10 - "Store Test Fixtures"
 Cohesion: 0.04
-Nodes (35): EXPORT_FILE, mountPage(), READY, router, statusIs(), router, router, signIn() (+27 more)
+Nodes (36): apiFailure(), apiFailure409(), CART, EMPTY_CART, ORDER, RESPONSES, DUPLICATE_KEY, GLOBAL (+28 more)
 
-### Community 32 - "Email Filtering Utilities"
+### Community 11 - "Password and Two-Factor E2E"
+Cohesion: 0.04
+Nodes (52): isContractMismatch(), withScenario(), armEmailFromPanel(), verifyAndArmEmail(), Persona, confirmLinkOf(), newUndoLink(), signInAndConnectProvider() (+44 more)
+
+### Community 12 - "Order Cancellation and Returns E2E"
+Cohesion: 0.04
+Nodes (40): OrderLike, PaymentLike, OrderLike, PaymentLike, ReturnLike, OptionsLike, PaymentLike, ReturnLike (+32 more)
+
+### Community 13 - "Audit Scripts"
+Cohesion: 0.03
+Nodes (61): scripts, audit:check-clean, audit:css, audit:design:capture, audit:design:check, audit:design:plan, audit:duplicates, audit:locale-keys (+53 more)
+
+### Community 14 - "Login Redirect and Restore"
+Cohesion: 0.04
+Nodes (43): usePostLoginRedirect(), LoginOutcome, PendingRestore, useAccountDeletionRestoreStore, LoginChallenge, refetchProfileThen(), useAccountTwoFactorStore, mountPage() (+35 more)
+
+### Community 15 - "CSS Scan Checks"
+Cohesion: 0.07
+Nodes (49): Allowance, CheckInfo, childrenOf(), classesIn(), classesOf(), ClassSource, classSourceOf(), classTokens() (+41 more)
+
+### Community 16 - "Signup and Credential Tests"
+Cohesion: 0.05
+Nodes (41): answerOf(), avatarFormData(), CREDENTIALS, lastAccountPatch(), lastRequest(), answerMode(), getAccountMock, getConfigMock (+33 more)
+
+### Community 17 - "Test Setup and MSW"
+Cohesion: 0.05
+Nodes (35): sessionLine, makeRouter(), HOLD, person(), restoreWiredCredential(), installInterceptors(), server, enabledModules() (+27 more)
+
+### Community 18 - "Cypress Spec Sharding"
+Cohesion: 0.07
+Nodes (45): cypress.config.ts, ALL_SPEC_GLOBS, ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS, VISUAL_SPEC_GLOBS, liveShardFiles(), liveShardSlices(), parseSliceRequest() (+37 more)
+
+### Community 19 - "Shallow Test Candidates"
+Cohesion: 0.07
+Nodes (51): app, DEFAULT_SCOPE, host, outIndex, OUTPUT, program, readConfig(), readFile (+43 more)
+
+### Community 20 - "App Config and Idempotency"
+Cohesion: 0.05
+Nodes (40): src/App.vue, tests/cross-cutting/entry-chunk-budget.spec.ts, config, loadConfig(), publicConfig, IdempotencyKeyKeeper, IdempotencyKeysBySubject, sendKeyed() (+32 more)
+
+### Community 21 - "Lighthouse Baseline Ratchet"
 Cohesion: 0.08
+Nodes (44): lighthouse-baseline.json, BaselineEnvironment, CaseMetrics, LighthouseBaseline, LOWER_IS_BETTER, ratchet(), RatchetResult, readBaseline() (+36 more)
+
+### Community 22 - "Reauth Dialog"
+Cohesion: 0.06
+Nodes (47): blockFor(), blockTimers, code, codeField, cooldown, deliveredMethod, emailCodeBlocked, emailMeCode() (+39 more)
+
+### Community 23 - "Avatar and Audit Tab Tests"
+Cohesion: 0.08
+Nodes (31): fetchProfile, profile, updateProfile, chooseFlag(), EMPTY_PAGE, mountTab(), mountWith(), router (+23 more)
+
+### Community 24 - "Dialog Accessibility E2E"
+Cohesion: 0.07
+Nodes (18): NAV_TOOLTIP_SHOWN, A11ySweepEntry, A11ySweepRoute, auditAt(), captureA11y(), captureShot(), isNarrow(), isTouchScanned() (+10 more)
+
+### Community 25 - "Two-Factor Enrollment"
+Cohesion: 0.05
+Nodes (42): { addMessage }, { announcement: setupExpiryAnnouncement }, closeAndClear(), code, { delivery, secondsUntilResend, sendingCode, confirmingCode }, emit, handleConfirm(), handleResend() (+34 more)
+
+### Community 26 - "Mail Message Parsing"
+Cohesion: 0.07
 Nodes (24): byTemplate(), inLocale(), mailAbout(), actionLink(), mailMentions(), MailpitMessage, parseMailpitMessage(), squash() (+16 more)
 
-### Community 33 - "Mutation Testing Baseline"
-Cohesion: 0.08
-Nodes (32): compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), formatUnrecorded(), KILLED, missingFromReport(), MutationBaseline (+24 more)
-
-### Community 34 - "Two-Factor Enrollment UI"
+### Community 27 - "Order Edit Rules"
 Cohesion: 0.05
-Nodes (38): { addMessage }, { announcement: setupExpiryAnnouncement }, closeAndClear(), code, { delivery, secondsUntilResend, sendingCode, confirmingCode }, emit, handleConfirm(), handleResend() (+30 more)
+Nodes (45): useOrderHero(), isWholeOrder(), { addMessage }, asideFields, canCancel, canCancelAndRefund, cancelOnce(), canCorrectAddress (+37 more)
 
-### Community 35 - "External Dependencies"
+### Community 28 - "Lighthouse Browser Measurement"
+Cohesion: 0.08
+Nodes (33): appOrigin(), AuditBrowser, chromeFlags(), launchAuditBrowser(), LOOPBACK_HOSTS, answerChallenge(), collectCase(), measureCase() (+25 more)
+
+### Community 29 - "Terms and Password Schemas"
+Cohesion: 0.05
+Nodes (40): accepted, privacyLink, router, { t }, usePasswordBreachCheck(), loginPasswordSchema, resetPasswordConfirmSchema, signupPasswordConfirmSchema (+32 more)
+
+### Community 30 - "Backorder and Held Accounts E2E"
+Cohesion: 0.05
+Nodes (24): cancelUntilHeld(), HoldsPage, isHeld(), DeliveryLike, OrderLike, DeliveryLike, OrderLike, aPaidDigitalOrder() (+16 more)
+
+### Community 31 - "Mutation Testing Baseline"
+Cohesion: 0.07
+Nodes (33): stryker.config.json and mutation-baseline.json, compareToBaseline(), FileComparison, FileVerdict, formatRegressions(), formatUnrecorded(), KILLED, missingFromReport() (+25 more)
+
+### Community 32 - "Antibot Backend Runner"
+Cohesion: 0.08
+Nodes (34): Antibot Cypress run (*.antibot.cy.ts), boot(), demoCommand, CACHE_ROOT, createDemoScratchDirectory(), isProcessAlive(), removeDemoScratchDirectory(), sweepAbandonedScratchDirectories() (+26 more)
+
+### Community 33 - "Order Create and User Access"
+Cohesion: 0.07
+Nodes (27): mountPage(), router, signInAsStaff(), useUsersStore, mountPage(), router, withPicture(), queueGetResponses() (+19 more)
+
+### Community 34 - "Layout Check Specs"
+Cohesion: 0.09
+Nodes (47): LayoutCheckId, LayoutMode, findingsOf(), focusFindings(), Box, boxOf(), candidates(), centreOf() (+39 more)
+
+### Community 35 - "Runtime Dependencies"
 Cohesion: 0.05
 Nodes (44): axios, @casl/ability, content-disposition, driver.js, @fontsource/roboto, @grafana/faro-web-sdk, @grafana/faro-web-tracing, @guebbit/js-toolkit (+36 more)
 
-### Community 36 - "Layout Check System"
+### Community 36 - "Cypress Custom Commands"
+Cohesion: 0.05
+Nodes (4): MailedEmail, Chainable, Chainable, E2ERole
+
+### Community 37 - "Signed-In Cart View"
+Cohesion: 0.06
+Nodes (37): { addMessage }, addressId, billingAddressId, canCheckout, { cart, cartItems, cartSummary, cartShipping, loading }, cartNotices, checkout(), {
+    fetchCart,
+    updateCartItem,
+    removeCartItem,
+    clearCart,
+    setShippingMethod,
+    checkout: placeOrder
+} (+29 more)
+
+### Community 38 - "ESLint Architecture Rules"
+Cohesion: 0.07
+Nodes (34): bannedDoubleCasts, bannedTryCatch, bareStringsInTemplateRule, boundariesElements, boundariesFiles, layerDependencyPolicies, localPlugin, moduleDependencyPolicies (+26 more)
+
+### Community 39 - "Cypress Browser Config"
 Cohesion: 0.09
-Nodes (41): LayoutAllowance, LayoutCheckId, LayoutMode, findingsOf(), Box, boxOf(), candidates(), centreOf() (+33 more)
+Nodes (29): A11Y_REPORT_DIRECTORY, setupNodeEvents(), TOUCH_REPORT_DIRECTORY, viteEnvironment, LaunchBrowser, LaunchOptions, windowFor(), WindowSize (+21 more)
 
-### Community 37 - "Backorder & Delivery E2E"
+### Community 40 - "Entity Translation Drafts"
+Cohesion: 0.06
+Nodes (30): toUpdateEntityTranslationsBody(), TranslationDrafts, guard, TabsStub, store, TabsStub, activeTab, { addMessage } (+22 more)
+
+### Community 41 - "Return Staff Actions"
+Cohesion: 0.06
+Nodes (38): { addMessage }, { approve, decline, receive, recordProof, close, cancel }, cancelElement, cancelSchema, canPayOutside, closeElement, closeSchema, declineElement (+30 more)
+
+### Community 42 - "Paired Backend Audit Twin"
+Cohesion: 0.08
+Nodes (32): Paired backend (boilerplate-node-backend), AUDIT_TWIN_FILES, AuditTwinProblem, comparableText(), compareAuditTwin(), formatAuditTwinProblems(), comparisons, problems (+24 more)
+
+### Community 43 - "Orders List View"
 Cohesion: 0.05
-Nodes (22): DeliveryLike, OrderLike, DeliveryLike, OrderLike, aPaidDigitalOrder(), OrderLike, PaymentLike, ReturnLike (+14 more)
-
-### Community 38 - "Product Multipart API"
-Cohesion: 0.07
-Nodes (32): createProductWithMultipart(), replaceProductByIdWithMultipart(), updateProductByIdWithMultipart(), value(), normalizeContext(), dictionary(), DictionaryRow, expandEntries() (+24 more)
-
-### Community 39 - "Touch Probe Analysis"
-Cohesion: 0.07
-Nodes (24): addHit(), classifyTouchProbes(), GATED_KINDS, gatedFindings(), hitsOf(), holdsDataOnlyInTitle(), isAllowlisted(), titleKind() (+16 more)
-
-### Community 40 - "A11y Coverage Analysis"
-Cohesion: 0.06
-Nodes (35): EXEMPT, LOCALE_PREFIX, modules, MODULES_ROOT, moduleUnit(), readSource(), ROOT, routedModules (+27 more)
-
-### Community 41 - "Project Configuration Files"
-Cohesion: 0.05
-Nodes (35): cypress.config.*, knip.config.*, orval.config.*, src/modules/*/tests/lighthouse.ts, tests/support/e2e/a11y-task.ts, tests/support/e2e/admin-api-task.ts, tests/support/e2e/layout-task.ts, tests/support/e2e/spec-report.ts (+27 more)
-
-### Community 42 - "Config & Idempotency"
-Cohesion: 0.07
-Nodes (31): config, loadConfig(), publicConfig, IdempotencyKeyKeeper, IdempotencyKeysBySubject, sendKeyed(), useIdempotencyKey(), useIdempotencyKeys() (+23 more)
-
-### Community 43 - "Wishlist & Cart Operations"
-Cohesion: 0.06
-Nodes (31): heldWith(), cartWithOneLine(), additionsOf(), Operation, productId(), { isAuth }, { loading }, { message: error, report: reportError, clear: clearError } (+23 more)
-
-### Community 44 - "Order Edit Component"
-Cohesion: 0.06
-Nodes (39): { addMessage }, asideFields, canCancel, canCancelAndRefund, cancelOnce(), canCorrectAddress, canOverride, canRecordOffline (+31 more)
-
-### Community 45 - "Return Staff Actions"
-Cohesion: 0.06
-Nodes (36): { addMessage }, { approve, decline, receive, recordProof, close, cancel }, cancelElement, cancelSchema, closeElement, closeSchema, declineElement, declineOptions (+28 more)
-
-### Community 46 - "REST Contract Definitions"
-Cohesion: 0.05
-Nodes (38): ./contracts/permission-vocabulary, ./contracts/rest/error-codes, ./contracts/rest/index, ./contracts/rest/routes, ./contracts/rest/schemas.zod, ./contracts/rest/upload-types, ./src/types, @vue/tsconfig/tsconfig.dom.json (+30 more)
-
-### Community 47 - "API Key Schemas"
-Cohesion: 0.06
-Nodes (29): apiKeyCreateSchema, apiKeyExpiresAtSchema, apiKeyNameSchema, apiKeyPermissionsSchema, useApiKeysStore, validCredential, { addMessage }, apiKeysStore (+21 more)
-
-### Community 48 - "Orders List Component"
-Cohesion: 0.05
-Nodes (33): { addMessage }, awaitingTransferOnly, deletedChoice, deletedOptions, exporting, {
+Nodes (35): exportRefusalOf(), { addMessage }, awaitingTransferOnly, deletedChoice, deletedOptions, exporting, {
     filters,
     ordersList,
     pageItemList,
@@ -873,143 +898,189 @@ Nodes (33): { addMessage }, awaitingTransferOnly, deletedChoice, deletedOptions,
     pageTotal,
     pageSize,
     loading
-}, fulfillmentChoice, fulfillmentOptions (+25 more)
+}, fulfillmentChoice (+27 more)
 
-### Community 49 - "Entity Translations"
-Cohesion: 0.06
-Nodes (29): EntityTranslations, toUpdateEntityTranslationsBody(), TranslationDrafts, guard, mountScreen(), TabsStub, store, TabsStub (+21 more)
+### Community 44 - "Tooling Path Globs"
+Cohesion: 0.05
+Nodes (39): .claude/**, clear-text, dist/**, dist-e2e/**, docs/.vitepress/**, html, json, progress (+31 more)
 
-### Community 50 - "Signed-In Cart Component"
-Cohesion: 0.06
-Nodes (34): { addMessage }, addressId, billingAddressId, canCheckout, { cart, cartItems, cartSummary, cartShipping, loading }, checkout(), {
-    fetchCart,
-    updateCartItem,
-    removeCartItem,
-    clearCart,
-    setShippingMethod,
-    checkout: placeOrder
-}, handleClearCart (+26 more)
+### Community 45 - "Locale Entries Screen"
+Cohesion: 0.05
+Nodes (35): router, { addMessage }, appChoice, appFilterOptions, { capabilities, apps, filters, pageItemList, pageCurrent, entriesPageTotal, loading }, capability, drafts, entryDialog (+27 more)
 
-### Community 51 - "ESLint Configuration"
+### Community 46 - "Release Date Confirmation"
+Cohesion: 0.07
+Nodes (35): ReleaseDateImpact, useReleaseDateConfirm(), dayChange(), isReleaseDateChanged(), { previewRelease }, { addMessage }, adminProduct, asideFields (+27 more)
+
+### Community 47 - "Architecture and House Rules"
 Cohesion: 0.08
-Nodes (30): bannedDoubleCasts, bannedTryCatch, bareStringsInTemplateRule, boundariesElements, boundariesFiles, layerDependencyPolicies, localPlugin, moduleDependencyPolicies (+22 more)
+Nodes (36): asyncapi.yaml bundled async contract, CLAUDE.md house rules, Backend owns the contract (sync, never hand-edit), Contract-first generation pipeline (spec to client, Zod, stores, views), Theme colour tokens (light and dark palette), Fork tiers (empty, core, shop), Layer and architectural invariants, Module plug-in model (manifest, barrel, routes, store, schemas) (+28 more)
 
-### Community 52 - "Reference Validation"
-Cohesion: 0.11
-Nodes (34): ALLOWED, anchorPageFor(), BACKEND_SCRIPTS, Claim, claimsAPath(), factFindings(), Finding, gitEnvironmentWithoutHookVariables() (+26 more)
-
-### Community 53 - "OAuth & Password Specs"
+### Community 48 - "Email Verification Banner"
 Cohesion: 0.06
-Nodes (21): providers, currentQuery, RESPONSES, checkCallCount(), router, calls(), HumanCheckStub, signupRequest() (+13 more)
+Nodes (34): { addMessage }, cooldown, handleResendVerification(), startCooldown(), { t }, { viewer }, emailVerifyResendRetryAfter(), resendEmailVerification() (+26 more)
 
-### Community 54 - "Webhook Schemas"
+### Community 49 - "TypeScript App Config"
+Cohesion: 0.05
+Nodes (37): ./contracts/permission-vocabulary.generated, ./contracts/rest.generated/error-codes, ./contracts/rest.generated/index, ./contracts/rest.generated/routes, ./contracts/rest.generated/schemas.zod, ./contracts/rest.generated/upload-types, ./src/types, @vue/tsconfig/tsconfig.dom.json (+29 more)
+
+### Community 50 - "Design Screenshot Capture"
+Cohesion: 0.08
+Nodes (25): CHROME_SOURCES, header, readParts(), { specs, widened }, RecordShotRequest, DesignCaptureManifest, DesignShot, mergeManifests() (+17 more)
+
+### Community 51 - "Address Forms"
+Cohesion: 0.08
+Nodes (25): saveDownload(), emit, {
+    formElement,
+    form,
+    formErrors,
+    showFormErrors,
+    countryOptions,
+    loading,
+    addressError,
+    submit
+    // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
+}, ordersStore, props, { t }, showOlder(), emit (+17 more)
+
+### Community 52 - "Profile Two-Factor Panel"
 Cohesion: 0.06
-Nodes (32): webhookCreateSchema, webhookEditSchema, webhookEventTypesSchema, webhookUrlSchema, validSubscription, { addMessage }, card, createdSubscriptionId (+24 more)
+Nodes (32): actionSize, { addMessage }, availableToEnroll, codeInput, codePrompt, CodePromptRequest, deliveredMethod, enrolling (+24 more)
 
-### Community 55 - "Shallow Test Generation"
-Cohesion: 0.09
-Nodes (33): app, DEFAULT_SCOPE, host, OUTPUT, program, readConfig(), readFile, report (+25 more)
+### Community 53 - "Preorder Fulfillment Fixtures"
+Cohesion: 0.12
+Nodes (22): usePreorderSummaries(), useDeliveryStore, aFulfillmentOrder(), aPreorderFulfillmentOrder(), aPreorderSummary(), aShipment(), mountCard(), openDialog() (+14 more)
 
-### Community 56 - "Preorder & Payments Specs"
+### Community 54 - "Admin Audit Tab"
+Cohesion: 0.08
+Nodes (30): auditTargetLocation(), shortTargetId(), AuditCriteria, auditFlags, { entries, total, pages, loading, error, fetchPage }, filters, flagChoice, flagOptions (+22 more)
+
+### Community 55 - "Order Timeline and Reorder"
 Cohesion: 0.10
-Nodes (21): BOTH, router, STUBS, router, STUBS, ReturnsFilters, useReturnsStore, mountDialog() (+13 more)
+Nodes (29): ExportRefusal, ReorderedOrderLine, ReorderOutcome, amountOf(), causeNote(), coded(), codeLabel(), DataOf (+21 more)
 
-### Community 57 - "Design Policy Checks"
-Cohesion: 0.09
-Nodes (21): AmbiguousUtility, CSS_NAMED_COLORS, isColorLiteral(), RestrictedClass, themeColorNames(), MessageIds, Options, TemplateAttribute (+13 more)
+### Community 56 - "Products List View"
+Cohesion: 0.06
+Nodes (29): activeChoice, activeOptions, { addMessage }, availabilityWatchers, deletedChoice, deletedOptions, expandedFacets, facetChipSize (+21 more)
 
-### Community 58 - "Profile Two-Factor UI"
-Cohesion: 0.07
-Nodes (30): actionSize, { addMessage }, availableToEnroll, codeInput, codePrompt, CodePromptRequest, deliveredMethod, enrolling (+22 more)
-
-### Community 59 - "Notifications & Merge Specs"
-Cohesion: 0.07
-Nodes (14): holdNotice, listedIds(), mixedInbox(), OutboxDead, requests(), router, row(), RowOverrides (+6 more)
-
-### Community 60 - "AsyncAPI Type Generation"
+### Community 57 - "Language Switching"
 Cohesion: 0.08
-Nodes (27): AsyncApiChannel, AsyncApiDocument, AsyncApiMessage, buildOutput(), channelNamespaceBlocks, checkOnly, collectChannelMessageEntries(), document (+19 more)
+Nodes (28): useLanguageSwitch(), activateIfLatest(), canonicalTag(), fetchLanguageApi(), localeChoice(), redirectTo(), supportedSpellingOf(), draftLanguages (+20 more)
 
-### Community 61 - "Cart UI Components"
-Cohesion: 0.06
-Nodes (18): { t }, emit, { t }, { title, quantity, unitPrice, currency, testPrefix }, allPriced, cartStore, currency, { guestLines, guestQuantity } (+10 more)
+### Community 58 - "Dictionary Cell Editing"
+Cohesion: 0.14
+Nodes (14): CellSave, useCellSaves(), horizontalScrollerOf(), useDictionaryCellEditor(), useLocalesStore, ENTRY, responses, router (+6 more)
 
-### Community 62 - "Movement Ledger Component"
-Cohesion: 0.06
-Nodes (24): { addMessage }, DELTA_CLASSES, dialogStore, filters, handleSweep, inventoryStore, { loadProducts, productOf }, {
-    message: sweepError,
-    report: reportSweepError,
-    clear: clearSweepError
-} (+16 more)
+### Community 59 - "Guest Cart"
+Cohesion: 0.16
+Nodes (24): useGuestCart(), addGuestLine(), asGuestLine(), GuestCartLine, guestCartQuantity(), MergeAttempt, parseGuestCart(), parseMergeAttempt() (+16 more)
 
-### Community 63 - "Opening Stock & Inventory"
+### Community 60 - "Touch Findings Audit"
+Cohesion: 0.10
+Nodes (19): addHit(), classifyTouchProbes(), GATED_KINDS, gatedFindings(), hitsOf(), holdsDataOnlyInTitle(), isAllowlisted(), titleKind() (+11 more)
+
+### Community 61 - "Action Table Journeys"
 Cohesion: 0.09
-Nodes (18): { addMessage }, openingStock, { receive }, { registerAfterCreate }, session, { t }, useInventoryStore, openDialog() (+10 more)
+Nodes (11): emptyPage, emptyPage, emptyPage, EMPTY_PERIOD, LIMITS, ActionIntercept, ActionKind, actionTable() (+3 more)
 
-### Community 64 - "Dictionary & Locale Aggregation"
+### Community 62 - "Movement Ledger"
+Cohesion: 0.06
+Nodes (27): { addMessage }, DELTA_CLASSES, dialogStore, filters, handleSweep, inventoryStore, loadFailed, loadLedger() (+19 more)
+
+### Community 63 - "Payments and Transfers Tables"
 Cohesion: 0.07
-Nodes (23): useDictionaryAggregation(), useLocalesStore, mountBoard(), router, apps, capabilities, refreshRunningLocaleMock, { addMessage } (+15 more)
+Nodes (29): { awaitingPage, awaitingTotal, loading }, emit, headers, orderLink, { page, pageTotal, loadFailed, load }, selectedId, store, { t } (+21 more)
 
-### Community 65 - "Admin Audit Tab"
+### Community 64 - "Cancel Remainder Dialog"
 Cohesion: 0.09
-Nodes (26): auditTargetLocation(), shortTargetId(), AuditCriteria, { entries, total, pages, loading, error, fetchPage }, filters, handlePageChange(), handleReset(), handleSearch() (+18 more)
+Nodes (29): { addMessage }, asWithdrawal, emit, isOpen, { loading }, {
+    message: cancelError,
+    report: reportCancelError,
+    clear: clearCancelError
+}, note, { openReturn } (+21 more)
 
-### Community 66 - "Mutation Testing Reports"
+### Community 65 - "Default Layout"
+Cohesion: 0.06
+Nodes (28): analyticsConsent, analyticsConsentEnabled, appBanners, appDialogs, appFooter, centered, { current: vuetifyLocale, messages: vuetifyMessages, rtl: vuetifyRtl }, customHero (+20 more)
+
+### Community 66 - "OAuth Buttons and Connections"
+Cohesion: 0.08
+Nodes (26): continueTo, privacyLink, { providers: oauthProviders }, route, router, { t, locale }, { addMessage }, connectable (+18 more)
+
+### Community 67 - "Task Inbox"
+Cohesion: 0.06
+Nodes (27): taskRef(), { addMessage }, assigneeChoice, categoryChoice, { choice: sortChoice }, filterAssigneeOptions, filterCategoryOptions, filterKindOptions (+19 more)
+
+### Community 68 - "Dictionary Flattening"
+Cohesion: 0.11
+Nodes (20): inlineReferences(), value(), shapeObject(), unsetOmitted(), DictionaryRow, expandEntries(), findDuplicateKey(), flattenDictionary() (+12 more)
+
+### Community 69 - "Password Strength and Deletion"
+Cohesion: 0.07
+Nodes (20): { t }, { viewer, secondFactorRequired }, color, label, percent, props, { score }, STRENGTH_LEVELS (+12 more)
+
+### Community 70 - "Contract Test Data"
+Cohesion: 0.14
+Nodes (27): RFC-5321, buildValue(), checksOf(), clampStringLength(), createRandom(), definitionOf(), EMAIL_SHAPES, ensureSeeded() (+19 more)
+
+### Community 71 - "Design Policy Lint"
+Cohesion: 0.09
+Nodes (21): isExempt(), insideTheme(), AmbiguousUtility, CSS_NAMED_COLORS, isColorLiteral(), RestrictedClass, themeColorNames(), MessageIds (+13 more)
+
+### Community 72 - "Mutation Test Runner"
 Cohesion: 0.10
 Nodes (23): failScript(), mergeTests(), overlayReport(), renderHtml(), ReportMutant, ReportTest, StrykerReport, childEnvironment (+15 more)
 
-### Community 67 - "Audit Evaluation"
+### Community 73 - "Module Registry"
+Cohesion: 0.09
+Nodes (20): tests/cross-cutting/registry.spec.ts, AppDevelopmentBlock, AppModule, AppNavigationEntry, AppNavigationSection, AppTourDefinition, AppTourStep, assertUniqueRoutes() (+12 more)
+
+### Community 74 - "Role Sweep Tests"
 Cohesion: 0.13
-Nodes (28): auditFailures(), AuditResult, benchmarkWarning(), CaseRuns, evaluate(), failsMostly(), foreignRequests(), HARD_PERFORMANCE_AUDITS (+20 more)
+Nodes (15): Role sweep over persona abilities, skipUnlessSessionMode(), abilityOf(), Evaluator, evaluatorOf(), expectAllowed(), expectButtons(), expectRefused() (+7 more)
 
-### Community 68 - "Product Edit Component"
-Cohesion: 0.07
-Nodes (29): { addMessage }, adminProduct, asideFields, { confirmReleaseDateMove }, { confirmReleaseDateMove: confirmRestockDateMove }, editSchema, { fetchProductForEdit, updateProduct }, { fetchTranslationLocales } (+21 more)
-
-### Community 69 - "Products List Component"
-Cohesion: 0.07
-Nodes (24): activeChoice, activeOptions, { addMessage }, deletedChoice, deletedOptions, facetChipSize, {
-    filters,
-    pageItemList,
-    selectedProductId,
-    pageCurrent,
-    pageTotal,
-    pageSize,
-    loading,
-    facets
-}, { handleSearch: applySearch, handleReset } (+16 more)
-
-### Community 70 - "Test TypeScript Config"
+### Community 75 - "Vitest TypeScript Config"
 Cohesion: 0.07
 Nodes (28): src/modules/*/tests/e2e/**, src/modules/*/tests/**/*.ts, tests/cross-cutting/**/*.ts, tests/support/**/*, tests/support/e2e/**, tests/unit/**/*.ts, tests/unit/**/*.tsx, compilerOptions (+20 more)
 
-### Community 71 - "Translations Body Handling"
-Cohesion: 0.09
-Nodes (25): RFC-7396, isBlank(), toCreateTranslations(), toPatchTranslations(), RFC-7396, { addMessage }, afterCreateContributions, afterCreateSteps (+17 more)
+### Community 76 - "Design Capture Bands"
+Cohesion: 0.12
+Nodes (20): bandsOf(), classifyFixed(), FixedClass, stepsFor(), estimatedTokensOf(), recordDesignShot(), stitchDesignCapture(), StitchRequest (+12 more)
 
-### Community 72 - "Return Request Form"
+### Community 77 - "AsyncAPI Type Generation"
+Cohesion: 0.09
+Nodes (25): AsyncApiChannel, AsyncApiDocument, AsyncApiMessage, buildOutput(), channelNamespaceBlocks, collectChannelMessageEntries(), document, generator (+17 more)
+
+### Community 78 - "Test Port Allocation"
+Cohesion: 0.16
+Nodes (21): analyticsSinkPort(), appPort(), backendOrigin(), backendPort(), liveBackendPort(), portFrom(), shardBackendPortBase(), shardSinkPortBase() (+13 more)
+
+### Community 79 - "i18n Runtime"
+Cohesion: 0.11
+Nodes (24): applyHtmlLocaleAttributes(), bundledLocales, _changeLanguage(), _ensureFallbackLoaded(), getCurrentLocale(), getDefaultLocale(), i18n, I18nRuntimeConfig (+16 more)
+
+### Community 80 - "Account Picker Order Create"
+Cohesion: 0.08
+Nodes (23): AccountOption, useAccountPicker(), { addMessage }, canPickAccount, card, clearPrefill(), { createOrder }, forAccount (+15 more)
+
+### Community 81 - "Held Accounts View"
+Cohesion: 0.07
+Nodes (23): { addMessage }, canManage, { handleSearch, handleReset }, heldChoice, heldOptions, holdDialogOpen, holdTarget, { items, filters, pageCurrent, pageSize, pageTotal, loading } (+15 more)
+
+### Community 82 - "Payment Drawer"
+Cohesion: 0.08
+Nodes (25): { addMessage }, canCancel(), cancelling, canRefund, canSettle(), canSyncRefunds, drawerWidth, emit (+17 more)
+
+### Community 83 - "Payment Panel"
+Cohesion: 0.08
+Nodes (28): { addMessage }, announceIfSettled(), antibotToken, cardOffered, cardRefundPending, emit, finishAtProvider(), humanChecks (+20 more)
+
+### Community 84 - "Return Request Form"
 Cohesion: 0.08
 Nodes (24): { addMessage }, choosesRemedy, collapse(), emit, expanded, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors, resetForm }, formElement, isValidQuantity() (+16 more)
 
-### Community 73 - "Role & Permission Tests"
-Cohesion: 0.14
-Nodes (14): skipUnlessSessionMode(), abilityOf(), Evaluator, evaluatorOf(), expectAllowed(), expectButtons(), expectRefused(), menuHas() (+6 more)
-
-### Community 74 - "Record Withdrawal Dialog"
-Cohesion: 0.17
-Nodes (12): { addMessage }, emit, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors, resetForm }, formElement, isOpen, { loading }, {
-    message: recordError,
-    report: reportRecordError,
-    clear: clearRecordError
-}, { openReturn } (+4 more)
-
-### Community 75 - "Withdrawal Panel Component"
-Cohesion: 0.09
-Nodes (26): { addMessage }, cancelable, cancelling, cancelMode, cancelOpen, canRecordWithdrawal, emit, formReasons (+18 more)
-
-### Community 76 - "User Edit Component"
-Cohesion: 0.08
-Nodes (27): { addMessage }, asideFields, canEditRole, { currentUser, loading }, editSchema, {
+### Community 85 - "User Edit View"
+Cohesion: 0.07
+Nodes (28): { addMessage }, asideFields, canEditRole, { currentUser, loading }, editSchema, {
     form,
     formErrors,
     showFormErrors,
@@ -1019,23 +1090,27 @@ Nodes (27): { addMessage }, asideFields, canEditRole, { currentUser, loading }, 
     handleSubmit,
     activateAutoHydrate,
     applyServerErrors
-}, formElement, { grantableRoles, roleOptions } (+19 more)
+}, formElement, { grantableRoles, roleOptions } (+20 more)
 
-### Community 77 - "Users List Component"
+### Community 86 - "Subscription Status Chip"
+Cohesion: 0.09
+Nodes (24): status, STATUS_COLOR, { subscription }, { t }, filterOfStatus(), statusOfFilter(), SubscriptionStatus, SubscriptionStatusFilter (+16 more)
+
+### Community 87 - "Chart With Table"
+Cohesion: 0.10
+Nodes (26): RFC-4180, asTable, definition, downloadCsv(), hasData, props, { t }, table (+18 more)
+
+### Community 88 - "Device Session Login"
+Cohesion: 0.13
+Nodes (22): afterAnswer(), answerChallenge(), Device, DeviceCredentials, deviceLogin(), deviceRefresh(), DeviceRequest, DeviceResponse (+14 more)
+
+### Community 89 - "Dialog and Table Tests"
 Cohesion: 0.07
-Nodes (25): activeChoice, activeOptions, { addMessage }, confirmScheduledRestore(), deletedChoice, deletedOptions, { filters, pageItemList, selectedUserId, pageCurrent, pageSize, pageTotal, loading }, handleRestore() (+17 more)
+Nodes (13): APP, VALID_JSON, router, signInWith(), subjectOf(), nextRenderTick(), headers, items (+5 more)
 
-### Community 78 - "Contract & Test Config"
+### Community 90 - "Locales Dictionary Board"
 Cohesion: 0.07
-Nodes (26): contracts/rest/error-codes.ts, contracts/rest/schemas.zod.ts, cypress, cypress.config.ts, src/modules/*/tests/e2e/**/*.ts, tests/e2e/**/*.ts, tests/support/e2e/**/*.ts, tests/support/problem-stub.ts (+18 more)
-
-### Community 79 - "CSS Scan & Allowances"
-Cohesion: 0.14
-Nodes (25): applyAllowances(), covers(), isExempt(), literalsOf(), RuleContext, scanApp(), scanCss(), scanScript() (+17 more)
-
-### Community 80 - "Locales Dictionary Component"
-Cohesion: 0.08
-Nodes (24): { addMessage }, app, appliedFilter, applyFilter(), applyFilterSoon, CELL_STATE_ICONS, CELL_STATE_PROPS, {
+Nodes (25): { addMessage }, app, appliedFilter, applyFilter(), applyFilterSoon, CELL_STATE_ICONS, CELL_STATE_PROPS, {
     drafts,
     savedCells,
     cellErrors,
@@ -1046,279 +1121,226 @@ Nodes (24): { addMessage }, app, appliedFilter, applyFilter(), applyFilterSoon, 
     handleCellEnter,
     handleCellInput,
     handleBoardFocusin,
-    cellLabel
-} (+16 more)
+    cellLabel,
+    hasUnsaved,
+    commitFocused
+} (+17 more)
 
-### Community 81 - "Order Hero Component"
-Cohesion: 0.08
-Nodes (24): useOrderHero(), { addMessage }, auditLogTo, billingAddressText, cancelable, { currentOrder, loading }, handleCancel, handleReorder() (+16 more)
-
-### Community 82 - "Task Inbox Component"
-Cohesion: 0.07
-Nodes (25): { addMessage }, assigneeChoice, categoryChoice, { choice: sortChoice }, filterAssigneeOptions, filterCategoryOptions, filterKindOptions, { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading } (+17 more)
-
-### Community 83 - "Backend Runner & Scratch"
-Cohesion: 0.16
-Nodes (17): boot(), demoCommand, CACHE_ROOT, createDemoScratchDirectory(), isProcessAlive(), removeDemoScratchDirectory(), sweepAbandonedScratchDirectories(), ANTIBOT_BACKEND_ENV (+9 more)
-
-### Community 84 - "App Navigation Component"
-Cohesion: 0.08
-Nodes (23): accountBadge, appBarSlot, badgeCounts, badgeDetails, drawer, hamburger, hasSignIn, hasSignUp (+15 more)
-
-### Community 85 - "Analytics & Privacy E2E"
-Cohesion: 0.14
-Nodes (18): addLine(), storedConsent(), VISITOR, EVENTS, Phase, RUN, Seen, loginDeviceWith() (+10 more)
-
-### Community 86 - "Publication & Examples"
-Cohesion: 0.10
+### Community 91 - "Notes Publication List"
+Cohesion: 0.09
 Nodes (21): Publication, publicationOf(), PublicationState, { addMessage }, { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading }, { handleSearch, handleReset }, {
     message: rowActionError,
     report: reportRowActionError,
     clear: clearRowActionError
 }, publicationText() (+13 more)
 
-### Community 87 - "Entry Form Dialog"
+### Community 92 - "Layout Findings Gate"
+Cohesion: 0.20
+Nodes (15): applyAllowances(), assertCaseOptions(), assertReason(), blockingFindings(), findingLine(), FocusCheckId, FocusVisibility, gateMessage() (+7 more)
+
+### Community 93 - "Unused Locale Keys"
+Cohesion: 0.11
+Nodes (18): { unused, files }, Dictionary, dynamicPrefixesOf(), leafPathsOf(), readDictionary(), scanLocaleKeys(), unusedPaths(), built (+10 more)
+
+### Community 94 - "Browser Storage Docs"
+Cohesion: 0.12
+Nodes (23): BrowserStorageDocument, buildBrowserStorage(), InventoryRow, STORAGE_GROUPS, Unplaced, BrowserStorageRules, browserStorageSchema, buildCopyTerms() (+15 more)
+
+### Community 95 - "Visual Regression Specs"
+Cohesion: 0.15
+Nodes (11): switchToDarkTheme(), DEFAULT_VIEWPORTS, imagesLoaded(), reduceMotion(), scrollUnderBar(), snapshotName(), sweepVisual(), switchDarkAndSettle() (+3 more)
+
+### Community 96 - "Preorder Fulfillment Table"
+Cohesion: 0.08
+Nodes (23): { addMessage }, BoardFilters, dueSoonOnly, emit, filters, headers, lateOnly, load() (+15 more)
+
+### Community 97 - "Notification Links"
+Cohesion: 0.13
+Nodes (15): useNotificationLink(), AppNotice, noticeOf(), NoticeTarget, registeredNotices, registerNotices(), StoredNotice, deleteOnServer() (+7 more)
+
+### Community 98 - "Notifications Bell Tests"
+Cohesion: 0.08
+Nodes (15): holdNotice, listedIds(), mixedInbox(), OutboxDead, requests(), router, row(), RowOverrides (+7 more)
+
+### Community 99 - "Order Target View"
+Cohesion: 0.07
+Nodes (24): { addMessage }, auditLogTo, billingAddressText, cancelable, { currentOrder, loading, documentsRevision }, detail, handleCancel, handleReorder() (+16 more)
+
+### Community 100 - "Withdrawal Panel"
+Cohesion: 0.09
+Nodes (26): { addMessage }, cancelable, cancelling, cancelMode, cancelOpen, canRecordWithdrawal, emit, formReasons (+18 more)
+
+### Community 101 - "User Summary Store"
+Cohesion: 0.08
+Nodes (22): useUserSummary(), RFC-9110, UpdateUserData, USER_LIST_KEYS, UserRecord, UsersFilters, { addMessage }, analyticsConsentText (+14 more)
+
+### Community 102 - "Screenshot Capture Matrix"
+Cohesion: 0.14
+Nodes (20): ActionRowShape, ActionState, expandActionRow(), expandActionRows(), expandCaptureCases(), expandCase(), moduleOfSpec(), PLAIN_SHOTS (+12 more)
+
+### Community 103 - "App Navigation Bar"
+Cohesion: 0.08
+Nodes (23): accountBadge, appBarSlot, badgeCounts, badgeDetails, drawer, hamburger, hasSignIn, hasSignUp (+15 more)
+
+### Community 104 - "HTTP Problem Interceptors"
+Cohesion: 0.16
+Nodes (20): getFallbackErrorCode(), getFallbackMessage(), getTransportErrorCode(), onResponseReject(), rejectionOf(), withFieldLifted(), readProblemBody(), syntheticProblem() (+12 more)
+
+### Community 105 - "Antibot Human Check"
+Cohesion: 0.14
+Nodes (14): fetchAntibotChallenge(), altchaElement, configureAltcha(), emit, loadVendorScript(), mountProvider(), onAltchaVerified(), provider (+6 more)
+
+### Community 106 - "Inventory Store Tests"
+Cohesion: 0.12
+Nodes (12): useInventoryStore, openDialog(), aLevel(), aPreorderLevel(), batchedIdCalls(), mountLedger(), movement(), mountFieldAs() (+4 more)
+
+### Community 107 - "Language Form Dialog"
 Cohesion: 0.10
 Nodes (22): { addMessage }, appOptions, defaultApp, emit, { form, formErrors, showFormErrors, handleSubmit, setForm, applyServerErrors }, handleSave(), isOpen, props (+14 more)
 
-### Community 88 - "Locale Entries Component"
+### Community 108 - "Dictionary Aggregation and Coupling"
+Cohesion: 0.19
+Nodes (12): useDictionaryAggregation(), apps, capabilities, entry(), refreshRunningLocaleMock, apiImportsOf(), backendModulesCalledBy(), clauseNames() (+4 more)
+
+### Community 109 - "Translated Entity Forms"
+Cohesion: 0.14
+Nodes (16): blankTranslation(), TranslatedEntityFormOptions, TranslatedForm, useTranslatedEntityForm(), mountForm(), PriceForm, getterOf(), Harness (+8 more)
+
+### Community 110 - "List Filter E2E Tests"
+Cohesion: 0.12
+Nodes (14): CASES, ListCase, narrowedTo(), listedOrders(), narrowedTo(), PaymentLike, UserLike, ListedOrder (+6 more)
+
+### Community 111 - "Checkout Attempt Storage"
+Cohesion: 0.14
+Nodes (12): CheckoutAttempt, checkoutKeyFor(), endCheckoutAttempt(), readCheckoutAttempt(), writeCheckoutAttempt(), checkoutFingerprint(), emptyCart(), changedMergeLines() (+4 more)
+
+### Community 112 - "Guest Cart View"
 Cohesion: 0.08
-Nodes (25): { addMessage }, appChoice, appFilterOptions, { capabilities, apps, filters, pageItemList, pageCurrent, entriesPageTotal, loading }, capability, drafts, entryDialog, entryFormOpen (+17 more)
+Nodes (17): allPriced, availabilityWatchers, cartStore, currency, { guestLines, guestQuantity }, guestProductIds, handleClearCart, itemsTotal (+9 more)
 
-### Community 89 - "Order View Testing"
-Cohesion: 0.11
-Nodes (14): Order, Product, BASE_ORDER, invoicedOrder(), lineWith(), mountOrder(), reorderAnswer(), router (+6 more)
-
-### Community 90 - "Notifications Bell Component"
+### Community 113 - "Notifications Bell"
 Cohesion: 0.09
-Nodes (18): bellLabel, chosenTab, freshIds, inbox, { items, unreadCount, hasWork }, mayRead, open, panel (+10 more)
+Nodes (20): bellLabel, chosenTab, freshIds, inbox, { items, unreadCount, hasWork }, mayRead, open, panel (+12 more)
 
-### Community 91 - "Calendar Period Utils"
-Cohesion: 0.32
-Nodes (12): StatsInterval, addCalendarDays(), daysInRange(), isCalendarDay(), midnightOf(), toCalendarDay(), autoInterval(), bucketCount() (+4 more)
+### Community 114 - "Order Disputes Banner"
+Cohesion: 0.10
+Nodes (14): { disputes }, rows, { t }, disputes, { orderId }, { payment }, methodId, { methods } (+6 more)
 
-### Community 92 - "User Access Dialog"
+### Community 115 - "Product Create Form"
+Cohesion: 0.08
+Nodes (21): router, { addMessage }, afterCreateContributions, afterCreateSteps, card, createIdempotencyKeys, createKeyed(), { createProduct } (+13 more)
+
+### Community 116 - "User Access Dialog"
 Cohesion: 0.10
 Nodes (22): activeChanged, canPickActive, canPickRole, emit, { grantableRoles, roleOptions }, handleCancel(), handleConfirm(), hasChanges (+14 more)
 
-### Community 93 - "User Summary Component"
+### Community 117 - "Users List View"
 Cohesion: 0.08
-Nodes (23): useUserSummary(), { addMessage }, { applyAccessChange }, asideFields, auditLogTo, { currentUser }, handleLiftHold, handleManageAccess() (+15 more)
+Nodes (21): activeChoice, activeOptions, { addMessage }, confirmScheduledRestore(), deletedChoice, deletedOptions, { filters, pageItemList, selectedUserId, pageCurrent, pageSize, pageTotal, loading }, handleRestore() (+13 more)
 
-### Community 94 - "Route Table Generation"
-Cohesion: 0.09
-Nodes (16): GeneratedRoute, REDIRECT_QUERY_ENUMS, ROUTES, checkOnly, document, INPUT, OpenApiDocument, OpenApiOperation (+8 more)
+### Community 118 - "Wishlist Toggle"
+Cohesion: 0.11
+Nodes (17): { isAuth }, { loading }, { message: error, report: reportError, clear: clearError }, { product }, { t }, wishlist, useWishlistStore, lastCheckoutKey() (+9 more)
 
-### Community 95 - "Search & List Responses"
-Cohesion: 0.08
-Nodes (5): ListStockAlertsResponse, SearchOrdersResponse, SearchTasksResponse, emptyPage, actionTable()
+### Community 119 - "Tooling and Tech Stack"
+Cohesion: 0.12
+Nodes (24): Tools Explained, Axios client and interceptors, Contract points into the app, never the other way, Cypress and cypress-real-events, Grafana Faro, Lighthouse, MSW (transport-layer unit specs only), Orval (OpenAPI client and Zod generator) (+16 more)
 
-### Community 96 - "Webhook Sink & Testing"
-Cohesion: 0.15
-Nodes (15): hostedWebhookSink(), backendEnvironmentFor(), flattenHeaders(), SignedHeaders, SinkRequest, sinkUrlForPort(), startWebhookSink(), verifiesStandardWebhook() (+7 more)
+### Community 120 - "CSS Findings Report"
+Cohesion: 0.12
+Nodes (25): countsByCheck(), flags, humanHit(), print(), applyAllowances(), CheckId, covers(), CssFinding (+17 more)
 
-### Community 97 - "Tour Schema Definitions"
-Cohesion: 0.08
-Nodes (23): tours, version, additionalProperties, additionalProperties, properties, required, type, type (+15 more)
-
-### Community 98 - "Audit Browser & Collection"
+### Community 121 - "Reference Link Checker"
 Cohesion: 0.14
-Nodes (18): AuditBrowser, chromeFlags(), launchAuditBrowser(), LOOPBACK_HOSTS, answerChallenge(), collectCase(), measureCase(), MeasuredRun (+10 more)
+Nodes (21): anchorPageFor(), BACKEND_SCRIPTS, brokenLinkAnchors(), Claim, Finding, isReal(), PEER_DIRECTORY, readPackage() (+13 more)
 
-### Community 99 - "i18n Runtime"
+### Community 122 - "Ship Items Dialog"
+Cohesion: 0.12
+Nodes (20): { addMessage }, canSubmit, deliveryStore, emit, isOpen, lines, { loading }, { message: shipError, report: reportShipError, clear: clearShipError } (+12 more)
+
+### Community 123 - "Preorder Products Table"
+Cohesion: 0.11
+Nodes (19): { addMessage }, countsOf(), emit, headers, inventoryStore, load(), loading, page (+11 more)
+
+### Community 124 - "Order Timeline"
+Cohesion: 0.10
+Nodes (22): { addMessage }, entries, hasOlder, i18n, lines, load(), loading, loadingOlder (+14 more)
+
+### Community 125 - "Stock Availability Tracking"
 Cohesion: 0.13
-Nodes (21): applyHtmlLocaleAttributes(), bundledLocales, _changeLanguage(), _ensureFallbackLoaded(), getCurrentLocale(), getDefaultLocale(), i18n, I18nRuntimeConfig (+13 more)
+Nodes (18): mountOrder(), availabilityAskedAt(), AvailabilityEntry, availabilityOf(), clearAvailability(), entries, isLeftOut(), recordAvailability() (+10 more)
 
-### Community 100 - "Profile Component"
+### Community 126 - "Refunds and Offline Payments"
+Cohesion: 0.08
+Nodes (18): enabled, methods, model, { t }, filters, { handleSearch, handleReset }, headers, orderLink (+10 more)
+
+### Community 127 - "Payment Dispute Tests"
+Cohesion: 0.11
+Nodes (13): ended(), FULL, refused(), router, SETTLED_REFUND, aPayment(), REREAD, router (+5 more)
+
+### Community 128 - "Product Card Lines"
+Cohesion: 0.14
+Nodes (17): { isAuth }, { product }, productActions, shelf, SHELF_LABELS, shelfText, { t }, LineStock (+9 more)
+
+### Community 129 - "Webhook Create Schemas"
 Cohesion: 0.09
-Nodes (23): { addMessage }, applyLanguagePreference(), cancelPendingEmail(), {
-    form,
-    formErrors,
-    showFormErrors: showErrors,
-    isDirty,
-    resetForm,
-    validate,
-    revealErrors,
-    setInitialData,
-    applyServerErrors
-}, formElement, {
+Nodes (17): webhookCreateSchema, webhookEditSchema, webhookEventTypesSchema, webhookUrlSchema, validSubscription, { addMessage }, card, createdSubscriptionId (+9 more)
+
+### Community 130 - "TOTP Test Helpers"
+Cohesion: 0.13
+Nodes (19): forgetLoginCodes(), lastLoginStep, loginTotpCode(), loginTotpCodeFor(), totpCode(), TotpRequest, RFC-6238, adminApi() (+11 more)
+
+### Community 131 - "Stock Board"
+Cohesion: 0.09
+Nodes (20): emit, filters, inventoryStore, levelHeaders, { levels, levelsTotal, loading }, levelsPage, levelsPageTotal, limitOpen (+12 more)
+
+### Community 132 - "Note Status Actions"
+Cohesion: 0.16
+Nodes (16): EVENTS, { note, changeStatus, busy }, openEvents, { t }, ProvidedNote, providedNoteKey, provideNote(), useProvidedNote() (+8 more)
+
+### Community 133 - "Webhook Target View"
+Cohesion: 0.09
+Nodes (22): { addMessage }, asideFields, { currentSubscription, writingSubscription }, handleCreateSecret(), handleDelete, handleDisable, handleEnable(), handleRemoveSecret (+14 more)
+
+### Community 134 - "Webhook Sink Testing"
+Cohesion: 0.17
+Nodes (14): hostedWebhookSink(), flattenHeaders(), SignedHeaders, SinkRequest, sinkUrlForPort(), startWebhookSink(), verifiesStandardWebhook(), WebhookSink (+6 more)
+
+### Community 135 - "Locale Formatters"
+Cohesion: 0.14
+Nodes (16): translate(), AddressLineParts, formatAddressLine(), formatCountry(), formatCurrency(), formatDate(), formatDateTime(), formatDay() (+8 more)
+
+### Community 136 - "Cart Line Components"
+Cohesion: 0.09
+Nodes (11): { t }, emit, { t }, { title, imageUrl, quantity, unitPrice, currency, testPrefix }, items, { t }, cartStore, { loadProducts, productOf } (+3 more)
+
+### Community 137 - "Locales List View"
+Cohesion: 0.10
+Nodes (18): { addMessage }, { capabilities, apps, defaultLocale, fallbackLocale, loading }, editing, formOpen, handleDelete, handleSave(), handleSwitch, {
     isStale,
     handle: handleStaleSave,
-    reloadLatest,
-    clear: clearStale
-}, languageOptions, {
-    message: pendingEmailError,
-    report: reportPendingEmailError,
-    clear: clearPendingEmailError
-} (+15 more)
+    reloadLatest
+} (+10 more)
 
-### Community 101 - "List View E2E Tests"
-Cohesion: 0.13
-Nodes (12): CASES, ListCase, narrowedTo(), listedOrders(), narrowedTo(), PaymentLike, UserLike, ListedOrder (+4 more)
-
-### Community 102 - "API Action Capture"
-Cohesion: 0.22
-Nodes (23): ActionIntercept, ActionKind, ActionRow, apiRequest(), BodySchema, captureActionTable(), captureFailure(), captureIdentity() (+15 more)
-
-### Community 103 - "Mutation Testing Config"
-Cohesion: 0.09
-Nodes (22): clear-text, html, json, progress, concurrency, coverageAnalysis, htmlReporter, fileName (+14 more)
-
-### Community 104 - "Spec Identity Checking"
-Cohesion: 0.16
-Nodes (20): comparisons, problems, siblingRoot, compareSharedFiles(), describe(), fingerprint(), formatSharedFileProblems(), hashFile() (+12 more)
-
-### Community 105 - "Reauth OTP Dialog"
-Cohesion: 0.09
-Nodes (22): code, codeField, cooldown, errorMessage, isOpen, loadMethods(), messageId, method (+14 more)
-
-### Community 106 - "Default App Layout"
-Cohesion: 0.09
-Nodes (20): analyticsConsent, analyticsConsentEnabled, centered, { current: vuetifyLocale, messages: vuetifyMessages, rtl: vuetifyRtl }, customHero, { expiredSignal, idleSignal, abilitiesSignal }, heroTitle, { hideMessage } (+12 more)
-
-### Community 107 - "Checkout Error Handling"
-Cohesion: 0.14
-Nodes (16): CheckoutRefusalHooks, formatAmount(), useCheckoutRefusals(), asShortfallLine(), CheckoutErrorVerdict, CheckoutShortfallLine, classifyCheckoutError(), detailOf() (+8 more)
-
-### Community 108 - "Example Transition Flow"
-Cohesion: 0.12
-Nodes (14): useExampleTransition(), EVENT_DOORS, ExampleFilters, useExampleStore, CREATED, mountPage(), router, mountPage() (+6 more)
-
-### Community 109 - "Payment Panel UI"
-Cohesion: 0.10
-Nodes (22): { addMessage }, announceIfSettled(), cardOffered, cardRefundPending, emit, finishAtProvider(), humanCheck, inFlight (+14 more)
-
-### Community 110 - "Offline Payment Recording"
-Cohesion: 0.10
-Nodes (20): { addMessage }, emit, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors }, formElement, { loading }, {
-    message: recordError,
-    report: reportRecordError,
-    clear: clearRecordError
-}, methods, props (+12 more)
-
-### Community 111 - "Translated Entity Forms"
+### Community 138 - "Realtime Observability Store"
 Cohesion: 0.15
-Nodes (15): blankTranslation(), TranslatedEntityFormOptions, TranslatedForm, useTranslatedEntityForm(), mountForm(), PriceForm, getterOf(), Harness (+7 more)
+Nodes (14): useObservabilityRealtimeStore, loadComposable(), AuditFlagParameter, RealtimeConnectionStatus, RealtimeMetricsEntry, OBSERVABILITY_EVENT_NAMES, sseEndpoint(), useRealtimeObservability() (+6 more)
 
-### Community 112 - "Product Stats Dashboard"
-Cohesion: 0.11
-Nodes (15): categoryCharts, props, { t }, StatsPeriodChoice, useStatsStore, answerProductWith(), MermaidStub, SERIES (+7 more)
-
-### Community 113 - "Stock Alert Notifications"
-Cohesion: 0.11
-Nodes (16): alerts, { isAuth }, { loading }, { message: error, report: reportError, clear: clearError }, { product }, { t }, useStockAlertsStore, mountButton() (+8 more)
-
-### Community 114 - "OAuth Login Redirect"
-Cohesion: 0.13
-Nodes (18): continueTo, { providers: oauthProviders }, route, { t, locale }, isSameOriginPath(), usePostLoginRedirect(), oauthStartUrl(), PROVIDER_LABELS (+10 more)
-
-### Community 115 - "Cart Store & Merge"
-Cohesion: 0.08
-Nodes (23): cartStore, { loadProducts, productOf, availabilityLabel }, { mergeReport }, REASON_KEYS, { t }, useCartFocusRefresh(), isTabVisible(), useCartStockPoll() (+15 more)
-
-### Community 116 - "Visual Regression Tests"
-Cohesion: 0.17
-Nodes (9): switchToDarkTheme(), DEFAULT_VIEWPORTS, imagesLoaded(), scrollUnderBar(), snapshotName(), sweepVisual(), switchDarkAndSettle(), toCase() (+1 more)
-
-### Community 117 - "Shipping Address Form"
-Cohesion: 0.12
-Nodes (16): { addMessage }, countryOptions, emit, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors }, formElement, { loading }, {
-    message: addressError,
-    report: reportAddressError,
-    clear: clearAddressError
-}, ordersStore (+8 more)
-
-### Community 118 - "Payment Refund Drawer"
-Cohesion: 0.09
-Nodes (18): { addMessage }, cancelling, canRefund, drawerWidth, emit, handleCancelRefund, handleMarkReturned, handleRefund (+10 more)
-
-### Community 119 - "CI/CD Pipeline Config"
-Cohesion: 0.11
-Nodes (20): Commitlint Config, Visual Regression Docs, Setup Node and Install Action, Dependabot Configuration, Dependabot GitHub Actions Ecosystem, Dependabot npm Ecosystem, CI Workflow, E2E Live Backend Workflow (+12 more)
-
-### Community 120 - "Error Codes & Rate Limits"
-Cohesion: 0.14
-Nodes (12): ERROR_CODES, ErrorCode, RATE_LIMITED, TaskLike, TOO_MANY, endingOf(), ProblemBody, REASON_PHRASES (+4 more)
-
-### Community 121 - "Test Capture Scoping"
-Cohesion: 0.12
-Nodes (11): CHROME_SOURCES, header, moduleOfSpec(), readParts(), ScopeInput, ScopeResult, scopeToSpecs(), SHARED_PREFIXES (+3 more)
-
-### Community 122 - "Device Session Management"
-Cohesion: 0.18
-Nodes (18): afterAnswer(), answerChallenge(), DeviceCredentials, deviceLogin(), deviceRefresh(), DeviceRequest, JSON_HEADERS, jsonOf() (+10 more)
-
-### Community 123 - "Preorder Fulfillment Table"
+### Community 139 - "Contact Form"
 Cohesion: 0.10
-Nodes (20): { addMessage }, BoardFilters, dueSoonOnly, emit, filters, headers, lateOnly, load() (+12 more)
-
-### Community 124 - "File Download Handling"
-Cohesion: 0.13
-Nodes (14): RFC-6266, RFC-8187, instance, RFC-9457, filenameOf(), onDownloadResponse(), saveDownload(), send() (+6 more)
-
-### Community 125 - "Notification Screen Schemas"
-Cohesion: 0.10
-Nodes (19): inventory, payments, preorders, returns, sales-orders, summaryScreens, additionalProperties, enum (+11 more)
-
-### Community 126 - "App Module Registry"
-Cohesion: 0.12
-Nodes (11): AppModule, AppNavigationEntry, AppNavigationSection, AppTourStep, assertUniqueRoutes(), collectModuleRoutes(), groupNavigation(), normalisedSegment() (+3 more)
-
-### Community 127 - "Realtime Observability Dashboard"
-Cohesion: 0.16
-Nodes (14): useObservabilityRealtimeStore, loadComposable(), AdminKpiCard, RealtimeConnectionStatus, RealtimeMetricsEntry, OBSERVABILITY_EVENT_NAMES, sseEndpoint(), useRealtimeObservability() (+6 more)
-
-### Community 128 - "Viewport Test Matrix"
-Cohesion: 0.13
-Nodes (13): CaptureCaseShape, LayoutCaseOptions, Viewport, ViewportName, BREAKPOINTS, display, ROOT, SCANNED (+5 more)
-
-### Community 129 - "Template Directive Analysis"
-Cohesion: 0.13
-Nodes (11): MessageIds, mobileStrategy, Options, TemplateAttribute, TemplateElement, MessageIds, Options, TemplateComment (+3 more)
-
-### Community 130 - "Performance Baseline Tracking"
-Cohesion: 0.18
-Nodes (13): BaselineEnvironment, CaseMetrics, LighthouseBaseline, LOWER_IS_BETTER, ratchet(), RatchetResult, readBaseline(), Evaluation (+5 more)
-
-### Community 131 - "Response Schema Registry"
-Cohesion: 0.21
-Nodes (17): buildCoreRouteSchemas(), findRoute(), isResponseSchemaTableLoading(), loadResponseSchemas(), registerResponseSchemas(), resolveGeneratedSchema(), resolveRequestSchema(), resolveResponseSchema() (+9 more)
-
-### Community 132 - "Fulfillment Order Cards"
-Cohesion: 0.12
-Nodes (17): singleFlight(), { addMessage }, deliveryStore, emit, hasNoDateYet, holdOpen, { loading }, markFulfilled() (+9 more)
-
-### Community 133 - "Shop Notice Descriptions"
-Cohesion: 0.16
-Nodes (15): NoticeContext, describeHeld(), describeLost(), describeMergeRefused(), describePreorder(), describeProduct(), HELD_KEYS, LOST_KEYS (+7 more)
-
-### Community 134 - "Profile Session Management"
-Cohesion: 0.12
-Nodes (15): actionSize, { addMessage }, { fetchSessions, revokeSession }, handleLogoutEverywhere, handleRevoke(), { logoutEverywhere }, {
-    message: sessionsActionError,
-    report: reportSessionsActionError,
-    clear: clearSessionsActionError
-}, revokingId (+7 more)
-
-### Community 135 - "Terms & Password Reset"
-Cohesion: 0.11
-Nodes (17): accepted, { t }, { addMessage }, { breached: passwordBreached, check: checkPasswordBreach }, card, { confirmPasswordReset }, {
+Nodes (16): contactSchema, validMessage, { addMessage }, antibotToken, card, categoryOptions, ContactForm, {
     form,
     formErrors,
-    showFormErrors: showErrors,
+    showFormErrors,
     isSubmitting,
     handleSubmit,
+    resetForm,
     applyServerErrors
-}, {
-    message: confirmError,
-    type: confirmErrorType,
-    report: reportConfirmError,
-    clear: clearConfirmError
-} (+9 more)
+} (+8 more)
 
-### Community 136 - "Example Edit Form"
+### Community 140 - "Webhook Event Options"
 Cohesion: 0.11
-Nodes (18): { addMessage }, asideFields, { changeStatus, error: statusError }, { currentExample, loading }, ExampleEditForm, {
+Nodes (19): eventOptionProps(), isStreamLocked(), CATALOGUE, { addMessage }, asideFields, { currentSubscription, eventCatalog, loadingEventCatalog, loadingSubscriptions }, {
     form,
     formErrors,
     showFormErrors,
@@ -1328,85 +1350,187 @@ Nodes (18): { addMessage }, asideFields, { changeStatus, error: statusError }, {
     handleSubmit,
     activateAutoHydrate,
     applyServerErrors
-}, formElement, heroTitle (+10 more)
+}, formElement (+11 more)
 
-### Community 137 - "Preorder Products Table"
-Cohesion: 0.11
-Nodes (17): { addMessage }, countsOf(), emit, headers, inventoryStore, load(), loading, page (+9 more)
-
-### Community 138 - "Timeline Entry Descriptions"
-Cohesion: 0.21
-Nodes (18): amountOf(), causeNote(), coded(), codeLabel(), DataOf, dateMove(), delayNotice(), describeTimelineEntry() (+10 more)
-
-### Community 139 - "Payments Table View"
-Cohesion: 0.11
-Nodes (18): emit, filters, { handleSearch, handleReset }, headers, methodChoice, methodOptions, orderLink, { page, pageTotal, load } (+10 more)
-
-### Community 140 - "Product Lines Management"
+### Community 141 - "Design Capture Helper"
 Cohesion: 0.15
-Nodes (12): LABEL_KEYS, ProductLines, useProductLines(), CreateProductData, invalidateProductsCache(), ProductsFilters, TRANSLATION_LOCALES_KEY, UpdateProductData (+4 more)
+Nodes (18): FixedBox, InputFact, handle(), Chainable, Cypress, describeElement(), findScroller(), headingsOf() (+10 more)
 
-### Community 141 - "Task Detail View"
+### Community 142 - "Profile Password Change"
 Cohesion: 0.11
-Nodes (16): taskRef(), draft, handle(), heldByOther, { message: actionError, report, clear }, onMissing, recordLink, route (+8 more)
+Nodes (19): { addMessage }, { breached: passwordBreached, check: checkPasswordBreach }, { changePassword }, closeForm(), { fetchSessions }, {
+    form: passwordForm,
+    formErrors: passwordErrors,
+    showFormErrors: showPasswordErrors,
+    isSubmitting: isSubmittingPassword,
+    handleSubmit: handlePasswordSubmit,
+    applyServerErrors,
+    resetForm
+}, {
+    message: passwordChangeError,
+    report: reportPasswordChangeError,
+    clear: clearPasswordChangeError
+}, passwordFormElement (+11 more)
 
-### Community 142 - "Webhooks Management"
+### Community 143 - "Stock Movement Form"
+Cohesion: 0.11
+Nodes (18): { addMessage }, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors }, formElement, inventoryStore, isReceipt, { loading }, {
+    message: submitError,
+    report: reportSubmitError,
+    clear: clearSubmitError
+}, props (+10 more)
+
+### Community 144 - "Shop Notices"
 Cohesion: 0.14
-Nodes (14): DeliveryFilters, SubscriptionFilters, useWebhooksStore, CREATED, mountPage(), router, V_SELECT_STUB, mountPage() (+6 more)
+Nodes (15): NoticeContext, describeHeld(), describeLost(), describeMergeRefused(), describePreorder(), describeProduct(), HELD_KEYS, LOST_KEYS (+7 more)
 
-### Community 143 - "SSE Event Channels"
-Cohesion: 0.16
-Nodes (18): Notification SSE Channels (created, deleted, read), Observability SSE Channels (metrics, heartbeat), Order Event Channels (created, paid, canceled, redacted), Payment Event Channels (succeeded, failed, refunded, disputes), Shipment Event Channels (shipped, delivered, lost), AsyncAPI Contract (Bundled), AsyncAPI Type Generator, Shared AsyncAPI Root Contract (+10 more)
-
-### Community 144 - "Locale Key Scanning"
-Cohesion: 0.18
-Nodes (14): { unused, files }, Dictionary, dynamicPrefixesOf(), leafPathsOf(), readDictionary(), scanLocaleKeys(), unusedPaths(), answerConfig() (+6 more)
-
-### Community 145 - "Browser Storage Rules"
-Cohesion: 0.17
-Nodes (14): BrowserStorageDocument, buildBrowserStorage(), InventoryRow, repeated(), BrowserStorageRules, browserStorageSchema, camelId, LoadRules (+6 more)
-
-### Community 146 - "Tailwind Build Pipeline"
-Cohesion: 0.20
-Nodes (14): ROOT, requireFromRoot, tailwindBuilder(), name(), collides(), declarationsOf(), expandProperty(), measuredCollisions() (+6 more)
-
-### Community 147 - "Formatting Utilities"
-Cohesion: 0.18
-Nodes (13): AddressLineParts, formatAddressLine(), formatBucketStart(), formatCountry(), formatCurrency(), formatDate(), formatDateTime(), formatDay() (+5 more)
-
-### Community 148 - "Example Status Actions"
-Cohesion: 0.19
-Nodes (13): EVENTS, { example, changeStatus }, openEvents, { t }, ProvidedExample, providedExampleKey, provideExample(), useProvidedExample() (+5 more)
-
-### Community 149 - "Stock Inventory Board"
-Cohesion: 0.11
-Nodes (15): emit, filters, inventoryStore, levelHeaders, { levels, levelsTotal, loading }, levelsPage, levelsPageTotal, limitOpen (+7 more)
-
-### Community 150 - "Preorders Board View"
+### Community 145 - "Held Accounts Badge"
 Cohesion: 0.13
-Nodes (16): activeTab, BoardTab, clearProduct(), firstTab, productId, productLabel, route, router (+8 more)
+Nodes (4): useHeldAccountsBadge(), useHeldAccountsBadgeStore, refreshBadge(), ImportMetaEnv
 
-### Community 151 - "Cancel Remainder Dialog"
-Cohesion: 0.09
-Nodes (29): { addMessage }, asWithdrawal, emit, isOpen, { loading }, {
-    message: cancelError,
-    report: reportCancelError,
-    clear: clearCancelError
-}, note, { openReturn } (+21 more)
+### Community 146 - "Privacy and Operator Info"
+Cohesion: 0.10
+Nodes (12): contributions, items, { t }, operatorLine, { t }, addressLine, operator, { t } (+4 more)
 
-### Community 152 - "Contact Form Schema"
+### Community 147 - "Tool Config Files"
+Cohesion: 0.10
+Nodes (20): cypress.config.*, knip.config.*, orval.config.*, src/modules/*/tests/lighthouse.ts, tests/support/e2e/a11y-task.ts, tests/support/e2e/admin-api-task.ts, tests/support/e2e/layout-task.ts, tests/support/e2e/spec-report.ts (+12 more)
+
+### Community 148 - "Audit Skills and Reports"
+Cohesion: 0.16
+Nodes (20): Stryker mutation report (reports/mutation/mutation.json), accessibility-manual audit skill, cast-honesty audit skill, large-by-design.yaml allowlist, code-shape audit skill, comments audit skill, css-invasive audit skill, ddd-drift audit skill (+12 more)
+
+### Community 149 - "Citation Check Report"
+Cohesion: 0.16
+Nodes (16): { checked, failures }, manifest, manifestFile, cellsOf(), checkReport(), CheckResult, checkRow(), CitationFailure (+8 more)
+
+### Community 150 - "Module Registry Generator"
+Cohesion: 0.15
+Nodes (12): SOURCE_ROOT, assertAcyclicModuleEdges(), isModuleTier(), loadModuleManifest(), MODULE_TIER_NAMES, ModuleManifest, ModuleTier, real (+4 more)
+
+### Community 151 - "CSS Source Auditing"
+Cohesion: 0.17
+Nodes (14): cssSources(), documentCssSources(), readRoot(), ROOT, sfcStyles(), vueFiles(), requireFromRoot, Finding (+6 more)
+
+### Community 152 - "Repo Reference Lint"
+Cohesion: 0.17
+Nodes (16): ALLOWED, claimsAPath(), GENERATED_SUFFIXES, resolves(), ROOT, SPELLINGS, trackedTargets(), commentLinks (+8 more)
+
+### Community 153 - "Idle Session Dialog"
+Cohesion: 0.10
+Nodes (15): capDismissed, capFirst, capRemainingMs, countdown, dismissedCapEndsAt, fullscreen, { idle, lifetimeEndsAt, idleSignal }, idleRemainingMs (+7 more)
+
+### Community 154 - "Checkout Refusal Handling"
+Cohesion: 0.16
+Nodes (12): CheckoutRefusalHooks, formatAmount(), useCheckoutRefusals(), CheckoutErrorVerdict, CheckoutShortfallLine, classifyCheckoutError(), detailOf(), firstErrorItem() (+4 more)
+
+### Community 155 - "Analytics Event E2E"
+Cohesion: 0.19
+Nodes (14): EVENTS, Phase, RUN, Seen, Sent, eventCounts(), pageviewCount(), pollUntil() (+6 more)
+
+### Community 157 - "Note Target View"
+Cohesion: 0.10
+Nodes (18): NOTE, router, { addMessage }, asideFields, { changeStatus, busy, error: statusError }, { currentNote }, handleDelete, heroTitle (+10 more)
+
+### Community 158 - "Record Offline Payment"
 Cohesion: 0.12
-Nodes (13): contactSchema, validMessage, { addMessage }, card, categoryOptions, ContactForm, {
+Nodes (16): { addMessage }, emit, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors }, formElement, { loading }, {
+    message: recordError,
+    report: reportRecordError,
+    clear: clearRecordError
+}, methods, props (+8 more)
+
+### Community 159 - "Action Failure E2E"
+Cohesion: 0.19
+Nodes (20): ActionRow, apiRequest(), captureFailure(), captureIdentity(), captureRead(), endingOf(), EndingResponse, expectFailureHandled() (+12 more)
+
+### Community 160 - "Credential and Account Storage"
+Cohesion: 0.14
+Nodes (10): RFC-6749, items, { lifetimes }, { t }, useCredentialStore, mountRows(), BROWSER_NOW, STAFF_ACTIVITY (+2 more)
+
+### Community 161 - "Tier Parity Check"
+Cohesion: 0.20
+Nodes (14): configSchema, covers(), differingFiles(), formatReport(), loadConfig(), PairReport, tierParity(), TierParityConfig (+6 more)
+
+### Community 162 - "Mobile Template Lint"
+Cohesion: 0.13
+Nodes (11): MessageIds, mobileStrategy, Options, TemplateAttribute, TemplateElement, MessageIds, Options, TemplateComment (+3 more)
+
+### Community 163 - "Fulfillment Order Card"
+Cohesion: 0.12
+Nodes (17): singleFlight(), { addMessage }, deliveryStore, emit, hasNoDateYet, holdOpen, { loading }, markFulfilled() (+9 more)
+
+### Community 164 - "Note Create Schemas"
+Cohesion: 0.12
+Nodes (13): noteBodySchema, noteFormSchema, noteTitleSchema, VALID, { addMessage }, card, { createNote }, {
+    form,
+    formErrors,
+    showFormErrors: showErrors,
+    isDirty,
+    isSubmitting,
+    handleSubmit,
+    applyServerErrors
+} (+5 more)
+
+### Community 165 - "Note Edit View"
+Cohesion: 0.11
+Nodes (18): { addMessage }, asideFields, { changeStatus, busy, error: statusError }, { currentNote, loading }, {
     form,
     formErrors,
     showFormErrors,
+    isDirty,
     isSubmitting,
-    handleSubmit,
     resetForm,
+    handleSubmit,
+    activateAutoHydrate,
     applyServerErrors
-}, humanCheck (+5 more)
+}, formElement, heroTitle, { id } (+10 more)
 
-### Community 153 - "User Role Creation"
+### Community 166 - "Payment Webhook Harness"
+Cohesion: 0.16
+Nodes (10): postPaymentWebhook(), e2eTasks, PaymentWebhookDispute, PaymentWebhookEvent, PaymentWebhookRequest, postPaymentWebhook(), signPaymentWebhook(), FacetsBody (+2 more)
+
+### Community 167 - "Shop Settings Store"
+Cohesion: 0.16
+Nodes (11): backorderPromiseDays, loadShop(), resetShop(), shipToCountries, shop, shopCurrency, shopMinorUnits, shopRecord (+3 more)
+
+### Community 168 - "Permission Vocabulary Generator"
+Cohesion: 0.18
+Nodes (15): INPUT, OUTPUT, ROOT, assertUnique(), fieldOfEach(), mappingKeys(), PermissionVocabulary, Raw (+7 more)
+
+### Community 169 - "Route Table Generator"
+Cohesion: 0.12
+Nodes (12): document, INPUT, OpenApiDocument, OpenApiOperation, OPERATION_METHODS, OUTPUT, pathToPatternSource(), redirectEnums (+4 more)
+
+### Community 170 - "Max Depth Lint Rule"
+Cohesion: 0.16
+Nodes (16): isElseIf(), isLoop(), LEVEL_OPENERS, levelOf(), Loop, LOOPS, maxDepthThroughClosures, MEMBERS (+8 more)
+
+### Community 171 - "Copy Terms Rules"
+Cohesion: 0.16
+Nodes (15): shared/rules/copy-terms.yaml, cart copy-terms.yaml (basket -> cart), flatten(), hasArgument(), isLoadingKey(), isPlaceholderKey(), KNOWN, knownIds (+7 more)
+
+### Community 172 - "Telemetry Payload Sanitizing"
+Cohesion: 0.15
+Nodes (13): ApiRejectEnvelope, EventPayload, normalizeContext(), OtlpPayload, SpanAttribute, spanAttributes(), stripEventUrls(), stripSensitiveUrlParts() (+5 more)
+
+### Community 173 - "API Error Helpers"
+Cohesion: 0.20
+Nodes (17): absentIs(), AnsweredRejection, firstApiMessage(), firstErrorCode(), getErrorMessage(), hasErrorCode(), isAnswered(), isGatewayFailure() (+9 more)
+
+### Community 174 - "Layout and Touch E2E"
+Cohesion: 0.14
+Nodes (11): CaptureCaseShape, LayoutAllowance, LayoutCaseOptions, ViewportName, BREAKPOINTS, A11ySweepCase, applyViewport(), CheckFocusWalkOptions (+3 more)
+
+### Community 175 - "Preorders Board"
+Cohesion: 0.13
+Nodes (16): activeTab, BoardTab, clearProduct(), firstTab, productId, productLabel, route, router (+8 more)
+
+### Community 176 - "Note Transition Tests"
+Cohesion: 0.14
+Nodes (11): useNoteTransition(), useNoteStore, CREATED, mountPage(), router, mountPage(), mountPage(), held() (+3 more)
+
+### Community 177 - "User Create Form"
 Cohesion: 0.12
 Nodes (16): RoleOption, useRoleOptions(), { addMessage }, card, createSchema, { createUser }, {
     form,
@@ -1418,246 +1542,307 @@ Nodes (16): RoleOption, useRoleOptions(), { addMessage }, card, createSchema, { 
     applyServerErrors
 }, { grantableRoles, roleOptions } (+8 more)
 
-### Community 154 - "Dev Dependencies"
+### Community 178 - "Webhook Deliveries Filters"
 Cohesion: 0.12
-Nodes (17): @asyncapi/modelina, @cypress/grep, eslint-plugin-vuejs-accessibility, devDependencies, @asyncapi/modelina, @cypress/grep, eslint-plugin-vuejs-accessibility, puppeteer-core (+9 more)
+Nodes (13): emit, filters, handlePageChange(), handleSearch(), props, router, session, statusChoice (+5 more)
 
-### Community 155 - "Product Sales Stats"
+### Community 179 - "Wishlist View"
+Cohesion: 0.12
+Nodes (15): { addMessage }, availabilityWatchers, { fetchWishlist, removeFromWishlist, moveToCart }, handleMoveToCart(), handleRemove(), { items, loading }, load(), loadFailed (+7 more)
+
+### Community 180 - "Dev Dependencies"
+Cohesion: 0.12
+Nodes (17): @commitlint/cli, cross-env, eslint-plugin-jsdoc, msw, devDependencies, @commitlint/cli, cross-env, eslint-plugin-jsdoc (+9 more)
+
+### Community 181 - "Scripts and Test Reference"
+Cohesion: 0.12
+Nodes (17): .commitlintrc.cjs, vitest.config.ts, Scripts & Hooks reference, scripts/ organisation and verb-prefix naming convention, Infrastructure reference, Modules reference (file shapes), File Glossary (reference start), Tests reference (+9 more)
+
+### Community 182 - "Store and Response Schemas"
+Cohesion: 0.18
+Nodes (16): Pinia stores (shared cached server state), Module domain/ pure rules, Module response-schemas.ts (Zod response validation), Module store.ts (Pinia store calling generated client), buildCoreRouteSchemas(), findRoute(), loadResponseSchemas(), registerResponseSchemas() (+8 more)
+
+### Community 183 - "TypeScript Include Globs"
+Cohesion: 0.12
+Nodes (17): contracts/rest.generated/error-codes.ts, contracts/rest.generated/schemas.zod.ts, cypress.config.ts, src/modules/*/tests/e2e/**/*.ts, tests/e2e/**/*.ts, tests/support/e2e/**/*.ts, tests/support/problem-stub.ts, tests/support/stub.ts (+9 more)
+
+### Community 184 - "Copy Terms JSON Schema"
 Cohesion: 0.14
-Nodes (14): applyPeriod(), chart, load(), { message: loadError, report: reportLoadError, clear: clearLoadError }, ordersLink, period, { productSeries }, productTitle (+6 more)
+Nodes (16): terms, additionalProperties, additionalProperties, pattern, propertyNames, type, properties, terms (+8 more)
 
-### Community 156 - "Chart CSV Export"
-Cohesion: 0.20
-Nodes (13): RFC-4180, ChartModel, ChartSeries, chartTable(), CsvCell, escapeCsvCell(), pieChartSource(), plotted() (+5 more)
+### Community 185 - "Clean Tree Check"
+Cohesion: 0.24
+Nodes (13): diffSnapshots(), git(), GUARDED_OUTPUTS, hashContent(), isInsideRunFolder(), main(), parseArguments(), repoRoot() (+5 more)
 
-### Community 157 - "API Tags Locales"
-Cohesion: 0.12
-Nodes (17): Account Tag, Analytics Tag, Antibot Tag, ApiKeys Tag, Audit Tag, Auth Tag, POST /locales, CreateLocaleRequest Schema (+9 more)
+### Community 186 - "CLI and Upload Types"
+Cohesion: 0.18
+Nodes (12): flagValue(), hasFlag(), requiredPath(), scriptArguments(), [accepted = ''], declared, document, INPUT (+4 more)
 
-### Community 158 - "Accessibility Hover Directive"
-Cohesion: 0.16
-Nodes (14): argumentOf(), directiveName(), GESTURE_EVENTS, HOVER_EVENTS, HOVER_MENU_TAGS, listensFor(), MessageIds, noHoverOnly (+6 more)
+### Community 187 - "Line Quantity Updates"
+Cohesion: 0.15
+Nodes (14): wait(), useLineQuantity(), heldWith(), cartWithOneLine(), additionsOf(), Operation, productId(), makeUpdate() (+6 more)
 
-### Community 159 - "Test Report Buckets"
+### Community 188 - "Field Autofill Lint"
+Cohesion: 0.17
+Nodes (14): append(), FIELD_TAGS, fieldAutofill, isTextField(), isWrongValue(), MessageIds, NO_SPELLCHECK_TOKENS, Options (+6 more)
+
+### Community 189 - "Navigation Link Lint"
+Cohesion: 0.18
+Nodes (14): asNavigation(), findFunction(), FUNCTION_TYPES, isFunction(), isNode(), MessageIds, Navigation, navigationIsALink (+6 more)
+
+### Community 190 - "Test Report Results"
 Cohesion: 0.12
 Nodes (13): Bucket, buckets, DEFAULT_REPORT, failures, REPO_ROOT, Report, rows, seconds() (+5 more)
 
-### Community 160 - "Form Schema Shaping"
-Cohesion: 0.18
-Nodes (15): BodySchemaName, BodySchemas, childSchema(), isEmpty(), omitNulls(), OnlyClears, shapeBody(), shapeField() (+7 more)
-
-### Community 161 - "Connected Accounts"
-Cohesion: 0.15
-Nodes (14): { addMessage }, connectable, connecting, { fetchLinks, unlinkProvider }, handleConnect(), handleRemove, { links }, {
-    message: actionError,
-    report: reportActionError,
-    clear: clearActionError
-} (+6 more)
-
-### Community 162 - "Shipment Delivery Row"
-Cohesion: 0.14
-Nodes (16): { addMessage }, deliveryStore, emit, { loading }, lostOpen, markDelivered(), { message: rowError, report: reportRowError, clear: clearRowError }, offerDeliver (+8 more)
-
-### Community 163 - "App Navigation Tests"
+### Community 191 - "API Key Create"
 Cohesion: 0.12
-Nodes (14): currentRoute, drafts, { Glyph }, held, memberCount, persistLocalePreference, pinnedCount, pinnedDetail (+6 more)
-
-### Community 164 - "CI Jobs API Lint"
-Cohesion: 0.12
-Nodes (16): Paired Backend Checkout Action, E2E Live plan Job (tier selection), E2E Live test-e2e-live Job, Lighthouse audit Job, Boilerplate API OpenAPI Spec, Paired Node Backend Repository, Spectral Lint Rules, no-nullable-keyword Rule (+8 more)
-
-### Community 165 - "Flaky Test Report"
-Cohesion: 0.21
-Nodes (12): FLAKY_REPORT_FILE, FlakyTest, flakyTestsIn(), formatFlakyReport(), printFlakyReport(), readFlakyTests(), recordFlakyTests(), resetFlakyReport() (+4 more)
-
-### Community 166 - "Nav Button Tooltip"
-Cohesion: 0.14
-Nodes (9): attributes, props, { tooltipOpen, canHover, openTooltipOnRealFocus, closeTooltip }, attributes, props, { tooltipOpen, canHover, openTooltipOnRealFocus, closeTooltip }, touchTarget, FocusTooltip (+1 more)
-
-### Community 167 - "Language Switch Locale"
-Cohesion: 0.17
-Nodes (14): useLanguageSwitch(), draftLanguages, fetchLocaleOverrides(), fetchRemoteLocales(), isDraftLanguage(), isSwitchedOffForThisCaller(), localeApp(), mergeRemoteLocales() (+6 more)
-
-### Community 168 - "Password Change"
-Cohesion: 0.15
-Nodes (13): { addMessage }, { breached: passwordBreached, check: checkPasswordBreach }, { changePassword }, { fetchSessions }, {
-    form: passwordForm,
-    formErrors: passwordErrors,
-    showFormErrors: showPasswordErrors,
-    isSubmitting: isSubmittingPassword,
-    handleSubmit: handlePasswordSubmit,
-    applyServerErrors
-}, {
-    message: passwordChangeError,
-    report: reportPasswordChangeError,
-    clear: clearPasswordChangeError
-}, passwordFormElement, passwordFormId (+5 more)
-
-### Community 169 - "Example Creation Schema"
-Cohesion: 0.14
-Nodes (13): exampleBodySchema, exampleFormSchema, exampleTitleSchema, VALID, { addMessage }, card, { createExample }, {
+Nodes (15): { addMessage }, apiKeysStore, card, curlCommand, {
     form,
     formErrors,
-    showFormErrors: showErrors,
+    showFormErrors,
     isDirty,
     isSubmitting,
     handleSubmit,
-    applyServerErrors
-} (+5 more)
+    applyServerErrors,
+    setFieldError
+}, latestExpiry, { markSaved }, { maxExpiresAt } (+7 more)
 
-### Community 170 - "Stock Movement Form"
+### Community 192 - "API Keys List"
+Cohesion: 0.12
+Nodes (15): { addMessage }, { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading }, { handleSearch }, {
+    message: rowActionError,
+    report: reportRowActionError,
+    clear: clearRowActionError
+}, router, rowActionSize, { runConfirmed }, { search, error: searchError } (+7 more)
+
+### Community 193 - "Shipment Row"
 Cohesion: 0.14
-Nodes (14): { addMessage }, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors }, formElement, inventoryStore, isReceipt, { loading }, {
-    message: submitError,
-    report: reportSubmitError,
-    clear: clearSubmitError
-}, props (+6 more)
+Nodes (16): { addMessage }, deliveryStore, emit, { loading }, lostOpen, markDelivered(), { message: rowError, report: reportRowError, clear: clearRowError }, offerDeliver (+8 more)
 
-### Community 171 - "Attention List"
+### Community 194 - "Uploads and Note E2E"
+Cohesion: 0.14
+Nodes (3): Fate, OrderLine, pollForImageSource()
+
+### Community 195 - "Order Edit View Tests"
+Cohesion: 0.17
+Nodes (16): anAction(), anOrder(), mockCanRecordLateTransfer, mockCanRefund, mockRefundLoading, mockSettleable, mountFromListCache(), mountRefundable() (+8 more)
+
+### Community 196 - "Product Target View"
+Cohesion: 0.12
+Nodes (16): asideFields, availabilityWatchers, { currentProduct }, heroDescription, heroTitle, historyTo, { id }, { isAuth } (+8 more)
+
+### Community 197 - "Utility Collision Tests"
+Cohesion: 0.20
+Nodes (13): name(), mountTasks(), visibleAdminEntries(), collides(), declarationsOf(), expandProperty(), measuredCollisions(), normalise() (+5 more)
+
+### Community 198 - "Stats Products Section"
+Cohesion: 0.11
+Nodes (16): categoryCharts, props, { t }, StatsPeriodChoice, useStatsStore, answerProductWith(), makeRouter(), MermaidStub (+8 more)
+
+### Community 199 - "Task Detail View"
+Cohesion: 0.12
+Nodes (15): actionSize, draft, heldByOther, historyTo, { message: actionError, report, clear }, onMissing, recordLink, route (+7 more)
+
+### Community 200 - "Accessibility Coverage Spec"
+Cohesion: 0.15
+Nodes (16): EXEMPT, LOCALE_PREFIX, modules, MODULES_ROOT, moduleUnit(), readSource(), ROOT, routedModules (+8 more)
+
+### Community 201 - "Rate Limit Journeys"
+Cohesion: 0.15
+Nodes (9): RATE_LIMITED, TaskLike, TOO_MANY, ProblemBody, REASON_PHRASES, rejectEnvelope(), RejectResponse, RFC-9110 (+1 more)
+
+### Community 202 - "App Navigation Tests"
+Cohesion: 0.12
+Nodes (14): currentRoute, drafts, { Glyph }, held, memberCount, persistLocalePreference, pinnedCount, pinnedDetail (+6 more)
+
+### Community 203 - "E2E Journey Helpers"
+Cohesion: 0.14
+Nodes (4): Demo backend clock, personas and staff logins in journeys, prefixWithStep(), Chainable, Cypress
+
+### Community 204 - "Flaky Test Reporting"
+Cohesion: 0.21
+Nodes (12): FLAKY_REPORT_FILE, FlakyTest, flakyTestsIn(), formatFlakyReport(), printFlakyReport(), readFlakyTests(), recordFlakyTests(), resetFlakyReport() (+4 more)
+
+### Community 205 - "No Hover-Only Lint Rule"
+Cohesion: 0.17
+Nodes (13): argumentOf(), directiveName(), GESTURE_EVENTS, HOVER_EVENTS, HOVER_MENU_TAGS, listensFor(), MessageIds, noHoverOnly (+5 more)
+
+### Community 206 - "Focus Tooltip Nav Buttons"
+Cohesion: 0.14
+Nodes (9): attributes, props, { tooltipOpen, canHover, openTooltipOnRealFocus, closeTooltip }, attributes, props, { tooltipOpen, canHover, openTooltipOnRealFocus, closeTooltip }, touchTarget, FocusTooltip (+1 more)
+
+### Community 207 - "Router and Navigation"
+Cohesion: 0.15
+Nodes (10): appName, localeLessRedirects, moduleRoutes, NOTE: pageviews are tracked automatically by the Umami tracker script, router, shellChildRoutes, authContinueTo(), loginContinueTo() (+2 more)
+
+### Community 208 - "Form Body Shaping"
+Cohesion: 0.16
+Nodes (14): BodySchemaName, BodySchemas, childSchema(), isEmpty(), omitNulls(), OnlyClears, shapeBody(), shapeField() (+6 more)
+
+### Community 209 - "Profile Sessions"
+Cohesion: 0.12
+Nodes (14): actionSize, { addMessage }, { fetchSessions, revokeSession }, handleLogoutEverywhere, handleRevoke(), { logoutEverywhere }, {
+    message: sessionsActionError,
+    report: reportSessionsActionError,
+    clear: clearSessionsActionError
+}, revokingId (+6 more)
+
+### Community 210 - "Attention List"
 Cohesion: 0.13
 Nodes (14): { addMessage }, { attention, loading }, auditLink, drawerOpen, handleChanged(), headers, load(), openPayment() (+6 more)
 
-### Community 172 - "Payments List"
+### Community 211 - "Payments List"
 Cohesion: 0.12
 Nodes (10): activeTab, drawerOpen, PaymentsTab, picked, reloadKey, route, router, session (+2 more)
 
-### Community 173 - "Permission Vocabulary"
+### Community 212 - "Return Targets"
 Cohesion: 0.13
-Nodes (14): ActionOn, AUTHORIZATION_SCOPES, AuthorizationScope, PERMISSION_ACTIONS, PERMISSION_PAIRS, PERMISSION_RULE_IDS, PERMISSION_SET_NAMES, PERMISSION_SUBJECTS (+6 more)
+Nodes (11): isWholeReturn(), { currentReturn }, detail, historyTo, { id }, onMissingRecord, orderLink, orderTo (+3 more)
 
-### Community 174 - "Permission Rule Generation"
+### Community 213 - "Returns List"
+Cohesion: 0.12
+Nodes (15): { addMessage }, { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading }, { handleSearch, handleReset }, isFiltered, loadFailed, proofChoice, proofOptions, reasonChoice (+7 more)
+
+### Community 214 - "Notices and Module Shapes"
+Cohesion: 0.17
+Nodes (13): base, context, describeOf(), entryOf(), Facts, full(), held(), lost() (+5 more)
+
+### Community 215 - "UI Guidelines Register"
+Cohesion: 0.15
+Nodes (10): CHECKS, RegisterRow, registerRowSchema, registerSchema, EXTERNAL_AUDITS, rawRegister, register, ROOT (+2 more)
+
+### Community 216 - "HTTP Client and Downloads"
 Cohesion: 0.21
-Nodes (11): CI asyncapi-types-freshness Job, INPUT, OUTPUT, ROOT, documentOf(), formatted(), readRules(), ROOT (+3 more)
+Nodes (10): RFC-6266, RFC-8187, instance, RFC-9457, filenameOf(), onDownloadResponse(), installHttpInterceptors(), hasAskerLeft() (+2 more)
 
-### Community 175 - "Capture Matrix Planning"
-Cohesion: 0.26
-Nodes (13): ActionRowShape, ActionState, expandActionRow(), expandActionRows(), expandCaptureCases(), expandCase(), PLAIN_SHOTS, PlannedActionShot (+5 more)
-
-### Community 176 - "Check Citation Report"
-Cohesion: 0.23
-Nodes (12): cellsOf(), checkReport(), CheckResult, checkRow(), CitationFailure, CitationSources, Columns, columnsOf() (+4 more)
-
-### Community 177 - "Spec Generation Render"
+### Community 217 - "Spec Generation Rendering"
 Cohesion: 0.27
 Nodes (12): GeneratedExport, GenerateShape, GenerateSpec, KeyedEntry, deriveKey(), docblock(), renderExport(), renderGenerated() (+4 more)
 
-### Community 178 - "Shard Process Verdict"
-Cohesion: 0.22
+### Community 218 - "Docs Fact Checking"
+Cohesion: 0.30
+Nodes (12): factFindings(), AUDIENCES, exportedNames(), fencedContractImports(), frontMatterOf(), listedPackages(), missingFrontMatter(), missingScripts() (+4 more)
+
+### Community 219 - "E2E Shard Runner"
+Cohesion: 0.23
 Nodes (11): runShard(), killGroup(), liveGroups, runWatched(), WatchedResult, countFinishedSpecs(), judgeShard(), ShardOutcome (+3 more)
 
-### Community 179 - "Cypress Journey Steps"
-Cohesion: 0.15
-Nodes (3): prefixWithStep(), Chainable, Cypress
+### Community 220 - "Template Lint Helpers"
+Cohesion: 0.24
+Nodes (11): imgDimensions, MessageIds, Options, argumentOf(), directiveName(), findAttribute(), findListener(), forEachElement() (+3 more)
 
-### Community 180 - "Antibot API Errors"
-Cohesion: 0.20
-Nodes (10): isAntibotVerificationFailed(), ApiErrorItem, getFirstApiError(), getRetryAfter(), isObjectRecord(), parsedBody(), RFC-9457, methodsOf() (+2 more)
-
-### Community 181 - "Telemetry API Reject"
-Cohesion: 0.19
-Nodes (11): ApiRejectEnvelope, EventPayload, OtlpPayload, SpanAttribute, spanAttributes(), stripEventUrls(), stripSensitiveUrlParts(), stripSpanUrlAttribute() (+3 more)
-
-### Community 182 - "Scoped Logger"
+### Community 221 - "Scoped Logger"
 Cohesion: 0.20
 Nodes (13): debug(), info(), inScope(), level, LEVELS, logger, LogLevel, LogScope (+5 more)
 
-### Community 183 - "Address Form Dialog"
+### Community 222 - "Sign-in Journeys"
+Cohesion: 0.22
+Nodes (5): signInAsAdmin(), signInRemembering(), signIn(), submitLoginForm(), answerChallengePage()
+
+### Community 223 - "Address Form Dialog"
 Cohesion: 0.14
 Nodes (14): { addAddress, updateAddress }, { addMessage }, { addresses, loading }, AddressForm, countryOptions, { editing, shipToCountries }, emptyForm(), { form, formErrors, showFormErrors, handleSubmit, setForm, applyServerErrors } (+6 more)
 
-### Community 184 - "Profile Avatar Upload"
-Cohesion: 0.13
-Nodes (12): { addMessage }, busy, errorMessage, handleRemove, {
-    message: avatarError,
-    report: reportAvatarError,
-    clear: clearAvatarError
-}, pickedFile, { profile, uploadingAvatar, removingAvatar }, profileStore (+4 more)
+### Community 224 - "Products Store"
+Cohesion: 0.16
+Nodes (9): product(), CreateProductData, ProductsFilters, TRANSLATION_LOCALES_KEY, UpdateProductData, useProductsStore, seedProducts(), spyOnProductReads() (+1 more)
 
-### Community 185 - "User Signup"
-Cohesion: 0.14
-Nodes (14): { addMessage }, { breached: passwordBreached, check: checkPasswordBreach }, card, {
-    form,
-    formErrors,
-    showFormErrors: showErrors,
-    isSubmitting,
-    handleSubmit,
-    applyServerErrors
-}, humanCheck, {
-    message: signupError,
-    type: signupErrorType,
-    report: reportSignupError,
-    clear: clearSignupError
-}, { progress: uploadProgress, trackUpload }, { redirectAfterLogin } (+6 more)
-
-### Community 186 - "Resilience E2E Tests"
+### Community 225 - "Route Resilience Checks"
 Cohesion: 0.25
 Nodes (7): assertFitsTheScreen(), assertNoConsoleNoise(), assertRouteIsHealthy(), ConsoleCall, isKnownConsoleNoise(), visitCapturingConsole(), WindowWithConsoleCapture
 
-### Community 187 - "Delivery Hold Dialog"
+### Community 226 - "Hold Dialog"
 Cohesion: 0.14
 Nodes (14): { addMessage }, deliveryStore, emit, isOpen, { loading }, message, { message: holdError, report: reportHoldError, clear: clearHoldError }, note (+6 more)
 
-### Community 188 - "Lost Delivery Report"
+### Community 227 - "Report Lost Dialog"
 Cohesion: 0.14
 Nodes (14): { addMessage }, deliveryStore, emit, isOpen, { loading }, message, { message: lostError, report: reportLostError, clear: clearLostError }, note (+6 more)
 
-### Community 189 - "Ship Items Dialog"
-Cohesion: 0.13
-Nodes (14): { addMessage }, canSubmit, deliveryStore, emit, isOpen, lines, { loading }, { message: shipError, report: reportShipError, clear: clearShipError } (+6 more)
-
-### Community 190 - "Entries Import Dialog"
+### Community 228 - "Entries Import Dialog"
 Cohesion: 0.14
 Nodes (13): app, emit, errorId, handleImport(), isOpen, mode, modeOptions, parsed (+5 more)
 
-### Community 191 - "Notification Inbox Lifecycle"
-Cohesion: 0.21
-Nodes (12): NOTIFICATION_EVENT_NAMES, NotificationEventName, streamUrl(), useInboxLifecycle(), useNotificationsInboxStore, close, createSseClient, lastCallbacks() (+4 more)
+### Community 229 - "Locale Entries View"
+Cohesion: 0.19
+Nodes (10): guard, openAttached(), openEntries(), openThree(), pageOf(), pageWith(), router, rowOf() (+2 more)
 
-### Community 192 - "Admin Overview KPIs"
+### Community 230 - "Admin Overview Tab"
 Cohesion: 0.13
-Nodes (8): dependencyCards, emit, errorRateStatus, healthStatus, KPI_DOT_CLASSES, kpiCards, props, { t }
+Nodes (9): dependencyCards, emit, errorRateStatus, healthStatus, i18n, KPI_DOT_CLASSES, kpiCards, props (+1 more)
 
-### Community 193 - "Refunds Table"
-Cohesion: 0.13
-Nodes (14): filters, { handleSearch, handleReset }, headers, orderLink, { page, pageTotal, load }, reasonChoice, reasonOptions, RefundFilters (+6 more)
-
-### Community 194 - "Product Detail View"
-Cohesion: 0.13
-Nodes (14): asideFields, { currentProduct }, heroDescription, heroTitle, { id }, { isAuth }, onMissingRecord, productActions (+6 more)
-
-### Community 195 - "Chart Table CSV"
-Cohesion: 0.14
-Nodes (12): asTable, definition, downloadCsv(), hasData, props, { t }, table, downloadRevenue() (+4 more)
-
-### Community 196 - "Webhook Delivery Filters"
+### Community 231 - "Purchase Hold Notice"
 Cohesion: 0.15
-Nodes (11): emit, filters, handlePageChange(), handleSearch(), props, statusChoice, statusOptions, subscriptionChoice (+3 more)
+Nodes (12): hasContact, hold, { hold: stored }, props, router, store, { t }, useOwnPurchaseHoldStore (+4 more)
 
-### Community 197 - "Entrypoint Security Tests"
+### Community 232 - "Dictionary Cell Editor"
+Cohesion: 0.13
+Nodes (10): addEntry, confirm, editEntry, editorWith(), ENGLISH, inScope(), messages, removeEntry (+2 more)
+
+### Community 233 - "Product Sales Stats"
 Cohesion: 0.14
-Nodes (13): generate(), indexHtml, script, run(), script, target(), RFC-9116, writePng() (+5 more)
+Nodes (14): applyPeriod(), chart, load(), { message: loadError, report: reportLoadError, clear: clearLoadError }, ordersLink, period, { productSeries }, productTitle (+6 more)
 
-### Community 198 - "Docker CI Infrastructure"
+### Community 234 - "Users Schemas"
+Cohesion: 0.19
+Nodes (7): usersEmailSchema, usersPasswordSchema, usersSchema, usersUsernameSchema, VALIDATED_FIELDS, validUser, PROPERTY_RUNS
+
+### Community 235 - "Data Table"
+Cohesion: 0.17
+Nodes (13): customHeaders, getValue(), handleRowClick(), {
+    headers,
+    items,
+    caption,
+    itemValue = 'id',
+    loading,
+    loadingText,
+    noDataText,
+    rowTest = 'list-row',
+    serverSortKeys
+}, isSelectable, isSortable, modelValue, rowProps() (+5 more)
+
+### Community 236 - "Axe and Tour Tests"
 Cohesion: 0.16
-Nodes (14): Production Docker Compose, Development Docker Compose, Container Entrypoint Scripts, Development Dockerfile, Docs Dockerfile (VitePress), Production Dockerfile, CI audit Job, CI docker-image Job (+6 more)
+Nodes (6): axeViolations(), JSDOM_OPTIONS, Page, auditTablist(), LOCALES, WITH_DRAFT
 
-### Community 199 - "Operation Module Generation"
+### Community 237 - "Orders Payments Returns Modules"
+Cohesion: 0.21
+Nodes (14): orders module, OrdersList.vue (mine/all scope), OrderTimeline.vue, payments module, PaymentMethodSelector, PaymentPanel, useOrderRefund, returns module (+6 more)
+
+### Community 238 - "Package Scripts Reference"
+Cohesion: 0.19
+Nodes (14): Package Scripts reference, Audit scripts (audit:design, audit:css, audit:shallow, audit:unused...), Backend-owned openapi.yaml and asyncapi.yaml, npm run check (freshness and pairing checks), npm run complete (full gate), CONTAINER_ENGINE compose scripts, npm run regenerate (gen:api, gen:asyncapi, gen:permission-vocabulary, gen:shared-rules), test:e2e sharded Cypress run (+6 more)
+
+### Community 239 - "Development Panel"
 Cohesion: 0.14
-Nodes (10): checkOnly, document, entries, INPUT, OpenApiDocument, OpenApiOperation, OPERATION_METHODS, OUTPUT (+2 more)
+Nodes (13): blocks, enabledNames, { isAuth }, presses, pressesLabel, router, ServiceRow, services (+5 more)
 
-### Community 200 - "Permission Vocabulary Render"
-Cohesion: 0.23
-Nodes (12): assertUnique(), fieldOfEach(), mappingKeys(), PermissionVocabulary, Raw, readPermissionVocabulary(), renderList(), renderPermissionVocabulary() (+4 more)
+### Community 240 - "Contract Validation"
+Cohesion: 0.27
+Nodes (11): send(), isResponseSchemaTableLoading(), formatContractIssues(), isJsonPayload(), isReportOnly(), shouldValidateRequests(), shouldValidateResponses(), validateRequestAgainstContract() (+3 more)
 
-### Community 201 - "Decimal Money Math"
+### Community 241 - "Money Arithmetic"
 Cohesion: 0.35
 Nodes (13): boundOf(), compareDecimals(), decimalScale(), escapeRegExp(), fromMinor(), multiplyDecimal(), normalizeAmount(), padDecimal() (+5 more)
 
-### Community 202 - "Add To Cart"
+### Community 242 - "Link Token Confirmation"
+Cohesion: 0.14
+Nodes (12): { addMessage }, card, { form, formErrors, showFormErrors, isSubmitting, handleSubmit, applyServerErrors }, LinkTokenForm, {
+    message: spendError,
+    type: spendErrorType,
+    report: reportSpendError,
+    clear: clearSpendError
+}, props, route, router (+4 more)
+
+### Community 243 - "Session Refresh Tests"
+Cohesion: 0.15
+Nodes (8): EXCLUDED_PATHS, handlers, loadHttp(), LoggedRequest, registerAccountCredential(), requestLog, Scenario, unauthorized()
+
+### Community 244 - "Add To Cart Button"
 Cohesion: 0.15
 Nodes (13): { addMessage }, addToGuestCart(), cartStore, handleAddToCart(), { isAuth }, label, { loading }, { message: error, report: reportError, clear: clearError } (+5 more)
 
-### Community 203 - "Shipment Fulfillment Panel"
+### Community 245 - "Shipment Panel"
 Cohesion: 0.15
 Nodes (12): { addMessage }, arrivesInCount, deliveryStore, emit, fulfillmentOrders, {
     fulfillmentOrders: rawFulfillmentOrders,
@@ -1669,139 +1854,125 @@ Nodes (12): { addMessage }, arrivesInCount, deliveryStore, emit, fulfillmentOrde
     clear: clearPanelError
 } (+4 more)
 
-### Community 204 - "Example Target Page"
-Cohesion: 0.14
-Nodes (13): { addMessage }, asideFields, { changeStatus, error: statusError }, { currentExample }, handleDelete, heroTitle, { id }, {
-    message: deleteError,
-    report: reportDeleteError,
-    clear: clearDeleteError
-} (+5 more)
+### Community 246 - "Work Notices"
+Cohesion: 0.18
+Nodes (10): coreNotices, describeTask(), isOneOf(), Of, taskNotice, context, dead(), entryOf() (+2 more)
 
-### Community 206 - "Order Reference Search"
+### Community 247 - "Payments Refund Tests"
+Cohesion: 0.20
+Nodes (11): useOrderRefund(), usePaymentsStore, handPaidSucceededPayment, mountPanel(), pendingRefund, answerAttentionWith(), answerAwaitingWith(), answerPaymentsWith() (+3 more)
+
+### Community 248 - "Static Info Pages"
+Cohesion: 0.16
+Nodes (11): items, { t, tm, rt }, staticPageParagraphs(), FEATURES, hasProductsList, hasSignUp, intro, router (+3 more)
+
+### Community 249 - "Webhook Deliveries"
 Cohesion: 0.15
-Nodes (13): handleAdd(), handleImport(), handleRestore(), emit, {
-    message: searchError,
-    type: searchErrorType,
-    report: reportSearchError,
-    warn: warnSearchNotFound,
-    clear: clearSearchError
-}, paymentsStore, reference, search() (+5 more)
+Nodes (11): WebhookDeliveryFilters, { addMessage }, { fetchAllSubscriptions, watchDeliveriesSearch, replayDelivery }, handleReplay(), initialFilters, onAmbientError, replayingIds, { search } (+3 more)
 
-### Community 207 - "Task Notice Outbox"
-Cohesion: 0.19
-Nodes (8): foundationNotices, Of, OUTBOX_FAMILY_TARGETS, outboxDeadTarget(), taskNotice, context, entryOf(), said()
+### Community 250 - "Cookies and Browser Storage"
+Cohesion: 0.22
+Nodes (11): contracts/cookies.yaml, Cookies and storage, Shared rules, Tools (tool map), shared/rules/browser-storage.yaml, BROWSER_STORAGE_ITEMS, BrowserStorageCondition, BrowserStorageItem (+3 more)
 
-### Community 208 - "Awaiting Transfers Table"
-Cohesion: 0.16
-Nodes (11): { awaitingPage, awaitingTotal, loading }, emit, headers, orderLink, { page, pageTotal }, selectedId, store, { t } (+3 more)
+### Community 251 - "Architecture and HTTP Layer"
+Cohesion: 0.17
+Nodes (13): eslint.config.ts, App, Kernel & Types reference, Architecture (understand), Design rules: SOLID, DRY, KISS, OpenAPI first, HTTP layer (axios, interceptors, error shaping), Observability block (Grafana Faro + Umami), Reading Path, Request Flow (+5 more)
 
-### Community 209 - "Image Upload Tests"
-Cohesion: 0.16
-Nodes (3): Fate, OrderLine, pollForImageSource()
+### Community 252 - "Design and Audit Guidelines"
+Cohesion: 0.15
+Nodes (11): Content style, Judging a Design, Design System, Design system: touch and layout, Silent Failures Audit Skill, Silent Failures Rules (report only), Silent failure shapes (CWE-based, 11 shapes), Verdicts SILENT/MASKED/DEGRADED/KEEP/NOT TRACED (+3 more)
 
-### Community 210 - "Shop Configuration"
-Cohesion: 0.26
-Nodes (10): backorderPromiseDays, loadShop(), resetShop(), shipToCountries, shop, shopCurrency, shopMinorUnits, shopRecord (+2 more)
-
-### Community 211 - "Commerce E2E Tests"
-Cohesion: 0.16
-Nodes (10): OrderLike, ProductLike, readAsStaff(), answerAs(), answerDialog(), OrderLike, PaymentLike, ReturnLike (+2 more)
-
-### Community 212 - "Dev Dependencies"
+### Community 253 - "Allowed Install Scripts"
 Cohesion: 0.15
 Nodes (13): allowScripts, cypress, esbuild, fsevents, @hyperjump/json-pointer, @hyperjump/json-schema, @hyperjump/json-schema-core, @hyperjump/pact (+5 more)
 
-### Community 213 - "Static Pages Schema"
+### Community 254 - "Static Pages Schema"
 Cohesion: 0.15
 Nodes (12): pages, additionalProperties, pattern, type, items, minItems, type, properties (+4 more)
 
-### Community 214 - "Payment Webhook Handling"
-Cohesion: 0.19
-Nodes (7): PaymentWebhookDispute, PaymentWebhookEvent, PaymentWebhookRequest, postPaymentWebhook(), signPaymentWebhook(), PaymentLike, TimelineRowLike
+### Community 255 - "ETag Caching"
+Cohesion: 0.26
+Nodes (10): CONDITIONAL_METHODS, forgetEtag(), isUnder(), knownEtag(), onEtagRequest(), onEtagResponse(), TAGGING_METHODS, tags (+2 more)
 
-### Community 215 - "Module Manifest Registry"
-Cohesion: 0.24
-Nodes (10): assertAcyclicModuleEdges(), demoModuleNames(), isModuleGroup(), loadModuleManifest(), MODULE_GROUP_NAMES, ModuleGroup, ModuleManifest, real (+2 more)
+### Community 256 - "Profile Avatar"
+Cohesion: 0.15
+Nodes (11): { addMessage }, busy, errorMessage, handleRemove, {
+    isStale,
+    handle: handleStaleSave,
+    reloadLatest,
+    clear: clearStale
+}, {
+    message: avatarError,
+    report: reportAvatarError,
+    warn: warnAvatarError,
+    clear: clearAvatarError
+}, pickedFile, { profile, uploadingAvatar, removingAvatar } (+3 more)
 
-### Community 216 - "Error Handling Utilities"
-Cohesion: 0.27
-Nodes (12): absentIs(), firstApiMessage(), getErrorMessage(), hasErrorCode(), isPreconditionFailed(), isRateLimited(), isRetryableFailure(), isTransportFailure() (+4 more)
-
-### Community 217 - "Password Strength Meter"
-Cohesion: 0.19
-Nodes (10): color, label, percent, props, { score }, STRENGTH_LEVELS, { t }, loadZxcvbn() (+2 more)
-
-### Community 218 - "Human Verification Check"
+### Community 257 - "Profile Permissions"
 Cohesion: 0.22
-Nodes (12): envelope(), altchaElement, configureAltcha(), emit, loadVendorScript(), mountProvider(), onAltchaVerified(), provider (+4 more)
+Nodes (8): groups, i18n, session, isOwnOnly(), PermissionLine, PermissionRule, permissionsOf(), OWN
 
-### Community 219 - "Dictionary Cell Editor"
-Cohesion: 0.21
-Nodes (10): cellId(), horizontalScrollerOf(), useDictionaryCellEditor(), addEntry, editEntry, editorWith(), ENGLISH, messages (+2 more)
+### Community 258 - "Reauth Dialog Tests"
+Cohesion: 0.19
+Nodes (12): EMAIL_ARMED, mountDialog(), openForEmail(), openForOtp(), reauth, reauthing, reauthMethods, secondsUntilResend (+4 more)
 
-### Community 220 - "Admin Observability Panel"
+### Community 259 - "Address Picker"
+Cohesion: 0.15
+Nodes (11): { addresses }, addressesStore, addressId, choice, copy, dialogOpen, onAmbientError, prefix (+3 more)
+
+### Community 260 - "Module Routes and Config"
+Cohesion: 0.15
+Nodes (5): ImportMetaEnv, @/infrastructure/runtime-config.ts, @/kernel/slots, RuntimeConfig, SlotNames
+
+### Community 261 - "Admin Observability"
 Cohesion: 0.18
 Nodes (10): useAdminObservability(), UseAdminObservabilityReturn, apiFailure(), HEALTH, METRICS, AdminTabKey, activeTab, { health, metrics, loadingHealth, loadingMetrics, errorHealth, errorMetrics, fetchAll } (+2 more)
 
-### Community 221 - "Order Refund Tests"
+### Community 262 - "User Purchase Hold Dialog"
+Cohesion: 0.18
+Nodes (8): dateValid, emit, handleCancel(), handleConfirm(), isOpen, note, { t }, untilDate
+
+### Community 263 - "Orders Schemas"
 Cohesion: 0.22
-Nodes (12): anAction(), anOrder(), mockCanRefund, mockRefundLoading, mockSettleable, mountFromListCache(), mountRefundable(), refreshPayment (+4 more)
+Nodes (8): addressText(), billingAddressCorrectionSchema, orderCreateForAccountSchema, orderCreateSchema, ordersSchema, requiredAddressText(), shippingAddressCorrectionSchema, validAddress
 
-### Community 222 - "Product Card Shelf"
-Cohesion: 0.22
-Nodes (9): { isAuth }, { product }, productActions, shelf, SHELF_LABELS, shelfText, { t }, ShelfState (+1 more)
+### Community 264 - "Products Schemas"
+Cohesion: 0.18
+Nodes (7): productsPriceSchema, productsSchema, productsTitleSchema, productTranslationFieldsSchema, productTranslationSlotSchema, productTranslationsSchema, validProduct
 
-### Community 223 - "Returns List View"
-Cohesion: 0.15
-Nodes (12): { addMessage }, { filters, pageItemList, pageCurrent, pageSize, pageTotal, loading }, { handleSearch, handleReset }, isFiltered, reasonChoice, reasonOptions, { search }, statusChoice (+4 more)
-
-### Community 224 - "Webhook Deliveries Panel"
+### Community 265 - "Record Withdrawal Dialog"
 Cohesion: 0.17
-Nodes (11): WebhookDeliveryFilters, { addMessage }, { fetchAllSubscriptions, watchDeliveriesSearch, replayDelivery }, handleReplay(), initialFilters, onAmbientError, replayingIds, { search } (+3 more)
+Nodes (12): { addMessage }, emit, { form, formErrors, showFormErrors, handleSubmit, applyServerErrors, resetForm }, formElement, isOpen, { loading }, {
+    message: recordError,
+    report: reportRecordError,
+    clear: clearRecordError
+}, { openReturn } (+4 more)
 
-### Community 225 - "Generic Data Table"
-Cohesion: 0.21
-Nodes (12): customHeaders, getValue(), handleRowClick(), {
-    headers,
-    items,
-    caption,
-    itemValue = 'id',
-    loading,
-    loadingText,
-    noDataText,
-    rowTest = 'list-row',
-    serverSortKeys
-}, isSelectable, isSortable, modelValue, rowProps() (+4 more)
+### Community 266 - "Stats Period Form"
+Cohesion: 0.12
+Nodes (12): apply(), applyPreset(), draft, emit, intervalChosen, intervalOptions, problem, props (+4 more)
 
-### Community 226 - "Route Name Coupling"
-Cohesion: 0.21
-Nodes (10): allowedRouteNamesOf(), declaresNotices(), everyRouteName, isGuarded(), ownRouteNames, routeNameReferencesIn(), SHELL_ROUTE_NAMES, sweptText() (+2 more)
-
-### Community 227 - "Project Documentation Guides"
+### Community 267 - "Operation Module Generator"
 Cohesion: 0.17
-Nodes (12): CLAUDE.md — Project Coding Guidelines, Design System Documentation, Touch Testing Guide, Visual Regression Testing Guide, Accessibility Manual Audit Skill, Code Shape Audit Skill, CSS Invasive Audit Skill, Design Manual Audit Skill (+4 more)
+Nodes (9): document, entries, INPUT, OpenApiDocument, OpenApiOperation, OPERATION_METHODS, OUTPUT, ROOT (+1 more)
 
-### Community 228 - "Token Refresh Session"
-Cohesion: 0.35
-Nodes (10): RFC-6750, onResponseReject(), endCookieSession(), isAccountRead(), isIdleRefusal(), NO_REFRESH_ROUTES, onResponseRejectWithRefresh(), replayAsGuest() (+2 more)
+### Community 268 - "Antibot and Error Envelope"
+Cohesion: 0.30
+Nodes (9): isAntibotVerificationFailed(), ApiErrorItem, getFirstApiError(), getRateLimitPolicy(), getRateLimitWait(), getRetryAfter(), isObjectRecord(), parsedBody() (+1 more)
 
-### Community 229 - "Idle Session Dialog"
-Cohesion: 0.17
-Nodes (8): countdown, fullscreen, { idle }, isOpen, now, remainingMs, session, { t }
-
-### Community 230 - "Inbox Notifications Store"
-Cohesion: 0.20
-Nodes (8): translate(), deleteOnServer(), InboxMeta, preferredLocales(), ReadGuard, sentenceOf(), TOAST_TYPE, InboxItem
-
-### Community 231 - "Step-Up Reauth Flow"
+### Community 269 - "Shop Work Counts"
 Cohesion: 0.24
-Nodes (7): PendingStepUp, useReauthPromptStore, singleFlight(), demandedMethods, AxiosRequestConfigWithRetry, AxiosResponseErrorBody, AxiosResponseErrorData
+Nodes (5): clearWorkCounts(), counts, WorkCounts, useShopWorkFeed(), useShopTasksStore
 
-### Community 232 - "Address Picker Dialog"
+### Community 270 - "Locale Preference Module"
+Cohesion: 0.18
+Nodes (5): persistLocalePreference(), RFC-9110, @/kernel/slots, session, SlotNames
+
+### Community 271 - "Idle Session Dialog"
 Cohesion: 0.17
-Nodes (11): { addresses }, addressesStore, addressId, choice, copy, dialogOpen, onAmbientError, prefix (+3 more)
+Nodes (8): idle, idleSignal, lifetimeEndsAt, logout, replace, signalExpired, signalIdle, touchSession
 
-### Community 233 - "Profile Address Management"
+### Community 272 - "Profile Addresses"
 Cohesion: 0.17
 Nodes (9): { addMessage }, { addresses }, dialogOpen, editing, { fetchAddresses, setDefaultAddress, removeAddress }, handleMakeDefault(), handleRemove, {
     message: rowActionError,
@@ -1809,15 +1980,19 @@ Nodes (9): { addMessage }, { addresses }, dialogOpen, editing, { fetchAddresses,
     clear: clearRowActionError
 } (+1 more)
 
-### Community 234 - "Lighthouse Test Cases"
-Cohesion: 0.24
-Nodes (6): lighthouseCases, lighthouseCases, lighthouseCases, lighthouseCases, LighthouseCase, PrepareContext
+### Community 273 - "API Keys Store"
+Cohesion: 0.21
+Nodes (5): ApiKeyFilters, useApiKeysStore, mountMinting(), mountPage(), router
 
-### Community 235 - "Operations Dashboard Section"
+### Community 274 - "Operations Section"
 Cohesion: 0.17
 Nodes (9): mixCharts, props, { t }, downloadBlob, GLOBAL, LIMITS, MermaidStub, PERIOD (+1 more)
 
-### Community 236 - "Translation Tabs Panel"
+### Community 275 - "Calendar and Period"
+Cohesion: 0.41
+Nodes (10): addCalendarDays(), daysInRange(), isCalendarDay(), midnightOf(), toCalendarDay(), autoInterval(), bucketCount(), periodFromQuery() (+2 more)
+
+### Community 276 - "Translation Tabs"
 Cohesion: 0.18
 Nodes (11): activeLocale, activeTab, addSelection, closedLocales, emit, handlePick(), {
     locales,
@@ -1826,63 +2001,39 @@ Nodes (11): activeLocale, activeTab, addSelection, closedLocales, emit, handlePi
     errorCounts = {}
 }, openLocales (+3 more)
 
-### Community 237 - "Project Architecture Overview"
-Cohesion: 0.29
-Nodes (9): boilerplate-node-backend (Paired Backend Repo), Generated API Client (contracts/), OpenAPI Contract (openapi.yaml), README.md — Project Overview, Infrastructure Layer (http, i18n, session, uploads, observability), Kernel — Module Registry Infrastructure, bootstrapApplication(), Module Registry (src/modules.ts) (+1 more)
+### Community 277 - "Cookies and Frontend Links"
+Cohesion: 0.22
+Nodes (11): isAuth hint cookie, 2FA login challenge flow, Backend mail and sitemap link paths, OAuth flow cookies, __Host-session cookie, jwt vs cookie session modes, Staff work-notice pages, Cookies Contract (generated) (+3 more)
 
-### Community 238 - "Package Configuration"
-Cohesion: 0.18
-Nodes (10): engines, node, npm, license, name, overrides, katex, private (+2 more)
+### Community 278 - "Realtime SSE Client"
+Cohesion: 0.22
+Nodes (9): contracts/asyncapi.generated.ts, Realtime (SSE), createSseClient(), passesContract(), payloadSchemaFor(), payloadSchemas, REOPEN_DELAYS_MS, SseClient (+1 more)
 
-### Community 239 - "Error Code Generation"
-Cohesion: 0.18
-Nodes (8): codes, document, ErrorCodeEntry, INPUT, OpenApiDocument, OUTPUT, ROOT, rows
+### Community 279 - "Modules and Slots"
+Cohesion: 0.22
+Nodes (9): Extension points, Modules, Modules: adding and deleting a domain, Roadmap, SlotName, SlotNames, Slots, SLOTS_KEY (+1 more)
 
-### Community 240 - "Upload Type Generation"
-Cohesion: 0.18
-Nodes (9): [accepted = ''], declared, document, INPUT, MediaType, OpenApiDocument, OUTPUT, ROOT (+1 more)
-
-### Community 241 - "Schema Description Stripping"
-Cohesion: 0.18
-Nodes (8): checkOnly, output, printer, result, ROOT, source, sourceFile, TARGET
-
-### Community 242 - "Demo Test Removal"
-Cohesion: 0.38
-Nodes (8): headerProblems(), importsRemovedModule(), RemovalNote, removeResidueSpecs(), requiredModules(), scannedSpecFiles(), walkTypeScript(), REPO_ROOT
-
-### Community 243 - "Layout Audit Findings"
-Cohesion: 0.33
-Nodes (9): applyAllowances(), assertCaseOptions(), assertReason(), BLOCKING_TEXT_MODES, blockingFindings(), findingLine(), gateMessage(), selectorMatches() (+1 more)
-
-### Community 244 - "Analytics Environment Audit"
-Cohesion: 0.35
-Nodes (7): sinkCollectUrl(), sinkScriptUrl(), startAnalyticsSink(), auditEnvironment(), generatorScripts(), environment, nginxConfigDirectory
-
-### Community 245 - "Test Case Discovery"
-Cohesion: 0.27
-Nodes (9): closestToMedian(), collectAll(), discoverCases(), readdirSyncSafe(), readScenario(), runs, writeReports(), SITE_EXCEPTIONS (+1 more)
-
-### Community 246 - "Order JSON Schema"
-Cohesion: 0.20
-Nodes (11): pattern, propertyNames, type, items, minItems, type, properties, items (+3 more)
-
-### Community 247 - "Browser Storage Contract"
+### Community 280 - "Mermaid Diagram Setup"
 Cohesion: 0.24
-Nodes (8): BROWSER_STORAGE_ITEMS, BrowserStorageCondition, BrowserStorageItem, BrowserStorageKind, BrowserStorageNecessity, BrowserStorageSetter, BROWSER_STORAGE_DATA, BROWSER_STORAGE_NAMES
+Nodes (8): attachToUnprocessed(), enhanceApp(), openOverlay(), mermaidOptions, host, { isDark }, props, render()
 
-### Community 248 - "ETag Caching Layer"
-Cohesion: 0.29
-Nodes (9): CONDITIONAL_METHODS, isUnder(), knownEtag(), onEtagRequest(), onEtagResponse(), resourceKey(), TAGGING_METHODS, tags (+1 more)
+### Community 281 - "Package Manifest"
+Cohesion: 0.18
+Nodes (10): engines, node, npm, license, name, overrides, jsonpath-plus, private (+2 more)
 
-### Community 249 - "HTTP Problem Interceptors"
-Cohesion: 0.31
-Nodes (9): getFallbackErrorCode(), getFallbackMessage(), getTransportErrorCode(), rejectionOf(), withFieldLifted(), readProblemBody(), syntheticProblem(), RFC-9457 (+1 more)
+### Community 282 - "Cypress TypeScript Config"
+Cohesion: 0.18
+Nodes (10): cypress, compilerOptions, composite, tsBuildInfoFile, types, exclude, extends, jsdom (+2 more)
 
-### Community 250 - "Address Store Tests"
-Cohesion: 0.25
-Nodes (5): useAccountAddressesStore, mountPicker(), mountPanel(), OFFICE, V_COUNTRY_SELECT_STUB
+### Community 283 - "Node TypeScript Config"
+Cohesion: 0.18
+Nodes (10): @tsconfig/node26/tsconfig.json, compilerOptions, composite, module, moduleResolution, noEmit, tsBuildInfoFile, types (+2 more)
 
-### Community 251 - "Account Export Download"
+### Community 284 - "Session Store"
+Cohesion: 0.18
+Nodes (6): PackedAbilities, PackedRules, registeredCredential, SessionAbility, SessionViewer, useSessionStore
+
+### Community 285 - "Account Export Download"
 Cohesion: 0.18
 Nodes (10): { downloadAccountExport, fetchAccountExport }, downloading, exportGone, exportStatus, handleDownload(), {
     message: downloadError,
@@ -1890,15 +2041,11 @@ Nodes (10): { downloadAccountExport, fetchAccountExport }, downloading, exportGo
     clear: clearDownloadError
 }, onAmbientError, saved (+2 more)
 
-### Community 252 - "Cart Store Tests"
-Cohesion: 0.18
-Nodes (7): apiFailure(), apiFailure409(), CART, cartTotalling(), EMPTY_CART, ORDER, RESPONSES
-
-### Community 253 - "Shipping Method Selector"
+### Community 286 - "Shipping Selector"
 Cohesion: 0.18
 Nodes (9): deliveryStore, methodId, { methods, shipToCountries: storeShipToCountries }, onAmbientError, { options, currency }, requiresAddress, shipToCountries, { t } (+1 more)
 
-### Community 254 - "Backorder Limit Dialog"
+### Community 287 - "Backorder Limit Dialog"
 Cohesion: 0.18
 Nodes (10): { addMessage }, inventoryStore, isOpen, limit, { loading }, {
     message: limitError,
@@ -1906,63 +2053,93 @@ Nodes (10): { addMessage }, inventoryStore, isOpen, limit, { loading }, {
     clear: clearLimitError
 }, props, submit() (+2 more)
 
-### Community 255 - "Audit Metadata Detail"
+### Community 288 - "Watch Availability"
+Cohesion: 0.27
+Nodes (6): fetchAvailability(), idBatches(), useWatchAvailability(), answerWith(), mountHost(), shown
+
+### Community 289 - "Audit Metadata Detail"
 Cohesion: 0.18
 Nodes (8): changes, FieldChange, { metadata }, open, pairs, regionId, size, { t }
 
-### Community 256 - "Order Reorder Domain"
+### Community 290 - "Sales Bucket Labels"
 Cohesion: 0.25
-Nodes (6): ExportRefusal, exportRefusalOf(), ReorderedOrderLine, ReorderOutcome, OrderTimelineType, TimelineLine
+Nodes (7): formatBucketStart(), changeText(), chartsOf(), groups, props, { t }, isFlat()
 
-### Community 257 - "Notices Translation Tests"
+### Community 291 - "Mermaid Chart"
+Cohesion: 0.18
+Nodes (6): failed, host, props, { t }, theme, mermaidMock
+
+### Community 293 - "Webhooks Store"
+Cohesion: 0.22
+Nodes (8): DeliveryFilters, SubscriptionFilters, useWebhooksStore, mountPage(), mountPage(), mountPage(), router, SUBSCRIPTION
+
+### Community 294 - "Dialog Host Focus"
+Cohesion: 0.18
+Nodes (8): current, dialogStore, fullscreen, isOpen, messageId, { queue }, { t }, titleId
+
+### Community 295 - "Form Idiom Tests"
+Cohesion: 0.27
+Nodes (10): componentFiles(), formComponents(), formValidationCallsOf(), formViews(), MODULES_ROOT, NO_LEAVE_GUARD, optionKeysOf(), propertyNamesOf() (+2 more)
+
+### Community 296 - "Route Name Coupling"
 Cohesion: 0.25
-Nodes (9): base, context, describeOf(), entryOf(), Facts, full(), held(), lost() (+1 more)
+Nodes (8): declaresNotices(), everyRouteName, isGuarded(), ownRouteNames, routeNameReferencesIn(), SHELL_ROUTE_NAMES, sweptText(), unguardedIn()
 
-### Community 258 - "Sales Dashboard Section"
-Cohesion: 0.24
-Nodes (6): changeText(), groups, props, { t }, isFlat(), percentChange()
-
-### Community 259 - "Response Schema Mapping"
-Cohesion: 0.25
-Nodes (10): importClauseNames(), IMPORTED_API_FUNCTION_NAMES, importedApiFunctionNames(), isImportedByApp(), listSourceFiles(), operationIdFromSchemaName(), ROUTE_KEYS, schemaByName() (+2 more)
-
-### Community 260 - "Guest Cart Merging"
-Cohesion: 0.24
-Nodes (7): mergeCart(), { fresh: freshStore, disposeAll }, keyOfCall(), MERGED_CART, mergeInFlight(), RESPONSES, storeAfterChangedMerge()
-
-### Community 261 - "Module Coupling Audit"
+### Community 297 - "Cart Checkout and Fulfillment"
 Cohesion: 0.29
-Nodes (7): OPERATION_MODULES, apiImportsOf(), backendModulesCalledBy(), clauseNames(), listFiles(), MODULES_ROOT, SOURCE_ROOT
+Nodes (10): Checkout Idempotency-Key and fingerprint, Checkout refusal verdicts, Fulfillment orders and shipments, Guest cart merge at sign-in, Preorder allowance and board, cart module doc, cart checkout flow doc, cart guest cart doc (+2 more)
 
-### Community 262 - "Demo Module Removal"
-Cohesion: 0.31
-Nodes (6): demoNames, filterLines(), removeModuleFolders(), stripModuleRegistry(), REPO_ROOT, residue
-
-### Community 263 - "Line Quantity Checkout"
-Cohesion: 0.17
-Nodes (10): wait(), useLineQuantity(), steppedQuantity(), isMergeRefusedForGood(), MERGE_REFUSED_FOR_GOOD, sendCheckout(), wait(), BODY (+2 more)
-
-### Community 264 - "App Tour Definitions"
+### Community 298 - "Leave Guard & Dialogs"
 Cohesion: 0.22
-Nodes (4): ALL_STEPS, SHELL_STEPS, TourDefinition, TOUR_DATA
+Nodes (7): UI Kit reference, tests/cross-cutting/form-idiom.spec.ts, LeaveGuardWords, UseLeaveGuardReturn, DialogEntry, DialogRequest, useDialogStore
 
-### Community 265 - "Product Validation Schemas"
-Cohesion: 0.22
-Nodes (7): productsPriceSchema, productsSchema, productsTitleSchema, productTranslationFieldsSchema, productTranslationSlotSchema, productTranslationsSchema, validProduct
+### Community 299 - "Browser Storage Kinds"
+Cohesion: 0.33
+Nodes (6): cookie, localStorage, sessionStorage, enum, type, kind
 
-### Community 266 - "Return Target View"
+### Community 300 - "Error Code Generation"
 Cohesion: 0.20
-Nodes (8): { currentReturn }, { id }, onMissingRecord, orderLink, orderTo, session, { t }, { watchReturn, fetchReturn }
+Nodes (8): codes, document, ErrorCodeEntry, INPUT, OpenApiDocument, OUTPUT, ROOT, rows
 
-### Community 267 - "Task Badge Store"
-Cohesion: 0.29
-Nodes (5): useTaskBadge(), useTaskNoticeCount(), TaskFilters, useTasksStore, openContact()
+### Community 301 - "Schema Description Stripping"
+Cohesion: 0.20
+Nodes (7): output, printer, result, ROOT, source, sourceFile, TARGET
 
-### Community 268 - "Purchase Hold Dialog"
+### Community 302 - "Submit Button Lint Rule"
 Cohesion: 0.24
-Nodes (8): dateValid, emit, handleCancel(), handleConfirm(), isOpen, note, { t }, untilDate
+Nodes (7): BUTTON_TAGS, MessageIds, NOT_CHILDREN, Options, readsIsValid(), submitButton, tester
 
-### Community 269 - "Form Image Upload"
+### Community 303 - "Locale Registry Tests"
+Cohesion: 0.20
+Nodes (6): dictionary(), handleExport(), CO_OWNED_NAMESPACES, dictionariesFor(), localeCodes, moduleCases
+
+### Community 304 - "API Key Schemas"
+Cohesion: 0.24
+Nodes (5): apiKeyCreateSchema, apiKeyExpiresAtSchema, apiKeyNameSchema, apiKeyPermissionsSchema, validCredential
+
+### Community 305 - "Stock Count Availability"
+Cohesion: 0.29
+Nodes (3): { productIds, staleTime, withStockCount }, useStockCount(), mountHost()
+
+### Community 306 - "Order Reference Search"
+Cohesion: 0.22
+Nodes (6): emit, {
+    message: searchError,
+    type: searchErrorType,
+    report: reportSearchError,
+    warn: warnSearchNotFound,
+    clear: clearSearchError
+}, paymentsStore, reference, search(), { t }
+
+### Community 307 - "Refund Cancel Form"
+Cohesion: 0.24
+Nodes (8): { addMessage }, emit, { form, formErrors, showFormErrors, handleSubmit }, formElement, schema, submitForm(), { t, locale }, cancelRefundNoteSchema
+
+### Community 308 - "List URL State"
+Cohesion: 0.29
+Nodes (9): firstOf(), KindsOf, ListUrlState, ListUrlStateOptions, ParametersOf, parseUrlParameter(), positiveInteger(), UrlParameterKind (+1 more)
+
+### Community 309 - "Image Upload Field"
 Cohesion: 0.20
 Nodes (7): isUploading, {
     label = '',
@@ -1973,7 +2150,7 @@ Nodes (7): isUploading, {
     disabled
 }, objectUrl, pickedFile, previewSource, progressPercent, { t }
 
-### Community 270 - "Lazy Image Component"
+### Community 310 - "Lazy Image Loading"
 Cohesion: 0.20
 Nodes (9): boxStyle, displayedSource, failed, fullSource, isPlaceholder, loaded, {
     src,
@@ -1986,63 +2163,75 @@ Nodes (9): boxStyle, displayedSource, failed, fullSource, isPlaceholder, loaded,
     roundedClass = 'rounded-md'
 }, { t } (+1 more)
 
-### Community 271 - "Form Idiom Audit"
-Cohesion: 0.31
-Nodes (9): componentFiles(), formComponents(), formViews(), MODULES_ROOT, NO_LEAVE_GUARD, optionKeysOf(), propertyNamesOf(), REPO_ROOT (+1 more)
-
-### Community 272 - "Mutation-Safe Import Audit"
+### Community 311 - "Mutation-Safe Imports Test"
 Cohesion: 0.27
 Nodes (8): findSpecifiers(), isGuarded(), mutateScope, PROJECT_ROOT, Specifier, specifiers, UNSAFE_SPECIFIERS, withoutLineComments()
 
-### Community 273 - "Published Language Audit"
+### Community 312 - "Sitemap Document Test"
+Cohesion: 0.31
+Nodes (7): cellsOf(), expectedBlock(), expectedRows(), markdownRow(), PAGE, pageLinkOf(), viewOf()
+
+### Community 313 - "Warning Watcher Helper"
+Cohesion: 0.31
+Nodes (8): ConsoleTarget, createWarningWatcher(), expectWarning(), matches(), WarningMatcher, warnings, WATCHED, watched()
+
+### Community 314 - "Module Extension Points"
+Cohesion: 0.25
+Nodes (9): Ticketed answers-in-order rule, Notice registry (registerNotices), Realtime SSE playground, Slot contribution pattern (module extension points), addresses module doc, antibot module doc, notifications module doc, observability module doc (+1 more)
+
+### Community 315 - "Domain Layer & Access"
+Cohesion: 0.22
+Nodes (7): domain/ folder (pure rules), Server decides via actions flags, Domain layer & DDD, Domain layer: what DDD is, Security, Sitemap & Access Control, Strategic DDD
+
+### Community 316 - "Session Refresh Handling"
+Cohesion: 0.39
+Nodes (8): RFC-6750, endCookieSession(), isAccountRead(), isIdleRefusal(), NO_REFRESH_ROUTES, onUnauthorized(), replayAsGuest(), shouldSkipRefresh()
+
+### Community 317 - "Products & Shop Modules"
 Cohesion: 0.33
-Nodes (9): clauseNames(), consumedFromBarrels(), importedNames(), isInTestsFolder(), listFiles(), moduleNames(), MODULES_ROOT, publishedBy() (+1 more)
+Nodes (9): products module, products availability store, invalidateProductsCache, product-actions slot, shelfStateOf, useProductLines, shop module, stock-alerts module (+1 more)
 
-### Community 274 - "Authorization Contracts"
+### Community 318 - "Guided Tours"
+Cohesion: 0.36
+Nodes (9): Guided tours, AppModule tours and tourDefinitions, AppTourHost, app/tours/catalogue.ts (TOURS, stepsOfTour), driver.js, toursSeen localStorage record, TourButton, TOURS_ENABLED switch (+1 more)
+
+### Community 319 - "Schema Metadata Fields"
 Cohesion: 0.22
-Nodes (9): Permission Vocabulary (Generated), Authorization Keys Contract, Authorization Roles Contract, Browser Storage Contract, Cookies Contract, Frontend Links Contract, Log Redaction Contract, Data Protection Theory Doc (+1 more)
+Nodes (9): group, kind, name, necessity, setter, additionalProperties, required, type (+1 more)
 
-### Community 275 - "Project Documentation"
-Cohesion: 0.22
-Nodes (9): Getting Started Guide, Docker/Podman & TLS Documentation, Environment Variables Documentation, Observability (Grafana Faro) Documentation, Umami Analytics Documentation, INSTALL.md — Installation Checklist, SECURITY.md — Security Policy, Privacy Policy Page (+1 more)
+### Community 320 - "Vitest & Vite Config"
+Cohesion: 0.25
+Nodes (6): vitest.config.*, DEPTH_KNOBS, depthKnobs, environmentFile, mutationConfig, resolvedViteConfig
 
-### Community 276 - "Frontend Library Types"
-Cohesion: 0.40
-Nodes (5): frontend, library, setter, enum, type
+### Community 321 - "Shared Rules Generator"
+Cohesion: 0.39
+Nodes (8): documentOf(), formatted(), modulesWith(), readRules(), ROOT, writeRule(), writeOrCheck(), SharedRule
 
-### Community 277 - "Source Mutation Scope"
-Cohesion: 0.22
-Nodes (9): src/app/**/*.ts, src/i18n/**/*.ts, src/infrastructure/**/*.ts, src/kernel/**/*.ts, !src/modules/*/index.ts, src/modules/*/**/*.ts, src/ui/dialog.ts, !src/modules/*/tests/** (+1 more)
+### Community 322 - "No Number Input Rule"
+Cohesion: 0.25
+Nodes (6): MessageIds, noNumberInput, Options, TYPED_TAGS, TemplateElement, tester
 
-### Community 278 - "CSS Audit Report"
-Cohesion: 0.28
-Nodes (8): countsByCheck(), flags, humanHit(), print(), CheckId, CssFinding, RawHit, finding()
+### Community 323 - "Spec Header Checks"
+Cohesion: 0.39
+Nodes (5): headerProblems(), requiredModules(), scannedSpecFiles(), walkTypeScript(), REPO_ROOT
 
-### Community 279 - "Route Access Control"
-Cohesion: 0.28
-Nodes (8): canAccess(), enforceRouteAccess(), restoreSessionIfNeeded(), RouteAccess, RouteMeta, RoutePermission, tryRestoreAuth(), vue-router
-
-### Community 280 - "Router Configuration"
-Cohesion: 0.22
-Nodes (6): appName, localeLessRedirects, moduleRoutes, NOTE: pageviews are tracked automatically by the Umami tracker script, router, shellChildRoutes
-
-### Community 281 - "App Tour Host"
+### Community 324 - "Tour Host Component"
 Cohesion: 0.22
 Nodes (6): open(), route, router, session, { startTour, hasSeen }, { viewer }
 
-### Community 282 - "About Page"
+### Community 325 - "Tour Catalogue"
 Cohesion: 0.22
-Nodes (8): FEATURES, hasProductsList, hasSignUp, intro, router, STACK, steps, { t, tm, rt }
+Nodes (3): ALL_STEPS, SHELL_STEPS, TOURS
 
-### Community 283 - "Observability Configuration"
+### Community 326 - "Telemetry Config"
 Cohesion: 0.36
 Nodes (7): FaroConfig, originToRegExp(), propagationTargets(), readFaroConfig(), readUmamiConfig(), UmamiConfig, umamiOriginPattern()
 
-### Community 284 - "Sort Token Utilities"
+### Community 327 - "Sort Utilities"
 Cohesion: 0.31
 Nodes (6): csvFromSortBy(), firstSortOf(), SingleSort, sortByFromCsv(), SortByModel, sortToken()
 
-### Community 285 - "Profile Data Export"
+### Community 328 - "Profile Data Export"
 Cohesion: 0.28
 Nodes (8): adopt(), exportStatus, handleExport(), {
     message: exportError,
@@ -2050,327 +2239,323 @@ Nodes (8): adopt(), exportStatus, handleExport(), {
     clear: clearExportError
 }, onAmbientError, refresh(), { requestAccountExport, fetchAccountExport }, { t }
 
-### Community 286 - "Purchase Hold Notice"
+### Community 329 - "Password Reset Request"
 Cohesion: 0.22
-Nodes (7): hasContact, hold, { profile }, profileStore, props, router, { t }
-
-### Community 287 - "Form Validation Schemas"
-Cohesion: 0.31
-Nodes (7): addressSchema, addressText(), loginPasswordSchema, requiredAddressText(), resetPasswordConfirmSchema, signupPasswordConfirmSchema, validAddress
-
-### Community 288 - "Account Restore Challenge"
-Cohesion: 0.22
-Nodes (7): handleRestore(), {
-    message: restoreError,
-    report: reportRestoreError,
-    clear: clearRestoreError
-}, { pending, loading }, { redirectAfterLogin }, restore, router, { t }
-
-### Community 289 - "Ship Lines Logic"
-Cohesion: 0.47
-Nodes (6): readShipLines(), ShipLineInput, ShipLinesVerdict, shipmentCount(), shippableLines(), LINES
-
-### Community 290 - "Release Date Confirm"
-Cohesion: 0.39
-Nodes (5): ReleaseDateImpact, useReleaseDateConfirm(), dayChange(), isReleaseDateChanged(), { previewRelease }
-
-### Community 291 - "Dialog Host Queue"
-Cohesion: 0.22
-Nodes (8): current, dialogStore, fullscreen, isOpen, messageId, { queue }, { t }, titleId
-
-### Community 292 - "Badge Naming Audit"
-Cohesion: 0.31
-Nodes (7): badgesInSource(), badgeTagsOf(), componentFiles(), ROOT, SOURCE_ROOT, tagEnd(), tag()
-
-### Community 293 - "Task Kind Definitions"
-Cohesion: 0.29
-Nodes (6): TaskCategory, TaskKind, describeTask(), isOneOf(), taskKindKey(), categoryFromLink()
-
-### Community 294 - "System API Endpoints"
-Cohesion: 0.32
-Nodes (8): Config Schema, GET /config, GET / (Health Check), GET /livez (Liveness), GET /readyz (Readiness), GET /.well-known/security.txt, HealthPing Schema, System Tag
-
-### Community 295 - "Favicon Assets"
-Cohesion: 0.25
-Nodes (8): Android Chrome Favicon 192x192, Android Chrome Favicon 512x512, Apple Touch Icon, Favicon 16x16, Favicon 32x32, Windows Mstile 150x150, Safari Pinned Tab Icon (SVG), Guebbit Colored Logo
-
-### Community 296 - "Browser Storage Schema"
-Cohesion: 0.25
-Nodes (8): kind, name, necessity, setter, additionalProperties, required, type, additionalProperties
-
-### Community 297 - "Visual Snapshot Testing"
-Cohesion: 0.43
-Nodes (5): ShotSize, shotSizeProblem(), CompareOptions, CompareResult, compareSnapshot()
-
-### Community 298 - "SSE Client Infrastructure"
-Cohesion: 0.32
-Nodes (7): createSseClient(), passesContract(), payloadSchemaFor(), payloadSchemas, REOPEN_DELAYS_MS, SseClient, SseClientCallbacks
-
-### Community 299 - "Password Reset Form"
-Cohesion: 0.25
-Nodes (7): { addMessage }, card, {
+Nodes (8): { addMessage }, antibotToken, card, {
     form,
     formErrors,
     showFormErrors: showErrors,
     isSubmitting,
     handleSubmit,
     applyServerErrors
-}, humanCheck, {
+}, humanChecks, {
     message: requestError,
     type: requestErrorType,
     report: reportRequestError,
     clear: clearRequestError
 }, { requestPasswordReset }, { t, locale }
 
-### Community 300 - "Transfer Instructions Panel"
+### Community 330 - "Payments Store Tests"
+Cohesion: 0.22
+Nodes (8): CREDIT_NOTES, EMPTY_PAGE, INVOICE, ORDER, RESPONSES, ROW, TIMELINE, TIMELINE_PAGE
+
+### Community 331 - "Shop Landing Page"
+Cohesion: 0.22
+Nodes (4): featuredProducts, hasProductsList, router, { t }
+
+### Community 332 - "Stock Alerts Page"
+Cohesion: 0.22
+Nodes (8): { addMessage }, { fetchStockAlerts, cancel }, handleCancel(), { items, loading }, {
+    message: actionError,
+    report: reportActionError,
+    clear: clearActionError
+}, onAmbientError, { t }, { titleOf, loadProducts }
+
+### Community 333 - "Record Route Registration"
+Cohesion: 0.33
+Nodes (6): ImportMetaEnv, @/infrastructure/runtime-config.ts, RuntimeConfig, recordRouteOf(), registeredRoutes, registerRecordRoutes()
+
+### Community 334 - "Locale Plurals Test"
+Cohesion: 0.28
+Nodes (6): argumentsAt(), CLOSERS, countsWithoutPlural(), flatten(), ROOT, singularCounts()
+
+### Community 335 - "Module Map Test"
+Cohesion: 0.36
+Nodes (8): DOCS, Edge, KIND_OF_ARROW, mermaidUnder(), nodesAndEnds(), overviewEdges(), overviewMermaid(), parseEdges()
+
+### Community 336 - "Router Core Tests"
+Cohesion: 0.28
+Nodes (5): enforceRouteAccess, failNavigationWith(), loadRouter(), scrollTo(), tryRestoreAuth
+
+### Community 337 - "Authorization & Step-Up"
+Cohesion: 0.29
+Nodes (8): Rule / Permission Set / Role authorization model, Tenant vs platform scope invariant, SecretRevealModal shared dialog, display/admin staff actions implying read/update/delete, Step-up ReauthDialog flow, Step-up re-authentication tiers (critical/sensitive), Authorization Keys Contract (generated), api-keys module doc
+
+### Community 338 - "Docs Site Config"
+Cohesion: 0.25
+Nodes (5): mermaidAliases, moduleGroups, ModulePage, modulePages, modulesDirectory
+
+### Community 339 - "Brand Icon Set"
+Cohesion: 0.25
+Nodes (8): Android Chrome 192x192 icon: teal stylised 'g' inside an open circle (logo), Android Chrome 512x512 icon: teal stylised 'g' inside an open circle (logo), Apple touch icon: teal 'g' in open circle logo, 16x16 favicon: teal 'g' logo, 32x32 favicon: teal 'g' logo, Windows tile 150x150: teal 'g' logo centred on white, Safari pinned tab SVG icon (potrace monochrome logo), Guebbit colored logo: teal 'g' in open circle with dark teal drop shadow
+
+### Community 340 - "Visual Snapshot Sizing"
+Cohesion: 0.43
+Nodes (5): ShotSize, shotSizeProblem(), CompareOptions, CompareResult, compareSnapshot()
+
+### Community 341 - "Profile Addresses"
+Cohesion: 0.32
+Nodes (5): useAddressesStore, mountPicker(), mountPanel(), OFFICE, V_COUNTRY_SELECT_STUB
+
+### Community 342 - "Profile Consultations"
+Cohesion: 0.29
+Nodes (5): i18n, { items, windowDays, pages, loading, error, fetchPage }, page, useConsultations(), UseConsultationsReturn
+
+### Community 343 - "Admin Overview Tab"
+Cohesion: 0.36
+Nodes (5): aHealth(), aMetrics(), healthWith(), mountBoth(), withFigures()
+
+### Community 344 - "Audit Log View"
+Cohesion: 0.25
+Nodes (5): router, heroTitle, route, { t }, target
+
+### Community 345 - "Transfer Instructions Panel"
 Cohesion: 0.25
 Nodes (5): groupedReference, { instructions }, { t }, INSTRUCTIONS, writeText
 
-### Community 301 - "Order Note Schemas"
+### Community 346 - "Translations Body Mapping"
+Cohesion: 0.50
+Nodes (6): defaultFields(), isBlank(), toCreateFields(), toFormTranslations(), toPatchFields(), RFC-7396
+
+### Community 347 - "Order Note Schemas"
 Cohesion: 0.36
 Nodes (6): cancelNoteSchema, closeNoteSchema, DECLINE_REASON_NAMES, declineMessageSchema, declineReasonSchema, returnNoteSchema
 
-### Community 303 - "User Validation Schemas"
-Cohesion: 0.39
-Nodes (5): usersEmailSchema, usersPasswordSchema, usersSchema, usersUsernameSchema, validUser
+### Community 348 - "Fullscreen Dialog & Icons"
+Cohesion: 0.36
+Nodes (3): display, lucideAliases, lucideIconSet
 
-### Community 305 - "CI Gate Coverage"
-Cohesion: 0.29
-Nodes (4): COVERED_UNDER_OTHER_NAMES, expand(), REPO_ROOT, scriptsRunByCi()
+### Community 349 - "Form Card Component"
+Cohesion: 0.25
+Nodes (4): emit, formElement, {
+    loading,
+    size = 'xl',
+    submitColor = 'primary'
+}, SIZE_CLASSES
 
-### Community 306 - "Double-Press Order Actions"
+### Community 350 - "Theme Types"
+Cohesion: 0.25
+Nodes (7): AllOptional, BaseThemeColor, DetailFieldRow, ThemeAccent, ThemeColor, VariationColor, VariationLevel
+
+### Community 351 - "Badge Name Test"
+Cohesion: 0.36
+Nodes (6): badgesInSource(), badgeTagsOf(), componentFiles(), ROOT, SOURCE_ROOT, tagEnd()
+
+### Community 352 - "New Language Journey"
+Cohesion: 0.25
+Nodes (4): BY_HAND, IMPORTED, LocaleRow, LocalesAnswer
+
+### Community 353 - "Double-Press Money Journey"
 Cohesion: 0.25
 Nodes (5): OrderStatus, PaymentAmounts, PressRow, ROWS, Seen
 
-### Community 307 - "Route Access Control"
+### Community 354 - "Frontend Links Test"
+Cohesion: 0.25
+Nodes (4): OWNER, rules, served, SUMMARY_READERS
+
+### Community 355 - "Router Tests"
 Cohesion: 0.29
 Nodes (4): enforceRouteAccess, failNavigationWith(), loadRouter(), tryRestoreAuth
 
-### Community 308 - "Tool Ignore Patterns"
-Cohesion: 0.29
-Nodes (7): .claude/**, dist/**, dist-e2e/**, docs/**, reports/**, .stryker-tmp*/**, ignorePatterns
+### Community 356 - "HTTP Request Tests"
+Cohesion: 0.25
+Nodes (6): analyticsConsentChoice, hasSession, makeConfig(), noteActivity, registered, signIn()
 
-### Community 309 - "Browser Storage Schema"
-Cohesion: 0.29
-Nodes (6): items, order, additionalProperties, required, $schema, type
+### Community 357 - "Idempotency Tests"
+Cohesion: 0.25
+Nodes (5): CLIENT_FAILURE, IN_FLIGHT, OUTCOME_UNKNOWN, SERVER_FAILURE, TRANSPORT_FAILURE
 
-### Community 310 - "Verification Banner Cooldown"
+### Community 358 - "Locale Overrides Tests"
+Cohesion: 0.36
+Nodes (6): capability(), getLocaleMessagesMock, getLocalesMock, manifest(), registerFakeSource(), snapshot
+
+### Community 359 - "Route Access Tests"
+Cohesion: 0.25
+Nodes (7): customer, editor, guest, owner, rowReader, rowStaff, visitor()
+
+### Community 360 - "Architecture Layers"
 Cohesion: 0.33
-Nodes (6): { addMessage }, cooldown, handleResendVerification(), startCooldown(), { t }, { viewer }
+Nodes (7): Module barrel (index.ts), Tiers (app, modules, kernel, ui, infrastructure, i18n), Internationalisation, Layers, Layers: decisions the source does not argue, Loading State, State & Routing
 
-### Community 311 - "Browser Storage Table"
-Cohesion: 0.33
-Nodes (6): items, lifetimeOf(), rowKey(), session, { t }, usesTurnstile
+### Community 361 - "Observability & Operations"
+Cohesion: 0.43
+Nodes (7): Admin Dashboard, Environment Variables, Observability (Faro and Umami), Operate section index, Umami analytics and consent, consent-gated telemetry, runtime config.js mechanism
 
-### Community 312 - "Locale Choice Logic"
-Cohesion: 0.52
-Nodes (6): activateIfLatest(), canonicalTag(), fetchLanguageApi(), localeChoice(), redirectTo(), supportedSpellingOf()
-
-### Community 313 - "FAQ Page"
+### Community 362 - "Route Access Authentication"
 Cohesion: 0.29
-Nodes (5): FaqEntry, hasContact, router, { t, tm, rt }, TOPICS
+Nodes (4): RouteAccess, RouteMeta, RoutePermission, vue-router
 
-### Community 314 - "Session Management"
-Cohesion: 0.29
-Nodes (3): SessionAbility, SessionViewer, useSessionStore
+### Community 363 - "Pseudo Locale"
+Cohesion: 0.43
+Nodes (6): accentNode(), installPseudoLocale(), isRendered(), PostTranslationHandler, pseudoLocalize(), Translated
 
-### Community 315 - "Safe Storage Utilities"
+### Community 365 - "Safe Storage"
 Cohesion: 0.48
 Nodes (6): area(), parseJsonSafe(), readJson(), removeByPrefix(), StorageKind, writeJson()
 
-### Community 316 - "Shipping Method Display"
-Cohesion: 0.33
-Nodes (4): i18n, { id }, name, usePreorderSummaries()
-
-### Community 317 - "Timeline Domain Types"
+### Community 366 - "Audit Target Routes"
 Cohesion: 0.29
-Nodes (6): allTypes, delay, refund, row, shipment, tools
+Nodes (3): eventTargetRouteOf(), registeredAuditTargets, registeredEventTargets
 
-### Community 318 - "Dispute Banner"
+### Community 367 - "Opening Stock Field"
 Cohesion: 0.29
-Nodes (3): { disputes }, rows, { t }
+Nodes (6): { addMessage }, openingStock, { receive }, { registerAfterCreate }, session, { t }
 
-### Community 319 - "Mermaid Chart Rendering"
+### Community 368 - "Keyboard-Only Purchase Journey"
+Cohesion: 0.43
+Nodes (6): control(), describeFocus(), enterOn(), focusIsIn(), focusVia(), Target
+
+### Community 370 - "FAQ Page"
 Cohesion: 0.29
-Nodes (5): failed, host, props, { t }, theme
+Nodes (5): FaqEntry, hasContact, router, { t, tm, rt }, TOPICS
 
-### Community 320 - "Tour Button"
+### Community 371 - "Helpdesk Link"
+Cohesion: 0.43
+Nodes (3): readZammadUrl(), helpdeskUrl, loadHelpdeskRoute()
+
+### Community 372 - "Tour Button"
 Cohesion: 0.29
 Nodes (5): enabled, props, route, router, { t }
 
-### Community 321 - "Theme Color Types"
-Cohesion: 0.29
-Nodes (6): BaseThemeColor, DetailFieldRow, ThemeAccent, ThemeColor, VariationColor, VariationLevel
+### Community 373 - "Response Schema Map"
+Cohesion: 0.25
+Nodes (10): importClauseNames(), IMPORTED_API_FUNCTION_NAMES, importedApiFunctionNames(), isImportedByApp(), listSourceFiles(), operationIdFromSchemaName(), ROUTE_KEYS, schemaByName() (+2 more)
 
-### Community 322 - "Module Map Parsing"
-Cohesion: 0.43
-Nodes (6): DOCS, Edge, KIND_OF_ARROW, mermaidUnder(), overviewEdges(), parseEdges()
-
-### Community 323 - "Analytics Consent Banner"
+### Community 374 - "Analytics Consent Banner Test"
 Cohesion: 0.29
 Nodes (4): consentChoice, deny, grant, promptOpen
 
-### Community 324 - "Idle Session Dialog"
-Cohesion: 0.29
-Nodes (4): idle, logout, signalIdle, touchSession
-
-### Community 325 - "Language Switcher"
+### Community 375 - "Language Switcher Test"
 Cohesion: 0.29
 Nodes (5): currentRoute, drafts, persistLocalePreference, push, replace
 
-### Community 326 - "Tour Host"
+### Community 376 - "Tour Host Test"
 Cohesion: 0.33
 Nodes (5): makeRouter(), mountHost(), page, seen, startTour
 
-### Community 327 - "Robots Entrypoint"
-Cohesion: 0.29
-Nodes (4): nginxConfig, robotsTxt(), run(), script
-
-### Community 328 - "Upload Idempotency"
-Cohesion: 0.29
-Nodes (4): CLIENT_FAILURE, IN_FLIGHT, SERVER_FAILURE, TRANSPORT_FAILURE
-
-### Community 329 - "Preorder Stock Listings"
+### Community 378 - "Shop Tasks & Holds"
 Cohesion: 0.33
-Nodes (4): ListPreorderFulfillmentOrdersResponse, ListPreorderLevelsResponse, ListStockMovementsResponse, emptyPage
+Nodes (6): HeldAccounts and PurchaseHoldNotice, shop-tasks module, shop-tasks notices registry, site module, privacy-sections slot, tasks module
 
-### Community 330 - "Catalogue Navigation Tags"
+### Community 379 - "Storage Choices Schema"
 Cohesion: 0.33
-Nodes (6): Catalogue Family, Inventory Tag, Products Tag, Sitemap Tag, StockAlerts Tag, Wishlist Tag
+Nodes (6): cart, choices, sign-in, enum, type, group
 
-### Community 331 - "Storage Kinds"
-Cohesion: 0.50
-Nodes (4): cookie, localStorage, sessionStorage, enum
+### Community 380 - "Browser Storage Schema"
+Cohesion: 0.33
+Nodes (5): items, additionalProperties, required, $schema, type
 
-### Community 332 - "App Language Switcher"
+### Community 381 - "Schema Property Patterns"
+Cohesion: 0.33
+Nodes (6): propertyNames, type, properties, items, pattern, type
+
+### Community 382 - "Language Switcher Menu"
 Cohesion: 0.33
 Nodes (4): { languages, locale, choiceLabel, isDraft, switchLanguage }, listElement, menuOpen, { t }
 
-### Community 333 - "Auth Navigation Redirects"
-Cohesion: 0.53
-Nodes (4): authContinueTo(), loginContinueTo(), signInLocation(), signUpContinueTo()
-
-### Community 334 - "Static Pages"
-Cohesion: 0.47
-Nodes (3): STATIC_PAGE_NAMES, StaticPageName, staticPageRouteName()
-
-### Community 336 - "Image Upload Validation"
+### Community 384 - "Upload Validation"
 Cohesion: 0.33
 Nodes (3): ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE, imageUploadSchema, MAX_UPLOAD_SIZE_LABEL
 
-### Community 338 - "Order Link"
-Cohesion: 0.40
-Nodes (3): useOrderLink(), useOrderNumberLink(), AppNotice
-
-### Community 339 - "Password Change Sessions"
-Cohesion: 0.47
-Nodes (5): changePassword, fetchSessions, flushAll(), mountForm(), submitValidChange()
-
-### Community 341 - "Published Example View"
-Cohesion: 0.33
-Nodes (5): example, { fetchPublished }, { id }, onMissingRecord, { t }
-
-### Community 343 - "Row Actions Hook"
-Cohesion: 0.47
-Nodes (5): ConfirmedRowActionRequest, RowActionErrorSink, RowActionRequest, useRowActions(), UseRowActionsReturn
-
-### Community 344 - "Page Size Options"
-Cohesion: 0.40
-Nodes (4): DEFAULT_PAGE_SIZES, { label, sizes = DEFAULT_PAGE_SIZES }, modelValue, { t }
-
-### Community 345 - "List URL State"
-Cohesion: 0.47
-Nodes (5): NO_URL_STATE, pagedFiles(), REPO_ROOT, sourceFiles(), sourceOf()
-
-### Community 346 - "Module Registry Specs"
-Cohesion: 0.33
-Nodes (3): CO_OWNED_NAMESPACES, localeCodes, moduleCases
-
-### Community 347 - "Keyboard-Only Purchase"
-Cohesion: 0.53
-Nodes (5): describeFocus(), enterOn(), focusIsIn(), focusVia(), Target
-
-### Community 348 - "Audit Trail"
-Cohesion: 0.40
-Nodes (5): auditHas(), AuditListLike, AuditRowLike, auditRowsFor(), REASONS
-
-### Community 349 - "Reauth Dialog Errors"
+### Community 385 - "Reauth Dialog Errors Test"
 Cohesion: 0.40
 Nodes (3): passwordInput(), reauthMock, submitPassword()
 
-### Community 351 - "Module Registry Routes"
+### Community 386 - "Address Schemas"
+Cohesion: 0.47
+Nodes (4): addressSchema, addressText(), requiredAddressText(), validAddress
+
+### Community 388 - "Published Note View"
+Cohesion: 0.33
+Nodes (5): { fetchPublished }, { id }, note, onMissingRecord, { t }
+
+### Community 389 - "Task Badge"
+Cohesion: 0.53
+Nodes (4): useTaskBadge(), useTaskNoticeCount(), TaskFilters, useTasksStore
+
+### Community 390 - "Row Actions Composable"
+Cohesion: 0.47
+Nodes (5): ConfirmedRowActionRequest, RowActionErrorSink, RowActionRequest, useRowActions(), UseRowActionsReturn
+
+### Community 391 - "Page Size Select"
+Cohesion: 0.40
+Nodes (4): DEFAULT_PAGE_SIZES, { label, sizes = DEFAULT_PAGE_SIZES }, modelValue, { t }
+
+### Community 392 - "List URL State Test"
+Cohesion: 0.47
+Nodes (5): NO_URL_STATE, pagedFiles(), REPO_ROOT, sourceFiles(), sourceOf()
+
+### Community 393 - "Module Registry Test"
 Cohesion: 0.47
 Nodes (4): makeModule(), makeRoute(), STUB_ICON, withNav()
 
-### Community 352 - "Theme Color Meta"
-Cohesion: 0.33
-Nodes (3): makeRoot(), contents(), Probe
-
-### Community 353 - "Product Sales Stats"
+### Community 395 - "Module Template & Translations"
 Cohesion: 0.40
-Nodes (4): GetProductStatsResponse, GetSalesStatsResponse, EMPTY_PERIOD, LIMITS
+Nodes (5): Module template (notes), Two-tier translations (bundled vs runtime overrides), locales module doc, locales runtime overrides doc, notes module doc
 
-### Community 354 - "Payment Refund Listings"
-Cohesion: 0.40
-Nodes (4): ListPaymentAttentionResponse, ListRefundsResponse, SearchPaymentsResponse, emptyPage
+### Community 398 - "Analytics Config Properties"
+Cohesion: 0.18
+Nodes (11): analytics, faro, frontend, library, properties, setter, when, enum (+3 more)
 
-### Community 356 - "Commerce Navigation Tags"
-Cohesion: 0.40
-Nodes (5): Cart Tag, Buying Family, Invoicing Tag, Orders Tag, Payments Tag
-
-### Community 357 - "Analytics Faro Config"
-Cohesion: 0.40
-Nodes (5): analytics, faro, when, enum, type
-
-### Community 358 - "Consent Necessity"
+### Community 399 - "Consent Necessity Schema"
 Cohesion: 0.40
 Nodes (5): consent, necessary, enum, type, necessity
 
-### Community 359 - "App Navigation Menu"
+### Community 400 - "Schema Field Constraints"
+Cohesion: 0.67
+Nodes (3): minLength, type, name
+
+### Community 401 - "Release Please Config"
+Cohesion: 0.40
+Nodes (4): changelog-path, packages, release-type, $schema
+
+### Community 402 - "ESLint Candidate Rules"
+Cohesion: 0.60
+Nodes (3): candidatesConfig, linter, weakOnlyTests()
+
+### Community 403 - "App Navigation Menu"
 Cohesion: 0.40
 Nodes (3): listElement, menuOpen, { t }
 
-### Community 362 - "Home Page"
-Cohesion: 0.40
-Nodes (4): featuredProducts, hasProductsList, router, { t }
+### Community 404 - "Viewer Query Reset"
+Cohesion: 0.60
+Nodes (4): dropWhenSettled(), forgetQueriesOnViewerChange(), isRunningCall(), query
 
-### Community 364 - "Runtime Config"
+### Community 407 - "Runtime Configuration"
 Cohesion: 0.60
 Nodes (4): readApiUrl(), readToursEnabled(), RuntimeConfig, runtimeValue()
 
-### Community 365 - "Tour Seen Tracking"
+### Community 408 - "Tour Seen Storage"
 Cohesion: 0.60
 Nodes (3): hasSeenTour(), markTourSeen(), readKeys()
 
-### Community 366 - "Slot System"
-Cohesion: 0.40
-Nodes (3): SlotName, Slots, SLOTS_KEY
-
-### Community 368 - "Purchase Hold Notice"
-Cohesion: 0.50
-Nodes (4): fetchProfile, mountNotice(), profile, routerWith()
-
-### Community 369 - "Post-Login Redirect"
-Cohesion: 0.40
-Nodes (4): changeLanguageMock, currentRoute, profileState, push
-
-### Community 371 - "Audit Log Page"
-Cohesion: 0.40
-Nodes (4): heroTitle, route, { t }, target
-
-### Community 372 - "Test Card Picker"
-Cohesion: 0.40
-Nodes (5): ./TestCardPicker.vue, { disabled }, paymentMethodRef, { t }, TEST_CARDS
-
-### Community 373 - "Product Edit Missing Record"
+### Community 410 - "Product Edit Missing Record"
 Cohesion: 0.40
 Nodes (3): addMessageMock, mountWithAdminRead(), router
 
-### Community 374 - "Touch-Friendly Sizing"
+### Community 415 - "Touch Friendly Sizing"
 Cohesion: 0.70
 Nodes (4): useIsTouch(), useTouchChipSize(), useTouchFriendlySize(), useTouchTarget()
 
-### Community 375 - "List Pagination"
+### Community 416 - "Legal Checklist Item"
+Cohesion: 0.40
+Nodes (4): description, LegalChecklistText, { locale }, props
+
+### Community 417 - "Legal Placeholder"
+Cohesion: 0.40
+Nodes (4): { locale }, LOREM, NOTICE, props
+
+### Community 418 - "List Pagination"
 Cohesion: 0.40
 Nodes (4): {
     length = 0,
@@ -2379,157 +2564,117 @@ Nodes (4): {
     testId = 'pagination'
 }, { mobile }, modelValue, root
 
-### Community 376 - "List Search Actions"
+### Community 419 - "List Search Actions"
 Cohesion: 0.40
 Nodes (3): emit, { loading, hookPrefix }, { t }
 
-### Community 377 - "Dialog Shell"
+### Community 420 - "Static Page Links"
+Cohesion: 0.40
+Nodes (4): { current }, router, siblings, { t }
+
+### Community 421 - "Dialog Shell"
 Cohesion: 0.40
 Nodes (3): fullscreen, isOpen, titleId
 
-### Community 378 - "Secret Reveal Modal"
+### Community 422 - "Secret Reveal Modal"
 Cohesion: 0.40
 Nodes (4): confirmedSaved, emit, { secret, title, intro }, { t }
 
-### Community 379 - "Module File Shapes"
-Cohesion: 0.60
-Nodes (4): filesInModules(), MODULES_ROOT, schemaFiles(), walk()
+### Community 423 - "ESLint Suppressions Tests"
+Cohesion: 0.40
+Nodes (4): FROZEN_RULES, ROOT, rows, Suppressions
 
-### Community 386 - "TypeScript Config"
+### Community 432 - "TypeScript Config"
 Cohesion: 0.40
 Nodes (4): compilerOptions, module, files, references
 
-### Community 387 - "Payment Dispute Types"
+### Community 435 - "Stats and Dependency Docs"
 Cohesion: 0.50
-Nodes (4): PaymentDisputePayload, DisputeKind, DisputeReason, DisputeStatus
+Nodes (4): stats module, Mermaid charts rationale, Ops and Assets, Package Dependencies
 
-### Community 390 - "Overlay Attachment"
-Cohesion: 0.83
-Nodes (3): attachToUnprocessed(), enhanceApp(), openOverlay()
-
-### Community 393 - "Legal Placeholder Page"
-Cohesion: 0.50
-Nodes (3): props, sections, { t, tm, rt }
-
-### Community 394 - "Operator Identity Display"
-Cohesion: 0.50
-Nodes (3): addressLine, operator, { t }
-
-### Community 395 - "Static Page Navigation"
-Cohesion: 0.50
-Nodes (3): { current }, siblings, { t }
-
-### Community 396 - "Error Page Component"
+### Community 436 - "Error Page View"
 Cohesion: 0.50
 Nodes (3): { message = '' }, normalizedMessage, { t }
 
-### Community 397 - "Language Label Utilities"
-Cohesion: 0.67
-Nodes (3): localeNativeNames, languageLabel(), Translator
-
-### Community 399 - "Day Range Date Utils"
+### Community 438 - "Day Range Helpers"
 Cohesion: 0.83
 Nodes (3): atTime(), endOfDayInstant(), startOfDayInstant()
 
-### Community 413 - "Dialog Store Management"
-Cohesion: 0.67
-Nodes (3): DialogEntry, DialogRequest, useDialogStore
+### Community 442 - "Terms Page"
+Cohesion: 0.50
+Nodes (3): contributions, operatorIdentity, { t }
 
-### Community 414 - "Copy Button Component"
+### Community 445 - "Payment Status Chip"
+Cohesion: 0.50
+Nodes (3): i18n, label, { status }
+
+### Community 449 - "Server Sort Composable"
+Cohesion: 0.50
+Nodes (3): ServerSort, ServerSortOptions, useServerSort()
+
+### Community 450 - "Copy Button"
 Cohesion: 0.50
 Nodes (3): copy, size, { text, label, failureKey }
 
-### Community 415 - "Sort Select Component"
+### Community 451 - "Sort Select"
 Cohesion: 0.50
 Nodes (3): items, { label, defaultLabel, options }, modelValue
 
-### Community 417 - "Card Info Component"
+### Community 453 - "Card Info Accent"
 Cohesion: 0.50
 Nodes (3): ACCENT_CLASSES, accentClass, props
 
-### Community 418 - "Data Table Header Types"
+### Community 454 - "Data Table Headers"
 Cohesion: 0.50
 Nodes (3): CoreDataTableFieldHeader, CoreDataTableHeader, CoreDataTableSyntheticHeader
 
-### Community 420 - "Mutation Scope Tests"
+### Community 455 - "Entry Chunk Budget"
+Cohesion: 0.67
+Nodes (3): entryScriptPath(), firstPaintScripts(), ROOT
+
+### Community 456 - "Mutation Scope Tests"
 Cohesion: 0.67
 Nodes (3): mutatedFiles(), mutatePatterns(), PROJECT_ROOT
 
-### Community 425 - "JSDOM Test Environment"
+### Community 464 - "Quiet jsdom Environment"
 Cohesion: 0.67
 Nodes (3): createFilteredConsole(), environment, withFilteredConsole()
 
-### Community 431 - "Missing Record Hook Tests"
+### Community 473 - "Missing Record Tests"
 Cohesion: 0.50
 Nodes (3): addMessageMock, captureExceptionMock, replaceMock
 
-### Community 438 - "Payment Refund Types"
+### Community 483 - "Contracts and Endpoints Reference"
 Cohesion: 0.67
-Nodes (3): PaymentRefundFailedPayload, PaymentRefundReversedPayload, RefundFailureReason
+Nodes (3): Contracts reference, Endpoints reference, spec-identity check
 
-### Community 439 - "Return Request Types"
+### Community 485 - "Browser Storage Rules"
 Cohesion: 0.67
-Nodes (3): ReturnRequestedPayload, ReturnReason, ReturnStatementChannel
+Nodes (3): shared/rules/browser-storage.yaml, account browser-storage.yaml (rememberMe cookie), cart browser-storage.yaml (guest cart, checkout draft)
 
-### Community 443 - "After-Sale Delivery Tags"
-Cohesion: 0.67
-Nodes (3): Delivery Tag, After the Sale Family, Returns Tag
-
-### Community 444 - "Shop Operations Tags"
-Cohesion: 0.67
-Nodes (3): Running the Shop Family, Shop Tag, Stats Tag
-
-### Community 711 - "Stats Period Selector"
-Cohesion: 0.20
-Nodes (10): apply(), applyPreset(), draft, emit, intervalChosen, intervalOptions, problem, props (+2 more)
-
-### Community 712 - "Account Deletion Panel"
-Cohesion: 0.18
-Nodes (8): { addMessage }, handleDeleteAccount, {
-    message: deleteError,
-    report: reportDeleteError,
-    clear: clearDeleteError
-}, { requestAccountDelete }, router, { t }, { addMessage }, router
-
-### Community 713 - "Release Date Edit Tests"
-Cohesion: 0.28
-Nodes (7): deferred(), echo(), lastPatch(), LOCALES_RESPONSE, mountHydrated(), patched(), router
-
-### Community 714 - "Product Edit Withdrawal"
-Cohesion: 0.38
-Nodes (6): deferred(), echo(), lastPatch(), LOCALES_RESPONSE, mountHydrated(), router
-
-### Community 715 - "Product Edit Purchasable"
-Cohesion: 0.38
-Nodes (6): deferred(), echo(), lastPatch(), LOCALES_RESPONSE, mountHydrated(), router
-
-### Community 716 - "Product Edit Tax Class"
-Cohesion: 0.38
-Nodes (6): deferred(), echo(), lastPatch(), LOCALES_RESPONSE, mountHydrated(), router
-
-### Community 717 - "Schema Properties"
-Cohesion: 0.33
-Nodes (6): properties, type, minLength, type, kind, name
+## Ambiguous Edges - Review These
+- `money.ts` → `idempotent-calls.ts`  [AMBIGUOUS]
+  docs/reference/src-infrastructure.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **6924 isolated node(s):** `husky.sh script`, `ObservabilityMetricsPayload`, `MemoryUsage`, `HttpMetrics`, `RealtimeMetrics` (+6919 more)
+- **3977 isolated node(s):** `husky.sh script`, `viteEnvironment`, `A11Y_REPORT_DIRECTORY`, `TOUCH_REPORT_DIRECTORY`, `41-generate-security-txt.sh script` (+3972 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **210 thin communities (<3 nodes) omitted from report** — run `2brain query /target-repo "..."` to explore isolated nodes.
+- **222 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `GetShopWorkSummaryResponse` connect `Test Stubs & Specs` to `Zod API Schemas`?**
-  _High betweenness centrality (0.165) - this node is a cross-community bridge._
-- **Why does `wireModulesIntoCore()` connect `Login View & i18n` to `Module Routing & Auth`, `Guest Cart Merging`, `Profile Session Management`, `Test Stubs & Specs`, `Product Store Tests`, `Order Disputes & Payments`, `Cart Fixtures & Store`, `Webhooks Management`, `Cart & Fulfillment Specs`, `Address Form Dialog Tests`, `Link Token Confirmation`, `Password Reset & Profile Specs`, `Admin Audit & Cart Specs`, `Example Status Actions`, `Order Timeline Component`, `Account Export View Specs`, `Connected Accounts`, `Config & Idempotency`, `Wishlist & Cart Operations`, `API Key Schemas`, `OAuth & Password Specs`, `Profile Avatar Upload`, `Preorder & Payments Specs`, `Notifications & Merge Specs`, `Opening Stock & Inventory`, `Dictionary & Locale Aggregation`, `Notification Inbox Lifecycle`, `Chart Table CSV`, `Account Deletion Panel`, `Release Date Edit Tests`, `Product Edit Withdrawal`, `Product Edit Purchasable`, `Product Edit Tax Class`, `Order View Testing`, `Order Refund Tests`, `Operations Dashboard Section`, `Example Transition Flow`, `Purchase Hold Notice`, `Product Stats Dashboard`, `Stock Alert Notifications`, `Cart Store & Merge`, `Shipping Address Form`, `Product Edit Missing Record`, `Address Store Tests`?**
-  _High betweenness centrality (0.121) - this node is a cross-community bridge._
-- **Are the 80 inferred relationships involving `orvalMutator()` (e.g. with `validateRequestAgainstContract()` and `lastRequest()`) actually correct?**
-  _`orvalMutator()` has 80 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 119 inferred relationships involving `error()` (e.g. with `runShard()` and `runWatched()`) actually correct?**
-  _`error()` has 119 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `husky.sh script`, `ObservabilityMetricsPayload`, `MemoryUsage` to the rest of the system?**
-  _6924 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Zod API Schemas` be split into smaller, more focused modules?**
-  _Cohesion score 0.0009337068160597573 - nodes in this community are weakly interconnected._
-- **Should `Account Data Models` be split into smaller, more focused modules?**
-  _Cohesion score 0.0019569471624266144 - nodes in this community are weakly interconnected._
+- **What is the exact relationship between `money.ts` and `idempotent-calls.ts`?**
+  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **Why does `wireModulesIntoCore()` connect `Login Anti-bot and OAuth Tests` to `Auth Session Tests`, `Sign-In and Cart Tests`, `Reauth Dialog Tests`, `Cart Refresh and Retry`, `Profile and OAuth Stores`, `Email Verification and Reauth Tests`, `Note Status Actions`, `Orders Schemas`, `User Purchase Hold Dialog`, `Products Schemas`, `Store Test Fixtures`, `Stats Period Form`, `Webhook Create Schemas`, `Login Redirect and Restore`, `Idle Session Dialog`, `Signup and Credential Tests`, `API Keys Store`, `Test Setup and MSW`, `Operations Section`, `App Config and Idempotency`, `Avatar and Audit Tab Tests`, `Product Edit Missing Record`, `Note Target View`, `Record Offline Payment`, `Order Create and User Access`, `Mermaid Chart`, `Note Create Schemas`, `Webhooks Store`, `Locale Entries Screen`, `API Key Schemas`, `Note Transition Tests`, `Address Forms`, `Preorder Fulfillment Fixtures`, `Dictionary Cell Editing`, `Address Form Dialog Tests`, `OAuth Buttons and Connections`, `Order Edit View Tests`, `Password Strength and Deletion`, `Stats Products Section`, `Shop Landing Page`, `Profile Sessions`, `Profile Addresses`, `Admin Overview Tab`, `Audit Log View`, `Dialog and Table Tests`, `Chart With Table`, `Notifications Bell Tests`, `Locale Entries View`, `Purchase Hold Notice`, `Inventory Store Tests`, `Users Schemas`, `Order Disputes Banner`, `Product Create Form`, `Wishlist Toggle`, `Payments Refund Tests`, `Stock Availability Tracking`, `Payment Dispute Tests`?**
+  _High betweenness centrality (0.140) - this node is a cross-community bridge._
+- **Why does `error()` connect `App Config and Idempotency` to `Cart Refresh and Retry`, `Stock Board`, `Webhook Target View`, `Row Actions Composable`, `Login Anti-bot and OAuth Tests`, `Locales List View`, `Record Withdrawal Dialog`, `Profile Password Change`, `Login Redirect and Restore`, `Profile Addresses`, `Signup and Credential Tests`, `Reauth Dialog`, `Mermaid Diagram Setup`, `Two-Factor Enrollment`, `Checkout Refusal Handling`, `Order Edit Rules`, `Lighthouse Browser Measurement`, `Terms and Password Schemas`, `Account Export Download`, `Backorder Limit Dialog`, `Watch Availability`, `Record Offline Payment`, `Fulfillment Order Card`, `Signed-In Cart View`, `Shop Settings Store`, `Entity Translation Drafts`, `Return Staff Actions`, `Locale Entries Screen`, `Locale Registry Tests`, `Email Verification Banner`, `Stock Count Availability`, `Order Reference Search`, `Address Forms`, `Profile Two-Factor Panel`, `Wishlist View`, `Language Switching`, `Dictionary Cell Editing`, `Line Quantity Updates`, `Movement Ledger`, `API Key Create`, `Payments and Transfers Tables`, `Shipment Row`, `OAuth Buttons and Connections`, `Cancel Remainder Dialog`, `Tour Host Component`, `Stats Products Section`, `Profile Data Export`, `Stock Alerts Page`, `i18n Runtime`, `Profile Sessions`, `Held Accounts View`, `Attention List`, `Payment Panel`, `Return Request Form`, `User Edit View`, `Locales Dictionary Board`, `E2E Shard Runner`, `Scoped Logger`, `Preorder Fulfillment Table`, `Notification Links`, `Hold Dialog`, `Report Lost Dialog`, `Order Target View`, `User Summary Store`, `HTTP Request Tests`, `App Navigation Bar`, `Product Sales Stats`, `Dictionary Aggregation and Coupling`, `Translated Entity Forms`, `Shipment Panel`, `Webhook Deliveries`, `Preorder Products Table`, `Order Timeline`?**
+  _High betweenness centrality (0.128) - this node is a cross-community bridge._
+- **Why does `asStub()` connect `Email Verification and Reauth Tests` to `Auth Session Tests`, `Sign-In and Cart Tests`, `Cart Refresh and Retry`, `Profile and OAuth Stores`, `Login Anti-bot and OAuth Tests`, `Accessibility and Visual E2E`, `Store Test Fixtures`, `Password and Two-Factor E2E`, `Signup and Credential Tests`, `Test Setup and MSW`, `Avatar and Audit Tab Tests`, `Order Create and User Access`, `Layout Check Specs`, `Design Screenshot Capture`, `Address Forms`, `Preorder Fulfillment Fixtures`, `Dictionary Cell Editing`, `Touch Findings Audit`, `Contract Test Data`, `E2E Journey Helpers`, `Notices and Module Shapes`, `Dialog and Table Tests`, `Unused Locale Keys`, `HTTP Request Tests`, `Locale Entries View`, `Dictionary Cell Editor`, `Antibot Human Check`, `Inventory Store Tests`, `Response Schema Map`, `Work Notices`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `wireModulesIntoCore()` (e.g. with `error()` and `enabledModules()`) actually correct?**
+  _`wireModulesIntoCore()` has 2 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 141 inferred relationships involving `error()` (e.g. with `render()` and `runShard()`) actually correct?**
+  _`error()` has 141 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 94 inferred relationships involving `orvalMutator()` (e.g. with `validateRequestAgainstContract()` and `requestedUrls()`) actually correct?**
+  _`orvalMutator()` has 94 INFERRED edges - model-reasoned connections that need verification._

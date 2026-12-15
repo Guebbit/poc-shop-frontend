@@ -1,47 +1,48 @@
 ---
 source: src/modules/notifications/store.ts
-sha256: 052d01dd9eee8c16be45ca88939d311e93240e41f84a828ff79f3c5177a70c3b
-signature: ba7c17de94ff90dfc9a216b60a1c36aa5640239821d7c6cedb721526aab7a3e7
-generated_at: 2026-11-10T04:48:57.521914+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:41:39.329536+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/store.ts
 
 ## Purpose
-
-Pinia store (setup-style) that bridges the server's notification inbox to the `@guebbit/vue-toolkit` message store. It owns the translation between a server `Notification` row and a toolkit `IToastMessage` (toast + persistent bell entry), every write the bell makes, and the concurrency guard that keeps in-flight reads from undoing newer mutations. It holds no list of its own; `items` is a computed view over the toolkit's `persistentMessages`.
+Pinia store (`useNotificationsInboxStore`) that fills the `@guebbit/vue-toolkit` message store from the server notifications inbox. It keeps no list of its own. Each server row becomes a persistent toolkit message with a caller-owned `id` and the row kept in `meta`. A language switch can then re-translate it, and a refetch updates it in place instead of duplicating it.
 
 ## Key elements
-
-- **`useNotificationsInboxStore`** – the exported store. Exposes `items`, `unreadCount`, `hasWork`, `sync`, and internal helpers.
-- **`TOAST_MS` / `NO_AUTO_HIDE`** – 8 000 ms toast lifetime; `-1` means "bell-only, never auto-hide."
-- **`INBOX_SOURCE` (`'inbox'`)** – stamp in `message.meta.source` that distinguishes this store's rows from other features' persistent messages.
-- **`InboxMeta`** – shape kept in `meta`: the original `Notification` row plus the source stamp.
-- **`ReadGuard`** – mutable set of ids pushed / deleted / `deletedAll` / `readAt` while a `GET` is in flight; used by `applyRead` so stale responses don't resurrect removed rows.
-- **`TOAST_TYPE`** – maps `NotificationSeverity` → `EToastType` (`info` → `PRIMARY` because the toolkit lacks an `info` variant).
-- **`notificationOf`** – safely extracts the server row from a toolkit message's `meta`.
-- **`sentenceOf` / `targetOf`** – resolve display text and navigation target via the kernel notice registry (`noticeOf`).
-- **`preferredLocales`** – ordered locale list (current, then fallback) for product-name translation.
-- **`deleteOnServer`** – `DELETE` that treats 404 as success (already gone is the desired end-state).
-- **`project(notification, announce)`** – upserts a row into the toolkit store; first-sighting during a refetch is hidden immediately (bell-only).
-- **`applyRead(rows, guard)`** – reconciles the toolkit store with a server response, skipping rows the guard says were deleted/pushed meanwhile.
-- **`sync()`** – full inbox read; uses `readTickets` (request-ticket barrier) to cancel stale responses; reports failures as toasts.
-- **Computed state:** `inbox` (message + row pairs), `items` (`InboxItem[]` for the panel), `unreadCount` (bell badge), `hasWork` (staff-audience split).
+- **`useNotificationsInboxStore`**: the exported Pinia setup store (id `notifications-inbox`).
+  - `items`: computed `InboxItem[]` for the panel, newest first. Each item has `id`, `text`, `type`, `createdAt`, `unread`, `audience` and `target`.
+  - `unreadCount`: computed count of unread items, used for the bell badge.
+  - `hasWork`: computed flag that is true if any item has `audience === 'staff'`. It decides whether the panel splits into two tabs.
+  - `project(notification, announce)`: calls `addMessage` to add a row or update it in place. A fresh arrival (`announce`) shows as an 8 s toast. A row first seen during a refetch is hidden at once, so it lives only in the bell. An update keeps the toast's current shown/hidden state.
+  - `report(error)`: shows a write error as a danger toast through `notifyErrorMessages`.
+  - `applyRead(rows, guard)`: reconciles one `GET /notifications` answer with the toolkit store. It adds new rows quietly, updates known ones and silently removes rows the server no longer has. Changes made while the read was in flight win over the answer.
+  - `sync()`: reads the whole inbox and makes the toolkit store match it. It runs at login, on reload and whenever the live stream (re)opens. Failures are reported as a toast. It takes a ticket from `createRequestTickets`, so stale or superseded reads land nowhere. The rest of its body is not shown in the source I was given.
+- **Module helpers (not exported):**
+  - `notificationOf`: recovers the server row from a message's `meta`, only if `meta.source === 'inbox'`.
+  - `sentenceOf`: builds the text from the owning module's `noticeOf(code).describe(...)`, falling back to the `notifications.unknown` key.
+  - `targetOf`: gets the route target from the same notice entry.
+  - `preferredLocales`: the current locale first, then the fallback locale.
+  - `deleteOnServer`: `DELETE` by id, treating a 404 as success.
+  - `TOAST_TYPE`: maps severity to toolkit toast type. `info` becomes `PRIMARY`.
+  - `TOAST_MS` (8000) and `NO_AUTO_HIDE` (-1).
+  - `ReadGuard`: tracks `pushed`, `deleted`, `deletedAll` and `readAt` while a read is in flight.
+  - `InboxMeta`: the shape stored in `meta`.
 
 ## Relationships
-
-- **`src/i18n/index.ts`** – imports `i18n` and `translate`; `preferredLocales` reads the active/fallback locale, `sentenceOf` calls `translate` for the "unknown" fallback key.
-- **`src/infrastructure/utils/formatters.ts`** – imports `formatDate` and `formatDay`, passed into each notice's `describe()` callback so modules can format dates consistently.
-- **`src/modules/notifications/components/NotificationsBell.vue`** – the bell component that renders `items`, `unreadCount`, and `hasWork`, and triggers `sync` / dismissal actions on this store.
-- **`src/modules/notifications/composables/use-inbox-lifecycle.ts`** – orchestrates login / stream-reopen calls to `sync` and stream-frame handling that pushes new rows through `project`.
-- **`src/modules/notifications/types.ts`** – source of the `InboxItem` interface that `items` is typed as.
-- **`src/modules/notifications/tests/store.spec.ts`** – unit-tests the store's computed state, `project`, `applyRead`, and `sync` behaviour.
+- **`src/i18n/index.ts`**: `i18n` is used for locale and fallback locale, and `translate` is used for texts.
+- **`src/infrastructure/utils/formatters.ts`**: `formatDate` and `formatDay` are passed to each notice's `describe` as formatting helpers.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but the visible portion of the file does not use it.
+- **`src/modules/notifications/types.ts`**: provides `InboxItem`, the panel row shape.
+- **`src/modules/notifications/notice-registry.ts`**: `noticeOf` supplies the per-code text (`describe`) and link target (`target`). The store words no codes itself.
+- **`NotificationsBell.vue`, `use-inbox-lifecycle.ts`, `index.ts`**: neighbors on the consuming side. The bell panel reads `items`, `unreadCount` and `hasWork`.
+- **`tests/notifications-bell.spec.ts`, `tests/store.spec.ts`, `tests/use-inbox-lifecycle.spec.ts`**: specs for the store and its consumers.
 
 ## Notes
-
-- The store never owns a list; all rows live in the toolkit's `persistentMessages`. Filtering them back out depends on the `INBOX_SOURCE` stamp — any code that adds a persistent message *without* that stamp is invisible to this store.
-- `project` with `announce: false` calls `hideMessage` immediately after `addMessage`, so a refetch never re-surfaces a toast the user already closed.
-- The `ReadGuard` + `readTickets` pair is the concurrency model: `take()` on the ticket invalidates all earlier in-flight responses, and the guard's sets prevent a stale response from reviving rows deleted *after* it was issued.
-- `info` severity deliberately maps to `EToastType.PRIMARY`, not `INFO`, because the toolkit's toast renderer has no `info` style; the shell renders `primary` as the neutral variant.
-- `deleteOnServer` swallows 404 via `rethrowUnlessAbsent(error, 404)` — a 404 means another tab or the server cap already removed the row, which is the state the caller wanted.
+- The toolkit's three removal verbs map onto the inbox as follows:
+  - `dismissMessage`: the owner deletes a row. Its `onDismiss` issues the `DELETE`, rolled back on failure.
+  - `removeMessage`: the app drops a row the server no longer has. It is silent and sends nothing to the server.
+  - `hideMessage`: a toast closing. The notification stays in the bell.
+- Only messages stamped `meta.source === 'inbox'` count as notifications, so other features' persistent messages are ignored.
+- `ReadGuard` exists so a `GET` that was answered just before a stream push, delete, delete-all or mark-all-read cannot undo that change when it lands.
+- The data flow is drawn in `docs/modules/notifications.md`.

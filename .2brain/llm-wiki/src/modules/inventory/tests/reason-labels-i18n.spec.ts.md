@@ -1,32 +1,28 @@
 ---
 source: src/modules/inventory/tests/reason-labels-i18n.spec.ts
-sha256: b7bfe627179e54dcb74364d668e751a3dbb39a8252ae7c303fdd0a400dc5cead
-signature: ee029fa35f31355677160b1587b053ced0412f8048bd740931be11e09ed7e65f
-generated_at: 2026-11-10T04:35:23.035359+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b7bfe627179e54dcb74364d668e751a3dbb39a8252ae7c303fdd0a400dc5cead
+context_sha256: 9d36eacb5a5a54513969045c3d1f9f3b24745a6b44e04ffd94683fef3a8417f1
+generated_at: 2026-12-14T11:20:28.335394+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/reason-labels-i18n.spec.ts
 
 ## Purpose
-
-Guarantees that every `StockMovementReason` enum value has a corresponding `inventory-page.reason-*` i18n label in both supported locales (`en`, `it`). It exists because a missing label (e.g. `restock`) caused `MovementLedger.vue` to render the raw key instead of a human-readable word in both the filter and ledger rows.
+A Vitest regression test that checks every `StockMovementReason` value from the API contract has an `inventory-page.reason-*` i18n label in both the `en` and `it` locales. `MovementLedger.vue`'s filter and ledger rows use this key pattern. `restock` once shipped in the enum without a label, so the UI showed the raw key.
 
 ## Key elements
-
-- **`setLocale(locale)`** – Loads the given locale via `loadLocale` and waits one `nextTick` so DOM-facing reactivity settles before assertions run.
-- **`beforeAll`** – Calls `wireModulesIntoCore()` to register modules, then sets the initial locale to `en`.
-- **`afterEach`** – Resets the active locale back to `en`.
-- **`it.each(['en', 'it'])`** – For every value in `StockMovementReason`, asserts that `i18n.global.t('inventory-page.reason-<value>')` does **not** equal the key itself (i.e. a real translation exists).
+- `setLocale(locale)`: calls `loadLocale` and then `nextTick()`, so the locale is active and reactivity has settled before assertions.
+- `describe('inventory reason labels')`:
+  - `beforeAll`: calls `wireModulesIntoCore()`, then sets `en`.
+  - `afterEach`: resets the locale to `en`.
+  - `it.each(['en', 'it'])`: sets the locale. For each value in `Object.values(StockMovementReason)`, it builds `inventory-page.reason-${reason}` and asserts `i18n.global.t(key)` is not equal to the key.
 
 ## Relationships
-
-- **`tests/support/unit/wire-modules.ts`** – Provides `wireModulesIntoCore`, which registers the module inventory so the real i18n instance can resolve `inventory-page.*` keys. Without this call the keys would be unregistered and the test would fail for the wrong reason.
-- **`@/i18n`** – Supplies the live `i18n` instance and `loadLocale` helper; the test asserts against real vue-i18n resolution, not a mock.
-- **`@api`** – Source of the `StockMovementReason` enum that drives the loop.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore()`, which the test calls in `beforeAll`. The test needs it so the inventory module's messages are registered with the core i18n before the real `i18n` instance is queried.
+- Also imports `loadLocale` and `i18n` from `@/i18n`, and `StockMovementReason` from `@api`.
 
 ## Notes
-
-- The guard exploits vue-i18n's fallback behavior: a missing key resolves to the key string itself. The assertion `.not.toBe(key)` is the entire check — no mock or spy is used.
-- The key pattern (`inventory-page.reason-${reason}`) must stay in lockstep with whatever `MovementLedger.vue` interpolates. Renaming the enum value or the i18n key on either side will break the UI silently before this test catches it.
-- Tests run against the **real** i18n instance (no `createI18n` mock), which is why `wireModulesIntoCore` is mandatory in `beforeAll`.
+- The test uses the real i18n instance with no mocks. vue-i18n returns the key itself for a missing translation, so `t(key) === key` signals a missing label.
+- Adding a new `StockMovementReason` value requires adding its label to both locales, or this test fails.
+- `afterEach` resets the locale to `en` so the `it` run doesn't leak into other tests.

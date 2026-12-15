@@ -1,38 +1,33 @@
 ---
 source: src/modules/locales/dictionaries.ts
-sha256: 4d72e9fae0e4ca9f5c0a92ab5f4685194bcd91a021e67054228dde82e28a1eb2
-signature: f8047f4d264c6e644cc0613cdcb0cd3bcaeb736abf8b1248523a00a344645e52
-generated_at: 2026-11-10T04:40:17.355570+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4d72e9fae0e4ca9f5c0a92ab5f4685194bcd91a021e67054228dde82e28a1eb2
+context_sha256: 9a877f067053ebcb78d6af6bb22b47a3064064cca7c108f1d2460bb6d00e02c9
+generated_at: 2026-12-14T11:24:14.295136+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/dictionaries.ts
 
 ## Purpose
-
-Pure, side-effect-free conversion functions between the two shapes a dictionary takes in this app: the **flat dotted-key rows** the entries API stores (e.g. `products.list.title`) and the **nested object** vue-i18n and bundled JSON files use. Both directions live here so the translation logic is testable without a browser.
+Pure, side-effect-free conversions between the two shapes a translation dictionary travels in. The entries API stores flat rows with dotted keys (e.g. `products.list.title`), while vue-i18n consumes nested dictionaries. This file flattens nested dictionaries into rows on import and expands rows back into a nested dictionary on export. It holds the module's only real logic, so it can be unit-tested without a browser.
 
 ## Key elements
-
-- **`DictionaryRow`** — `{ key: string; value: string }`; the unit the API persists.
-- **`flattenDictionary(dictionary, prefix?)`** — Walks a nested dictionary (or array) and returns one `DictionaryRow` per leaf string. Non-string leaves (null, number, boolean) are skipped. Arrays become numeric segments (`list.0`, `list.1`).
-- **`findDuplicateKey(keys)`** — Returns the first key that appears twice in the array, or `undefined`. Used to surface collisions before they hit the API.
-- **`expandEntries(entries)`** — Inverse of `flattenDictionary`. Builds a nested `TranslationDictionaries` object from flat rows, then calls `foldNumericNodes` to collapse numeric-keyed objects back into arrays. On key collision (e.g. `a` is a string *and* `a.b` exists), the deeper key wins and the shallower string is silently dropped.
-- **`setLeaf`** (module-private) — Writes a leaf value into a node without overwriting an existing subtree.
-- **`foldNumericNodes`** (module-private) — Recursively replaces objects whose keys are all numeric (`/^\d+$/`) with arrays, sorting keys numerically.
+- `DictionaryRow`: interface `{ key: string; value: string }` for one flat row.
+- `flattenDictionary(dictionary, prefix = '')`: recursively flattens a nested object or array into dotted `DictionaryRow[]`.
+  - Arrays flatten to numeric segments (`list.0`, `list.1`).
+  - Non-string leaves (null, numbers, booleans) are skipped.
+  - `prefix` is internal recursion state.
+- `findDuplicateKey(keys)`: returns the first key that appears more than once, or `undefined`. Flattening can produce duplicates, e.g. `{ "a.b": "x", "a": { "b": "y" } }`, and the API's key-to-text map can hold only one value per key.
+- `expandEntries(entries)`: rebuilds a nested `TranslationDictionaries` from flat rows, then folds numeric-keyed nodes into arrays so `list.0`/`list.1` round-trips to `['a', 'b']`.
+- `setLeaf` (private): writes a leaf without overwriting an existing subtree.
+- `foldNumericNodes` (private): recursively turns objects whose keys are all numeric into arrays, sorted numerically.
 
 ## Relationships
-
-- **`src/modules/locales/components/EntriesImportDialog.vue`** — Flattens a pasted/bundled nested JSON via `flattenDictionary` before submitting rows to the API.
-- **`src/modules/locales/views/LocaleEntries.vue`** — Reconstructs the nested shape from API rows via `expandEntries` for export/display.
-- **`src/modules/locales/store.ts`** — Orchestrates import/export flows; calls `findDuplicateKey` to validate batches before persisting.
-- **`src/modules/locales/tests/dictionaries.spec.ts`** — Unit-tests every public export (flatten, expand, duplicate detection, array round-trip, collision handling) without a DOM.
-- **`tests/cross-cutting/module-map.spec.ts`** — Asserts this file's public API surface matches the module map's declared exports.
+- Imports the `TranslationDictionaries` type from `@/i18n`.
+- Its neighbors in the dependency graph are `EntriesImportDialog.vue`, `LocaleEntries.vue`, `store.ts`, `index.ts`, `scripts/lighthouse/evaluate.ts`, `tests/cross-cutting/module-map.spec.ts` and the unit tests. This page does not list which of them call which function. The file comments describe the import dialog as using the flatten direction and the export as using the expand direction.
+- `src/modules/locales/tests/dictionaries.spec.ts` unit-tests these functions.
 
 ## Notes
-
-- All functions are pure; no imports beyond the `TranslationDictionaries` type from `@/i18n`. No side effects, no async work.
-- `flattenDictionary` accepts `Record<string, unknown> | unknown[]` — it will happily start from a top-level array.
-- `expandEntries` does **not** throw on key collisions; the server is expected to reject them at write time. The client simply drops the ambiguous shallower row.
-- Numeric-array folding is all-or-nothing per node: a single non-numeric key in an otherwise-numeric object keeps it as a plain object.
-- `findDuplicateKey` expects keys already trimmed the same way the API trims them; it does no normalisation itself.
+- Key collisions such as `products.list` alongside `products.list.title` are resolved silently: the deeper key wins and the shallower string is dropped. The API refuses such collisions at write time, so `expandEntries` does not throw.
+- `findDuplicateKey` expects keys already trimmed the way the API trims them.
+- Nested input is expected to look like the bundled `src/locales/*.json` files, so translators can round-trip them.

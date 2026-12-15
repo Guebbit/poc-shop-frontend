@@ -1,30 +1,25 @@
 ---
 source: tests/unit/kernel/work-counts.spec.ts
-sha256: b1654f58c8ad4734118a0feecad853dea16c5063534eeb6a4f7bd704a466a723
-signature: b1654f58c8ad4734118a0feecad853dea16c5063534eeb6a4f7bd704a466a723
-generated_at: 2026-11-10T08:11:15.902127+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:54:59.141723+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/work-counts.spec.ts
 
 ## Purpose
-
-Unit tests for the kernel's work-counts module, verifying the writer→reader→clear lifecycle: `setWorkCounts` replaces the entire map, `useWorkCount` exposes a reactive per-key value, and `clearWorkCounts` resets every key.
+Vitest unit tests for the kernel's work-counts module (`src/kernel/work-counts.ts`, imported via the `@/kernel/work-counts.ts` alias). They verify the module's contract: a single writer replaces the full set of counts, readers follow the latest value for their key, and clearing empties every key.
 
 ## Key elements
-
-- **`afterEach(clearWorkCounts)`** — resets state between tests so each case starts clean.
-- **`describe('the work counts')`** — two test cases covering the full lifecycle.
-- **Test 1: "hands a reader the count of its own key, and follows the next write"** — Asserts that `useWorkCount('salesOrders')` is initially `toBeUndefined()`, reflects `4` after `setWorkCounts({ salesOrders: 4, returns: 1 })`, and returns to `toBeUndefined()` when the map is replaced with a shape that omits the key.
-- **Test 2: "empties every key when the reader is gone"** — Asserts that `clearWorkCounts()` makes every previously-set key read `toBeUndefined()` again.
+- `afterEach(clearWorkCounts)`: resets the shared counts after every test so state doesn't leak between tests.
+- Test "hands a reader the count of its own key, and follows the next write":
+  - `useWorkCount('salesOrders')` returns a reader whose `.value` is not defined (asserted with `toBeUndefined`) before any write.
+  - After `setWorkCounts({ salesOrders: 4, returns: 1 })`, the existing reader sees `4`, and a new reader for `returns` sees `1`.
+  - After `setWorkCounts({ salesOrders: 0 })`, the original reader sees `0`, and `returns` is not defined again. A write replaces the whole set of counts rather than merging into it.
+- Test "empties every key when the reader is gone": after setting `salesOrders` and `inventory`, calling `clearWorkCounts()` makes both read as not defined (`toBeUndefined`).
 
 ## Relationships
-
-No graph neighbors are listed for this file. The sole import is `clearWorkCounts`, `setWorkCounts`, and `useWorkCount` from `@/kernel/work-counts.ts`, the production module under test. Vitest provides the test-runner primitives (`afterEach`, `describe`, `expect`, `it`).
+Imports `clearWorkCounts`, `setWorkCounts`, and `useWorkCount` from the module under test via the `@/kernel/work-counts.ts` alias. It has no graph neighbors.
 
 ## Notes
-
-- `setWorkCounts` is a **full replace**, not a merge. Setting `{ salesOrders: 0 }` causes any previously-present key (e.g. `returns`) to no longer be resolvable. This is the behavior the first test locks in.
-- `useWorkCount` returns an object with a `.value` property (a reactive ref), not a plain number. Tests always access `.value`.
-- There are no isolated tests for the "writer replaces, reader follows" contract across concurrent keys beyond the two cases shown; the file is intentionally minimal.
+- The reader obtained from `useWorkCount` is long-lived and reactive: the test reads `orders.value` after later writes and sees the updated value. It exposes a `.value` property.
+- The second test's title says "when the reader is gone", but the body only calls `clearWorkCounts()`. It does not remove or dispose any reader.

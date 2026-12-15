@@ -1,37 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/vi4-a-guest-says-no-to-analytics.cy.ts
-sha256: 44d89eace7e050fef8beca6243b1e7b304d6b4680f14b9057c577ca59016bf94
-signature: e2a00eeac69edd30ea261d57337955c59dcce74991dd581cb4011f50ba6494de
-generated_at: 2026-11-10T07:22:57.626506+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e3208f44b672359957324eac6ca314c671ce20dbc2484a73dc99d6acd1734df1
+context_sha256: 34a4ec13ade2fb71cfeac4ba79d19a96fa0694233ef4cc55007c291cc8607bca
+generated_at: 2026-12-14T14:21:47.860305+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/vi4-a-guest-says-no-to-analytics.cy.ts
 
 ## Purpose
-
-End-to-end test for the guest analytics-consent journey (VI4). Verifies that a first-time visitor who declines the consent banner keeps the banner and Umami tracker absent across a reload, sends no `analytics-consent` header on catalogue requests, and leaves no `products_searched` rows in Umami; then, in a fresh session, accepting consent loads the tracker, attaches the header, and produces one Umami row per accepted search. The test self-skips when the consent build is not present (no banner rendered).
+Cypress end-to-end journey "VI4 · A guest says no to analytics". A first-time visitor declines the consent banner. The test checks that the choice survives a reload, that no Umami tag loads, and that every catalogue request carries `Analytics-Consent: false`, so the backend drops its own events for that visitor. In a fresh session the same visitor accepts. The tag then loads, requests carry `true`, and the browser sends its own `products_searched` events to Umami, which are counted against the searches the page actually made.
 
 ## Key elements
-
-- **`browse(phase, product, seen)`** – Simulates one guest browsing pass: visits `/en/products`, waits for the search intercept, types a phase-unique search query, waits for the search to be recorded in `seen`, then opens one product detail page.
-- **`searchesOf(seen, phase)`** – Counts how many `kind: 'search'` entries in `seen` belong to the given phase.
-- **`TRACKER`** – CSS selector `script[data-website-id]`; the only attribute Umami's loader injects, used to assert tracker presence/absence.
-- **`Phase`** – Union type `'declined' | 'accepted'` that tags each intercepted request with which half of the story it belongs to.
-- **`Seen`** – Interface for one catalogue request: `{ phase, kind: 'search'|'list'|'view', consent }`.
-- **`RUN`** – `Date.now()` string embedded in every search query so the text is guaranteed unique and never answerable from a prior run's cache.
-- **`CONSENT_HEADER`** – `'analytics-consent'`, the header the page sends on anonymous requests after consent.
-- **`describe` block / `beforeEach`** – Clears cookies and local storage to reset to a first-time visitor, re-visits `/en`, and skips the test if the consent banner (`[data-test=analytics-consent-banner]`) is absent.
-- **Single `it` spec** – Walks the full story: banner visible → decline → reload → browse-as-decliner → fresh session → accept → browse-as-consenter → assert Umami row delta equals accepted-search count.
+- `TRACKER` — selector `script[data-website-id]`, the tag Umami's loader injects.
+- `Phase` (`'declined' | 'accepted'`) — which half of the story a request belongs to.
+- `Sent` — one `products_searched` the browser posted to Umami, tagged with its phase.
+- `Seen` — one catalogue request (phase, `kind`: `search` | `list` | `view`, and the consent header value).
+- `CONSENT_HEADER` — `analytics-consent`, the header read from intercepted requests.
+- `RUN` — `Date.now()` string embedded in search texts, so no earlier run's cache can answer them. Only searches containing `RUN` are classed as `search`; other search POSTs are `list`.
+- `browse(phase, product, seen)` — visits `/en/products`, types a phase-and-run-specific search into `[data-test=filter-text] input`, waits until the `seen` array holds that search, then opens a product page (resolved via `cy.subjectId(product)`) and waits for `@view`.
+- `searchesOf(seen)` — number of accepted-phase searches the page made.
+- The single `it`:
+  - It registers three intercepts: `@search` (POST `**/products/search`), `@view` (GET product by 24-hex id, `resourceType: 'xhr'`) and `@umamiSend` (POST `**/api/send`, recording `products_searched` events only).
+  - It snapshots Umami event counts with `eventCounts`.
+  - It runs the steps: the banner shows and no tag loads; decline, reload, and no banner or tag; browse as a decliner with `product.inStock`, asserting no sends and every request having consent `'false'`; clear cookies and storage; accept; browse as a consenter with `product.rich`, asserting the tag exists and every request has consent `'true'`.
+  - It checks that the browser sends exactly `searchesOf(seen)` events. Then `waitForEvent` waits for the Umami count to reach the baseline plus that number, and the delta from `eventCounts` must equal `searchesOf(seen)`.
 
 ## Relationships
-
-- **`tests/support/e2e/umami.ts`** – Imports `eventCounts`, `waitForEvent`, and `withUmami`. These helpers query Umami's live session (via the `session` object they provide) to snapshot event counts before and after the test, and to poll until the expected `products_searched` row count is reached. All Umami assertions in this spec go through this module.
+- Imports `eventCounts`, `waitForEvent` and `withUmami` from `tests/support/e2e/umami.ts`. `withUmami` gives a session for reading Umami on the live profile. `eventCounts(session, since)` reads event counts and `waitForEvent` polls until a named event reaches a target count.
 
 ## Notes
-
-- **Self-skip on consent build:** If the banner element is not in the DOM after visiting `/en`, the test calls `this.skip()`. This mirrors the pattern in `consent.cy.ts` and means the spec is inert on builds where analytics consent is not compiled in.
-- **Unique search text (`RUN`):** The search query is prefixed with `vi4-<phase>-<timestamp>`. This guarantees the backend treats it as a first-ever read (no cache hit), making the row-count assertion deterministic. Plain list or repeat-view reads may or may not emit a `products_searched` row because the backend serves cached catalogue reads without running the event-emitting code path.
-- **`resourceType: 'xhr'` on the view intercept:** The product-detail URL pattern also matches the browser's own document navigation request. Filtering to XHR ensures only the API call is recorded, not the page load.
-- **Global hook override:** The project's global `beforeEach` (or fixture) answers the consent prompt with "denied" for every spec. This test explicitly clears cookies/localStorage and re-visits to reset to the true first-time state before asserting the banner appears.
-- **Counting strategy:** Rather than asserting a fixed total row count, the spec captures `before` counts, runs the accepted half, then asserts the *delta* equals `searchesOf(seen, 'accepted')`. This simultaneously proves the declined half contributed zero rows without needing a separate negative assertion or a timeout on a row that will never appear.
+- Requires the `products` module (`// requires-module: products`).
+- It only runs on the consent build. If `[data-test=analytics-consent-banner]` is absent after the reset, `beforeEach` calls `this.skip()`, as `consent.cy.ts` does.
+- `beforeEach` clears cookies and local storage because the global hook had answered "denied" for every spec. This makes the visitor a first-timer again.
+- The Umami checks sit inside `withUmami`. On the demo profile `script.js` never loads, so the header and the tag presence are the only evidence there.
+- The assertions use counts taken from the page's own intercepted requests, not hard-coded numbers. The declined half must produce zero sends.
+- `since` is set 60 seconds before the test starts, as the window for Umami event queries.
+- The `view` intercept restricts to `xhr` because the product page's own document URL ends the same way as the API route.
+- The spec also relies on custom Cypress commands (`cy.restore`, `cy.subjectId`, `cy.step`) that are defined elsewhere, not in this file.

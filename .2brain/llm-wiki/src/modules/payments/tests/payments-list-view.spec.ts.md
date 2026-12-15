@@ -1,35 +1,41 @@
 ---
 source: src/modules/payments/tests/payments-list-view.spec.ts
-sha256: e4a06ef19c6878e78b3c11b9833d09f8e9b5add13b7ec6fbe8374cd89d9ade37
-signature: f87c447d55b3ea89885dade1f5f8f1cddc5ba668292f7627c64554b90d1eb3d7
-generated_at: 2026-11-10T05:15:44.387592+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3252c63e5afe00417d7312045f9da02bfc59129c561c263bf5ccdffb0b462f1e
+context_sha256: 6df411bd260772be4d50d7f1e93d4076ae720baed8f25d748399edb7d03d4a7f
+generated_at: 2026-12-14T12:16:31.603460+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/payments-list-view.spec.ts
 
 ## Purpose
-
-Integration-level spec for the `PaymentsList` page shell. It verifies tab wiring (which tabs exist, how the URL `?tab=` param drives and reflects the active tab, and how unknown values fall back), the row-to-drawer handoff, and the permission-gated `OrderReferenceSearch` flow. The tab bodies and the drawer itself are stubbed to marker divs; their internal behaviour is covered by their own specs.
+Vitest spec for the staff payments page (`PaymentsList.vue`). It covers which tabs the page offers, how the active tab is synced with the URL `?tab=` query, how a row selection opens the payment drawer, and when the order-reference lookup appears and what it does. The tab bodies and drawer are replaced with marker stubs, because they have their own specs.
 
 ## Key elements
-
-- **`STUBS`** – Map of child components replaced by minimal template markers (`data-test` divs). `PaymentDrawer` is the one stub that exposes props (`modelValue`, `payment`) so tests can assert open state and selected ID via data attributes.
-- **`router`** – A real Vue Router with `createMemoryHistory` and the production route tree (`collectModuleRoutes(enabledModules)`), giving the spec a genuine navigation context.
-- **`mountAt(url)`** – Helper that pushes the URL on the shared router, mounts `PaymentsList` with the `STUBS` + plugins (router, vuetify, i18n), and flushes promises before returning the wrapper.
-- **`describe('PaymentsList — the tabs')`** – Five tests covering: tab count/labels, default "All" tab, URL-param-driven tab, unknown-param fallback, and bidirectional URL writing (selecting "All" clears the `tab` query param).
-- **`describe('PaymentsList — the drawer and the reference lookup')`** – Four tests covering: drawer opens with the correct payment ID when a row is selected (from both the All and Awaiting tabs), `OrderReferenceSearch` renders only when the session grants `create` on `Payment`, and emitting `found` navigates to `/en/orders/:id/edit`.
+- **`router`**: a memory-history router. Its route tree is the real one: `/:locale` wrapping `collectModuleRoutes(enabledModules)`.
+- **`STUBS`**: stub components for `PaymentsTable`, `AwaitingTransfersTable`, `RefundsTable`, `AttentionList`, `PaymentDrawer` and `OrderReferenceSearch`.
+  - The table and list stubs render `data-test` markers (`all-body`, `awaiting-body`, `refunds-body`, `attention-body`).
+  - The drawer stub exposes `modelValue` as `data-open` and `payment.id` as `data-id`.
+- **`mountAt(url)`**: pushes the URL on the router, mounts `PaymentsList` with the router, vuetify and i18n plugins and the stubs, then flushes promises.
+- **`beforeEach`**: sets a fresh Pinia and loads the `en` locale.
+- **`describe('PaymentsList — the tabs')`**:
+  - It checks the four tabs, in order: All, Awaiting transfer, Refunds, Needs attention.
+  - It checks that the page opens on All by default.
+  - It checks that `?tab=awaiting` selects that tab and that an unknown tab name falls back to All.
+  - It checks that clicking a tab writes `query.tab`, and that choosing All leaves `query.tab` undefined.
+- **`describe('PaymentsList — the drawer and the reference lookup')`**:
+  - It checks that a `select` event from `PaymentsTable` or `AwaitingTransfersTable` opens the drawer on that payment.
+  - It checks that `OrderReferenceSearch` is hidden by default and shown once the viewer has the `create Payment` tenant ability.
+  - It checks that a `found` event from the lookup navigates to `/en/orders/<id>/edit`.
 
 ## Relationships
-
-- **`src/modules/payments/views/PaymentsList.vue`** – The component under test; mounted directly.
-- **`tests/support/unit/fixtures.ts`** – Supplies the `aPayment` factory used to fabricate a payment object passed through the `select` event.
-- **`tests/support/unit/mounted-vm.ts`** – Supplies `emitOn`, a helper that triggers an event on a child component found by name within the wrapper.
-- **`tests/support/unit/wire-modules.ts`** – Supplies `wireModulesIntoCore`, called once at module scope to register module-level dependencies (stores, services) before any test runs.
+- **`src/modules/payments/views/PaymentsList.vue`**: the component under test.
+- **`src/modules/payments/tests/payment-fixtures.ts`**: `aPayment({ id })` builds the payment objects emitted by the stubbed tables.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` runs at import time so the module registry is wired before the route tree is built.
+- **`tests/support/unit/mounted-vm.ts`**: `emitOn(component, event, payload)` fires events from the stubbed children.
+- **`tests/support/unit/fake-session.ts`**: `signInForTest()` establishes a signed-in session. The spec then sets `viewer` and abilities directly on the session store.
 
 ## Notes
-
-- The file explicitly stubs all table bodies and the drawer; do not expect assertions on their internal rendering here. Their specs live elsewhere.
-- The "All" tab is the *default* and the *absence* of a `tab` query param — clicking it removes the param rather than setting `?tab=all`.
-- `OrderReferenceSearch` visibility is gated on the Pinia session store's `abilities`, not on the viewer role alone. Tests set both `session.viewer` and `session.setAbilities` before asserting presence.
-- The spec uses `vi.waitFor` (not a bare `expect` after `flushPromises`) for the navigation assertion in the "found" test, implying the route push is async and not synchronously flushed by the standard promise flush.
+- The router is a single module-level instance shared by all tests. The current route carries over between tests, though each `mountAt` pushes a new URL.
+- Some tests set up the session through `useSessionStore()` before `signInForTest()`. The session store is re-created by `setActivePinia(createPinia())` in `beforeEach`.
+- The navigation test uses `vi.waitFor` because the redirect to the order edit page is asynchronous.

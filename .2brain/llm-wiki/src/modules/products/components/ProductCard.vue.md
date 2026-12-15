@@ -1,37 +1,45 @@
 ---
 source: src/modules/products/components/ProductCard.vue
-sha256: 3cf972e8353beefc416f77f3919cc93da19ebbf21bc93f376e9328dba25120b9
-signature: f92e317e18d28ae32c31d7d128a09d3118dc4fa6414627b46157b0769fa58887
-generated_at: 2026-11-10T05:19:12.080817+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 068754d5dd32d96e3229c3a4c2e350dc5d45e86fc05ea20c327ce9e878e7bee5
+context_sha256: 2072d600bea1b1eee94665af0c908c53fb44b438240e715e880aecf8c9d7909e
+generated_at: 2026-12-14T12:19:04.160072+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/components/ProductCard.vue
 
 ## Purpose
-
-Renders a single product as a shopper sees it in the catalogue grid: image, title (as an accessible link to the product page), price, availability badge, and the `product-actions` slot. It is the card-level presentational unit that `ProductsList` composes into a grid; it intentionally excludes staff-only controls (edit/delete), which live in a separate table component.
+Shopper-facing card for one product in the catalogue grid. It shows the picture, title (linked to the product page), price, an availability badge, and the action buttons other modules contribute through the `product-actions` slot. It has no staff controls. Edit and delete live in the staff table.
 
 ## Key elements
-
-- **`product` prop** — the single `Product` object the card displays.
-- **`SHELF_LABELS` / `SHELF_COLORS`** — local constant maps from `ShelfState` to an i18n key and a `ThemeColor` respectively. `SHELF_COLORS` uses `satisfies Record<ShelfState, ThemeColor>` so that adding a new shelf state without a colour entry is a compile-time error.
-- **`shelf` (computed)** — delegates to `shelfStateOf(product)` from the domain module to resolve the current shelf state (off-sale outranks preorder outranks stock).
-- **`shelfText` (computed)** — produces the human-readable badge text. Special-cases backorder without a `restockDate` to show a generic "within N days" promise (value comes from `backorderPromiseDays` in `@/modules/shop`).
-- **`productActions` (slot)** — obtained via `useSlot('product-actions')`; the card renders whatever components other modules register into that slot without knowing their identity.
-- **Auth guard** — `isAuth` from the session store; when the visitor is a guest, the action slot is hidden and a "sign in to buy" hint is shown instead.
-- **`LazyImage`** — decorative product image (`alt=""`); the title link below carries the accessible name.
-- **`routerLinkI18n`** — builds a localised route to the `ProductTarget` page using the product id.
+- **Props**: `product: Product` (from `@types`).
+- **`productActions`**: from `useSlot('product-actions')`. The card renders each contributed component with `:product="product"`, so it never knows who contributes. This is the same slot the product page hosts.
+- **`isAuth`**: from `useSessionStore()` via `storeToRefs`. When it is false, the card shows a "login to buy" hint (`product-card.login-to-buy`).
+- **`SHELF_LABELS`**: maps each `ShelfState` to an i18n key. The keys are written as literals so a translation check can find them.
+- **`SHELF_COLORS`**: maps each `ShelfState` to a `ThemeColor`. It uses `satisfies Record<ShelfState, ThemeColor>`, so a new state fails the type check.
+- **`shelf`** (computed): `shelfStateOf(product, availabilityOf(product.id), new Date())`. It is `undefined` while availability is loading, and then no badge is shown.
+- **`shelfText`** (computed): the badge text.
+  - It is an empty string when there is no shelf state.
+  - A `backorder` product with no `restockDate` uses `product-card.backorder-undated` with `days` from `backorderPromiseDays`.
+  - Every other state uses `SHELF_LABELS[shelf]`. It passes `date` (`formatDay(availabilityDate)`) and `count` (`quantityAvailable`, defaulting to 0). `quantityAvailable` is also passed as the plural argument.
+- **Template**: a `v-card` (`data-test="product-card"`) containing:
+  - A decorative `LazyImage` with empty `alt`, using the thumbnail and a 360×240 size.
+  - An `h3` with a `RouterLink` to the `ProductTarget` route, built with `routerLinkI18n`.
+  - The price from `formatCurrency`.
+  - A `v-chip` availability badge, which has a `data-shelf` attribute.
+  - The actions row.
+  - The login hint.
 
 ## Relationships
-
-- **`src/modules/products/domain/shelf-state.ts`** — defines `shelfStateOf` and the `ShelfState` union type that drive the badge logic and the `satisfies` constraint on `SHELF_COLORS`.
-- **`src/modules/products/views/ProductsList.vue`** — parent view that instantiates this card in a grid; the card is a leaf presentational unit with no child routes of its own.
-- **`src/modules/products/tests/product-card.spec.ts`** — unit-test spec that exercises the card's badge text, auth-gating, and slot rendering (targets the `data-test` attributes present in the template).
+- `src/modules/products/domain/index.ts` (with the state defined in `src/modules/products/domain/shelf-state.ts`): supplies `shelfStateOf` and the `ShelfState` type.
+- `src/modules/products/availability.ts`: supplies `availabilityOf`, which the card calls with the product id to get the server availability, including `availabilityDate` and `quantityAvailable`.
+- `src/modules/products/tests/product-card.spec.ts`: tests the card. The `data-test` attributes (`product-card`, `product-card-link`, `product-card-price`, `product-card-availability`, `product-card-login`) are the hooks it can target.
+- `src/modules/products/views/ProductsList.vue`: likely host of the catalogue grid. The file itself does not show that.
+- `src/modules/products/index.ts`: module entry point. This file does not import it.
+- `@/modules/shop` (not a graph neighbor): supplies `backorderPromiseDays`, used in the undated-backorder text.
 
 ## Notes
-
-- The image is deliberately `alt=""` (decorative). The `<RouterLink>` wrapping the title is the sole accessible name for the card, so screen-reader users hear the product title, not a redundant image description.
-- `SHELF_COLORS` uses `satisfies` rather than a type annotation: this preserves the literal colour values for the template while still enforcing exhaustiveness over `ShelfState`. Adding a new shelf state in the domain without a matching entry here will fail the type check.
-- The backorder-without-date branch references `backorderPromiseDays` from `@/modules/shop`, an external module. That value is reactive (a ref), so the badge text updates if the promise window changes at runtime.
-- The card does not own any mutation logic. All actions (add-to-cart, save, etc.) are injected via the `product-actions` slot, keeping the card agnostic of who contributes.
+- **Single link**: the title link's `after:absolute after:inset-0` layer makes the whole card one click target. The action buttons sit above it with `relative z-1`. The product is therefore announced once to screen readers.
+- **Decorative image**: the image has an empty `alt` because the title link already names the product.
+- **Two-line title**: the title reserves two lines (`sm:min-h-12`) so prices line up across a row.
+- **Shelf precedence**: per the source comment, "off sale" outranks the server's availability.

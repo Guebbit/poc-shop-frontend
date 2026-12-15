@@ -1,30 +1,29 @@
 ---
 source: src/modules/observability/tests/routes.spec.ts
-sha256: 78d51a53ccd45bbcf7365f68755b0a6bcb31e00c28224cb507ca2fc1e3586ab8
-signature: a275a23333c70224919e5d478f6fced6802f7c6d39445f0c0ee2883577e2ccf8
-generated_at: 2026-11-10T04:55:25.214525+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ce5258981a1222216ad090c6972760f6654ef9696a0863278bc7baef43d06ad8
+context_sha256: 703e6df063c6b2dcaf158c88d62dc0b146ae40dfea95c7b9d18ea285fcd01ad9
+generated_at: 2026-12-14T11:48:11.606209+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest suite that verifies every observability route explicitly declares its access and permission metadata. A route that silently loses its access field would still render and pass all other tests, effectively becoming public; this file is the only guard against that regression.
+A Vitest spec that checks every route declared by the observability module has the expected access requirement in `meta.access` and `meta.can`. A route that loses its access metadata would still render and pass other tests but be open to anyone. The expected values are therefore written out literally rather than derived from the records under test.
 
 ## Key elements
-
-- **`byName(name)`** — small helper that looks up a `RouteRecordRaw` by its `name` property from the imported `routes` array.
-- **`it.each([...])` — per-route access assertions** — parameterized over three routes (`Admin`, `AuditLog`, `RealtimePlayground`). For each, asserts the record exists, `meta.access` equals the expected value, and `meta.can` equals the expected `[action, subject]` tuple (or `undefined`).
-- **`'declares no route this file does not know about'`** — asserts the sorted list of route names is exactly `['Admin', 'AuditLog', 'RealtimePlayground']`. Catches a newly added route that has no access decision recorded here.
+- `byName(name)`: helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name`.
+- `it.each` table: asserts each route exists, has `meta.access` equal to `'auth'`, and has `meta.can` equal to `[action, subject]`:
+  - `Admin`: `read`, `ObservabilitySnapshot`
+  - `AuditLog`: `read`, `AuditLog`
+  - `RealtimePlayground`: `read`, `ObservabilitySnapshot`
+- "declares no route this file does not know about": compares the sorted route names with `['Admin', 'AuditLog', 'RealtimePlayground']`. This fails when a route is added without a decision about its access.
 
 ## Relationships
-
-- **`src/modules/observability/routes.ts`** — the sole dependency. The test imports its default export (a `RouteRecordRaw[]`) and asserts directly on those records. No router instance, locale prefix, or app-level setup is involved.
+- Imports the default `routes` export from `../routes` (`src/modules/observability/routes.ts`) and asserts directly on those raw route records.
+- It doesn't resolve a router, so it needs neither the locale prefix nor the rest of the app.
 
 ## Notes
-
-- Expected values are **hardcoded in the test**, not read back from the route records. This is deliberate: if a route's `meta` were deleted, deriving expectations from the record would trivially pass.
-- The "no unknown route" test doubles as a **change gate**: adding a fourth route to `routes.ts` without extending this test's name list will fail CI, forcing an explicit access decision.
-- Because assertions target the raw route array (not a resolved `VueRouter`), the test runs without locale prefixes or the rest of the application.
-- The file-header comment references `docs/theory/modules.md` for the convention that domain-specific invariants live with the domain rather than in a platform-wide spec.
+- The header says this spec checks that the access declarations are *present*. A separate router spec proves enforcement is *attached*.
+- The spec lives with the module rather than in a platform-wide spec. This way, deleting the domain doesn't break a shared table (see `docs/understand/modules.md`).
+- Adding a route to the module requires updating both the `it.each` table and the name list in the last test.

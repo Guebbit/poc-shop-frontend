@@ -1,35 +1,30 @@
 ---
 source: src/modules/stats/tests/e2e/actions.cy.ts
-sha256: b73b774972a5292eb93127c9278f0a00b85f4e0f183c131fb56fc706081fa3f0
-signature: 34e997e3c926fd2019279f3ea15986ee5741993f87ccefb4c016ca089eaf2131
-generated_at: 2026-11-10T05:51:02.187290+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c1255a32a826f4f70799127c9a284da87b8567ceabfeb505dfa03aae58c92eb5
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T12:53:27.995594+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-End-to-end test that drives the stats dashboard and product pages through the shared `actionTable` runner, verifying two user-visible behaviors: a page whose numbers cannot be loaded shows a single alert and recovers on reload, and a period with no data renders its empty-state copy instead of a blank table.
+Cypress e2e spec for the stats pages' failure and empty states. It declares four scenarios as data and passes them to the shared `actionTable` runner. Two scenarios check that an unreadable dashboard or product page shows one alert and recovers on reload. Two check that a period with no data shows its empty copy instead of a blank table.
 
 ## Key elements
-
-- **`EMPTY_PERIOD`** — Constant defining a single-day window (`2026-01-01`, interval `day`, UTC) used in empty-response bodies.
-- **`LIMITS`** — Constant (`maxRangeDays: 731`, `maxBuckets: 400`) included in empty-response bodies to satisfy the schema.
-- **`actionTable('stats', [ … ])`** — The single top-level call registering four cases under the `'stats'` group:
-  - *Sales load failure* — Intercepts `GET **/stats/sales*`, expects the `stats-load-error` alert, asserts recovery on reload.
-  - *Product load failure* — Resolves a product id via `cy.subjectId('product.rich')`, intercepts `GET **/stats/products/*`, same alert/recovery assertion.
-  - *Sales empty* — Supplies a body with `currencies: []` validated against `GetSalesStatsResponse`; asserts `[data-test=sales-empty]` is visible and `[data-test=sales-currency]` is not.
-  - *Products empty* — Supplies a body with `products: []` validated against `GetProductStatsResponse`; asserts `[data-test=products-empty]` is visible and `[data-test=products-table]` is not.
+- `actionTable('stats', [...])`: the only runtime call. It registers the four scenarios under the `'stats'` group.
+- `EMPTY_PERIOD`: the period an empty response reports. It is a single day, `2026-01-01`, with `interval: 'day'` and `timeZone: 'UTC'`.
+- `LIMITS`: the range caps stated beside every stats answer (`maxRangeDays: 731`, `maxBuckets: 400`).
+- Scenarios. All use the `manager` persona.
+  - **Dashboard read failure** (`kind: 'read'`): route `/en/sales/stats`, intercepts `GET **/stats/sales*` (operation `/stats/sales`), expects the `stats-load-error` alert.
+  - **Product page read failure** (`kind: 'read'`): `route` is a function. It resolves the id with `cy.subjectId('product.rich')` and returns `/en/sales/stats/products/<id>`. It intercepts `GET **/stats/products/*` (operation `/stats/products/{productId}`) and expects `stats-load-error`.
+  - **No sales** (`kind: 'empty'`): intercepts `/stats/sales` and answers with `{ period, limits, currencies: [] }`, validated against `GetSalesStatsResponse`. It expects `[data-test=sales-empty]` to show and `[data-test=sales-currency]` not to.
+  - **No products sold** (`kind: 'empty'`): route `/en/sales/stats`, intercepts `GET **/stats/products*` (operation `/stats/products`) and answers with `{ period, limits, products: [] }`, validated against `GetProductStatsResponse`. It expects `[data-test=products-empty]` to show and `[data-test=products-table]` not to.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — Provides the `actionTable` runner that interprets each case object (intercept setup, persona, failure/empty assertions, reload logic).
-- **`contracts/rest/schemas.zod.ts`** — Supplies `GetSalesStatsResponse` and `GetProductStatsResponse`, the Zod schemas used to validate the mocked empty response bodies before they are served to the app.
+- `tests/support/e2e/action-table.ts`: provides `actionTable`. This file supplies only the scenario descriptors (`name`, `persona`, `route`, `intercept`, `kind`, plus `alert` or the `emptyBody`/`emptySchema`/`empty` fields). The runner handles the intercepts and assertions.
 
 ## Notes
-
-- All four cases use `persona: 'manager'`; the runner handles the auth/login step.
-- The product-page route is a function (not a string) because it depends on a runtime-resolved subject id.
-- `emptySchema` is passed alongside `emptyBody` so the runner can validate the fixture against the contract before intercepting—catches schema drift in the test data itself.
-- The intercept `url` globs (`**/stats/sales*`, `**/stats/products/*`) are intentionally broad; the `operation` field narrows matching to the correct endpoint.
+- `route` can be a string or a function that returns a Cypress chain yielding a string (used for the product page).
+- The empty-state bodies are tied to the generated response schemas (`GetSalesStatsResponse`, `GetProductStatsResponse`, imported from the generated `contracts/rest.generated/schemas.zod`), so contract changes should surface here.
+- The `intercept.operation` values are OpenAPI-style paths. The product one uses the `{productId}` template.

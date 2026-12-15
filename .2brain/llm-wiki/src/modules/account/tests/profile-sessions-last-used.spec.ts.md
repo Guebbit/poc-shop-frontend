@@ -1,36 +1,33 @@
 ---
 source: src/modules/account/tests/profile-sessions-last-used.spec.ts
-sha256: aca7d7ff5a38d8bcaae6298c400b3b2844c0cd9a102ca77264ecf05ee555c7c5
-signature: 4cca345b7a683ab386ed38a455f273d393ca937cb913ecabe881fc92fa70391b
-generated_at: 2026-11-10T03:40:00.806271+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:28:40.078097+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-sessions-last-used.spec.ts
 
 ## Purpose
-
-Vitest unit test for `ProfileSessions.vue` that verifies the sessions panel renders each session's "last used" timestamp, sign-in start time, and (for `cookie`-mode sessions) the device label. It asserts these data-test-attribute hooks appear with correct localized text.
+Vitest unit spec for the `ProfileSessions` component. It checks that the sessions panel shows what a visitor needs to choose which device to revoke: the last-used time, the sign-in time, and (for `cookie`-mode sessions) the device label.
 
 ## Key elements
-
-- **`SESSION` / `SESSION_WITH_DEVICE`** — fixture objects of type `Session`; the second adds a `device` string (`"Firefox on Linux"`) to exercise the cookie-mode branch.
-- **`vi.mock('../stores/sessions.ts')`** — replaces the real Pinia store with a plain object exposing `sessions`, `fetchSessions`, `revokeSession`.
-- **`vi.mock('pinia')`** — overrides `storeToRefs` with an identity passthrough so the plain-object mock works in a read-only render test.
-- **`vi.mock('../stores/auth.ts')`** — stubs `useAccountAuthStore` with a `logoutEverywhere` vi.fn.
-- **`router`** — `createRouter` with `createMemoryHistory` and zero routes; only an instance is needed for the component to mount.
-- **`describe('the sessions list')`** — three assertions:
-  - `renders each session's last-used time` — checks `[data-test=session-last-used]` contains "Last used".
-  - `renders when each sign-in began` — checks `[data-test="session-started"]` contains "Signed in".
-  - `shows the device label when the session carries one…` — asserts `[data-test="session-device"]` appears exactly once with the fixture text.
+- `SESSION`: a non-current session fixture with `createdAt`, `expiration` and `lastUsedAt`, and no `device`.
+- `SESSION_WITH_DEVICE`: the same session with id `s2` and `device: 'Firefox on Linux'`.
+- `vi.mock('../stores/sessions.ts')` (`src/modules/account/stores/sessions.ts`): replaces `useAccountSessionsStore` with a plain object. It holds both fixtures plus stubbed `fetchSessions` and `revokeSession`.
+- `vi.mock('pinia')`: keeps the real Pinia exports but makes `storeToRefs` an identity function, because the mocked store is not a real Pinia store.
+- `vi.mock('../stores/auth.ts')` (`src/modules/account/stores/auth.ts`): stubs `useAccountAuthStore` with a `logoutEverywhere` mock.
+- `router`: a memory-history router with no routes, created only so the component has a router instance.
+- Tests in `describe('the sessions list')`:
+  - Renders the last-used time: `[data-test=session-last-used]` contains "Last used".
+  - Renders the sign-in time: `[data-test="session-started"]` contains "Signed in".
+  - Device label: `[data-test="session-device"]` appears only for the session with a device, so the texts equal `['Firefox on Linux']`.
 
 ## Relationships
-
-- **`src/modules/account/components/ProfileSessions.vue`** — the SUT; mounted via `@vue/test-utils` and queried through its `data-test` attributes.
-- **`tests/support/unit/wire-modules.ts`** — imported as `wireModulesIntoCore()`; called once at module scope to register any core module mocks the component depends on before tests run.
+- Mounts `src/modules/account/components/ProfileSessions.vue` with the Pinia, router, Vuetify and i18n plugins. The assertions rely on its `data-test` attributes and on the English "Last used" and "Signed in" strings.
+- Calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at import time, before the mocks and tests run. The file does not show what that helper does.
+- Uses `i18n` and `loadLocale` from `@/i18n` (the tests load `'en'`), `vuetify` from `@/ui/vuetify`, and the `Session` type from `@types`.
 
 ## Notes
-
-- `storeToRefs` is deliberately replaced with an identity function because the sessions mock is a plain object, not a real Pinia store. The comment in the file explains this; any future test that needs reactive unwrapping from the store must use a real Pinia store instead.
-- The mock path for the sessions store is relative (`../stores/sessions.ts`), so it must stay in sync with the component's import path if the directory structure changes.
-- `loadLocale('en')` is called in every test to ensure i18n strings are available before the assertion runs.
+- The tests only check that the text appears. They do not check the formatted time values.
+- Each test mounts a fresh wrapper with a new `createPinia()`. The Pinia instance is not really used, since both stores are mocked.
+- The `data-test` selector is written without quotes in the first test and with quotes in the others. Both forms work.
+- `wrapper.find(...)` in the first two tests only looks at the first matching element, so the assertions do not cover every session row.

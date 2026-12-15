@@ -1,37 +1,39 @@
 ---
 source: src/modules/cart/tests/use-cart-focus-refresh.spec.ts
-sha256: 518eb85c28bd34c12db1d93d113c2a5e992125961b2bc2955fe1c31820f50492
-signature: fa96b8197991b0c26b9078d38800f41e94a5061de9469b8678eab649d943f324
-generated_at: 2026-11-10T04:12:42.086887+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1737dcb76aa04fa2eb7fc5a758f7ab17cb2501e1169846dc827bbf91b7b9c14b
+context_sha256: 5505c1103ad987f09ce9570919330114c915ebaec75c143ae097dae3f580d59d
+generated_at: 2026-12-14T11:06:43.224289+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/use-cart-focus-refresh.spec.ts
 
 ## Purpose
-
-Unit tests for the `useCartFocusRefresh` composable. Verifies the cart page's refresh-on-return contract: a window focus or tab becoming visible triggers exactly one `getCart` read, a tab going hidden triggers none, an in-flight write is never overwritten by a read, and all listeners are torn down when the page scope is disposed.
+Vitest spec for the cart page's "refresh on return" behavior, implemented by `useCartFocusRefresh`. It checks that a window focus or a tab becoming visible reads the cart once, that a tab going hidden reads nothing, that a read is skipped while a write is in flight, and that no listeners remain after the page's effect scope is stopped.
 
 ## Key elements
-
-- **`openPage()`** — Simulates mounting the cart page: creates a Vue `effectScope`, runs `useCartFocusRefresh` inside it, and returns the active `useCartStore` instance for assertions.
-- **`setVisibility(state)`** — Spies on the `document.visibilityState` getter (mocking the value) and dispatches a `visibilitychange` event, mimicking browser behavior.
-- **`describe('coming back to the cart page')`** — Five cases covering focus-read, visibility-read, hidden-no-read, in-flight-write guard, and listener cleanup after scope stop.
-- **`vi.mock('@api', …)`** — Replaces the entire `@api` module with `vi.fn()` stubs so no network calls occur.
-- **`wireModulesIntoCore()`** — Wires the cart module into the shared core test harness before any tests run.
+- `wireModulesIntoCore()`: called at module load, before the tests run.
+- `vi.mock('@api', ...)`: replaces the whole cart API surface (`getCart`, `addCartItem`, `checkout`, `reorder`, etc.) with `vi.fn()` stubs.
+- `scope`: a module-level `EffectScope` that stands in for the cart page's setup. It is stopped and cleared in `afterEach`.
+- `openPage()`: gets the `useCartStore()` store, creates an effect scope, runs `useCartFocusRefresh` inside it, and returns the store.
+- `setVisibility(state)`: spies on the `document.visibilityState` getter to return `'visible'` or `'hidden'`, then dispatches a `visibilitychange` event.
+- `beforeEach`: clears `localStorage`, sets a fresh Pinia, resets all mocks, and makes `getCart` resolve to `aCart([['p1', 2]])` wrapped in `answered(...)`.
+- Test cases, all under `describe('coming back to the cart page')`:
+  - A `focus` event triggers one `getCart` call and populates `cartItems` (length 1).
+  - A visible `visibilitychange` does the same.
+  - A hidden `visibilitychange` makes no `getCart` call.
+  - A `focus` during an in-flight update makes no `getCart` call, and the store ends with quantity 5 once the write is answered.
+  - After `scope.stop()`, neither `focus` nor a visible `visibilitychange` calls `getCart`.
 
 ## Relationships
-
-- **`src/modules/cart/composables/use-cart-focus-refresh.ts`** — The system under test; its focus/visibility listeners and in-flight guard are what the assertions target.
-- **`src/modules/cart/store.ts`** — Supplies `useCartStore`; tests read the store's cart items and dispatch actions through it.
-- **`src/modules/cart/tests/cart-fixtures.ts`** — Provides the `aCart([['p1', 2]])` fixture used as the default `getCart` mock return value.
-- **`src/modules/cart/tests/cart-interleave.ts`** — Supplies `issue()` and the action constants used to stage an in-flight write whose settlement is controlled by the test.
-- **`tests/support/unit/async-answers.ts`** — Provides `answered()` to wrap fixture data in the promise shape the composable expects.
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore()` to register the cart module with the shared Pinia/Vue test environment.
+- `src/modules/cart/composables/use-cart-focus-refresh.ts`: the unit under test. It runs inside the effect scope created by `openPage`.
+- `src/modules/cart/store.ts`: supplies `useCartStore`. The tests assert on `cartItems` and use the store to start the in-flight write.
+- `src/modules/cart/tests/cart-fixtures.ts`: `aCart` builds cart payloads from `[productId, quantity]` pairs.
+- `src/modules/cart/tests/cart-interleave.ts`: exports `ACTIONS` and `issue(store, action)`, which start a store write that stays pending (the test uses the update action). The returned step exposes `answer(cart)` to resolve it and `settled` to await it.
+- `tests/support/unit/async-answers.ts`: `answered` wraps the mocked `getCart` resolution value.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` is called at the top of the file.
 
 ## Notes
-
-- Listeners are attached to `globalThis` (focus) and `document` (visibilitychange); the cleanup test dispatches both events *after* `scope.stop()` and asserts zero calls, confirming the composable unregisters on scope disposal.
-- The in-flight-write test uses `issue()` from `src/modules/cart/tests/cart-interleave.ts` to open a pending write, then dispatches focus *before* answering the write — the composable must skip the read while the write is unresolved.
-- `vi.waitFor` (Vitest polling assertion) is used instead of plain `await` because the read is event-driven and there is no explicit promise to await.
-- `localStorage.clear()` runs in `beforeEach`, suggesting the store or a dependency persists state there; tests must start from a clean slate.
+- In the write-in-flight test, `getCart` is `mockClear()`ed after `issue(...)`. This means the assertion only covers reads triggered by the focus event.
+- Tests that expect no read assert synchronously, directly after dispatching the event.
+- `setVisibility` uses `vi.spyOn`, and `vi.resetAllMocks()` in `beforeEach` resets mocks between cases.

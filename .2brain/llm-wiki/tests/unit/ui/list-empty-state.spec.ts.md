@@ -1,30 +1,26 @@
 ---
 source: tests/unit/ui/list-empty-state.spec.ts
-sha256: d4320cc5e635b60cbeae3be75ce5b221eeff24ea2cf3c019c40b33ff119c6f69
-signature: 80caff040096ae7b5b73d0f5e7d0e4b7810fb2618ef84ab9416452a2f92b4f3c
-generated_at: 2026-11-10T08:27:11.079756+00:00
-model: ollama:qwen3.8:27b
+source_sha256: d4320cc5e635b60cbeae3be75ce5b221eeff24ea2cf3c019c40b33ff119c6f69
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T15:10:11.790629+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/list-empty-state.spec.ts
 
 ## Purpose
-
-Unit test for `ListEmptyState.vue`, the shared "no rows" empty-state component. It verifies three rendering contracts: the title text and decorative icon appearance, the conditional `actions` slot, and attribute fallthrough to the component root.
+Vitest unit spec for `ListEmptyState.vue`, the shared "no rows" state component. It pins the component's icon styling, its optional actions slot, and the pass-through of extra attributes to the Vuetify root element.
 
 ## Key elements
-
-- **`mountState`** — factory helper that mounts `ListEmptyState` with a fixed `title` prop (`"Nothing here"`), the `Inbox` icon from `lucide-vue-next`, a `data-test="empty"` attribute, an optional `slots` record, and the shared Vuetify plugin registered globally.
-- **"shows the title and a decorative secondary icon"** — asserts the title text is rendered, the `<svg>` carries the `text-secondary` class, and `aria-hidden="true"` is present (decorative, not semantic).
-- **"renders the actions slot only when given"** — asserts the `actions` slot content is absent by default and appears when a slot is supplied.
-- **"lets other attributes reach the root"** — asserts a non-prop attribute (`data-test`) falls through to the component's root element.
+- `mountState(slots?)`: test helper that mounts `ListEmptyState` with `title: 'Nothing here'`, `icon: Inbox` (from `lucide-vue-next`), a `data-test="empty"` attribute, optional slots, and the Vuetify plugin installed globally.
+- Test "shows the title and a decorative secondary icon": checks the title text is rendered, and that the `svg` has the `text-secondary` class and `aria-hidden="true"`.
+- Test "renders the actions slot only when given": checks that a `[data-test=go]` button is absent by default and present when an `actions` slot is passed.
+- Test "lets other attributes reach the root": checks that `data-test` on the mounted component appears on the root element.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- It has no graph neighbors; it is a standalone spec.
+- It imports the component under test, the shared Vuetify instance, and `Inbox` from `lucide-vue-next`, but none of these are tracked as dependency-graph neighbors.
 
 ## Notes
-
-- The icon is **`aria-hidden="true"`** by contract — it is purely decorative. Any future change to make it a meaningful/icon-button icon must update this assertion.
-- Attribute inheritance is tested via the `attrs` key in `mount()` options (not `props`), which is the Vue 3 fallthrough mechanism. This is distinct from passing a regular prop.
-- The component is always mounted inside the Vuetify plugin context (`global.plugins`); the empty-state UI (e.g., `text-secondary`) depends on Vuetify's theme classes being available.
+- The `actions` slot is passed as an HTML string, so it is compiled as a template by `@vue/test-utils`.
+- The attribute test relies on the root element receiving fallthrough attrs. The file's header comment describes this as reaching the "Vuetify root".

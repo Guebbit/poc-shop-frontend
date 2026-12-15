@@ -1,0 +1,26 @@
+---
+source: scripts/audit/tier-parity/run-tier-parity.ts
+source_sha256: 714b68983bac382fcbdba0845b42b3828b74a47587d3339a0ee8eecb2eca3aca
+context_sha256: bf9618bc8517f4e587292ce6eeac8cf49f8e9bbfcb6adc3abf1bdeae4e42c593
+generated_at: 2026-12-14T09:28:53.541873+00:00
+model: claude-code:claude-sonnet-5-5
+---
+
+# scripts/audit/tier-parity/run-tier-parity.ts
+
+## Purpose
+Command-line entry point for the tier-parity check, run with `npm run audit:tier-parity` from the repo root. It prints the differences between neighbouring tiers that `tier-parity.yaml` does not explain. It is a report: it exits 0 whatever it finds.
+
+## Key elements
+- **Top-level script (no exports):** a single `console.log` call that chains three functions from `./tier-parity`:
+  1. `loadConfig` reads `scripts/audit/tier-parity/tier-parity.yaml`.
+  2. `tierParity` takes `process.cwd()` and the loaded config and computes the differences.
+  3. `formatReport` turns the result into the text that gets printed.
+
+## Relationships
+- Depends only on `scripts/audit/tier-parity/tier-parity.ts`, which provides `loadConfig`, `tierParity` and `formatReport`. This file contains no comparison logic of its own and only wires those functions to the working directory and stdout.
+
+## Notes
+- The config path is built from `process.cwd()` rather than `__dirname` or `import.meta`. The file is meant to be byte-identical in a CommonJS repo and an ESM repo, and each of those two constructs exists in only one of them. The script therefore has to be run from the repo root.
+- Findings never change the exit code. Only an error from git itself, such as a tier's branch missing in the local repo, stops the script.
+- It has a `#!/usr/bin/env tsx` shebang.

@@ -1,31 +1,27 @@
 ---
 source: tests/e2e/specs/harness.antibot.cy.ts
-sha256: 2a4493576e543ab85958d65ab4b4f774171e680a6f6937ae6b421fc4b204a0d7
-signature: 2a4493576e543ab85958d65ab4b4f774171e680a6f6937ae6b421fc4b204a0d7
-generated_at: 2026-11-10T06:43:29.263375+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2a4493576e543ab85958d65ab4b4f774171e680a6f6937ae6b421fc4b204a0d7
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:42:51.534818+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/harness.antibot.cy.ts
 
 ## Purpose
-
-Verifies that the antibot shard/matrix run actually boots the human-challenge provider (altcha). Without this check, a mis-wired run would silently pass every `*.antibot.cy.ts` journey by falling into the "provider is off" branch. This spec is the canary that confirms the harness wiring is correct.
+A Cypress end-to-end spec that verifies the antibot run boots a backend with the human-challenge provider enabled. Every `*.antibot.cy.ts` spec depends on that provider. The functional run never executes this spec (`ANTIBOT_SPEC_GLOBS`). The spec guards against a mis-wired shard/matrix entry. Without it, such a run would pass every antibot journey's "provider is off" branch silently.
 
 ## Key elements
-
-- **`describe('The antibot run')`** — Top-level suite; visits `/en` in `beforeEach` to establish a session before making API assertions.
-- **`it('boots a backend whose human-challenge provider is altcha, and serves its challenge')`** — Makes two HTTP requests:
-  - `GET {apiUrl}/config` → asserts `body.antibot.provider === 'altcha'`.
-  - `GET {apiUrl}/antibot/challenge` → asserts HTTP 200.
-  - Reads `apiUrl` from `cy.env(['apiUrl'])` (Cypress env variable set by the run harness).
+- `describe('The antibot run')`: the only suite. Its `beforeEach` visits `/en`.
+- Test `boots a backend whose human-challenge provider is altcha, and serves its challenge`:
+  - Reads `apiUrl` through `cy.env(['apiUrl'])`.
+  - Requests `${apiUrl}/config` and asserts `body.antibot.provider` equals `'altcha'`.
+  - Requests `${apiUrl}/antibot/challenge` and asserts the status is `200`.
+- The `// requires-module: none` header comment marks the spec as needing no module.
 
 ## Relationships
-
-No graph neighbors; this file has no imports or cross-file dependencies (noted by the `requires-module: none` comment).
+No graph neighbors. The file imports nothing. It talks only to the running backend over HTTP (`/config`, `/antibot/challenge`), at an `apiUrl` supplied by the Cypress environment. Its header comment mentions `ANTIBOT_SPEC_GLOBS` and the other antibot specs, but only as documentation.
 
 ## Notes
-
-- Excluded from the functional run via `ANTIBOT_SPEC_GLOBS` — it only executes in the dedicated antibot shard.
-- Relies on `cy.env('apiUrl')` being injected by the matrix/shard configuration; will fail at runtime (not compile time) if the variable is unset.
-- The single assertion pair (config + challenge) is deliberately minimal: it proves the provider is wired and serving, not that individual challenge semantics are correct.
+- It is a harness sanity check, not a user journey. It is meant to fail loudly if the antibot run is configured without the provider.
+- `apiUrl` is wrapped in `String(...)` before being used in URLs.

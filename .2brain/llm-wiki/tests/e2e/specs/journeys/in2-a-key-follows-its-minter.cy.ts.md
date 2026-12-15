@@ -1,35 +1,44 @@
 ---
 source: tests/e2e/specs/journeys/in2-a-key-follows-its-minter.cy.ts
-sha256: 36b067d134df4a3f3c84789d89f8a377d438b4ca802d1384b7d23945d4b786c2
-signature: e428558312cb0a007acb9e97ff792c4f84c24db2b7119fd336a1ce27e7456a01
-generated_at: 2026-11-10T07:08:48.016257+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 548ad36e117037726fde0f7e0c59e5f4ea4aedb632de7d2428d5d65e7a0f7ac5
+context_sha256: 8becb073a0226d6253cc775dbdb87c90e3746f45d6c86e36db70f702e41f5811
+generated_at: 2026-12-14T14:07:58.809545+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/in2-a-key-follows-its-minter.cy.ts
 
 ## Purpose
-
-End-to-end journey test (IN2) that verifies the invariant "a key is only as good as its minter": an API key's effective permissions and liveness track the minter's current role and status in real time. It promotes a shopper to admin, mints a single-permission read key, then confirms that banning the minter yields 401, demoting yields 403 (floored to customer rules), and restoring either state brings the key back to 200.
+Cypress end-to-end journey "IN2 · A key follows its minter". It shows that an API key is only as valid as the account that minted it. A shopper promoted to administrator mints a read-only key. The story then bans, unbans, demotes and re-promotes that account, and finally removes its authenticator app. At each step it checks how the key behaves. The spec requires the modules `account, api-keys, users, webhooks`.
 
 ## Key elements
-
-- **`GIVEN`** — the sole permission minted on the key: `'read:WebhookSubscription'`.
-- **`DAY_MS`** — key TTL (1 day), passed to `datetimeLocalIn` for the expiry field.
-- **`AuditRowLike`** — local minimal interface (`action`, `actorRole`) used to assert the ban appears in the audit log.
-- **`describe('IN2 · A key follows its minter')`** — single test case that walks the full lifecycle: mint → read → moderator denial → admin ban → 401 → unban → 200 → demote → 403 → re-promote → 200 → audit confirmation.
-- **`enrolAuthenticatorApp()`** — armed during setup; without it a staff role grants no permissions and no key can be minted.
+- `GIVEN` – the single permission the key is granted (`read:WebhookSubscription`).
+- `DAY_MS` – one day in milliseconds, used as the key's lifetime via `datetimeLocalIn`.
+- `ONE_STEP_MS` – 31 s wait, longer than one TOTP step, so the next code is newer than the last one used.
+- `KEY_NAME` – `in2-reader`, the name used in the create form and to find the key in the list.
+- `expectKeyStatus(status)` – visits `/en/api-keys` and asserts the key row's `data-status` chip (`active`, `suspended` or `revoked`).
+- `AuditRowLike` – minimal audit row shape (`action`, `actorRole`).
+- A single `it` that runs the story in order:
+  1. The promoted minter enrols an authenticator app and creates the key through the UI. The key reads with 200.
+  2. A moderator sees no `user-manage-access` control. A direct `deactivate` call is refused with 403 `ROLE_MANAGEMENT_REQUIRED`, and the key still reads.
+  3. The root admin bans the minter through the access dialog. The key then gets 401 and the list shows `suspended`.
+  4. `activate` restores the key (200, `active`).
+  5. `revoke-role` makes the key get 403. Re-assigning the admin role brings back 200.
+  6. The audit log is polled for an `admin.user.banned` row with `actorRole` `admin`.
+  7. The minter logs in through the 2FA challenge and removes the authenticator app. The key then gets 401 and its status is `revoked`.
 
 ## Relationships
-
-- **`tests/support/e2e/harness.ts`** — supplies `requestWithKey` (issues an API request authenticated by a minted secret) and `loginDevice` (obtains a device token for the moderator's `refusedWith` call).
-- **`tests/support/e2e/integrator.ts`** — supplies `datetimeLocalIn(ms)` to produce the `datetime-local` string for the key-expiry input.
-- **`tests/support/e2e/security-steps.ts`** — supplies `enrolAuthenticatorApp` (enrolls a TOTP authenticator so the promoted role actually takes effect).
-- **`tests/support/e2e/steps.ts`** — supplies `eventually` (poll until the audit row appears) and `refusedWith` (assert a specific HTTP status + error code on a failed request).
+- `harness.ts`: provides `requestWithKey` (calls the API with the secret key), `loginDevice` (a device session for the moderator) and `totpCodeFor` (TOTP codes from the secret).
+- `integrator.ts`: provides `datetimeLocalIn` for the key's expiry field.
+- `security-steps.ts`: provides `enrolAuthenticatorApp` (returns the TOTP secret) and `loginToChallenge` (logs in up to the 2FA challenge).
+- `steps.ts`: provides `eventually` (polling for the audit row and the final 401) and `refusedWith` (asserts the moderator's refused request).
 
 ## Notes
-
-- The file header declares `requires-module: account, api-keys, users, webhooks`; the test will fail if any of those modules is absent.
-- The moderator step verifies both the **UI** (no ban control rendered) and the **API** (403 `ROLE_MANAGEMENT_REQUIRED`)—a two-layer assertion.
-- Ban/unban/demote transitions are exercised via `cy.apiAs` (direct API calls) except the ban itself, which goes through the UI access dialog to exercise that specific path.
-- The audit-log check uses `eventually` (retry-until) because the audit write may be async relative to the ban response.
+- The authenticator removal step must stay last. Removing the app revokes all of the minter's keys, and the earlier steps need the key alive.
+- Three different outcomes are distinguished on purpose:
+  - A banned minter gives 401 and a `suspended` status.
+  - A demoted minter gives 403, because the key floors to the customer rules the minter holds now.
+  - A removed authenticator gives 401 and a `revoked` status, which is permanent.
+- The enrolment comment says a staff role grants nothing until an authenticator app is armed, and a key lends only what its minter holds.
+- The fixed `cy.wait(ONE_STEP_MS)` is deliberate. The backend accepts each TOTP step only once, so only real time produces a newer code. The ESLint no-unnecessary-waiting rule is disabled on that line.
+- The spec also relies on custom Cypress commands (`cy.restore`, `cy.accountInRole`, `cy.accountOf`, `cy.apiAs`, `cy.loginAs`, `cy.switchUser`, `cy.logout`, `cy.step`) that are not defined in this file or imported from it.

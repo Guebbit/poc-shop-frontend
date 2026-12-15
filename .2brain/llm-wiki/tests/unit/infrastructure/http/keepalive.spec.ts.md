@@ -1,34 +1,35 @@
 ---
 source: tests/unit/infrastructure/http/keepalive.spec.ts
-sha256: f1671db0ab693768343c9b8100d550633855fec1b1e9cdc569f4e3ca89a60fbb
-signature: cadaa663e0a959ff59586ad56fe3eaa7dfcef4c50acd702e48889c736f4b8e20
-generated_at: 2026-11-10T07:58:54.019665+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7364f5e229a8be2adccaf111b46a8fde653557064ad42d1c5ab1cfb08e2d6222
+context_sha256: f3aee53747232d7c18eceecf33421717fe382c64e130385a84bab846c6f174f4
+generated_at: 2026-12-14T14:46:44.690293+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/keepalive.spec.ts
 
 ## Purpose
-
-Unit tests for `sendKeepalive`, the last request a page can issue while it is being torn down. Verifies that the call uses native `fetch` with `keepalive: true` (not axios, which dies with the page), carries the correct authentication depending on session mode, is a no-op when unsigned, and never throws to the caller.
+Unit tests for `sendKeepalive`, the one request a page may still make while it is closing. The tests pin down that it uses `fetch` with `keepalive` (axios would die with the page). They also check that it carries whatever the session credential adds, and that it stays silent when nobody is signed in, since such a request could only return a 401.
 
 ## Key elements
-
-- **`fetchMock`** — `vi.fn` stub replacing global `fetch`; resolves `200` by default, rejectable per-call.
-- **`beforeEach`** — fresh Pinia instance, global `fetch` stub, and `instance.defaults.baseURL` pinned to `http://api.test`.
-- **`afterEach`** — clears all mocks.
-- **`describe('sendKeepalive')`** — four cases:
-  - *bearer mode*: asserts URL, method, `keepalive: true`, `Authorization` header, and JSON-serialised body.
-  - *cookie mode*: asserts `credentials: 'include'` is set and **no** `Authorization` header is present.
-  - *unsigned*: asserts `fetch` is never called.
-  - *failure*: asserts a rejected `fetch` does not propagate a throw (fire-and-forget semantics).
+- `fetchMock`: a `vi.fn` stub of `fetch` that resolves a 200 `Response` for every call. It is installed with `vi.stubGlobal` in `beforeEach`.
+- `beforeEach`: creates and activates a fresh Pinia, stubs `fetch`, and sets the axios `instance` base URL to `http://api.test`.
+- `afterEach`: calls `vi.clearAllMocks()`.
+- Test 1, the happy path: after `signInForTest` with an `authorize` that sets `Authorization: Bearer tok-123`, `sendKeepalive('PATCH', '/cart/items/p1', { quantity: 3 })` must call `fetch` exactly once with:
+  - URL `http://api.test/cart/items/p1`
+  - method `PATCH`
+  - `keepalive: true`
+  - `credentials: 'include'`
+  - the `Authorization` header from the credential
+  - body `JSON.stringify({ quantity: 3 })`
+- Test 2: with no signed-in user, `fetch` is never called.
+- Test 3: if `fetch` rejects (`Error('gone')`), `sendKeepalive` does not throw, because nobody is left to read the result.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- `tests/support/unit/fake-session.ts`: provides `signInForTest`, which puts the session store into a signed-in state. It optionally takes an `authorize(headers)` hook that simulates what the credential adds to the request headers.
 
 ## Notes
-
-- The SUT is called **synchronously** in tests (no `await`); the "swallows a failed send" case only verifies the synchronous call path doesn't throw — it does **not** assert that the rejection is actually caught downstream.
-- Cookie-mode test relies on `startCookieSession()` to flip internal state; without it the store defaults to bearer mode.
-- `fetchMock` is installed via `vi.stubGlobal`, not `vi.mock('fetch')`, so the SUT's reference to the global `fetch` is what gets intercepted.
+- The module under test (`sendKeepalive`) and the axios `instance` (used only to set the base URL) are imported via the `@/infrastructure/http/` path alias.
+- Pinia is reset per test, so the signed-in state does not leak between tests.
+- The `cookie` mode mentioned in the header comment (credential adds nothing) is not tested directly. Only the bearer-token case is.
+- `vi.clearAllMocks()` clears call history but the `fetchMock` implementation stays in place. The `mockReturnValueOnce` rejection in test 3 applies to a single call.

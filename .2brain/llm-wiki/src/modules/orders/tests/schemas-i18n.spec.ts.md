@@ -1,32 +1,33 @@
 ---
 source: src/modules/orders/tests/schemas-i18n.spec.ts
-sha256: 5ea71bab9498cf10f52e6a18c66fb2246412d25cb9af585ab039113fb51b8fe1
-signature: bbcc893b40cb9ae94067bb67ce46b22e62b79e1e5cd573f7698feff4e15fbe0e
-generated_at: 2026-11-10T05:04:50.167435+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f4977e74361c2dbea8beff38700a22ebf3a59e78beb58a706fbe3b5b47c17c57
+context_sha256: e635689e199577994ea52b6e3940916a27a99fedb4532ed9aa7e60c1c998b609
+generated_at: 2026-12-14T12:02:05.700136+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/schemas-i18n.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the orders module's Zod schemas and its own Italian locale dictionary (`locales/it.json`) agree: every message key the schemas resolve at parse time exists in the dictionary, and the Italian strings are genuinely Italian (not copies of English). It runs against the real `vue-i18n` instance with modules wired through the shared test helper, so a message frozen in the wrong language would fail.
+A Vitest spec that checks the orders module's Zod schemas and its Italian locale dictionary agree. It uses the real vue-i18n instance, with modules wired in the way `src/main.ts` does. It parses invalid values through the schemas and asserts that the messages follow the active locale. It doesn't re-prove the thunked-message mechanism. That is covered once, with an invented schema, in `tests/cross-cutting/schemas-i18n.spec.ts`. This file covers only orders-specific facts, so removing the module folder also removes this coverage.
 
 ## Key elements
-
-- **`setLocale(locale)`** — calls `loadLocale` and awaits `nextTick()` so Vue reactivity settles before assertions run.
-- **`messagesOf(schema, value)`** — runs `schema.safeParse(value)` and returns the array of issue `message` strings (or `[]` if valid). Accepts a structural (duck-typed) parameter so it does not import Zod.
-- **`describe('orders schema messages')`** — the suite. `beforeAll` calls `wireModulesIntoCore()` then sets locale to `'en'`; `afterEach` resets to `'en'`.
-  - *"resolves every field message in Italian"* — switches to `'it'`, feeds `{ email: 'nope' }` through `ordersSchema`, and asserts the message matches `itMessages['orders-form']['email-invalid']`.
-  - *"resolves the shipping-address messages in Italian: required and too long"* — switches to `'it'`, then feeds a near-valid address with an empty `street` (expecting `error-required`) and a 21-char `zip` (expecting `error-too-long` with `{max}` interpolated to `'20'`) through `shippingAddressCorrectionSchema`.
+- `setLocale(locale)`: calls `loadLocale` from `@/i18n`, then awaits `nextTick()`.
+- `messagesOf(schema, value)`: runs `safeParse` and returns the issue messages, or `[]` if parsing succeeds.
+- `describe('orders schema messages')`:
+  - `beforeAll` calls `wireModulesIntoCore()` and sets the locale to `en`.
+  - `afterEach` resets the locale to `en`.
+- Three tests, each switching to `it` first:
+  - `ordersSchema` with a bad email produces `orders-form.email-invalid`.
+  - `orderCreateSchema` with a bad email and empty `items` produces `orders-form.email-invalid` and `order-create-page.error-no-lines`.
+  - `shippingAddressCorrectionSchema` gives `shipping-address-form.error-required` for an empty `street`. A 21-character `zip` gives `error-too-long` with `{max}` replaced by `20`.
 
 ## Relationships
-
-- **`src/modules/orders/schemas.ts`** — the spec imports `ordersSchema` and `shippingAddressCorrectionSchema` and drives them with invalid values to check the messages they emit.
-- **`tests/support/unit/wire-modules.ts`** — the spec calls `wireModulesIntoCore()` in `beforeAll` to register the orders module's locale dictionaries on the global i18n instance, replicating production wiring.
+- `src/modules/orders/schemas.ts` (imported as `../schemas`): supplies `ordersSchema`, `orderCreateSchema` and `shippingAddressCorrectionSchema`, the schemas under test.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` registers the modules' locale dictionaries and related wiring on the real i18n instance. It is imported by relative path.
 
 ## Notes
-
-- This spec is deliberately **domain-local**: it proves *this* module's schemas and *this* module's dictionary agree. The general "thunked Zod message re-resolves at parse time" mechanism is proven separately in `tests/cross-cutting/schemas-i18n.spec.ts`. Deleting the orders folder removes this coverage rather than breaking a spec that belongs to another module (see `docs/theory/modules.md`).
-- A mocked `t` is intentionally avoided: a mock would only confirm a key was looked up, which stays true even if the message is frozen in the wrong language. The real `vue-i18n` instance guarantees the final string is checked.
-- The "too long" assertion uses `.replace('{max}', '20')` to verify the `vue-i18n` named-parameter interpolation is populated, not left as a literal `{max}`.
+- Expected Italian strings are read from the orders module's Italian locale JSON dictionary, not hard-coded. A missing key shows up as `undefined`, and the `arrayContaining`/`toEqual` assertions then fail.
+- The spec deliberately uses the real i18n instance rather than a mocked `t`. A mock would still pass if a message were frozen in the wrong language.
+- The first two tests use `arrayContaining`. The shipping-address tests use exact equality, so each must yield exactly one message.
+- `afterEach` restores `en`, so the locale doesn't leak between tests.

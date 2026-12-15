@@ -1,30 +1,27 @@
 ---
 source: src/kernel/work-counts.ts
-sha256: d7adfd20c1d07710518f2d28650aa890bc718cbee9f317e2f911634182905a93
-signature: 72f23682aef9b5c88912ac24a924573d412b1c7cb79d8e4b36f6cde59149cc27
-generated_at: 2026-11-10T03:17:34.096917+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ede070e53e102521cf1933f4e1a6caf264e59ffa76a11081852099a3486bbdf4
+context_sha256: d5ad0e7869bfe4685dd9080842ee00f3b304578244656ae0fb1d9f3e90b964bd
+generated_at: 2026-12-14T10:07:02.269595+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/work-counts.ts
 
 ## Purpose
-
-Holds the reactive "open-work" counts shown as badges on the staff navigation. It exists so that the screen manifests that *read* a badge count never need to import the `shop-tasks` module that *writes* it, keeping the dependency direction one-way through this thin kernel file.
+Holds the open-work counts shown on the staff nav badges in a module-level reactive store. Screens that wear a badge can read their count without importing the module that fills it. There is one writer (`shop-tasks`, from `GET /shop-tasks/summary`) and many readers (the manifests of the modules that own the screens).
 
 ## Key elements
-
-- **`useWorkCount(key)`** – Returns a `ComputedRef<number | undefined>` for a single `ShopWorkSummary` key. `undefined` means either nothing has been fetched yet or the caller lacks permission for that screen (the key is absent).
-- **`setWorkCounts(next)`** – Replaces the entire internal ref with a new `ShopWorkSummary` object. Intended to be called exactly once per summary fetch.
-- **`clearWorkCounts()`** – Resets the internal ref to an empty object; call when the person who populated the counts leaves the shop context.
-- **`counts` (module-level `ref<ShopWorkSummary>`)** – The single shared source of truth. Not exported; all access goes through the three functions above.
+- `WorkCounts`: a readonly record of screen key to `number | undefined`. A key the caller may not open is absent.
+- `useWorkCount(key)`: returns a `ComputedRef<number | undefined>` for one screen's count. It is `undefined` while nothing has been read, or when the caller may not open that screen.
+- `setWorkCounts(next)`: replaces all counts with the latest server summary.
+- `clearWorkCounts()`: resets the counts to `{}`, for when the person who read them is gone.
 
 ## Relationships
-
-- **`src/modules/shop-tasks/composables/use-shop-work-feed.ts`** — The sole *writer*. It calls `setWorkCounts` (and likely `clearWorkCounts`) after consuming `GET /shop-tasks/summary`, so the kernel ref always mirrors the latest server response for the active shop session.
+- `src/modules/shop-tasks/composables/use-shop-work-feed.ts` is a neighbor in the dependency graph. The file's own docs name `shop-tasks` as the single writer, which fills the store from its summary endpoint. This file does not import that module.
+- Readers are the manifests of other modules that own badged screens. They call `useWorkCount`.
 
 ## Notes
-
-- The key names are dictated by the `ShopWorkSummary` type from `@types`; this file defines no domain vocabulary of its own. Adding a new screen means extending that type, not editing this module.
-- An absent key is a deliberate permission signal (the user cannot open that screen), not an error. Readers should treat `undefined` as "no badge," not "zero."
-- `setWorkCounts` replaces the whole object in one assignment; it is not a merge. The writer must always pass a complete summary.
+- The state is a single module-level `ref`, shared by all readers and the writer.
+- Keys are whatever the writer's summary names (e.g. `salesOrders`). The kernel defines no module-specific keys.
+- `setWorkCounts` replaces the whole object. It does not merge.

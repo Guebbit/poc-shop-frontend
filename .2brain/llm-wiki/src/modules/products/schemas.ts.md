@@ -1,35 +1,37 @@
 ---
 source: src/modules/products/schemas.ts
-sha256: 6547e2912877c8416632c0c5182868119b1229a44829db0d5da2720d6b7714d0
-signature: f83758a046bbe3c43bb6f9f3907076dcee62fc97743f565faabaebe30f3f08c5
-generated_at: 2026-11-10T05:22:01.311748+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 33b0ab7b809e9b4c9fb7eca4b5de6c2e8cbce9fdcfce70c81a2eccbb9ecc372d
+context_sha256: fda78a25c2eda397b1dfdcfc1d65a9b617d4b60433c34af43a264bbcd83ab0d0
+generated_at: 2026-12-14T12:21:36.758163+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/schemas.ts
 
 ## Purpose
-
-Defines Zod validation schemas for the product create/edit forms. Schemas are derived from the API contract's own constraints (regex, max lengths) so the client never validates more loosely than the server. Also encodes the API's three-signal translation model (upsert / delete / leave-untouched) in a single shape.
+Zod schemas for the product create/edit forms. They are built from the API contract's own constraints (title/description max lengths, the price regex), so the form can't validate more loosely than the server. Translatable fields live in a per-locale `translations` map, and the schema is shaped so error paths identify the locale.
 
 ## Key elements
-
-- **`productsTitleSchema`** (internal) — string, `min(1)`, `max` from `createProductBodyTranslationsTitleMax`.
-- **`productsPriceSchema`** (internal) — takes the raw typed string, runs `normalizeAmount(typed, getCurrentLocale())`, then pipes through a regex check using `createProductBodyPriceRegExp`.
-- **`productTranslationFieldsSchema`** (internal) — `{ title, description? }` mirroring the API's `ProductTranslationFields`. `description` is `.optional()` (not `.nullish()`); omitting the key is the "unset" signal.
-- **`productTranslationSlotSchema`** (internal) — `productTranslationFieldsSchema.nullable()`. `null` means "delete this locale" and intentionally skips title/description validation.
-- **`productTranslationsSchema`** (exported) — `z.record(z.string(), productTranslationSlotSchema)`. One entry per BCP 47 locale tab open in the form. Error paths are `['translations', <locale>, <field>]`.
-- **`productsSchema`** (exported) — the full form object: `price` (required), `translations` (required), and all other fields `.nullish()`. Includes `imageUrl` as `z.string().min(1).nullish()` (`null` clears, `''` is invalid).
+- `productsSchema` (exported): validates the whole product form.
+  - `price` is required.
+  - `translations` is validated per locale.
+  - `id`, `active`, `purchasable`, `releaseDate`, `allowBackorder`, `restockDate`, `requiresShipping`, `noWithdrawal`, `weight`, `categories`, `tags`, `createdAt` and `updatedAt` are optional or nullable.
+  - `imageUrl` is `min(1)` and nullish: `null` clears the image, and `''` is rejected.
+- `productTranslationsSchema` (exported): `z.record(z.string(), slot)`, keyed by BCP 47 locale tag.
+- `productTranslationSlotSchema` (internal): the translation fields object, or `null`. `null` means "delete this language" and skips title/description validation.
+- `productTranslationFieldsSchema` (internal): a required `title` plus an optional `description`.
+  - `description` uses `.optional()`, not `.nullish()`, because the write contract has no `null` arm for it.
+- `productsTitleSchema` (internal): a string of at least 1 character and at most `createProductBodyTranslationsTitleMax`.
+- `productsPriceSchema` (internal): a string that is first normalized with `normalizeAmount(typed, getCurrentLocale())`, then piped into a regex check against `createProductBodyPriceRegExp`. This lets locale-formatted input such as `41,50` pass.
 
 ## Relationships
-
-- **`ProductCreate.vue` / `ProductEdit.vue`** — parse the form state with `productsSchema.safeParse(...)`, then group the resulting `error.issues` by `issue.path[1]` (the locale) to render per-tab error badges.
-- **`schemas.spec.ts`** — unit tests for schema pass/fail cases against the API contract values.
-- **`schemas-i18n.spec.ts`** — verifies that error messages resolve to the correct translated string for a given locale (validates the thunk pattern).
+- `src/modules/products/views/ProductCreate.vue` and `src/modules/products/views/ProductEdit.vue` run `safeParse` on these schemas. They group the resulting Zod issues by `path[1]` (the locale) to decide which language tab gets an error badge.
+- `src/modules/products/tests/schemas.spec.ts` and `src/modules/products/tests/schemas-i18n.spec.ts` are the specs for the schemas and their localized messages.
+- It also imports `createProductBody*` constants from `@api/schemas` (the generated API contract), plus `translate` and `getCurrentLocale` from `@/i18n`.
 
 ## Notes
-
-- **Error messages are thunks** (`() => translate(...)`), not static strings. They resolve at `parse()` time so the message follows whatever locale is active then. Do not replace with eager strings.
-- **Price is a string, not a number.** The schema validates the normalized *string* form against the contract regex. Decimal-place enforcement is the server's job.
-- **`z.record` iterates only keys present in the input.** A locale the form never opened produces no issues; this matches the API's "absent key = leave alone" semantics and requires no extra schema arm.
-- **`description` is `.optional()`, not `.nullish()`.** The write contract has no `null` arm for description; sending `null` would be a contract violation.
+- Error messages are thunks (`error: () => translate(...)`), so they resolve at parse time and follow the current locale.
+- Issue paths are `['translations', <locale>, 'title']`, not a flat `'title'`. The views depend on this shape, so changing it breaks the tab badges.
+- `z.record` only validates locales present in the parsed value. A locale with no tab contributes no issues.
+- An absent key in the translations map means "leave alone". That needs no schema arm.
+- The price schema only checks the format. The allowed decimal places for the currency are left to the server.

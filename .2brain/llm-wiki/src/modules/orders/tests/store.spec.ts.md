@@ -1,42 +1,41 @@
 ---
 source: src/modules/orders/tests/store.spec.ts
-sha256: 1d2000bc1fd3a8d7d5c3b9bcb0b467e6692cff191e55030e8897d5ac4226beaa
-signature: 8712fa1b615f7d85f1c769c73a7e0a60ce614120ba4f70e35948551c081663b0
-generated_at: 2026-11-10T05:05:30.537484+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:02:52.995984+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/store.spec.ts
 
 ## Purpose
-
-Unit tests for the `useOrdersStore` Pinia store. The `@api` client module is mocked in its entirety so that each store action can be exercised against canned responses without network I/O. The suite covers every store action except `checkout`, which lives in the cart store and is covered in `src/modules/cart/tests/store.spec.ts`.
+Unit tests for `useOrdersStore` (`../store`). The `@api` client module is mocked directly, and the store's actions are exercised against canned responses. The file's own logic under test is `fetchInvoice`, the one call that returns a binary Blob instead of a JSON envelope. Checkout is deliberately not covered here. `POST /cart/checkout` empties the cart, so `useCartStore` owns it and `src/modules/cart/tests/store.spec.ts` tests it.
 
 ## Key elements
-
-- **`vi.mock('@api', …)`** — replaces all 14 API functions (`listOrders`, `searchOrders`, `getOrderById`, `updateOrderById`, `deleteOrderById`, `hardDeleteOrderById`, `restoreOrderById`, `getOrderInvoice`, `listOrderCreditNotes`, `getOrderCreditNote`, `getOrderTimeline`, `addOrderNote`, `deleteOrderNote`, `exportOrders`) with `vi.fn()` stubs that resolve to fixture values. Also mocks the `OrderSortItem` enum used by the store to drop sorts the API would refuse.
-- **`RESPONSES`** — object of pre-built JSON responses, each validated once at module load via `contractResponse` against its generated Orval schema (e.g. `schemas.ListOrdersResponse`).
-- **`ORDER` / `INVOICE` / `TIMELINE_PAGE` / `CREDIT_NOTES` / `EMPTY_PAGE`** — top-level fixture constants; `ORDER` is built with the `anOrder` factory, `INVOICE` is a raw PDF `Blob`.
-- **`describe('useOrdersStore')`** — top-level suite; `beforeEach` resets Pinia and clears all mocks. Sub-describes mirror each store action:
-  - `fetchOrders` — asserts `ordersList` is populated from the envelope `items`.
-  - `fetchPaginationOrders` — asserts default `{ page: 1, pageSize: 10 }` and pass-through of explicit values.
-  - `updateOrder` — asserts path param + body split; validates body against `UpdateOrderByIdBody` schema.
-  - `deleteOrder` / `hardDeleteOrder` / `restoreOrder` — verify each calls its own client function and **not** the others; `restoreOrder` also checks the cache write.
-  - `fetchInvoice` / `fetchCreditNote` — assert the binary `Blob` passes through untouched (no envelope unwrap).
-  - `fetchCreditNotes` / `fetchTimeline` — assert envelope unwrapping and default/explicit page params.
-  - `addNote` — asserts body shape, `Idempotency-Key` header presence, and returned entry.
-  - `deleteNote` — asserts `(orderId, noteId)` passthrough.
-  - `exportOrdersCsv` — asserts query criteria are forwarded without paging fields and a `File` is returned.
+- **Fixtures**
+  - `ORDER`: built with `anOrder`.
+  - `ROW`: an order list item built with `anOrderListItem`.
+  - `INVOICE`: a PDF `Blob`.
+  - `TIMELINE` and `TIMELINE_PAGE`: timeline entries and the page that wraps them.
+  - `CREDIT_NOTES`: credit-note list items.
+  - `EMPTY_PAGE`: an empty paginated envelope whose `meta` includes `totalPages`, because the store's `search` reads it for `pageTotal`.
+- **`RESPONSES`**: every JSON answer, wrapped once with `contractResponse(schemas.<Op>Response, …)` so it is checked against the generated response schema. The covered operations are list, search, get, update, delete, hard-delete, restore and billing correction. The invoice Blob has no schema, so it is not in this object.
+- **`vi.mock('@api', …)`**: replaces every orders client function with a `vi.fn` that resolves a default answer. `exportOrders` resolves a CSV `File`. `OrderSortItem` is also stubbed, because the store reads that sort enum to drop a sort the API would refuse.
+- **`searchAnswers(status)`**: queues one search response containing a single row with the given status.
+- **`describe('useOrdersStore')`**: each test starts with a fresh Pinia and `vi.clearAllMocks()`.
+  - `fetchOrders`: reads `items` out of the paginated envelope. The test uses a non-empty page so it can tell "read the items" from "read nothing".
+  - `fetchPaginationOrders`: defaults to page 1 and size 10, and passes an explicit page and size through. Both calls go through `searchOrders`.
+  - Merging a list row over a cached order: the merge unsets a list field the row omits (`paidAt`) and keeps a detail-only field (`userId`).
+  - A list row that disagrees with a freshly read order, such as a changed status: the next `fetchOrder` hits `getOrderById` again. A row that agrees with the cached order is served from the cache with no refetch.
+  - `updateOrder`: sends the id in the path and `{ email }` in the body. It validates the body against `schemas.UpdateOrderByIdBody` with `contractRequest`.
+  - `correctBillingAddress`: sends the whole address, including the VAT number. It caches the returned order. It also bumps `documentsRevision`, and the test uses fake timers to check a second documents re-read after the reissue lands. The visible part of the file ends partway through this test.
 
 ## Relationships
-
-- **`src/modules/orders/store.ts`** — the module under test; this spec imports `useOrdersStore` and exercises every exported action.
-- **`tests/support/unit/fixtures.ts`** — provides the `anOrder` factory used to build the `ORDER` fixture with realistic field values.
-- **`tests/support/unit/orval-fixture-schema.ts`** — provides `contractResponse` (and `contractRequest`) which validate fixture objects against the generated Orval response/request schemas at test time, catching drift between fixtures and API contracts.
+- **`src/modules/orders/store.ts`**: the system under test, `useOrdersStore`.
+- **`src/modules/orders/tests/order-fixtures.ts`**: provides `anOrderListItem` for list rows.
+- **`tests/support/unit/orval-fixture-schema.ts`**: provides `contractRequest` and `contractResponse`. These check fixtures and request bodies against the generated `@api/schemas` (Orval) schemas.
 
 ## Notes
-
-- `fetchInvoice` and `fetchCreditNote` return raw `Blob`/`File` objects, not JSON envelopes, so they have no `contractResponse` validation and are asserted with `toBe` (identity) rather than `toEqual`.
-- `EMPTY_PAGE.meta` includes `totalPages: 1` because `store.ts` reads `meta.totalPages` to set `pageTotal`; omitting it would not represent a real response.
-- Soft delete (`deleteOrder`) and hard delete (`hardDeleteOrder`) are intentionally separate store methods rather than a boolean flag; the tests assert mutual exclusion (each calls only its own client function) to guard against accidental destructive calls.
-- Checkout (`POST /cart/checkout`) is explicitly out of scope here; see `src/modules/cart/tests/store.spec.ts`.
+- Fixtures are validated against the real generated response schemas, so a fixture that drifts from the API contract fails here.
+- `updateOrder` is tested with `email` only, because that is the only field `UpdateOrderByIdRequest` carries. `status` is not one of its fields.
+- Several tests cast `contractResponse(...)` results `as never` to feed `mockResolvedValueOnce`.
+- Some mocked endpoints return raw values instead of validated envelopes: `listOrderCreditNotes` returns `{ items }`, `getOrderTimeline` returns `TIMELINE_PAGE`, and `addOrderNote` returns the first timeline entry.
+- `anOrder` is imported from the cart module's test fixtures (`@/modules/cart/tests/cart-fixtures.ts`), not from the orders fixtures.

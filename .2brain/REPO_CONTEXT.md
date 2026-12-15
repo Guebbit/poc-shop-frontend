@@ -12,7 +12,7 @@ _Canonical 2brain context source for AI editors._
 
 ## Where to look
 
-- **First contact with an unfamiliar codebase** → `.2brain/llm-wiki/OVERVIEW.md` for orientation, then `.2brain/modules/boilerplate-vue-frontend_INDEX.md` for the module map.
+- **First contact with an unfamiliar codebase** → `.2brain/llm-wiki/OVERVIEW.md` for orientation, then `.2brain/modules/target-repo_INDEX.md` for the module map.
 - **Editing or reading a source file** → read `.2brain/llm-wiki/<path>.md` first (page path = source path + `.md`). It carries the file's purpose, key elements, graph neighbours, and gotchas not in the source.
 - **"How is this structured?" / "where does X live?"** → `.2brain/arch/overview.md`, then the component page it points to.
 - **"How do I run / build / test / deploy this?"** → `.2brain/EXECUTION.md`.
@@ -23,39 +23,45 @@ Artifacts describe commit `d80f8749cb7d9c4b072fdde51ae798daba3fbff8`. Before rel
 
 ## Most-used code
 Change these with care — widely depended on:
-- `orvalMutator()` (365 edges)
-- `wireModulesIntoCore()` (186 edges)
-- `error()` (120 edges)
-- `parseOrvalFixture()` (81 edges)
-- `asStub()` (79 edges)
-- `aProblem()` (64 edges)
+- `wireModulesIntoCore()` (233 edges)
+- `asStub()` (148 edges)
+- `error()` (142 edges)
+- `signInForTest()` (105 edges)
+- `orvalMutator()` (97 edges)
+- `parseOrvalFixture()` (95 edges)
+- `aProblem()` (79 edges)
 - `scripts` (61 edges)
-- `eventually()` (44 edges)
-- `contractRequest()` (36 edges)
-- `useCartStore` (35 edges)
+- `eventually()` (54 edges)
+- `contractBody()` (45 edges)
 
 ## Cross-cutting flows
-- Contract-First Generation Pipeline (OpenAPI/AsyncAPI → Client → Stores → Views)
-- AsyncAPI Module Fragments Merged into Bundled Contract
-- Docker Deployment Modes (Dev vs Production)
-- API Domain Families
-- System Probe Endpoints
-- CI Composite Actions
-- Security & Supply-Chain Pipeline
-- Contract Freshness Guard (spec → generated code)
-- Paired Backend Integration Pattern
-- Nightly Test Quality Workflows
-- Shared CI Setup Actions
-- Authorization Model (Rules, Roles, Vocabulary)
-- Guebbit Favicon and Brand Icon Set
-- Foundation Group Modules
-- E2E Image Validation Fixtures
+- Scheduled workflows reporting via notify-failure
+- Workflows that check out the paired backend
+- Backend-owned contract synced into this repo
+- Modules that contribute to shell or sibling slots instead of importing
+- Session credential, cookies and step-up flow
+- Cart write and checkout integrity mechanisms
+- Components the order page mounts from sibling modules
+- Modules contributing buttons to the product-actions slot
+- Consent-gated telemetry documentation
+- Contract-first codegen pipeline (backend specs to regenerate to generated clients)
+- HTTP transport: interceptors, single-flight, step-up and reauth prompt
+- Sharded e2e runner (run-shards, balancer, process, verdict, durations)
+- Browser storage inventory sources
+- Module system core concepts
+- Session and route access control flow
+- Guebbit favicon and brand icon set
+- Audit skills governed by RULES.md
+- Open web-defence findings on this frontend
+- Audit skills governed by shared RULES.md
+- Browser storage declarations joined by regenerate
+- Copy terms merged from shared and module YAML
 
 ## Index Metadata
 - Provider: `ollama`
 - Model: `qwen3.8:27b`
-- Index revision: `b9c113a8b88afb2c95c12d26f6926d0af7b38b745fd9236c3c92b9ac8d34fcc4`
-- Indexed chunks: `7649`
+- Index revision: `4fdef094a53307f8cfff95e2846cb271403a4f4187948ad8edc1024ac6288b7b`
+- Indexed chunks: `11532`
 - Memory entries: `0`
 
 ## Query

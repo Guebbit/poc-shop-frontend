@@ -1,29 +1,33 @@
 ---
 source: tests/unit/scripts/e2e/cents.spec.ts
-sha256: 8e89b44bb05388d32831838b182484442951abacf8059032ffe896446b538032
-signature: 8e89b44bb05388d32831838b182484442951abacf8059032ffe896446b538032
-generated_at: 2026-11-10T08:15:05.309233+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8e89b44bb05388d32831838b182484442951abacf8059032ffe896446b538032
+context_sha256: 991577148e10a154833734390fe863495370d71605c5e30729a4146e87752570
+generated_at: 2026-12-14T14:58:48.554209+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/cents.spec.ts
 
 ## Purpose
-
-Unit tests for the `cents` and `sumCents` helpers in `scripts/e2e/cents.ts`. They verify that monetary strings read off a screen are correctly parsed into integer cent values regardless of locale formatting (decimal comma vs. point, symbol position, surrounding prose), and that the helpers fail loudly rather than silently zeroing out unparseable text.
+Vitest unit tests for `scripts/e2e/cents.ts`, which reads a money amount off a screen as an integer number of cents so that amounts can be compared regardless of how each locale formats them.
 
 ## Key elements
-
-- **`describe('cents')`** — parameterised table (`it.each`) covering five locale/prose variants (`€85.00`, `85,00 €`, `€1,234.50`, `1.234,50 €`, `Shipping Standard — €5.00`) and asserting the expected integer cent value.
-- **Error-case test** — `cents('free')` must throw with a message that quotes the offending text (`no amount in "free"`).
-- **`describe('sumCents')`** — three cases: mixed-locale array sums to the correct total, an empty array returns `0`, and an array containing a non-amount string throws (`no amount`) instead of silently contributing zero.
+- `describe('cents')`: a table-driven (`it.each`) test that checks `cents()` on these inputs:
+  - `'€85.00'` → 8500
+  - `'85,00 €'` → 8500
+  - `'€1,234.50'` → 123450
+  - `'1.234,50 €'` → 123450
+  - `'Shipping Standard — €5.00'` → 500
+- A test that `cents('free')` throws an error containing `no amount in "free"`, so the message names the unreadable text.
+- `describe('sumCents')` tests:
+  - Mixed spellings are added: `['€71.00', '9,00 €']` → 8000.
+  - An empty list gives 0.
+  - A list containing a text with no amount (`['€1.00', 'n/a']`) throws an error containing `no amount`. Such a text is not counted as zero.
 
 ## Relationships
-
-- **`scripts/e2e/cents.ts`** — the sole module under test. The spec imports `cents` and `sumCents` from that file (four levels up to the project root, then back into `scripts/e2e/`).
+- Imports `cents` and `sumCents` from `scripts/e2e/cents.ts`, the only module under test, via a relative path (`../../../../scripts/e2e/cents`).
+- Uses `describe`, `expect` and `it` from `vitest`.
 
 ## Notes
-
-- The spec is a **unit** test despite living under a `tests/unit/scripts/e2e/` path; it exercises pure string-parsing logic, not an actual e2e flow. The `e2e` directory reflects the *domain* of the helper (screen-read amounts), not the test tier.
-- `sumCents` is explicitly tested to **reject** non-amount entries rather than skip them — a deliberate contract the spec guards against a future "be lenient" refactor.
-- Import path uses `../../../../` (four levels) to reach `scripts/e2e/cents.ts` from the nested test directory.
+- The cases cover both decimal-point and decimal-comma locales, with the currency symbol before or after the number. They also cover amounts embedded in surrounding text, such as the shipping label.
+- Failure is deliberate: input with no digit throws, in both `cents` and `sumCents`, rather than returning 0.

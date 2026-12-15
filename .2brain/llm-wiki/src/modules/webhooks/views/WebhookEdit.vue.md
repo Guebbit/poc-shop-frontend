@@ -1,40 +1,39 @@
 ---
 source: src/modules/webhooks/views/WebhookEdit.vue
-sha256: 388e224444502fe1a118920ca8c1c496309ae63b8520b8efe77130313092f848
-signature: 388e224444502fe1a118920ca8c1c496309ae63b8520b8efe77130313092f848
-generated_at: 2026-11-10T06:17:45.143541+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 37930149b68001cae71dabdd06e6345b3a32266761832e42bb4d2e9ed44c290a
+context_sha256: febdc802559837c0a97766685baa0c46b67647a4e865828207e552b97108d1ed
+generated_at: 2026-12-14T13:20:12.518240+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/views/WebhookEdit.vue
 
 ## Purpose
-
-Webhook subscription edit page. Loads the target record by route `id` and presents a three-field form (URL, description, event types) for updating it. Deliberately excludes irreversible or audited actions (secret-ring rotation, enable/disable) that belong on the detail page, following the same edit/detail split used by the `users` module.
+Edit page for a webhook subscription. It loads the record by route `id` and shows a form for `url`, `description` and `eventTypes`. Secret-ring actions and the on/off switch are not here. They live on the detail page, so this form only edits plain fields.
 
 ## Key elements
-
-- **Named component block (`<script>`)** — Declares `name: 'WebhookEditPage'` so the SFC has a stable identifier in devtools and `<KeepAlive>`; necessary because `<script setup>` cannot set it.
-- **`WebhookEditForm` interface** — The local shape (`url`, `description`, `eventTypes`) passed to the shared form-validation composable.
-- **`useStructureFormValidation<WebhookEditForm>`** — Provides `form`, `formErrors`, `isDirty`, `isSubmitting`, `resetForm`, `handleSubmit`, `activateAutoHydrate`, `applyServerErrors`. Validation schema comes from `webhookEditSchema`.
-- **`activateAutoHydrate`** — Binds the fetched `currentSubscription` back into the form once it resolves; gated behind `holdWhileSubmitting` to avoid clobbering mid-save.
-- **`useLeaveGuard(isDirty, …)`** — Prompts before navigation when the form is dirty; `markSaved()` suppresses the prompt after a successful save.
-- **`useStaleRecord` / `useBlockingError`** — Handle 412 (record changed server-side) with a "Reload latest" action; other API errors surface as an inline blocking alert on the form.
-- **`submitForm`** — Validates, converts the payload via `toRequestBody` (mapping empty-string `description` → `null`), calls `updateSubscription`, then toasts success or routes the error into the stale / blocking-error handlers.
-- **`watchSubscription`** (from store) — Triggers a fetch whenever the route `id` changes; a 404/403 is handled by `useMissingRecord` redirecting to the Error page.
-- **`asideFields`** — Computed `DetailFieldRow[]` for the right-hand summary card (id, created-at, updated-at with `lucide` icons).
-- **Template** — `ItemDetailLayout` → `ItemDetailHero` (title falls back: URL → route id → i18n page title) → `CardDetail` with the `<form>` → `RecordAsideCard` → action buttons linking to `WebhookTarget` detail page.
+- **Named script block**: exports `name: 'WebhookEditPage'`, because `<script setup>` can't declare a component name.
+- **`id` prop**: the optional route param for the subscription id.
+- **Store wiring**: takes `watchSubscription`, `updateSubscription`, `fetchEventCatalog` and `fetchSubscription` from `useWebhooksStore()`. Takes `currentSubscription`, `eventCatalog`, `loadingEventCatalog` and `loadingSubscriptions` via `storeToRefs`. The catalogue is fetched on mount.
+- **`streamLocked`**: computed from `isStreamLocked(currentSubscription.eventTypes, eventCatalog)`. When true, the `url` and `eventTypes` fields are disabled and a hint is shown. A description-only save is still possible.
+- **Form**: `useStructureFormValidation<WebhookEditForm>` with `webhookEditSchema`. It revalidates on locale change and toasts `generic.fix-errors` when invalid.
+- **Hydration**: `activateAutoHydrate(holdWhileSubmitting(...))` fills the form from `currentSubscription` and doesn't overwrite it while a submit is in flight.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`**: warns before a dirty form is lost. `markSaved()` lifts the guard after a successful save.
+- **`submitForm`**: clears the form error, then runs `handleSubmit`. The body is built with `toRequestBody('UpdateWebhookSubscriptionBody', …)`, so a cleared description becomes `null` instead of `''` (which would be a 422). It then calls `updateSubscription(id, body)`, calls `markSaved()` and shows a success toast. A missing `id` is a no-op.
+- **Error handling**: `useBlockingError` gives `formError`, `reportFormError`, `warnFormError` and `clearFormError`. `useStaleRecord` handles a 412 response: it shows a warning and a "Reload latest" button that refetches with `forced: true`. Other errors go through `applyServerErrors`, and unmapped ones go to `reportFormError`.
+- **`watchSubscription(() => id, { onError: useMissingRecord() })`**: selects and loads the record when the id changes. A missing or forbidden record leaves for the Error page.
+- **`heroTitle` / `heroDescription`**: the hero shows the URL, falling back to the id and then the page title. The description is shown through `formatText`.
+- **`asideFields`**: id, created and updated rows for the aside summary, using `formatDateTime`. `RecordAsideCard` and `DetailFieldRow` are imported, but the template that uses them is cut off in the provided content.
+- **Template**: `ItemDetailLayout`, `ItemDetailHero`, `CardDetail`, a `<form>` with `v-text-field`/`v-select` inputs, submit and reset buttons, and `InlineErrorAlert`. The fields sit in a `<fieldset>` disabled while `loadingSubscriptions`. Test hooks use `data-test`: `webhook-url`, `webhook-description`, `webhook-event-types`, `webhook-edit-form-error` and `webhook-reload-latest`.
 
 ## Relationships
-
-- **`src/modules/webhooks/schemas.ts`** — Imports `webhookEditSchema` (Zod schema) which drives client-side validation and the `toRequestBody` type narrowing.
-- **`src/modules/webhooks/store.ts`** — Calls `watchSubscription`, `fetchSubscription`, `updateSubscription`, `fetchEventCatalog`; reads `currentSubscription`, `eventCatalog`, and loading flags via `storeToRefs`.
-- **`src/modules/webhooks/tests/webhook-edit-view.spec.ts`** — Unit/spec tests for this component (mounts it, asserts form rendering, submit flow, stale-record UI).
+- `src/modules/webhooks/store.ts`: supplies the subscription state, event catalogue, loading flags and the fetch/update/watch actions.
+- `src/modules/webhooks/schemas.ts`: `webhookEditSchema` validates the form.
+- `src/modules/webhooks/domain/event-options.ts`: `eventOptionProps` renders the event select items, and `isStreamLocked` decides the field locking.
+- `src/modules/webhooks/tests/webhook-edit-view.spec.ts`: the view's test spec.
+- `src/infrastructure/utils/logger.ts` and `src/modules/account/views/TwoFactorChallenge.vue` are graph neighbors, but nothing in the visible content shows a direct interaction with them.
 
 ## Notes
-
-- The two `<script>` blocks are intentional: the non-setup block exists *solely* to set the component `name`. Do not merge them.
-- `toRequestBody` is critical: Vuetify renders a cleared text field as `''`, but the API contract expects `null` for "no description." Sending `''` produces a 422.
-- The `eventTypes` select uses the *name* string as both `item-title` and `item-value`; the catalogue is fetched once on mount and cached in the store.
-- 412 handling is layered: `useStaleRecord` intercepts the error *before* `applyServerErrors` runs, so a stale response never appears as a generic server error.
-- The form is fieldset-disabled while `loadingSubscriptions` is true, preventing edits during the initial fetch.
+- Errors are shown in place on the form, so they don't affect the detail page's separate blocked state for secret-ring and delete actions.
+- The event catalogue is read with `void fetchEventCatalog()` on mount. The comment says failures land in the composable's error state, not as a rejection.
+- Field errors appear only when `showFormErrors` is true, through `fieldErrorProps`.

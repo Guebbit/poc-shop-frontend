@@ -1,38 +1,34 @@
 ---
 source: tests/e2e/specs/journeys/op28-demoted-while-at-work.cy.ts
-sha256: cdadd671be25a41a7f94d0e7c53a8572034c4035ade12e7f9eb6a3003ce1cefd
-signature: 0e5dd6449e56c3e0a8dfffbd44b10970b0125d2213440cdda220761d44c56ce0
-generated_at: 2026-11-10T07:15:34.213137+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 62ec36aa3d4533755b5be05e6f4b029a819458a9af11e9a7c93ddd3f49e45c60
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:14:52.497388+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op28-demoted-while-at-work.cy.ts
 
 ## Purpose
-
-E2E journey test verifying the full lifecycle of a role revocation mid-session: a warehouse worker loses their role while inside the stock room, the server rejects the next write, the SPA reflects the demotion without a reload, a re-grant only appears on the next load, and a ban (deactivation) severs the session entirely until lifted.
+A Cypress end-to-end journey (OP28) checking what happens when an administrator revokes a warehouse worker's role while they have the stock room open. It verifies that the server refuses the worker's next action at once, that the page follows without a reload, and that a ban ends the session and blocks fresh sign-ins until it is lifted. It declares `requires-module: account, inventory, users`.
 
 ## Key elements
-
-- **`MovementsLike`** (local interface, not exported) — minimal shape `{ items?: unknown[] }` used to type the API response for stock-movement comparison before/after a refused write.
-- **`describe('OP28 · Demoted while at work')`** — single test suite; `beforeEach` visits `/en`, calls `cy.restore()`, and re-visits `/en` to reset app state.
-- **`it('the page follows a demotion on its next refused call, and a ban ends the session')`** — the sole test case, structured as a sequence of `cy.step(...)` narrative markers that walk through:
-  1. Warehouse worker is authenticated and inside the stock room (`/en/inventory`).
+- `MovementsLike`: a local interface for the part of a stock-movement list the test counts (`items?: unknown[]`).
+- `describe('OP28 · Demoted while at work')`: one suite. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- Single `it` test, written as a sequence of `cy.step(...)` stages:
+  1. Log in as `warehouse`, open `/en/inventory`, and confirm the receipt form is present and the menu links include `/en/inventory`.
   2. Admin revokes the role via `POST /users/:id/revoke-role`.
-  3. A receipt submission is refused; movements list is unchanged.
-  4. Admin menu disappears and the browser is redirected to `/en` (customer-only view) without a reload.
-  5. Customer features (cart, orders) remain accessible.
-  6. Re-grant via `POST /users/:id/assign-role` is invisible until `cy.reload()`.
-  7. Admin deactivates the account (`POST /users/:id/deactivate`); visiting a staff page shows the login screen; a fresh `POST /account/login` returns 4xx.
-  8. Admin reactivates (`POST /users/:id/activate`); `cy.loginAs('warehouse')` succeeds and the staff menu reappears.
+  3. The worker submits a receipt through the form (product autocomplete, quantity 4). The test compares the admin-read movements list for the product before and after and expects the item count to be unchanged.
+  4. Without a reload, `[data-test=admin-menu]` disappears and the pathname becomes `/en`.
+  5. The user is still signed in as a customer: `[data-test=pinned-Cart]` exists and `/en/orders` shows `#orders-list-page`.
+  6. Admin re-assigns the `warehouse` role. After `cy.reload()`, the menu links include `/en/inventory` again.
+  7. Admin deactivates the user. Visiting `/en/inventory` shows `#login-page`, and a direct `POST {apiUrl}/account/login` with the account's credentials returns a status between 400 and 403.
+  8. Admin activates the user, `cy.loginAs('warehouse')` works, and the menu again includes `/en/inventory`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports `adminMenuLinks`, a selector helper that returns the set of admin-menu link hrefs used to assert the staff menu's presence or absence throughout the journey.
+- Imports `adminMenuLinks` from `tests/support/e2e/steps.ts` and uses it to read the staff menu link targets and assert `/en/inventory` is present or restored.
 
 ## Notes
-
-- The `// requires-module: account, inventory, users` directive at the top declares the backend modules this test exercises; CI may use it to gate execution.
-- All custom commands (`cy.accountOf`, `cy.accountInRole`, `cy.subjectProduct`, `cy.step`, `cy.loginAs`, `cy.apiAs`) are registered in the shared support layer, not in this file.
-- The single long `it` block is intentional: each `cy.step` call is a narrative checkpoint, not a separate assertion. A failure at any step aborts the remaining sequence.
-- The test verifies *server-side* role enforcement on every request (no client-side permission cache), which is the core invariant the story guards.
+- The test also relies on custom Cypress commands (`cy.restore`, `cy.accountOf`, `cy.accountInRole`, `cy.subjectProduct`, `cy.loginAs`, `cy.apiAs`, `cy.step`) that are not defined in this file.
+- The test reads `apiUrl` through `cy.env(['apiUrl'])` and calls the login endpoint with `failOnStatusCode: false` so the refusal status can be asserted.
+- The ledger check uses an admin API read rather than the UI, because the worker's own view is no longer authorised after the demotion.
+- Per the module comment, a role being widened is not pushed to the page, so the re-grant only appears after a reload. Narrowing is noticed the first time the server refuses a call.

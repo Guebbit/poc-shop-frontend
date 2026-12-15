@@ -1,45 +1,54 @@
 ---
 source: src/modules/products/store.ts
-sha256: e2536278570a06b114b2e5840524d355632d8f0924b0f17e5a103ebf6f9e4ad4
-signature: e877df22de88444ebb7b866de1ac709e6304154a76d94558764bd7ef1eaf1cfa
-generated_at: 2026-11-10T05:22:17.682954+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3e7759b262cd6fe4ba8c9c65fa7742299c3c8a2e3129b84402367e7ec0f0cc72
+context_sha256: ee6be5d000c6e41cc32bc3af5f9996c9e58d0a299da19d4847a5f6082ffa8a0c
+generated_at: 2026-12-14T12:21:58.622978+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/store.ts
 
 ## Purpose
-
-Pinia store for the products domain. It declares the CRUD/search endpoints once, hands them to `useStructureCrudApi` (from `@guebbit/vue-toolkit`) to derive dictionary, pagination, caching, and optimistic-update state, then layers on a hard-delete action, a facets read, image-upload (multipart) branching, and a translation-locale fallback that the toolkit has no shape for.
+Pinia store (`useProductsStore`) for the products domain. It declares the product CRUD and search endpoints once and passes them to `useStructureCrudApi` from `@guebbit/vue-toolkit`. The toolkit derives the dictionary, filters, pagination, caching, optimistic updates and rollback from them. The file also holds product-specific helpers: multipart upload handling, a cache-invalidation export, and batched id lookups.
 
 ## Key elements
-
-- **`useProductsStore`** – The main Pinia store (`'products'`). Exposes `products` (dictionary), `productsList`, `filters`, pagination state, and CRUD actions (`addProduct`, `createProduct`, `updateProduct`, `deleteProduct`, `fetchProducts`, `fetchProduct`, etc.).
-- **`invalidateProductsCache`** – Fire-and-forget helper that marks all product queries stale via TanStack `queryClient.invalidateQueries` with the `['products']` prefix. Exported for cross-module writes (e.g. cart/checkout moving stock).
-- **`CreateProductData` / `UpdateProductData`** – Payload types that extend the API request types with an optional `imageUpload?: Blob`. Callers always pass `translations` as an object; JSON-string encoding for multipart happens inside the store.
-- **`ProductsFilters`** – Search-criteria type (everything in `SearchProductsRequest` minus pagination, `id` as a single string, `sort` as a CSV string).
-- **`configuredFallbackLocale` / `fallbackOnlyManifest`** – Produce a minimal `Language` row when `GET /locales` is unavailable (404), so `TranslationTabs` can still render.
-- **`idBatches` / `SEARCH_ID_BATCH`** – Splits id lists into ≤100-item slices for the search endpoint's `id` array.
-- **Multipart / JSON branching** – `create` and `update` internally choose between the JSON and multipart API calls based on whether `imageUpload` is present; `update` with upload uses `uploadThenClear` to send a JSON PATCH for `null` clears after the multipart PUT.
+- **`useProductsStore`**: the Pinia store. It exposes the toolkit-derived state and actions under product-specific names:
+  - Data: `products`, `productsList`, `currentProduct`, `selectedProductId`, `filters`, `loading`, `isLoading`, `pageCurrent`, `pageSize`, `pageTotal`, `pageItemList`.
+  - Record mutators: `addProduct`, `dropProduct`.
+  - Fetch actions: `fetchProducts`, `fetchPaginationProducts`, `watchSearchProducts`, `fetchProduct`, `watchProduct`, `fetchAny`, `fetchMultiple`.
+  - Write actions: `createProduct`, `updateProduct`, `deleteProduct`, `deleteTarget`.
+  - The file's opening docs say it also adds a hard-delete action and a facets read. That code is past the visible part of the file.
+- **Endpoint config passed to `useStructureCrudApi`**:
+  - `list` calls `listProducts`.
+  - `search` calls `searchProducts`.
+  - `get` calls `getProductById`.
+  - `create` and `update` choose between JSON and multipart endpoints.
+- **`CreateProductData` / `UpdateProductData`** (exported types): the JSON write body plus an optional `imageUpload: Blob`. `translations` stays an object in these types.
+- **`invalidateProductsCache()`** (exported): calls `queryClient.invalidateQueries` with the key prefix `['products']`. This marks every list, page, search and record stale and refetches what is on screen. The call is fire-and-forget.
+- **`ProductsFilters`** (internal type): `SearchProductsRequest` without pagination, `id` and `sort`. `id` is a single string and `sort` is a CSV string.
+- **`idBatches` / `searchBatch`** (internal): split ids into slices of at most `SEARCH_ID_BATCH` (100, the contract's cap on `id`). Each slice is loaded with one `searchProducts` call.
+- **`configuredFallbackLocale` / `fallbackOnlyManifest`** (internal): build a single-tab `Language` manifest for `TranslationTabs`. They read `APP_FALLBACK_LOCALE` from runtime config, then `VITE_APP_FALLBACK_LOCALE`, then `'en'`. The manifest is used when `GET /locales` is unavailable.
+- **`TRANSLATION_LOCALES_KEY`**: the cache key `['translation-locales']` for the locale manifest the product forms read. The comment says `isLoading` matches on it.
 
 ## Relationships
-
-- **`src/modules/products/index.ts`** – Barrel that re-exports `useProductsStore`, `invalidateProductsCache`, and the data types so the rest of the app imports from the module root.
-- **`src/modules/products/views/ProductCreate.vue`** – Calls `createProduct` with a `CreateProductData` payload (including optional `imageUpload`).
-- **`src/modules/products/views/ProductEdit.vue`** – Calls `updateProduct` / `deleteProduct`; reads `currentProduct`, `loading`.
-- **`src/modules/products/views/ProductTarget.vue`** – Consumes `selectedProductId`, `deleteTarget`, `resetAll` for the target/restore flow.
-- **`src/modules/products/views/ProductsList.vue`** – Drives `fetchPaginationProducts`, `watchSearchProducts`, `filters`, and pagination bindings.
-- **`src/modules/products/composables/use-product-lines.ts`** – Sibling composable in the same module; likely reads from `useProductsStore` for line-related data or shares the product dictionary.
-- **`src/modules/products/tests/store.spec.ts`** – Unit tests for the store's CRUD, filter mapping, and multipart/JSON branching logic.
-- **`src/modules/products/tests/products-store.ts`** – Test helper (mock or fixture) consumed by the other spec files.
-- **`src/modules/products/tests/product-lines.spec.ts`, `product-view.spec.ts`, `products-list-view.spec.ts`, `product-fresh-stock.spec.ts`** – Spec files that exercise views/composables which in turn consume the store.
+- **API and types**: it imports the endpoint functions from `@api` and the types from `@types`. This includes `searchProducts`, `getProductById`, the create/update variants (JSON and multipart), `deleteProductById`, `hardDeleteProductById`, `restoreProductById`, `getCatalogFacets` and `listLocales`.
+- **Infrastructure**:
+  - `queryClient`: used for cache invalidation.
+  - `useSessionStore`: imported.
+  - `omitNulls` and `uploadThenClear` (forms utilities): imported. `uploadThenClear` is used in `update`.
+  - `boundOf` (money utilities) and `sortTokensOf` (sort utilities): used by `search` to convert price filters and the sort CSV.
+  - `getCurrentLocale` from `@/i18n`: used by `search`.
+  - `runtimeValue`: used for the fallback locale.
+- **Neighbors**: the neighbor files are not shown, so the exact calls into the store are not visible here. Their names suggest the following:
+  - `src/modules/products/index.ts` is the barrel. The comment on `invalidateProductsCache` says it is exported through the barrel.
+  - `src/modules/products/views/ProductsList.vue`, `src/modules/products/views/ProductCreate.vue`, `src/modules/products/views/ProductEdit.vue` and `src/modules/products/views/ProductTarget.vue` are the views.
+  - `src/modules/products/composables/use-product-lines.ts` is a composable.
+  - `src/modules/products/tests/store.spec.ts`, `src/modules/products/tests/products-store.ts` and the other specs in `src/modules/products/tests/` are the tests.
 
 ## Notes
-
-- `translations` is **always an object** at the call-site level. The store is the single place that JSON-string-encodes it for multipart requests. Passing `undefined` would serialize to the literal string `"undefined"` in a multipart field, so the key is omitted entirely instead (spread-conditional pattern).
-- `PATCH` semantics: omitting `translations` leaves all locales untouched; sending an empty map is different. The store deliberately omits the key rather than sending `{}`.
-- `filters.id` is a single string at the form/URL level; the store wraps it into the one-element array the API contract requires.
-- `filters.sort` is a CSV string (e.g. `"-price,title"`) at the form level; `sortTokensOf` converts it to the token list the API expects.
-- Price bounds go through `boundOf` to handle locale-aware decimal separators.
-- `invalidateProductsCache` is intentionally fire-and-forget: a failed background refetch leaves the stale cache visible (no flicker), and no caller needs the promise.
-- The `active` filter is admin-only; the public storefront forces `active: true` server-side regardless.
+- `search` wraps the single-string `filters.id` into the array `SearchProductsRequest.id` requires. `sort` is converted from CSV to the contract's token list with `sortTokensOf`.
+- `active` in search is admin-only. The comment says the public storefront search forces `active: true` at the API whatever this sends.
+- `create` uses the multipart endpoint only when `imageUpload` is present. Otherwise it uses the JSON endpoint. `translations` is JSON-stringified only on the multipart branch.
+- `update` with an image goes through `uploadThenClear`. A multipart part cannot carry `null`, so clears are sent afterwards as a JSON PATCH.
+- On the multipart update, the `translations` key is left out when it is `undefined`. Omitting it means every locale is left alone, which differs from sending an empty map. It also avoids serializing `undefined` as the string `"undefined"`.
+- `invalidateProductsCache` matches by key prefix, so cached copies keep rendering while the refetch runs.

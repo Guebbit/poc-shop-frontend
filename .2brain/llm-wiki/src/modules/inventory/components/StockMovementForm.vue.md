@@ -1,38 +1,39 @@
 ---
 source: src/modules/inventory/components/StockMovementForm.vue
-sha256: f502687d5f7bcdff99132ba72c1b654213ec161e27cb1d771b51e22793432dc1
-signature: f502687d5f7bcdff99132ba72c1b654213ec161e27cb1d771b51e22793432dc1
-generated_at: 2026-11-10T04:31:21.152560+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9361f0df99e5ebc6a03f87bb34babc26b347128c086b08f2fa7f7ba4ec1ab427
+context_sha256: caa8ec3567768fa41cefd07d51806c883a312f325b2752579ebe4adaab228c7a
+generated_at: 2026-12-14T11:15:38.637418+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/components/StockMovementForm.vue
 
 ## Purpose
-
-A Vuetify form for writing to inventory counters in two modes — **receipt** (strictly-positive delivery) and **adjustment** (signed delta, e.g. shrinkage). It is instantiated twice (once per mode) rather than as a single form with a runtime sign toggle, so a mis-click cannot convert one transition into the other. All field state, validation, and submit gating are delegated to `useStructureFormValidation` with a mode-branching Zod schema.
+A form for the two inventory counter writes: a **receipt** (strictly positive quantity) and an **adjustment** (signed, non-zero delta). The component is instantiated once per `mode` instead of using a runtime sign toggle, so a mis-click cannot turn a delivery into a correction. It validates input, calls the inventory store, and reports the outcome.
 
 ## Key elements
-
-- **`props.mode`** (`'receipt' | 'adjust'`) — drives schema shape, default amount sign, labels, colors, and `data-test` values.
-- **`schema`** (computed Zod object) — `productId` (required string), `amount` (positive int for receipt; non-zero signed int for adjust), `note` (free text).
-- **`useStructureFormValidation`** — owns `form`, `formErrors`, `showFormErrors`, `handleSubmit`, `applyServerErrors`; revalidates on `locale` change.
-- **`useProductPicker` / `useProductPickerPin`** — server-driven product search (`POST /products/search`) and pinning of the currently selected product so it survives subsequent searches.
-- **`useBlockingError`** — captures unmapped submit errors (notably the 409 "would leave fewer units than reserved") and exposes `message` / `report` / `clear` for inline display.
-- **`submitForm`** — clears prior inline error, dispatches to the inventory store's receipt or adjust action, toasts the resulting availability level, clears `note`, calls `invalidateProductsCache()` (fire-and-forget), and routes server errors to field-level or inline display.
-- **Template** — `v-autocomplete` (with `no-filter`; server already filters), `v-text-field` for amount/delta, `v-text-field` for note, submit `v-btn` bound to the store's loading ref, and `InlineErrorAlert` for the blocking error.
+- **`mode` prop** (`'receipt' | 'adjust'`): selects the schema, default amount, labels, button color, `data-test` ids and which store action runs.
+- **`isReceipt`** (computed): drives all mode branching in the script and template.
+- **`schema`** (computed Zod object): `productId` is a non-empty string. `amount` is an integer, at least 1 for a receipt, or a non-zero integer for an adjustment. `note` is a string. Error messages come from i18n keys.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): supplies `form`, `formErrors`, `showFormErrors`, `handleSubmit` and `applyServerErrors`.
+  - The form is seeded with `productId: ''`, `amount` 10 (receipt) or -1 (adjust), and `note: ''`.
+  - It revalidates when the locale changes.
+  - On invalid submit it shows a `generic.fix-errors` toast.
+- **`useProductPicker` / `useProductPickerPin`**: provide the autocomplete's `query`, `options` and `pin`. The pin keeps the selected product resolvable in the options after later searches.
+- **`useBlockingError`**: provides `submitError`, `reportSubmitError` and `clearSubmitError`, shown inline through `InlineErrorAlert`.
+- **`submitForm`**: clears the inline error, then calls `inventoryStore.receive` or `inventoryStore.adjust` with `note || undefined`.
+  - On success it toasts a message with the returned `available` count and clears `note`.
+  - On failure it calls `applyServerErrors`, which maps field errors onto fields. Any unmapped error goes to `reportSubmitError`.
+- **Template**: a `v-card` containing a `novalidate` form with a server-searched `v-autocomplete` (`no-filter`), a number `v-text-field`, a note field, a submit button disabled while `loading`, and `InlineErrorAlert`.
+- **Separate `<script>` block**: sets `name: 'StockMovementForm'` for devtools and `<KeepAlive>`, because `<script setup>` cannot declare a name.
 
 ## Relationships
-
-- **`src/modules/inventory/store.ts`** — provides the inventory store via `useInventoryStore`; the form dispatches its write through the store and reads the store's loading ref to disable the submit button while a request is in flight.
-- **`src/modules/inventory/composables/use-product-picker.ts`** — supplies `useProductPicker` (query + options for the `v-autocomplete`) and `useProductPickerPin` (keeps the selected product in the options list across subsequent searches).
-- **`src/modules/inventory/views/InventoryLedger.vue`** — parent view that instantiates this component twice, once with `mode="receipt"` and once with `mode="adjust"`.
-- **`src/modules/inventory/tests/stock-movement-form.spec.ts`** — component/unit tests covering this form's validation and submit behavior.
+- **`src/modules/inventory/store.ts`**: `useInventoryStore` supplies `receive`, `adjust` and the `loading` flag, which the component reads through `storeToRefs`.
+- **`src/modules/inventory/composables/use-product-picker.ts`**: supplies the product search and pin behavior. It uses `POST /products/search` rather than the products store's first-page-only list.
+- **`src/infrastructure/utils/logger.ts`**, **`src/modules/inventory/index.ts`**, **`src/modules/inventory/views/InventoryLedger.vue`**, **`src/modules/inventory/tests/stock-movement-form.spec.ts`**, **`src/modules/account/views/TwoFactorChallenge.vue`**: graph neighbors. This file's code shows no direct import of the logger or of `TwoFactorChallenge.vue`. `InventoryLedger.vue` and `index.ts` are presumably where the form is used or exported. The spec presumably targets the `data-test` ids.
 
 ## Notes
-
-- The `<form>` uses `novalidate`; all validation is Zod-driven via `useStructureFormValidation`. Browser-native validation is intentionally bypassed.
-- After a successful write, `invalidateProductsCache()` is called but its failure is swallowed — a failed refetch does not undo the write.
-- The 409 response (adjustment would leave fewer units than are already reserved to orders) has no mappable field, so it surfaces as an inline `InlineErrorAlert` beneath the submit button rather than as a toast. The server message is passed through verbatim because it already names the corrective action.
-- `v-autocomplete` sets `no-filter` because the product picker's backend search already narrows results; Vuetify's client-side filter would double-filter and hide valid matches.
-- The separate named-component `<script>` block is required so `<KeepAlive>` and devtools can identify the component by name (not possible with `<script setup>` alone).
+- A 409 on an adjustment means the correction would leave fewer units than are already reserved. It has no field, so it appears in the inline alert next to the submit button instead of the toast queue. The server's message is shown verbatim because it already names the fix.
+- Each `data-test` id has a `receipt-*` and an `adjust-*` variant. For example, `receipt-submit` and `adjust-submit`.
+- `props.mode` is read once to seed the form, with an ESLint disable for `vue/no-setup-props-reactivity-loss`. Changing `mode` on a mounted instance changes the schema and labels but does not reseed the amount, so each mode should get its own instance.
+- Adjustments show a persistent hint (`hint-delta`). Receipts set `min=1` on the number input.

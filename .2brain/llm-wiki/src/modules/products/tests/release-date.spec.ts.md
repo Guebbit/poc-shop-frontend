@@ -1,34 +1,29 @@
 ---
 source: src/modules/products/tests/release-date.spec.ts
-sha256: c2cd989dac96fdec81df64869f8a1872d35d21f12a35dc031917adfeffe0923f
-signature: c2cd989dac96fdec81df64869f8a1872d35d21f12a35dc031917adfeffe0923f
-generated_at: 2026-11-10T05:30:17.898559+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c2cd989dac96fdec81df64869f8a1872d35d21f12a35dc031917adfeffe0923f
+context_sha256: 775b80594187b246457e96ead7a16abec86124de614573193150c87de64e62fb
+generated_at: 2026-12-14T12:29:43.530582+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/release-date.spec.ts
 
 ## Purpose
-
-Vitest suite covering the two pure string-comparison helpers exported by `release-date.ts`. It locks in the invariant that the promise-date field is always a plain `YYYY-MM-DD` string (or its absence) and that no timezone or calendar arithmetic is involved.
+Vitest spec for the release-date (promise-date) helpers in `src/modules/products/release-date.ts`. The field is a plain `YYYY-MM-DD` string on the wire and in the input. The tests pin down that the helpers only compare strings and never read or shift a date, so results don't depend on the host time zone.
 
 ## Key elements
-
-- **`describe('isReleaseDateChanged')`** — exercises `isReleaseDateChanged(original, next)` with:
-  - Later, earlier, and identical day strings.
-  - "Cleared" representations: `''`, `null`, and `undefined` all treated as *no day held*.
-  - Setting a day where none was held (always `true`) vs. clearing where none was held (always `false`).
-- **`describe('dayChange')`** — exercises `dayChange(current, next)` with:
-  - Untouched day → returns `undefined` (omitted from request body).
-  - Changed day → returns the new `YYYY-MM-DD` string verbatim.
-  - Cleared day (`null` / `undefined` / `''`) → returns `''` (empty string on the wire).
+- **`describe('isReleaseDateChanged')`**: tests `isReleaseDateChanged(original, next)` with `original = '2027-03-15'`.
+  - A later day, an earlier day, `''` and `null` all return `true`.
+  - The same day returns `false`.
+  - A second table covers a held value of `undefined`, `null` or `''` (no day held). Setting `'2027-04-01'` counts as a change (`true`). Staying `''` does not (`false`).
+- **`describe('dayChange')`**: tests `dayChange(original, current)`.
+  - An unchanged day returns `undefined`, so it is left out of the request body.
+  - A changed day returns the typed string as it is, for example `'2027-04-01'`.
+  - A cleared value (`null`, `undefined` or `''`) returns `''`.
 
 ## Relationships
-
-- **`src/modules/products/release-date.ts`** — the sole import target. This spec is the only known consumer of `isReleaseDateChanged` and `dayChange`; it defines the behavioral contract those two exports must satisfy.
+- Imports `dayChange` and `isReleaseDateChanged` from `src/modules/products/release-date.ts`, the only module under test. The spec contains no mocks or other dependencies besides Vitest.
 
 ## Notes
-
-- The file-header comment is a *contract reminder*: neither function may parse a date into a `Date` object or shift it across host timezones. If a future refactor introduces `Date` usage, these tests alone won't catch it (they only assert string equality), so the comment is the primary guard.
-- `null` and `undefined` are both valid "no day" sentinels in both functions; the tests treat them identically. Callers should not rely on one over the other.
-- `dayChange` returning `undefined` (not `null`) for the "unchanged" case is deliberate: it lets the caller spread the result into a PATCH body and have the key disappear.
+- The tests use only date-string literals and never construct `Date` objects. The module comment says nothing may read or shift a date "in any host zone". The spec itself doesn't change the time zone.
+- `null`, `undefined` and `''` all mean "no day" in both functions.

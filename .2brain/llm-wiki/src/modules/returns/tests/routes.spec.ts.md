@@ -1,29 +1,26 @@
 ---
 source: src/modules/returns/tests/routes.spec.ts
-sha256: a305b970062d29f4a29afd95e6a27bb830c8e011ed60efda249710fca0796b4a
-signature: a305b970062d29f4a29afd95e6a27bb830c8e011ed60efda249710fca0796b4a
-generated_at: 2026-11-10T05:40:25.447001+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a305b970062d29f4a29afd95e6a27bb830c8e011ed60efda249710fca0796b4a
+context_sha256: 0578124c795920b80b90a9a1c694e62975fd4e2900728ee378ac333115e71dd3
+generated_at: 2026-12-14T12:39:09.440799+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/tests/routes.spec.ts
 
 ## Purpose
-
-Vitest spec that pins the `meta.access` contract of every returns route. Its goal is to catch a route that silently loses its `'auth'` requirement (which would make it publicly accessible) and to keep the route inventory exhaustive so new routes cannot be added without a corresponding test.
+A Vitest spec that pins the `meta.access` (and `meta.can`) declared by each route in the returns module against a hard-coded table. It exists because a route that quietly loses its `meta.access` still renders and is simply open to everyone. Both access levels here need a session and nothing more: a customer reads their own returns, and which moves staff may make is `Return.actions`, never a route rule.
 
 ## Key elements
-
-- **`describe('returns route access')`** — top-level block; all assertions live here.
-- **`it.each([['ReturnsList'], ['ReturnTarget']])('%s requires a session')`** — parameterised test asserting each of those routes declares `meta.access === 'auth'` and has **no** `meta.can` key (i.e. any authenticated customer may view their own returns).
-- **`it('SalesReturns requires a session and the key that reads every return')`** — asserts the staff-level route additionally carries `meta.can` equal to `['read', 'Return']`.
-- **`it('declares no route this file does not know about')`** — exhaustive guard: the sorted list of route names must match exactly `['ReturnTarget', 'ReturnsList', 'SalesReturns']`, preventing undeclared routes from slipping in.
+- **`returns route access` suite**, with three kinds of checks:
+  - **`ReturnsList` and `ReturnTarget`** (via `it.each`): each route must exist, have `meta.access === 'auth'`, and have no `can` property in `meta`.
+  - **`SalesReturns`**: `meta.access` must be `'auth'` and `meta.can` must equal `['read', 'Return']`. That is the key that reads every return.
+  - **Completeness check**: the sorted list of route names must equal exactly `ReturnTarget`, `ReturnsList` and `SalesReturns`. Adding or removing a route fails the test until this table is updated.
 
 ## Relationships
-
-- **`src/modules/returns/routes.ts`** — the sole production dependency. The spec imports its default-exported `routes` array and asserts on each record's `name`, `meta.access`, and `meta.can` fields. No other module is touched.
+- Imports the default export of `../routes` (`src/modules/returns/routes.ts`), an array of route records. It looks routes up by `name` and reads their `meta`.
 
 ## Notes
-
-- The module-level JSDoc makes an intentional design decision explicit: staff permission for mutations is enforced through `Return.actions`, **not** through a route-level `meta.can`. Only the read-everything `SalesReturns` route uses `meta.can`; all customer-facing routes must remain `can`-free.
-- The exhaustive-name test (last `it`) is the mechanism that forces a developer to extend this spec whenever a new route is added to `routes.ts`; forgetting to do so will fail the suite rather than silently allow a route with no access contract.
+- Routes are looked up by `name`, so renaming a route fails the test.
+- The `not.toHaveProperty('can')` assertion deliberately stops permission rules from being added to the two session-only routes.
+- A new route must be added to both the per-route expectations and the name list in the last test.

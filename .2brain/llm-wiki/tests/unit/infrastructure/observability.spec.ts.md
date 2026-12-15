@@ -1,27 +1,45 @@
 ---
 source: tests/unit/infrastructure/observability.spec.ts
-sha256: 80211358a182770901746bd4a1c526bffb1fa14ddc78cac3456b3eeb1c97ff4a
-signature: 4135ecdbb0be2352873f278939b08c73242a556ef534a12ea5d58f6b1f118c44
-generated_at: 2026-11-10T08:01:56.997328+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 96b682dd6a8489e4994c0b68b4d0990687027b1bd490fb8a19ad2a9e8ad75b30
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:48:31.707449+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/observability.spec.ts
 
 ## Purpose
-Unit tests for the observability Pinia store, covering the Umami analytics injection/consent flow and the safety guarantees of `captureException` while Faro is disabled. The file was written to close the repo's largest untested surface (123 unmutated mutants in the telemetry module).
+Vitest unit tests for the observability store (`useObservabilityStore` in `src/infrastructure/observability/store.ts`). The file was written because the telemetry surface was the largest untested area (the store had 123 no-coverage mutants, per the file's header comment). It covers the Umami analytics half and the unified API. It deliberately does not cover `initFaro`, which dynamically imports the Faro SDKs and would need a real browser environment or mocks that only assert their own shape.
 
 ## Key elements
-- **`readyStore()`** — helper that stubs Umami env vars, creates the store, calls `initUmami()`, and returns the store in a "tracker-injected" state.
-- **`setUmamiConsent` block** — verifies consent gating (withhold / load tracker), `localStorage` flag (`umami.disabled`), the `VITE_UMAMI_REQUIRE_CONSENT=false` bypass, the `data-exclude-hash`/`data-exclude-search` attributes on the injected `<script>`, and graceful behaviour when `localStorage.setItem` throws.
-- **`initUmami` block** — verifies the no-op path (empty/whitespace website id), correct script attributes (`src`, `defer`), the `umamiReady` flag, and idempotency (repeated calls produce exactly one `<script>` tag).
-- **"with Faro disabled" block** — asserts `captureException` is a safe no-op for `Error`, string, `undefined`, and a second-arg metadata object; asserts `faroReady` is `false`.
+- `tag()` — helper that finds the injected `script[data-website-id="site-1"]`, used to dispatch `load` and `error` events.
+- `readyStore()` — helper that stubs `VITE_UMAMI_WEBSITE_ID` and `VITE_UMAMI_SRC`, creates the store, calls `initUmami()`, and returns the store.
+- Top-level `beforeEach` — installs a fresh Pinia, clears mocks, and empties `document.head`.
+- `describe('setUmamiConsent')` — checks:
+  - No website id means no effect and nothing written to `localStorage`.
+  - Consent `false`, or `undefined` while consent is required, withholds the tracker and sets `umami.disabled` to `'1'`.
+  - Consent `true` loads the tracker and clears `umami.disabled`.
+  - `VITE_UMAMI_REQUIRE_CONSENT=false` loads for a visitor who was never asked, but an explicit `false` still silences.
+  - The injected script sets `data-exclude-hash` and `data-exclude-search` to `true`, so a one-time `#token=` in a mailed link is not recorded.
+  - Blocked storage (`setItem` throwing) does not make it throw.
+- `describe('initUmami')` — checks:
+  - It stays off and injects nothing without a website id.
+  - A whitespace-only id counts as unset.
+  - The injected script has the configured `src` and `defer`, and `umamiReady` becomes `true`.
+  - Repeated calls inject only one script.
+- `describe('trackUmamiEvent')` — uses a stand-in `globalThis.umami = { track }`. It checks:
+  - Events are held until the script's `load` event, then sent once with their data.
+  - Events go straight through once the tracker is present.
+  - A script `error` or a consent "no" drops held events.
+  - Nothing is queued before the tracker is injected or when there is no website id.
+  - A rejected `track` promise is swallowed.
+- A final `describe` block starts error reporting with Faro off. Its content is cut off in the provided source.
 
 ## Relationships
-No graph neighbors are recorded for this file. Its sole import under test is the observability store, and all assertions target the DOM and `localStorage` directly via Vitest's jsdom environment.
+No graph neighbors. It imports only `vitest`, `pinia` and the store under test, and exercises the store through the DOM and `localStorage`.
 
 ## Notes
-- **`initFaro` is intentionally untested.** The header comment explains that exercising it would require loading two large Grafana SDKs into jsdom or mocking them so thoroughly the assertions become tautological. Instead, every branch *gated* by Faro's absence (the no-op path) is tested.
-- **`readyStore()` contains a duplicated `vi.stubEnv('VITE_UMAMI_SRC', …)` line.** Harmless but a copy-paste artifact; not a bug in the code under test.
-- All env-var stubs use `vi.stubEnv`, which mutates `import.meta.env`-style access; `beforeEach` clears mocks and `document.head` but does **not** call `vi.unstubAllEnvs()`, so env state can leak between describes within the same file run.
-- The "survives blocked storage" test spies on `Storage.prototype.setItem` and restores it manually at the end of the test rather than relying on the `beforeEach` cleanup.
+- Env vars are set with `vi.stubEnv`. The `beforeEach` calls `vi.clearAllMocks()`, which does not reset stubbed envs, so each test sets the values it needs.
+- `readyStore()` stubs `VITE_UMAMI_SRC` twice, which is redundant.
+- The rejected-send test uses a plain function instead of `vi.fn`, because a spy marks the rejected promise as handled. It then waits one macrotask so a missing `.catch` would surface as an unhandled rejection and fail the run.
+- The blocked-storage test calls `vi.restoreAllMocks()` at the end of the test body, so a failing assertion would skip the restore.

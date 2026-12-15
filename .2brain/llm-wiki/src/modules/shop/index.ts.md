@@ -1,33 +1,27 @@
 ---
 source: src/modules/shop/index.ts
-sha256: e828021b20eff83bc9b2d8d424134ec2ab4a1b5d5d26732914045e3197b1056f
-signature: e828021b20eff83bc9b2d8d424134ec2ab4a1b5d5d26732914045e3197b1056f
-generated_at: 2026-11-10T05:44:35.056067+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 228957dafc9721a1869b31f2897347e75ef75f2ff65bd047b190bc1f5aac31b0
+context_sha256: 622e5b180440bd3407d734581d4027e35de19d98bfcedaae4e59117429edcbb8
+generated_at: 2026-12-14T12:43:36.944799+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/index.ts
 
 ## Purpose
-
-Public barrel for the shop module. It re-exports the module's commerce settings (currency, ship-to countries, backorder promise) so that sibling modules (`cart`, `delivery`, `orders`, `products`) can consume them without importing the internal implementation file directly.
+Public barrel for the Shop module. It lists everything the module exposes to sibling modules, so siblings import from one entry point instead of reaching into internals or copying logic.
 
 ## Key elements
-
-- **`loadShop`** — Loads shop settings (backed by `GET /shop`).
-- **`shopCurrency`** — The shop's currency code.
-- **`shopMinorUnits`** — Minor-unit exponent for that currency.
-- **`shipToCountries`** — List of countries the shop ships to.
-- **`backorderPromiseDays`** — Days promised for backorder fulfilment.
-
-All five are pure re-exports from `./shop`; no logic lives here.
+- `export * from './shop'`: re-exports all public exports of `src/modules/shop/shop.ts`.
+- `ShopLanding`: the default export of `src/modules/shop/components/ShopLanding.vue`, re-exported under a named export.
 
 ## Relationships
-
-- **`src/modules/shop/shop.ts`** — The sole upstream dependency. This barrel is a 1-to-1 re-export of those five named exports; nothing else is imported or wrapped.
-- Downstream consumers (`cart`, `delivery`, `orders`, `products`) import from this file rather than from `./shop` directly.
+- `src/modules/shop/shop.ts`: re-exported in full through `export *`.
+- `src/modules/shop/components/ShopLanding.vue`: its default export is republished as the named export `ShopLanding`.
 
 ## Notes
-
-- Internal files *within* the shop module import `./shop` directly, bypassing this barrel. Importing this barrel from inside the module would create a circular path and should be avoided.
-- Because the barrel only re-exports, adding or removing a symbol here without updating `./shop` (or vice-versa) will produce a build error. Keep the two lists in lockstep.
+- Unused exports are allowed on purpose. An export nobody imports yet costs nothing, and a missing one makes the next author copy the logic.
+- Never published through this barrel:
+  - views, routes, the manifest, `response-schemas.ts` and locales;
+  - `schemas.ts`, unless a sibling imports it. It pulls the generated Zod contract into the entry chunk, which `tests/cross-cutting/entry-chunk-budget.spec.ts` budgets.
+- The rule behind this is documented in `docs/understand/strategic-ddd.md` §5.

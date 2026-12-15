@@ -1,27 +1,21 @@
 ---
 source: src/modules/tasks/task-ref.ts
-sha256: ec79b716586ee7aff1579ff6b36203a349781324f5e97400656991b6df47aa3e
-signature: c0a0a7412781f38aea237eb2e14ebff99e4f69e7ded2feae2645a72fe51c3fb1
-generated_at: 2026-11-10T05:57:24.253173+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T13:00:17.148715+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/task-ref.ts
 
 ## Purpose
-
-Provides a single helper that derives a short task reference (`#ref`) from a task's full ID by taking its last eight characters. This mirrors the format the backend embeds in support-mailbox subject lines, letting staff visually match a mailbox thread to its corresponding task without needing the full ID.
+Provides the short reference of a task: the last eight characters of its id. This is the same `[#ref]` that the support mailbox's mails carry in their subject, so staff can match a mailbox thread to its task.
 
 ## Key elements
-
-- **`taskRef(id: string): string`** — Returns the last 8 characters of a task ID. The sole and only export in this file.
+- `taskRef(id: string): string` — the only export. It returns the `#ref` text of a task, as the backend writes it in a mail subject. It delegates to `shortRef` from `src/infrastructure/utils/formatters.ts`.
 
 ## Relationships
-
-- **`src/modules/tasks/views/TaskDetail.vue`** — Consumes `taskRef` to display the short reference in a task's detail view.
-- **`src/modules/tasks/views/TaskInbox.vue`** — Consumes `taskRef` to display the short reference in the inbox listing.
+- Imports `shortRef` from `src/infrastructure/utils/formatters.ts`. This is the only dependency visible in the file.
+- The graph lists `src/modules/tasks/index.ts`, `src/modules/tasks/views/TaskDetail.vue` and `src/modules/tasks/views/TaskInbox.vue` as neighbors. The file content doesn't show how they use it.
 
 ## Notes
-
-- The function assumes the input is at least 8 characters long (no length guard is present).
-- The result is meant to be rendered with a `#` prefix (e.g. `#a1b2c3d4`), but the function itself returns only the eight-character string without the `#`.
+- `taskRef` is a thin wrapper. Its docs say it returns the id's last eight characters, but the truncation itself happens in `shortRef`, not here.
+- The doc comment says the result should match the backend's mail subjects. If `shortRef` changes, the displayed ref may stop matching the backend's.

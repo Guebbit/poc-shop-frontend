@@ -1,38 +1,34 @@
 ---
 source: src/infrastructure/http/etag.ts
-sha256: 3e7342f540e3c3839b094b550c493103e71fe56abf5c526f68273dc11923f1b5
-signature: c7aa218924a45b4b1eeb4bfe034488a8adc02eec8e44d201992b0fb5880034a9
-generated_at: 2026-11-10T03:03:23.348202+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 72c1fc22f640f45042ec7cd01fe58b88f6cfc49d544932536b8b7ff422c89db1
+context_sha256: ef982f702f599851067b69afbb91f1d2b86e9a8b6900b591c68c1fde8d1f98f0
+generated_at: 2026-12-14T09:57:40.666654+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/etag.ts
 
 ## Purpose
-
-Client-side ETag bookkeeping for conditional writes. It remembers the `ETag` returned by reads and patches, then replays it as `If-Match` on subsequent PUT/PATCH/DELETE of the same resource so the server can reject stale edits with 412. Wired onto the shared axios instance so every edit form gets the behavior without explicit wiring.
+Client-side optimistic concurrency for the shared axios instance. It remembers the `ETag` that GET, PATCH and action responses return, and sends it back as `If-Match` on the next PUT/PATCH of the same resource, so the server can answer 412 if someone else changed the record in between. DELETE deliberately carries no `If-Match`. It is a leaf of the http tier and imports only `url.ts`.
 
 ## Key elements
-
-- **`tags`** (module-level `Map<string, string>`) — holds the last-seen ETag per resource path. Intentionally not a Pinia store: it is transport state that must survive route changes.
-- **`VIEW_SUFFIX`** — regex (`/\/hard$/`) stripped by `resourceKey` so `/users/{id}/hard` shares the tag of `/users/{id}`.
-- **`TAGGING_METHODS`** — `get` and `patch`; only their responses store a tag (PUT answers none per RFC 9110 §9.3.4).
-- **`CONDITIONAL_METHODS`** — `put`, `patch`, `delete`; the methods that receive `If-Match`.
-- **`resourceKey(url)`** — normalizes a request URL to a stable path key via `toPathname` + suffix strip.
-- **`knownEtag(url)`** (exported) — returns the tag currently held for a resource, or `undefined`.
-- **`clearEtags()`** (exported) — wipes all held tags; called on sign-out and in specs.
-- **`onEtagRequest(config)`** (exported) — axios request interceptor; sets `If-Match` on conditional methods when a tag exists and the caller hasn't already set one.
-- **`isUnder(path, key)`** — true when `path` equals `key` or is a child path.
-- **`onEtagResponse(response)`** (exported) — axios response interceptor; stores a new tag on `get`/`patch` success, and deletes any held tag for a path that is the same as or above a successful non-GET response (e.g. `POST /orders/1/cancel` invalidates `/orders/1`).
+- `tags` (private): module-level `Map` of resource path to last-seen tag. It is not a Pinia store, because it is transport bookkeeping and must survive route changes.
+- `knownEtag(url)`: returns the tag held for a resource, or `undefined` if none.
+- `forgetEtag(url)`: drops one resource's tag so its next write is unconditional (e.g. bulk imports that warn instead of fencing).
+- `clearEtags()`: drops all tags, for sign-out and for specs.
+- `onEtagRequest(config)`: request interceptor. On PUT/PATCH, it sets `If-Match` from the held tag unless the caller already set one. A resource with no tag goes out unconditionally.
+- `onEtagResponse(response)`: response interceptor. It stores tags and invalidates stale ones, and returns the response untouched.
+  - A GET or PATCH response with an `ETag` stores the tag under the request path.
+  - Any non-GET response drops every held tag whose path is the request path or a prefix of it (`isUnder`).
+  - Exception: a POST response with both an `ETag` and a `Content-Location` naming a resource whose tag was already held (cancel, override-status, activate) stores the new tag under that location.
 
 ## Relationships
-
-- **`src/infrastructure/http/index.ts`** — registers `onEtagRequest` and `onEtagResponse` on the shared axios instance, making ETag behavior transparent to all consumers.
-- **`src/infrastructure/http/url.ts`** — provides `toPathname`, used by `resourceKey` and the response interceptor to normalize URLs into path keys.
+- `src/infrastructure/http/url.ts`: `toPathname` normalises every URL used as a map key, whether it comes from the request config, the response config, `Content-Location` or the callers' arguments.
+- `src/infrastructure/http/install.ts`: the module comment says the interceptors are wired onto the shared axios instance. This neighbor is presumably where `onEtagRequest` and `onEtagResponse` are attached.
+- `src/app/forget-viewer-queries.ts`: it is a graph neighbor. The file's code shows no direct interaction, so the likely link is a sign-out or reset path that uses `clearEtags`/`forgetEtag`.
 
 ## Notes
-
-- The interceptors are purely observational: they never unwrap or transform the response body.
-- A successful non-GET action (e.g. `POST /orders/1/cancel`, a restore) does not return an ETag but *does* mutate the row, so all tags under that path are dropped; the next edit goes out unconditionally rather than with a stale tag guaranteed to 412.
-- If a caller sets `If-Match` explicitly, the interceptor leaves it alone.
-- `PUT` responses are never used to update the tag (RFC 9110 §9.3.4), so after a PUT the resource has no known tag and the next conditional write will omit `If-Match`.
+- A PUT response carries no tag (RFC 9110 §9.3.4). A successful PUT therefore drops the held tag, and the next conditional write goes out unconditionally. Only GET and PATCH responses (`TAGGING_METHODS`) store tags.
+- The invalidation in `onEtagResponse` runs before the POST tag is stored. Whether a record was "held" is therefore decided before the drop, which is why `heldNamed` is computed first.
+- An action under a held path, such as `/notes/1/publish`, invalidates the tag for `/notes/1` unless the POST-with-`Content-Location` exception applies.
+- A tag is only kept if it is a non-empty string.

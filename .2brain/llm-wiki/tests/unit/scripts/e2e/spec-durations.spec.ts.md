@@ -1,33 +1,32 @@
 ---
 source: tests/unit/scripts/e2e/spec-durations.spec.ts
-sha256: ab9aeec1c26b88cfbb2b8dc2f48fdbb5a84594a048ed844ce66053ded1d00aef
-signature: c8b50a42b153cb27f5fcddc66c56f4d381cd148c5ededb440f17cfa69618d4ca
-generated_at: 2026-11-10T08:18:23.407236+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 71b89ba9cfac2a2976886973619bf3623cafaa7bf43c77517c04bca82cf05211
+context_sha256: 51a50ebb0e19d3c94afb423f0f36d8320f00250f486deebbde2955340375eee3
+generated_at: 2026-12-14T15:01:31.621142+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/spec-durations.spec.ts
 
 ## Purpose
-
-Unit tests for the `readSpecDurations` / `recordSpecDuration` pair in the E2E shard-balancer script. Verifies that per-file duration weights are keyed by full spec path (not basename), that repeated runs overwrite prior values, and that malformed JSONL lines are tolerated rather than fatal. All I/O is driven against a throwaway temp directory so the real `reports/` tree is never touched.
+Vitest unit tests for `scripts/e2e/spec-durations.ts`, which supplies per-spec-file duration weights to the E2E shard balancer (instead of a single number shared by basename). Tests run against temp paths, never the real `reports/` directory, and also check the committed weights file and the `write-spec-seconds.ts` entry point.
 
 ## Key elements
-
-- **`reportFile()`** – Creates a fresh temp directory (via `mkdtempSync`) and returns a path ending in `nested/durations.jsonl`. Pushes the directory onto the `scratch` array for cleanup.
-- **`scratch`** – Module-level array of temp directories, drained and removed in `afterEach`.
-- **`describe('readSpecDurations')`** – Four cases:
-  - Returns `{}` when the file has never been written.
-  - Keys results by full spec path, so two specs sharing a basename (`a11y.cy.ts` under different module dirs) produce distinct entries.
-  - Retains only the most recently recorded duration for a given spec.
-  - Skips an appended unparseable JSONL line without throwing, preserving previously valid entries.
+- **`reportFile()` / `scratch` / `afterEach`**: create a report path in a fresh temp directory, track the directory, and clean up after each case (also calls `vi.unstubAllEnvs()`).
+- **`keyedFile()`**: writes a weights file with different values for `jwt` and `cookie` for the same spec.
+- **`readSpecDurations` tests**: empty for a missing report. Results are keyed by full spec path, so same-basename specs stay distinct. The latest recording wins. Unparseable lines are skipped.
+- **`medianSpecSeconds` tests**: median across runs, so one slow run doesn't shift a spec. An optional `only` set filters specs.
+- **`resolveSpecSeconds` tests**: a 0 s measurement counts as unmeasured. Precedence is local recordings, then committed medians, then the shard balancer's `SECONDS` table by basename. Anything left over is returned in `unmeasured`.
+- **`currentSessionMode` test**: defaults to `jwt`, and returns `cookie` only when `E2E_SESSION_MODE` is `cookie`.
+- **Per-mode weights tests**: `readCommittedSpecSeconds(mode, file)` reads only the requested mode. With no mode it uses `E2E_SESSION_MODE`. A missing file gives `{}`. `withModeSeconds` replaces one mode and leaves the other alone, starting the other mode empty if there was no file.
+- **Committed weights file tests**: the file at `SPEC_SECONDS_FILE` is checked. For each `SESSION_MODES` entry, every spec named must still exist under `FUNCTIONAL_SPEC_GLOBS`, with a non-empty canary check. The file's top-level keys must equal `SESSION_MODES`.
+- **`write-spec-seconds.ts` entry-point test**: spawns it through the repo's local `tsx` binary with no `--mode`. It expects exit status 1, stderr containing `--mode must be one of`, and the committed file left unchanged.
 
 ## Relationships
-
-- **`scripts/e2e/spec-durations.ts`** – The module under test. This spec imports `readSpecDurations` and `recordSpecDuration` from it and exercises both against temp-file I/O.
+- `scripts/e2e/spec-durations.ts`: the module under test (`SESSION_MODES`, `SPEC_SECONDS_FILE`, `currentSessionMode`, `medianSpecSeconds`, `readCommittedSpecSeconds`, `readSpecDurations`, `recordSpecDuration`, `resolveSpecSeconds`, `withModeSeconds`, `SpecSecondsFile`).
+- `scripts/e2e/shard-balancer.ts`: supplies the `SECONDS` basename table, which is the last-resort fallback expected in `resolveSpecSeconds`.
+- `scripts/e2e/cypress-spec-globs.ts`: supplies `FUNCTIONAL_SPEC_GLOBS`, used to check that the committed weights only name existing specs.
 
 ## Notes
-
-- `reportFile()` returns a path under a `nested/` subdirectory that is **not** explicitly created with `mkdirSync`. The test relies on `recordSpecDuration` (or its internal write) to create parent directories; if the implementation changes to assume the directory exists, these tests will fail with ENOENT before the assertion runs.
-- Cleanup uses `rmSync(dir, { recursive: true, force: true })` inside `afterEach` after splicing the array — a single failed `afterEach` will leave orphaned temp dirs on the host.
-- The test intentionally appends raw `'{not json\n'` to the file (via `writeFileSync` with `flag: 'a'`) to simulate a partially-written or corrupted line; it does not test recovery of *valid* data that follows the bad line.
+- The committed-file tests read the real `SPEC_SECONDS_FILE`, so they fail when a spec is deleted or renamed without the weights file being refreshed.
+- The entry-point test depends on a local `tsx` install and on `scripts/e2e/write-spec-seconds.ts`, which is not imported directly.

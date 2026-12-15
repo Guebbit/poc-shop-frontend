@@ -1,30 +1,27 @@
 ---
 source: src/ui/vuetify/breakpoints.ts
-sha256: 9ff9a39ad5cc4d7d106185de63d46972d1b89dd88ef9ad7994069c7dc0b1cd78
-signature: 762670d1060fd0ded12c4cb7802b3a0dbee547e08f04ecffc68b25e96f4c4d16
-generated_at: 2026-11-10T06:33:39.215399+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3142f8d4bca147a3b8979dc071c9bd38d76d3bf3411faa4719b3df3083a74dc4
+context_sha256: d2f9e76c87dd8d92645a99ffe423cfcf0978a8b0f1603bb08cf673902e6b4965
+generated_at: 2026-12-14T13:33:17.078939+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/vuetify/breakpoints.ts
 
 ## Purpose
-
-Single source of truth for Vuetify's display configuration. Defines breakpoint thresholds and the mobile/desktop split so that Vuetify's `useDisplay()`, `VRow`/`VCol` sizing, and Tailwind utility classes (`sm:`, `md:`, `lg:`) all agree on the same pixel boundaries.
+Single home for display configuration: the viewport breakpoint thresholds and the width under which Vuetify treats a screen as "mobile". The thresholds mirror Tailwind's (defined in `src/styles/main.css`), so Vuetify's `useDisplay()`, `VRow`/`VCol`, and Tailwind's `sm:`/`md:`/`lg:` classes agree on where the layout changes. Vuetify's own defaults don't line up with Tailwind's, so they are overridden here.
 
 ## Key elements
-
-- **`BREAKPOINTS`** — `as const` object mapping `xs`→0, `sm`→600, `md`→960, `lg`→1280, `xl`→1920, `xxl`→2560 (CSS px). These override Vuetify's defaults to match Tailwind's scale in `src/styles/main.css`.
-- **`MOBILE_BREAKPOINT`** — Set to `'sm'` (600 px). Below this edge Vuetify reports `useDisplay().mobile === true`. Deliberately lowered from Vuetify's default of `lg` so tablets and small laptops are not treated as phones.
-- **`display`** — `as const` object (`{ mobileBreakpoint, thresholds }`) shaped to be passed directly into the `display` option of `createVuetify`.
+- `BREAKPOINTS`: the lower edge of each band in CSS px: `xs` 0, `sm` 600, `md` 960, `lg` 1280, `xl` 1920, `xxl` 2560 (`as const`).
+- `MOBILE_BREAKPOINT`: `'sm'`. `useDisplay().mobile` is true below this band's edge, which means a phone and not a laptop. Vuetify's default is `lg`, which would put 1024 px tablets and small laptops on the phone layout (fullscreen dialogs, touch-sized row buttons).
+- `display`: the `{ mobileBreakpoint, thresholds }` block passed to `createVuetify`.
 
 ## Relationships
-
-- **`src/ui/vuetify/index.ts`** — Imports `display` and feeds it into the `createVuetify` options at app bootstrap.
-- **`tests/support/e2e/a11y-sweep.ts`** / **`tests/support/e2e/sweep-state.ts`** — Import `BREAKPOINTS` to pick one viewport width per band during accessibility and regression sweeps, ensuring each breakpoint band is exercised.
+- `src/ui/vuetify/index.ts`: the Vuetify setup, which is where the `display` block is handed to `createVuetify`.
+- `src/ui/composables/use-fullscreen-dialog.ts`: related through the dependency graph. The module doc ties the mobile threshold to fullscreen dialogs, but the file's contents don't show how the composable uses these exports.
+- `tests/support/e2e/a11y-sweep.ts` and `tests/support/e2e/sweep-state.ts`: E2E sweep helpers linked in the graph. The file's contents don't show how they use these exports.
 
 ## Notes
-
-- The thresholds intentionally mirror Tailwind's (`src/styles/main.css`). If you change one, change the other — they are not auto-synced.
-- The rationale for each band size is documented in `docs/theory/design-system.md`.
-- `scripts/e2e/viewports.ts` (the layout matrix) assumes one test viewport per band; adding or removing a band here requires updating that script.
+- Keep these values in sync with the Tailwind theme in `src/styles/main.css`. Nothing in this file enforces it.
+- The module doc says the layout matrix (`scripts/e2e/viewports.ts`) puts one viewport in each band.
+- The rationale for the chosen sizes is in `docs/understand/design-system.md`.

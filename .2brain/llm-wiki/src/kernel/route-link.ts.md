@@ -1,27 +1,25 @@
 ---
 source: src/kernel/route-link.ts
-sha256: aaeb16c0d8420493fd1720f44494a64a1854556e23258b34ee2824dd35a758f4
-signature: 8b597582399149ce4e7594c77e62f0d476d21867116cc90043b7c5994c3f7a96
-generated_at: 2026-11-10T03:16:54.492507+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:06:35.206457+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/kernel/route-link.ts
 
 ## Purpose
-
-Provides a single guard, `linkIfRouted`, that safely produces a `vue-router` location for a named route or returns `undefined` when the route is not registered in the current build. It exists to let one module reference a *sibling* module's route by name without triggering `vue-router`'s throw on an unresolved name — a dependency edge that `dependsOn` declarations do not capture.
+Provides helpers that build a route location for a sibling module's route only if the router actually has that route. A module reaching another module's route by name creates a dependency that `dependsOn` can't see, so `hasRoute` is used to avoid `vue-router`'s throw on an unresolved name. It lives in `kernel` because it knows nothing about this app's own routes, only the module system's `hasRoute` contract. Modules may import kernel but not `src/app` (per the module-boundary rules in `eslint.config.ts`).
 
 ## Key elements
-
-- **`linkIfRouted(router, name, parameters?, query?)`** — The sole export. Calls `router.hasRoute(name)`; on success returns `{ name, params?, query? }` (omitting `params`/`query` keys when their arguments are undefined); on failure returns `undefined`. The caller decides what "nowhere to go" means (hide the link, fall back to a known route, etc.).
+- `linkIfRouted(router, name, parameters?, query?)` returns `{ name, params?, query? }` when `router.hasRoute(name)` is true, otherwise `undefined`. `params` and `query` are included only when provided. The caller decides what `undefined` means, such as hiding the link or falling back to a known route like `Home`.
+- `localizedLinkIfRouted(router, name)` is `linkIfRouted` for a parameterless route. It passes the result through `routerLinkI18n` so the location is under the visitor's locale, and returns a `RouteLocationRaw` (what `RouterLink` takes) or `undefined`.
 
 ## Relationships
-
-No graph neighbors are recorded. The function intentionally depends only on a structurally-typed `{ hasRoute: (name: string) => boolean }` interface and the `RouteParamsRawGeneric` / `LocationQueryRaw` types from `vue-router`, keeping it free of any app-specific imports.
+- This file has no graph neighbors.
+- `localizedLinkIfRouted` calls `routerLinkI18n` (imported from `@/i18n/router-link.ts`) to localize the location.
+- Only types are imported from `vue-router` (`LocationQueryRaw`, `RouteLocationRaw`, `RouteParamsRawGeneric`).
+- The router parameter is structurally typed as `{ hasRoute: (name: string) => boolean }`, so it doesn't depend on a concrete router.
 
 ## Notes
-
-- **Kernel placement is deliberate.** It lives in `kernel` (not `src/app`) because it encodes only the module-system `hasRoute` contract, not this app's routes. Module-boundary rules in `eslint.config.ts` allow a module to import from `kernel` but never from `src/app`; placing the guard here makes it reachable by all modules.
-- **Not needed for `dependsOn`-declared routes.** When a coupling is already declared via `dependsOn`, a missing route is a reviewed deployment decision. This guard is specifically for the invisible sibling-reach case.
-- **Caller owns the `undefined` case.** The function never throws and never falls back to a default route; the caller chooses whether to hide the link or redirect.
+- Not needed for routes declared via `dependsOn` (e.g. `cart` → `products`'s `ProductsList`). That coupling is already reviewed and visible, so a missing route there is a deliberate deployment choice.
+- `localizedLinkIfRouted` takes no params or query. Use `linkIfRouted` directly for routes that need them.
+- When the route doesn't resolve, `name`, `params` and `query` are all omitted, so the result is `undefined`.

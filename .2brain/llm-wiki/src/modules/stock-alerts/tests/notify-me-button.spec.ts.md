@@ -1,34 +1,43 @@
 ---
 source: src/modules/stock-alerts/tests/notify-me-button.spec.ts
-sha256: 64bbda1dbdaa1437d3c528ee541d98cc2f697fc3d83b7c6c30e843c0ca6bd2af
-signature: 0a753025fc934859b5ab4f4db11c4aac0f3cfd63a07b13fa427c6b710c9b7afd
-generated_at: 2026-11-10T05:55:35.184316+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 90edec5a0c7f2b44b1477dd6da58b1cd9e9a7b56ab8f1287d38ecbbef18f45e8
+context_sha256: 7745972aa45d96bdf5e86acf702916ccc754d1a5a5df72de8df0ddef5199a516
+generated_at: 2026-12-14T12:57:25.118075+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stock-alerts/tests/notify-me-button.spec.ts
 
 ## Purpose
-
-Vitest spec for the `NotifyMeButton` component. It verifies the button's visibility contract (hidden for guests and for any orderable product; shown for sold-out or non-purchasable items) and its toggle behavior—asking for an alert, cancelling an existing one, and surfacing a write failure—without hitting a real transport.
+Vitest spec for the "Notify me" button that the stock-alerts module contributes to the `product-actions` slot. It checks when the button appears (signed-in visitor, product not orderable) and what clicking it does: ask for a restock alert, cancel an open one, or show an error when the write fails.
 
 ## Key elements
-
-- **`aProduct(overrides)`** – Factory returning a `Product` defaulting to sold-out, not low-stock. Computes `buyable` from `purchasable`/`inStock`/`backorder` and falls back to `NO_PRODUCT_ACTIONS` for `actions`.
-- **`signIn()`** – Populates the session store with a test token and viewer so the component treats the user as authenticated.
-- **`mountButton(product, asked)`** – Seeds the stock-alerts store with pre-existing alert ids, mocks `ensureStockAlerts` (no real fetch), and mounts `NotifyMeButton` with Vuetify + i18n plugins. Returns the store and the wrapper.
-- **Test cases** – Cover: guest invisibility; orderable invisibility (in stock, preorder, backorder); non-orderable visibility (sold out, off sale); ask flow (store mutation + label change to "You'll be told"); cancel flow (works even when the product became orderable); error state (`[data-test=notify-me-error]` rendered, button blocked).
+- `signIn()` – calls `signInForTest()` and sets `session.viewer` to a customer on `useSessionStore()`, because the button only exists for a signed-in visitor.
+- `mountButton(product, asked, availability)` – the main helper.
+  - Records availability with `recordAvailability` (default `'out_of_stock'`; `null` skips the record, which simulates a read that hasn't landed).
+  - Seeds `useStockAlertsStore().items` from the `asked` ids.
+  - Stubs `ensureStockAlerts` with `vi.spyOn` so no fetch happens.
+  - Mounts `NotifyMeButton` with the Vuetify and i18n plugins.
+  - Returns `{ alerts, wrapper }`.
+- `beforeEach` – clears availability, activates a fresh Pinia, and loads the `en` locale.
+- Test cases in `describe('the notify-me button')`:
+  - Renders nothing for a guest.
+  - Not offered when availability is `in_stock`, `preorder` or `backorder` (`it.each`).
+  - Offered when sold out.
+  - Offered when `purchasable: false`, which the server also calls `out_of_stock`.
+  - Not offered until availability is known.
+  - Clicking calls `ask('p1')`, and the label then reads "You'll be told".
+  - With an already-open request, clicking calls `cancel('p1')`, even if the product is now `in_stock`.
+  - If `ask` rejects, an element with `[data-test=notify-me-error]` appears.
 
 ## Relationships
-
-- **`src/modules/stock-alerts/components/NotifyMeButton.vue`** – The component under test; imported and mounted directly.
-- **`src/modules/stock-alerts/store.ts`** – `useStockAlertsStore` is imported to pre-seed `items` and to spy on `ask`, `cancel`, and `ensureStockAlerts`.
-- **`tests/support/unit/fixtures.ts`** – Supplies `NO_PRODUCT_ACTIONS`, used as the default `actions` array in the product factory.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope to register module wiring before any test runs.
+- `src/modules/stock-alerts/components/NotifyMeButton.vue` – the component under test. It is found through `[data-test=notify-me]` and `[data-test=notify-me-error]`.
+- `src/modules/stock-alerts/store.ts` – supplies `useStockAlertsStore`. The spec seeds `items` and spies on `ask`, `cancel` and `ensureStockAlerts`.
+- `tests/support/unit/wire-modules.ts` – `wireModulesIntoCore()` runs at module load, so the module's contributions are wired into the core.
+- `tests/support/unit/fake-session.ts` – `signInForTest()` is used by `signIn()`.
+- `src/modules/cart/tests/guest-cart.property.spec.ts` – no direct interaction is visible in this file.
 
 ## Notes
-
-- `wireModulesIntoCore()` executes at **module top level**, not inside `beforeEach`; it must run before the first `mount` but is not re-invoked between tests.
-- `ensureStockAlerts` is always mocked to a resolved array—there is no real network call in any case. The in-source comment labels it "decoration on the page."
-- The cancel test deliberately passes `inStock: true` *and* a pre-seeded alert for the same product, asserting that an open alert overrides the buyable flag and the button still renders.
-- `flushPromises` appears only in the error test, where the rejected `ask` promise must resolve before the error element is asserted.
+- Availability comes from the products module (`recordAvailability` / `clearAvailability`) and the `aProduct` fixture. The button reads it rather than fetching it.
+- The cancel case shows that an open request keeps the button visible after the product becomes orderable.
+- `ask` and `cancel` are mocked, so the store's real network behavior is not covered here.

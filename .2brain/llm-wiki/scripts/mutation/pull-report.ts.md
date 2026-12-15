@@ -1,33 +1,25 @@
 ---
 source: scripts/mutation/pull-report.ts
-sha256: a5fb52d82a4535f35390c15315bf03621fdec6fcb34b326223a0d8e0a22f530e
-signature: 9c06212acc3376ae38e9701b0e84caa8b777521554f3512768ff2a2252416533
-generated_at: 2026-11-10T02:45:46.134386+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T09:46:33.154110+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/mutation/pull-report.ts
 
 ## Purpose
-
-Brings the latest nightly mutation-testing report back from CI into the local working tree, then re-derives `mutation-baseline.json` from that report using the same code path CI uses. It exists so the local baseline is always a faithful copy of what the nightly produced, eliminating any chance of drift between the report and its baseline.
+CLI script behind `npm run test:mutation:pull`. It downloads the newest nightly mutation-testing report from GitHub, writes it where a local run would write it, and then records the mutation baseline from that report. The baseline is derived from the report, as in CI, so the two cannot disagree. Requires the GitHub CLI to be logged in (`gh auth login`).
 
 ## Key elements
-
-- **`REPORT_ARTIFACT`** – Name of the GitHub Actions artifact (`mutation-report`) that the nightly uploads.
-- **`REPORT_DIRECTORY`** – `path.dirname(MUTATION_REPORT_PATH)`; the destination folder where the pulled `mutation.json` and `index.html` are written (same location a local run uses).
-- **`recordBaseline()`** – Spawns `npx tsx scripts/mutation/check-baseline.ts --update` via `spawnSync`; returns the child's exit code (1 = a file is below its baseline, 2 = unexpected failure).
-- **Main flow (top-level `pullArtifact(...).then(...)`)** – Downloads `mutation.json` and `index.html` from the artifact, then calls `recordBaseline()` and prints a reminder to review and commit the baseline diff. Catches errors, sets `process.exitCode = 1`.
+- `REPORT_ARTIFACT` (`'mutation-report'`): name of the artifact the nightly uploads, which is its whole `reports/mutation/` folder.
+- `REPORT_DIRECTORY`: the directory of `MUTATION_REPORT_PATH`. Pulled files go to the same place a local run writes them.
+- `recordBaseline()`: runs `npx tsx scripts/mutation/check-baseline.ts --update` with inherited stdio. It returns the exit code, or 2 if there is no status. An exit code of 1 means the nightly measured a file below its baseline.
+- Top-level `pullArtifact(...)` call: fetches the report's `mutation.json` and `index.html` from the artifact into `REPORT_DIRECTORY`. On success it sets `process.exitCode` to `recordBaseline()`'s result and prints a reminder to review the baseline's diff (`git diff mutation-baseline.json`) and commit it. On failure it logs `[mutation-pull] <message>` and sets exit code 1.
 
 ## Relationships
-
-- **`github/workflows/mutation.yml`** – Produces the `mutation-report` artifact that this script downloads. This script is the local consumer of that workflow's output.
-- **`scripts/mutation/baseline.ts`** – Supplies `MUTATION_REPORT_PATH`, which determines where pulled files are written and (indirectly) which baseline file gets updated.
-- **`scripts/testing/pull-artifact.ts`** – Provides the `pullArtifact` helper that performs the actual GitHub-artifact download via the `gh` CLI.
+- `scripts/testing/pull-artifact.ts`: provides `pullArtifact`, which does the artifact download. This file passes it the artifact name, the file mappings and the `'mutation-pull'` log prefix.
+- `scripts/mutation/baseline.ts`: provides `MUTATION_REPORT_PATH`, which determines where the pulled files are written.
 
 ## Notes
-
-- Requires a logged-in GitHub CLI (`gh auth login`); the script exits 1 if no run has uploaded a report yet or GitHub is unreachable.
-- The baseline is re-recorded with the **same** `check-baseline.ts --update` command CI uses, guaranteeing the two sources cannot disagree.
-- After a successful pull, the operator is expected to `git diff mutation-baseline.json` and commit the change manually — the script does not commit anything itself.
-- `spawnSync` (not async) is used for the baseline step because the script is a short-lived CLI; the overall flow is still top-level-await style via `.then()`.
+- Exit code 1 has two sources. Either no run has uploaded a report yet or GitHub is unreachable, or the ratchet found a file below its baseline.
+- The baseline is not committed automatically. The script only prints a reminder to review the diff and commit it.
+- The file's header comment points to a doc anchor, `the-nightly-holds-no-write-access`, for why the nightly cannot write the baseline itself.

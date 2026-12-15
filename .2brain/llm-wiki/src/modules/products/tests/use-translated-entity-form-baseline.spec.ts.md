@@ -1,33 +1,29 @@
 ---
 source: src/modules/products/tests/use-translated-entity-form-baseline.spec.ts
-sha256: 9cd65c80f47cbdb0d2c334ce14e607a69a6c16d8b1917417fda46a240d98d6f2
-signature: 9e9fc29b327cdf301dd7713209e6cecc0533dd2a5eea9fc8859cfa8c6ec420a5
-generated_at: 2026-11-10T05:32:48.320659+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b8da244e4ca6c6016b507d028878572825d550a48919a51b7cb41a60129270ca
+context_sha256: 867133c7973e44dff054310fe5c3a9e52496b97c662fd0b64a3f4afcf3fab8d4
+generated_at: 2026-12-14T12:31:29.364540+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/use-translated-entity-form-baseline.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useTranslatedEntityForm` composable, focused on one scenario: the fallback language arrives *after* mount (simulating a delayed `GET /locales`). It verifies that seeding the fallback tab into an untouched form does **not** flip `isDirty`, that typing into the seeded tab does, and that an already-dirty form's baseline is not re-anchored.
+A Vitest spec that pins one behavior of `useTranslatedEntityForm`. An untouched create form must still read as clean (not dirty) after the fallback language arrives and its blank tab is seeded. Without this, the leave guard would ask for confirmation when a visitor leaves an empty form.
 
 ## Key elements
-
-- **`PriceForm`** (interface) — minimal form shape (`price` + per-locale `title`/`description`) used by both product forms.
-- **`mountForm(fallback?)`** — mounts a headless host component that calls `useTranslatedEntityForm<PriceForm>` with `seedFallback: true`, a Zod schema, and stub callbacks; returns `{ form, fallback }` for assertions.
-- **`noReport`** / **`renderNothing`** — no-op stubs to satisfy the composable's required parameters without side effects.
-- **Three `it` blocks** (under `describe('useTranslatedEntityForm — the seeded fallback tab')`):
-  1. Fallback arrives on an empty form → `isDirty` stays `false`, translations contain only the seeded key.
-  2. Visitor types into the seeded tab → `isDirty` becomes `true`.
-  3. Form was already edited before fallback arrives → baseline does not shift; `isDirty` remains `true`.
+- `PriceForm`: the test form shape, with a `price` number and a `translations` record keyed by locale (`title`, `description`).
+- `noReport` / `renderNothing`: no-op stand-ins for `reportSubmitError` and the host component's render function.
+- `mountForm()`: mounts a render-nothing host component whose `setup()` calls `useTranslatedEntityForm<PriceForm>`. It uses `initial: { price: 0, translations: {} }`, a zod schema, `formElement: () => undefined`, `seedFallback: true`, and a `fallbackLocale` ref. It mounts with the `createPinia()` and `i18n` plugins. It returns `{ form, fallback }`. Setting `fallback.value` mimics `GET /locales` landing.
+- Test cases in the `describe` block:
+  - **Untouched form stays clean:** after `fallback` is set to `'en'` and `nextTick` runs, `translations` has exactly the key `en` and `isDirty` is `false`.
+  - **Typing makes it dirty:** after seeding, assigning `translations = { en: { title: 'Basket', description: '' } }` makes `isDirty` `true`.
+  - **Edited form keeps its baseline:** setting `price = 5` before the fallback arrives leaves `isDirty` `true` after seeding.
 
 ## Relationships
-
-- **`src/modules/products/composables/use-translated-entity-form.ts`** — the unit under test. The spec imports `useTranslatedEntityForm`, instantiates it with a `PriceForm`-typed config, and asserts on its returned `form` and `isDirty` refs.
+- Imports and exercises `useTranslatedEntityForm` from `src/modules/products/composables/use-translated-entity-form.ts`. It reads the returned `form` (a ref to the form values) and `isDirty`.
+- Uses the app's `i18n` instance from `@/i18n` and a fresh Pinia as global plugins. These presumably satisfy the composable's dependencies.
 
 ## Notes
-
-- The host component renders nothing (`renderNothing` returns `null`); the spec reads composable state directly, so DOM assertions are absent.
-- `fallback` is a `ref` injected at mount time and mutated *after* mount to simulate an async locale lookup — this timing is the entire point of the spec.
-- `formElement: () => undefined` and `reportSubmitError: noReport` are throwaway stubs; they exist only to satisfy the composable's parameter contract and have no test-relevant behavior.
+- The composable's return value is captured by assigning to a variable from inside `setup()`. This lets the test read state without rendering anything.
+- Only `await nextTick()` is used to let the fallback watcher run, so the seeding is expected to happen within one tick.

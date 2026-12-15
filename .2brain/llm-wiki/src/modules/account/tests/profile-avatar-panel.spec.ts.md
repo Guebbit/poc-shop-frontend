@@ -1,35 +1,36 @@
 ---
 source: src/modules/account/tests/profile-avatar-panel.spec.ts
-sha256: 14c1e123fcd0d849fd996768879608fab383673bf68b6b365db1ed9fe8f159a3
-signature: 41c049d36caa25abb6c1278ee96cb7451a7feca04b5ae39f689641d992edf5c8
-generated_at: 2026-11-10T03:38:33.664736+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:26:57.597832+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/profile-avatar-panel.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the remove-button behavior on `ProfileAvatar.vue`: the button appears only when the account has a stored `imageUrl`, is absent otherwise, and triggers exactly one `updateProfile` call even if the user double-clicks before the first dialog resolves.
+Vitest spec for `ProfileAvatar.vue`, the account avatar panel. It covers two behaviors: the remove button appears only when the account has a picture (no `imageUrl` means nothing to clear), and a picture write rejected with HTTP 412 (account changed since load) shows an in-place warning with a "reload latest" action that re-reads `/account`.
 
 ## Key elements
-
-- **`mountPanel(imageUrl?)`** — Test helper that sets the shared `profile` ref to the given value and mounts `ProfileAvatar` with Vuetify + i18n plugins. Returns the Vue Test Utils wrapper.
-- **`updateProfile`** (`vi.fn()`) — Shared mock for the store's write action; tests assert call counts against it.
-- **`profile`** (`ref<{ imageUrl?: string } | undefined>`) — Mutable reactive record the mocked store exposes; tests set it via `mountPanel` before mounting.
-- **`vi.mock('../stores/profile.ts', …)`** — Factory-mocks the account profile store, returning an object that exposes `profile`, `uploadingAvatar`, `removingAvatar`, and `updateProfile`, eliminating the need for a real transport.
-- **`describe('ProfileAvatar — the remove button')`** — Three cases:
-  - Button exists when `imageUrl` is set.
-  - Button is absent when `imageUrl` is undefined.
-  - Rapid double-click yields exactly **one** `confirm` call and **one** `updateProfile` call (idempotency / double-submit guard).
+- `updateProfile` / `fetchProfile`: shared `vi.fn()` mocks standing in for the store's write and read, so tests can count calls.
+- `profile`: a shared `ref<{ imageUrl?: string }>` that tests set before mounting.
+- `vi.mock('../stores/profile.ts', ...)`: replaces `useAccountProfileStore` (in `src/modules/account/stores/profile.ts`) with a stub exposing `profile`, `uploadingAvatar`, `removingAvatar` (both `ref(false)`), `updateProfile`, and `fetchProfile`. The real store would need a transport.
+- `mountPanel(imageUrl?)`: sets `profile` and mounts `ProfileAvatar` with the `vuetify` and `i18n` plugins.
+- `uploadRefused()`: mocks `updateProfile` to reject with a 412 problem, emits `update:modelValue` with a `File` on `FormImageUpload`, waits for `updateProfile` to be called, flushes promises, and returns the wrapper.
+- `PRECONDITION_FAILED`: a 412 problem built with `aProblem`, containing a `PRECONDITION_FAILED` error.
+- Test groups:
+  - **Remove button:** shown with a picture, absent without one, and a double click before the first answer calls `confirm` and `updateProfile` only once.
+  - **412 handling:**
+    - An upload refused with 412 shows a warning-styled `profile-avatar-error` alert containing `generic.error-stale-record`, plus a reload button.
+    - A refused removal warns the same way.
+    - Pressing "reload latest" calls `fetchProfile(true)` and clears the reload offer.
+    - A non-412 failure (500) shows a plain error with no reload offer.
 
 ## Relationships
-
-- **`src/modules/account/components/ProfileAvatar.vue`** — The component under test; this spec imports it directly and mounts it with global plugins.
-- **`tests/support/unit/wire-modules.ts`** — Provides `wireModulesIntoCore()`, called once at module scope before any test runs to register Vuetify/i18n/Pinia side-effects that the component (or its children) expect at mount time.
+- `src/modules/account/components/ProfileAvatar.vue`: the component under test, mounted and queried through `data-test` hooks (`profile-avatar-remove`, `profile-avatar-error`, `profile-avatar-reload-latest`).
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time, before the tests run.
+- `tests/support/unit/fixtures.ts`: `aProblem(status, errors)` builds the rejection payloads.
+- `tests/support/unit/mounted-vm.ts`: `emitOn(...)` fires `update:modelValue` on the `FormImageUpload` component.
+- Also uses the dialog store's `confirm` (spied to resolve `true`), `i18n` and `vuetify` for mounting, and `FormImageUpload` as the upload child to find.
 
 ## Notes
-
-- The mock for `../stores/profile.ts` is a **factory mock** (`vi.mock` with a factory), so the real store file is never loaded. This means the test does not exercise the real Pinia store registration; it only verifies the component's contract with whatever object the store happens to expose.
-- The double-click test relies on `updateProfile.mockResolvedValue(undefined)` being set **before** the first click; forgetting that line would leave the mock returning `undefined` (still fine), but the intent is to simulate an async round-trip.
-- `wireModulesIntoCore()` is invoked at the **top level** of the module (not inside `beforeEach`), so it runs once for the entire spec file. If it mutates global state, test-order sensitivity is a risk if other spec files run in the same worker without a clean teardown.
+- `beforeEach` sets a fresh Pinia and calls `vi.clearAllMocks()`. Mocks set with `mockResolvedValue` or `mockRejectedValue` inside a test are therefore not carried across tests.
+- Most async tests return promise chains instead of using `async`/`await`.

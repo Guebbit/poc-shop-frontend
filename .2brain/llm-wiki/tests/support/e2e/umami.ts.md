@@ -1,41 +1,40 @@
 ---
 source: tests/support/e2e/umami.ts
-sha256: 52902ebe57080e60302f3aa5c2d6ca09d243f0d30b99dc53f6ec3e7858ec8840
-signature: e6d4c4997c08ef3d569417fd22006a833032fedf893903219ecf229ef9c71c9c
-generated_at: 2026-11-10T07:37:21.891334+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c51845002f42c7ca0ee72681e66107df4b1ff66369703e3a336a375cc710339c
+context_sha256: 50b48649df9c1b9ec8b347ae3b2a4aa283080c4f6a6e9934fba15c76e9262d93
+generated_at: 2026-12-14T14:30:15.502155+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/umami.ts
 
 ## Purpose
-
-Shared test-support helpers that let Cypress specs read Umami's own analytics API — log in, count recorded events/pageviews since a given moment, and poll until a fire-and-forget write becomes visible. It exists because neither this repo's nor the backend's test suite can answer "how many rows landed in Umami" without a live stack where both trackers point at the same instance.
+Cypress helpers for reading Umami's own API from a spec: log in, count what the website recorded since a given moment, and wait for fire-and-forget writes to become readable. It exists because only a live run, with a real Umami that both trackers point at, can answer "how many rows exist", and neither repo's own suite can.
 
 ## Key elements
-
-- **`UmamiSession`** (interface) — `url`, `websiteId`, `token`; the bearer-auth connection carried between steps.
-- **`INGEST_TIMEOUT_MS` / `POLL_INTERVAL_MS`** (constants) — 20 s max wait, 1 s poll cadence.
-- **`umamiSession()`** — reads `cy.env` credentials, POSTs to `/api/auth/login`, returns an `UmamiSession`.
-- **`eventCounts(session, since)`** — GETs `/metrics?type=event` and returns `Record<eventName, count>`.
-- **`pageviewCount(session, since)`** — GETs `/stats` and returns the single pageview number (the tracker's unconditional load-time signal).
-- **`pollUntil(read, satisfied, deadline?)`** — recursively polls `read` every `POLL_INTERVAL_MS` until `satisfied(value)` is true or `deadline` passes; returns the last observed value.
-- **`waitForEvent(session, since, name, expected)`** — `pollUntil` over `eventCounts` for a specific event name.
-- **`waitForPageviews(session, since, expected)`** — `pollUntil` over `pageviewCount`.
-- **`withUmami(inspect)`** — runs `inspect(session)` only when `cy.env('liveProfile')` is `true`; no-op on the demo profile (which has no Umami behind it).
-- **`unknownShape(endpoint, body)`** (internal) — throws a descriptive `Error` when the API returns a structure the helper does not recognise.
+- `UmamiSession` (interface): `{ url, websiteId, token }`. It is passed around as a value because `allowCypressEnv: false` makes `Cypress.env()` unavailable, and `cy.env()` is a command that is only readable inside a test.
+- `INGEST_TIMEOUT_MS` (20 000) and `POLL_INTERVAL_MS` (1000): the default polling deadline and the pause between polls.
+- `umamiSession()`: reads `umamiUrl`, `umamiWebsiteId`, `umamiUser` and `umamiPassword` via `cy.env`, then POSTs to `/api/auth/login` and yields a `UmamiSession`. The defaults match the backend compose stack: `http://localhost:3080`, website id `00000000-0000-4000-8000-000000000001`, user `admin`, password `umami`.
+- `eventCounts(session, since)`: GETs `/metrics?type=event` and yields a map of event name to count.
+- `pageviewCount(session, since)`: GETs `/stats` and yields the `pageviews` number. It is the one signal that the browser tracker is alive, because the tracker sends it on load and the app emits only `products_searched` as a custom event, after consent.
+- `pollUntil(read, satisfied, deadline?)`: recursively re-reads, with `cy.wait` between polls, until `satisfied` accepts the value or the deadline passes. It yields the last value.
+- `waitForEvent(session, since, name, expected)`: `pollUntil` over `eventCounts`, waiting until `counts[name] >= expected`.
+- `waitForPageviews(session, since, expected)`: `pollUntil` over `pageviewCount`.
+- `withUmami(inspect)`: runs `inspect` with a fresh session only when the `liveProfile` env value is `true`. It does nothing on the demo profile, which has no Umami behind it.
 
 ## Relationships
+The neighbors are the specs and script that consume these helpers (the helpers' own comments say they are shared by specs that ask "how many rows exist"):
+- `src/modules/cart/tests/e2e/analytics.cy.ts`
+- `tests/e2e/specs/journeys/ac12-my-privacy-choices-stick.cy.ts`
+- `tests/e2e/specs/journeys/cu25-one-purchase-one-row-per-event.cy.ts`
+- `tests/e2e/specs/journeys/vi4-a-guest-says-no-to-analytics.cy.ts`
+- `scripts/lighthouse/evaluate.ts`
 
-- **`src/modules/cart/tests/e2e/analytics.cy.ts`**, **`tests/e2e/specs/journeys/ac12-my-privacy-choices-stick.cy.ts`**, **`tests/e2e/specs/journeys/cu25-one-purchase-one-row-per-event.cy.ts`**, **`tests/e2e/specs/journeys/vi4-a-guest-says-no-to-analytics.cy.ts`** — all are consumers that import the exported helpers (`umamiSession`, `waitForEvent`, `waitForPageviews`, `withUmami`) to verify what landed in Umami after UI interactions.
-- **`scripts/lighthouse/evaluate.ts`** — listed as a graph neighbor; no direct import or call is visible in this file's content.
+The file's contents don't show which exports each of these uses.
 
 ## Notes
-
-- **No `Cypress.env()` at module scope.** The project sets `allowCypressEnv: false`, so settings are read via the command-style `cy.env()` inside `umamiSession()` and the result is threaded around as a plain value (`UmamiSession`).
-- **`endAt` is shifted +5 min into the future.** The Umami container's clock may be ahead of the host; a window ending at "now" would silently drop a legitimately-written row. Both `eventCounts` and `pageviewCount` apply this.
-- **Polling is "at least", never "exactly."** `pollUntil` stops as soon as the count *reaches* the threshold. Exact-count assertions belong in the spec's `.then`, not in the polling predicate.
-- **Callers must use `.then`, not `.should`, on `pollUntil`'s return.** The value is final once polling stops; `.should` would re-check the same numbers until Cypress's command timeout and report a misleading "timed out retrying."
-- **Version-pinned to Umami 2.14.** `pageviewCount` reads `body.pageviews.value` (2.x shape); Umami 3.x returns a bare number and would trip `unknownShape`. The stack pins the version; running `latest` will break the helper.
-- **`withUmami` is the gate for dual-profile journeys.** Specs whose UI half runs on both the demo and live profiles wrap their Umami reads in `withUmami` so the demo-profile run does not attempt a network call to a non-existent backend.
-- **The `eslint-disable` on `cy.wait`** inside `pollUntil` is intentional: the delay is a bounded poll interval against a third-party service (not a UI race), and the overall bound is `deadline`.
+- `endAt` is deliberately set 5 minutes into the future in both reads. The API container's clock may run ahead of the test machine's, and a window ending exactly now could drop its events.
+- `pollUntil` settles on "at least" and never "exactly", since a count that has stopped rising can't be told apart from a second write that hasn't landed yet. Put exact-count assertions in the test, after polling.
+- Assert on the poll's result with `.then`, not `.should`. The value no longer changes once polling stops, so `.should` would retry until the command timeout and report a misleading timeout.
+- The responses are written against Umami 3.5 (`UMAMI_VERSION`). An unexpected response shape throws an error from `unknownShape` that names the expected version and asks whether the stack is on `latest`. Umami 3 returns `pageviews` as a bare number, where 2.x nested it as `{ value }`.
+- The `cy.wait` in `pollUntil` carries an `eslint-disable` for `cypress/no-unnecessary-waiting`. The file justifies it as a bounded poll against a third system that neither repo drives.

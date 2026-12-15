@@ -1,37 +1,38 @@
 ---
 source: tests/support/e2e/dialog-keyboard.ts
-sha256: 640095973537ca054f3143e9781e3aa927c9d7e3a21a6f1951bfa8e83b5e63ae
-signature: d51604f53d4f55337cfc09cc46ace85c7fc20a82cbb71b8f30351feedcec469d
-generated_at: 2026-11-10T07:29:06.047593+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 32194332fd847f34090f736dfe4d2b34b72c07c7fe5f9440e8dedec18aa83114
+context_sha256: 0803e6e650b76761df913e7a3fb1d488d8c82e96b9dff63cfe24a235e9db65a9
+generated_at: 2026-12-14T14:26:02.468081+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/dialog-keyboard.ts
 
 ## Purpose
-
-Shared Cypress helper that asserts the full WAI-ARIA modal-dialog keyboard contract in a single call: focus enters the dialog on open, Tab stays trapped inside, Escape closes the dialog and restores focus to the opener, and no mutation API calls are fired as a side-effect. Exists so that per-module e2e specs don't each re-implement the same multi-step keyboard sequence.
+A Cypress support helper that asserts the keyboard contract of a modal dialog in a single call. It follows the WAI-ARIA Authoring Practices Dialog (Modal) pattern: focus moves in on open, Tab stays inside, Escape closes, and focus returns to the opener. It uses real key presses (`cypress-real-events`) because a focus trap is browser behaviour and a synthetic `Tab` doesn't move focus.
 
 ## Key elements
-
-- **`FOCUSABLE_SELECTOR`** (private const) – CSS selector matching every element the Tab key can land on (links, enabled form controls, positive-tabindex elements).
-- **`ACTIVE_OVERLAY`** (private const) – `.v-overlay--active`; the Vuetify container that wraps every open dialog. Used as the "inside the dialog" boundary for focus assertions.
-- **`READ_BY_POST`** (private const) – Regex matching `/search` paths. Whitelists POST requests to search endpoints so they aren't counted as unintended writes.
-- **`DialogKeyboardOptions`** (exported interface) – Optional config for `expectDialogKeyboardPattern`; currently only `fallbackFocus` (selector to assert focus on when the opener has been removed by the action).
-- **`expectDialogKeyboardPattern(opener, dialog, options?)`** (exported function) – The single public API. Opens the dialog with a real Enter press, verifies initial focus, walks Tab through all focusable controls plus one extra, closes with Escape, asserts focus restoration, and finally asserts zero mutation requests were recorded.
+- `expectDialogKeyboardPattern(opener, dialog, options?)` — the exported assertion. It does the following:
+  1. Registers a `cy.intercept` on `POST|PUT|PATCH|DELETE` requests to `${apiUrl}/**`, with `apiUrl` read via `cy.env`. Each request is recorded in a `writes` list and then continued.
+  2. Focuses the opener and presses Enter, then expects the dialog to be visible and focus to be inside an active overlay.
+  3. Counts the focusable controls in the dialog and presses Tab that many times plus one, checking after each press that focus is still inside the active overlay.
+  4. Presses Escape and expects the dialog to no longer exist.
+  5. Checks focus: if the opener still exists, focus must match it. If not, and `fallbackFocus` is given, focus must match that selector.
+  6. Asserts that `writes` is empty.
+- `DialogKeyboardOptions` — options interface with one optional field, `fallbackFocus`: a selector that must hold focus after Escape when the opener no longer exists, such as a removed row.
+- `FOCUSABLE_SELECTOR` (internal) — links, enabled form controls and buttons, and elements with a `tabindex` other than `-1`.
+- `ACTIVE_OVERLAY` (internal) — `.v-overlay--active`, the Vuetify element Tab must never leave.
+- `READ_BY_POST` (internal) — regex `/\/search(?:\?|$)/`. POSTs to search endpoints are treated as reads and not counted as writes.
 
 ## Relationships
-
-- **`src/modules/inventory/tests/e2e/keyboard.cy.ts`** – Calls `expectDialogKeyboardPattern` to verify the inventory dialog's keyboard behaviour.
-- **`src/modules/orders/tests/e2e/keyboard.cy.ts`** – Calls `expectDialogKeyboardPattern` for the orders dialog.
-- **`src/modules/users/tests/e2e/keyboard.cy.ts`** – Calls `expectDialogKeyboardPattern` for the users dialog.
-
-All three are consumers; none of them import the private constants.
+The three keyboard specs listed below call `expectDialogKeyboardPattern` for their own module's dialogs. This is inferred from the dependency graph; their code isn't shown here.
+- `src/modules/inventory/tests/e2e/keyboard.cy.ts`
+- `src/modules/orders/tests/e2e/keyboard.cy.ts`
+- `src/modules/users/tests/e2e/keyboard.cy.ts`
 
 ## Notes
-
-- Relies on the `cypress-real-events` plugin (`cy.realPress`). Synthetic `.trigger('keydown', {key:'Tab'})` does not move real browser focus, so the focus-trap assertion would pass vacuously.
-- The Tab-press loop iterates **focusable-count + 1** times deliberately: a well-implemented trap wraps around; a leaking trap lets the extra press escape `.v-overlay--active` and the assertion catches it.
-- `READ_BY_POST` exists because the API's search endpoints use POST semantically but are read-only. Without this whitelist, the stock-board refresh that fires while a dialog is open would fail the "zero writes" check.
-- The writes assertion is in a `cy.then` at the end, so it runs after all preceding commands have settled, catching deferred/intercepted requests.
-- Vuetify-specific: the focus boundary is `.v-overlay--active`. If the UI framework changes, both the selector and the `closest()` checks need updating.
+- The extra Tab press is deliberate: a trap that leaks only shows on the press after the last control.
+- The "no writes" check treats any non-search `POST`, `PUT`, `PATCH` or `DELETE` made while the dialog is opened and dismissed as a failure. The search exemption exists because the stock board refreshes names through `/products/search` while a dialog is open.
+- If the opener is gone after Escape and no `fallbackFocus` is supplied, the focus-return check is skipped.
+- The helper depends on Vuetify's `.v-overlay--active` class and on an `apiUrl` Cypress environment value.
+- The focusable count is taken once, after the dialog opens. Controls that appear later aren't counted.

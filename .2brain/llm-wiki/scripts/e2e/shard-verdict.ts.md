@@ -1,35 +1,36 @@
 ---
 source: scripts/e2e/shard-verdict.ts
-sha256: 7b08c843bd0e4a33e361b09ddd57ee08c0b3fd9e4ff962f5e57ba89e8d582b68
-signature: 351bba0e2c0118b9c5164476b2053a80082d1887f3701f6d523150cbe8d0c669
-generated_at: 2026-11-10T02:36:18.629480+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7bdb530cff0519a7e54cf712383f8a299c460f2b18cc40be3b5a32298795cdac
+context_sha256: 7bba749b2da5532248996ce433f3c84792c361e1d0e8be3f33b859d4d7e13b66
+generated_at: 2026-12-14T09:38:13.843163+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/shard-verdict.ts
 
 ## Purpose
-
-Pure decision logic that turns a finished Cypress shard's raw outcome (exit code, signal, hang status, spec counts) into a single pass/fail verdict. It exists because a shard can exit 0 while most of its specs never ran (killed externally, hung, or silently aborted), so the exit code alone is an unreliable gate.
+The pure decision logic for "did this E2E shard really pass". It folds exit code, signal, hang status and the number of specs Cypress reported finishing into one verdict. It exists because a shard killed externally, or hung until a wrapper gave up, can exit 0 with most specs never run, and trusting the exit code alone produced a green gate.
 
 ## Key elements
+- `ShardOutcome` (interface): what the runner knows about a finished shard: `code`, `signal`, `hung`, `quietMinutes`, `assigned`, `ran`.
+- `ShardVerdict` (type): `{ ok: true }` or `{ ok: false; reason: string }`.
+- `countFinishedSpecs(output)`: strips ANSI codes with `stripVTControlCharacters`, takes the text after the last `(Run Finished)` marker, and counts the spec rows (status mark, name, duration) of Cypress' final summary table.
+- `judgeShard(outcome)`: returns the first matching failure, checked in this order:
+  1. `hung`: `HUNG: no output for N min, process group killed`
+  2. a non-null `signal`: `ended by signal ...`
+  3. a non-zero `code`: `exit code ...`
+  4. `ran < assigned`: `only X of Y specs ran (exit code 0 is not enough)`
 
-- **`ShardOutcome`** (interface) – Structured description of a finished shard: `code`, `signal`, `hung`, `quietMinutes`, `assigned`, `ran`.
-- **`ShardVerdict`** (type) – Discriminated union: `{ ok: true }` or `{ ok: false; reason: string }`.
-- **`countFinishedSpecs(output: string): number`** – Scans the text after the *last* `(Run Finished)` marker and counts Cypress summary-table rows via the `SUMMARY_ROW` regex.
-- **`judgeShard(outcome: ShardOutcome): ShardVerdict`** – Applies an ordered set of checks (hung → signal → non-zero exit → `ran < assigned`) and returns the first failure reason, or `{ ok: true }`.
-- **`SUMMARY_ROW`** (internal regex) – Matches a single row of Cypress' `│ ✔ spec-name time … │` summary table.
-- **`RUN_FINISHED`** (internal constant) – The literal `'(Run Finished)'` marker Cypress prints once before its final summary table.
+  Otherwise it returns `{ ok: true }`.
 
 ## Relationships
-
-- **`scripts/e2e/run-shards.ts`** – The runner that spawns shard processes, collects the fields of `ShardOutcome`, and calls `judgeShard` (and likely `countFinishedSpecs`) to decide whether a shard counts as passed.
-- **`tests/unit/scripts/e2e/shard-verdict.spec.ts`** – Unit tests exercising `judgeShard` and `countFinishedSpecs` against various `ShardOutcome` shapes and synthetic Cypress output.
-- **`tests/unit/scripts/e2e/shard-process.spec.ts`** – Tests the process-spawning side; indirectly validates that the `ShardOutcome` contract this file consumes is produced correctly.
+- Its neighbors `scripts/e2e/run-shards.ts` and `scripts/e2e/shard-process.ts` are the likely consumers: the runner supplies the observed outcome (including the watchdog's `hung` flag and captured output). This file does not import them or any other project file; its only import is `node:util`.
+- `tests/unit/scripts/e2e/shard-verdict.spec.ts` is the unit test for this file.
+- `tests/unit/scripts/e2e/shard-process.spec.ts` is related through the graph, but this file shows no direct interaction with it.
 
 ## Notes
-
-- `judgeShard` checks in a deliberate priority order (hung > signal > exit code > spec count). The first matching condition wins, so the `reason` string always names the *most specific* cause.
-- `countFinishedSpecs` intentionally uses only text after the **last** `(Run Finished)` occurrence so earlier (partial) summary tables in the output are ignored.
-- Rows are **not** de-duplicated by spec name: long names are truncated in the table, so two distinct specs can produce identical-looking rows. A wrapped second line (no status mark) will not match `SUMMARY_ROW`.
-- `code` is `null` (not `undefined`) when a signal terminated the process; the `hung` flag is a separate concern from `signal !== null`.
+- Check order matters: the most specific cause is reported first.
+- Colour codes are stripped before matching because on CI Cypress colours the status marks, and the row regex would otherwise match none of them.
+- Only the last `(Run Finished)` section is counted, so earlier tables are not added in.
+- Rows are not de-duplicated by name, because long names are truncated and two specs can print the same one. A wrapped name's second line has no status mark, so it is not counted as a row.
+- `ran < assigned` is the only check on spec count. `ran > assigned` still passes.

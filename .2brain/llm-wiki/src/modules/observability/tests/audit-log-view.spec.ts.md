@@ -1,33 +1,27 @@
 ---
 source: src/modules/observability/tests/audit-log-view.spec.ts
-sha256: 17d3900516b2abce3087832a3dac2dd7a84742fc3b75155181a910e25cb13768
-signature: 8fef0eb91ded071b4cc0e473727efa76311f4910d40d3226c532d00be34d74c7
-generated_at: 2026-11-10T04:53:44.800708+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:46:45.445275+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/observability/tests/audit-log-view.spec.ts
 
 ## Purpose
-
-Vitest spec that proves one contract: `AuditLog.vue` reads the `target` value from its own query string and passes it straight through to `AdminAuditTab`. This ensures both a record-specific "History" link (e.g. `?target=o1`) and the plain `/audit` nav entry land on the same page scoped correctly.
+Unit test for the `AuditLog.vue` page. It checks one behavior: the page reads `target` from its own query string and passes it unchanged to `AdminAuditTab`. This means a "History" link (from `UserTarget.vue` or `OrderTarget.vue`) and the plain `/audit` nav entry both show the correctly scoped page. `AdminAuditTab` is stubbed, because its fetching is covered by `admin-audit-tab.spec.ts`.
 
 ## Key elements
-
-- **`wireModulesIntoCore()`** — called at module load; registers module routes so the test router can resolve them.
-- **`router`** — a `createMemoryHistory` Vue router carrying the real collected module routes under `/:locale`.
-- **`mountAuditLog()`** — helper that mounts `AuditLog.vue` with the router, Vuetify, and i18n plugins; stubs `AdminAuditTab`.
-- **`beforeEach`** — loads the `'en'` locale via `loadLocale`.
-- **`describe('with no target query param')`** — pushes `/en/audit`, asserts `endpoint` is `'shop'` and `target` via `toBeUndefined()`.
-- **`describe('with a target query param')`** — pushes `/en/audit?target=o1`, asserts `target` prop equals `'o1'`.
+- `wireModulesIntoCore()`: called at module load, before the router is built.
+- `router`: a memory-history router with a `/:locale` parent route (`RouterView`). Its children come from `collectModuleRoutes(enabledModules)`, so the test uses the real module routes.
+- `mountAuditLog()`: mounts `AuditLog` with the router, Vuetify and i18n plugins, and `AdminAuditTab` stubbed.
+- `beforeEach`: loads the `en` locale.
+- Test "with no target query param": navigates to `/en/audit`. It expects `AdminAuditTab` to get `endpoint` = `'tenant'` and the `target` prop to be unset (`toBeUndefined`).
+- Test "with a target query param": navigates to `/en/audit?target=o1`. It expects `AdminAuditTab`'s `target` prop to be `'o1'`.
 
 ## Relationships
-
-- **`src/modules/observability/components/AdminAuditTab.vue`** — declared as a stub (`stubs: { AdminAuditTab: true }`); only its received props are asserted, not its internal behavior.
-- **`tests/support/unit/wire-modules.ts`** — provides `wireModulesIntoCore`, which this spec calls once at import time to make module routes available to the test router.
+- `src/modules/observability/components/AdminAuditTab.vue`: stubbed. It is imported only so `getComponent` can find the stub and read its props (`endpoint`, `target`).
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`, which sets up module wiring so the real module routes resolve.
+- The component under test, `AuditLog.vue` (imported from `../views/AuditLog.vue`), is mounted with the real `@/i18n`, `@/ui/vuetify`, `@/kernel/registry` (`collectModuleRoutes`) and `@/modules` (`enabledModules`).
 
 ## Notes
-
-- `AdminAuditTab` is fully stubbed — no fetching or rendering logic from that component runs here.
-- The test relies on `router.push` resolving before `mountAuditLog()` is called, so the component reads its query string from the already-navigated router state rather than from a direct prop injection.
-- The module-level JSDoc explicitly scopes this file to the single pass-through contract; internal `AdminAuditTab` behavior is out of scope here.
+- Only `AdminAuditTab` is stubbed. The router, i18n and Vuetify are the real ones.
+- Each test pushes a route before mounting, so the query string is already in place when `AuditLog` mounts.

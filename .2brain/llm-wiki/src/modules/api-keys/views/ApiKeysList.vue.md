@@ -1,37 +1,44 @@
 ---
 source: src/modules/api-keys/views/ApiKeysList.vue
-sha256: c04cf9f1907c4f4939d381bb72491d4a32c50a46191382c011ad61d5c7137b82
-signature: c04cf9f1907c4f4939d381bb72491d4a32c50a46191382c011ad61d5c7137b82
-generated_at: 2026-11-10T03:52:34.827809+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1974dc655c09e4dfae68f31966bdfae187869d22c3c077a625f08d57a81fbbbe
+context_sha256: 704a230024e9687df541e6bdf8d655cf834f4a02498b74a6ccb9ec17c8b4f572
+generated_at: 2026-12-14T10:46:54.627101+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/api-keys/views/ApiKeysList.vue
 
 ## Purpose
-
-Paginated list view for machine-to-machine API keys. Renders a `DataTable` with per-row revoke action (behind a confirm dialog), page-size selector, and a create button gated by session permission. There is no filter form because `ListApiKeysParams` accepts only `page`/`pageSize`.
+The credentials list page for the api-keys module (component name `ApiKeysListPage`). It shows machine-to-machine API keys in a server-sorted, paginated `DataTable` with a per-row revoke action and a create button. There is no filter form. The only query criteria are the header sort, the page and the page size. Revoked keys stay in the list, and the status chip shows the server-provided `status` rather than anything derived locally.
 
 ## Key elements
-
-- **`ApiKeysListPage`** (named export) — stable component name for DevTools and `<KeepAlive>`; required because `<script setup>` cannot declare `name` itself.
-- **`tableHeaders`** (computed) — localized column definitions for the `DataTable`; re-translates on locale change. Includes two synthetic columns (`status`, `actions`) that read no row field directly.
-- **`statusColor`** — maps each `ApiKey['status']` to a Vuetify `ThemeColor` for the status chip.
-- **`handleRevoke(apiKey)`** — confirm → `revokeCredential(id)` → success toast pipeline; failures land in `rowActionError` (displayed by `InlineErrorAlert` above the table).
-- **`rowActionError` / `reportRowActionError` / `clearRowActionError`** (from `useBlockingError`) — blocking error state exclusive to the revoke write action; distinct from ambient search-failure toasts.
-- **`useListUrlState`** — keeps `pageCurrent` and `pageSize` in the URL so a reload or shared link restores the same page window.
-- **`rowActionSize`** (from `useTouchFriendlySize`) — `small` on desktop, larger default below `sm` breakpoint for WCAG touch targets.
-- **`watchApiKeysSearch`** (from store) — triggers the API call; `onError` toasts via `notifyErrorMessages`.
-- **Template slots** — custom renderers for `name` (muted when revoked), `publicPrefix` (mono font), `permissions` (chips), `status` (colored chip), date columns (formatted or `EMPTY_VALUE`), and `actions` (revoke button visible only when `item.actions.revoke` is present).
+- **Two script blocks**: a plain `<script>` that only sets `name: 'ApiKeysListPage'`, and a `<script setup lang="ts">` with the logic.
+- **Store wiring**: `useApiKeysStore()` supplies `watchApiKeysSearch` and `revokeCredential`. Through `storeToRefs` it also supplies `filters`, `pageItemList`, `pageCurrent`, `pageSize`, `pageTotal` and `loading`. `filters` holds only the sort.
+- **`useListUrlState`**: syncs `sort` (string), page and page size to the URL. It runs before the search so the first read uses what the link names.
+- **`tableHeaders`**: a computed list of localized `CoreDataTableHeader<ApiKey>` columns. These are name, publicPrefix, permissions, status, lastUsedAt, createdAt, expiresAt, revokedAt and actions. `status` and `actions` are marked `synthetic`.
+- **`search` / `searchError`**: from `watchApiKeysSearch`. A failed request produces a toast through `notifyErrorMessages`. `searchError` switches the table's empty text between `generic.load-failed` and `generic.no-data`.
+- **`handleSearch`**: from `useListSearch`. It applies a new sort from the first page and calls `syncUrl`.
+- **`sortableKeys` / `sortBy`**: `sortFieldsOf(ApiKeySortItem)` limits sorting to the columns the API can order by. `useServerSort` writes the header sort into `filters.sort`.
+- **`statusColor`**: maps `active`, `expired`, `revoked` and `suspended` to theme colors.
+- **`rowActionError` and `useRowActions` / `runConfirmed`**: `useBlockingError` provides the blocking message, shown in an `InlineErrorAlert` above the table. `runConfirmed` runs the confirm, revoke and toast pipeline, and failures go into that alert.
+- **`handleRevoke(apiKey)`**: builds an optional link to the `AuditLog` route, filtered by `audit-credential` = `sk_${publicPrefix}`. It then calls `runConfirmed` with a confirm message, an optional audit link, the action `revokeCredential(apiKey.id)` and a success toast.
+- **Template**:
+  - A toolbar with `PageSizeSelect` and a create button.
+  - The `InlineErrorAlert`.
+  - A `DataTable` with custom cell slots. Revoked rows get muted name and prefix styling, permissions render as chips, and dates use `formatDate` / `formatDateTime` with `EMPTY_VALUE` as the fallback.
+  - A `ListPagination` after the table (the visible content cuts off there).
 
 ## Relationships
-
-- **`src/modules/api-keys/store.ts`** — Source of all data and actions: `useApiKeysStore` provides `watchApiKeysSearch`, `revokeCredential`, and reactive refs (`pageItemList`, `pageCurrent`, `pageSize`, `pageTotal`, `loading`, `filters`).
-- **`src/modules/api-keys/tests/api-keys-list-url.spec.ts`** — Verifies the URL-state behavior of this component (page/pageSize persistence via `useListUrlState`).
+- **`src/modules/api-keys/store.ts`**: the source of all list state and of the search and revoke actions (`watchApiKeysSearch`, `revokeCredential`, `filters`, `pageItemList`, `pageCurrent`, `pageSize`, `pageTotal`, `loading`).
+- **`src/modules/api-keys/enums.ts`**: `ApiKeySortItem` defines which columns can be sorted server-side.
+- **Tests**: `api-keys-list-loading.spec.ts`, `api-keys-list-revoke.spec.ts` and `api-keys-list-url.spec.ts` cover this view's loading, revoke and URL-state behavior. The `data-test` hooks `api-key-status`, `api-key-last-used`, `row-revoke` and `api-keys-list-row-action-error` are exposed in the template.
 
 ## Notes
-
-- **Status provenance is documented inconsistently.** The module docblock states status is "derived client-side from `revokedAt`/`expiresAt`," but the `statusColor` comment explicitly says "The server decides the status (a banned minter suspends their keys)," and the template reads `item.status` directly from the API response. The server-provided `status` field is authoritative.
-- **`filters` is always empty** — it exists only to satisfy the `useListUrlState` signature; no user-facing filter controls are rendered.
-- **Two distinct error channels.** Search failures toast ambiently (`notifyErrorMessages`); revoke failures block the list via `InlineErrorAlert`. They intentionally use different UX paths (see `docs/theory/request-flow.md`).
-- **Create button** is gated by `session.can('create', 'ApiKey')` and links to the `ApiKeyCreate` route via `routerLinkI18n`.
+- **Create button**: it is gated by `session.can('create', 'ApiKey')` and links to the `ApiKeyCreate` route.
+- **Revoke button**: it is gated by each row's own `item.actions.revoke` and is disabled while `loading`.
+- **Audit link in the revoke dialog**: it appears only if the build ships the `AuditLog` route (`linkIfRouted`) and the session passes `canAccess` for it (`read:AuditLog`).
+- **Key name format**: the stored name of a key is `sk_` plus the list's `publicPrefix`.
+- **Row-action failures vs. search failures**: row-action failures block in place through `rowActionError`, while search failures only toast. The code comment points to `docs/understand/request-flow.md`.
+- **Revoke click handler**: it uses `@click.stop`, so the click does not propagate.
+- **Touch targets**: `rowActionSize` enlarges the revoke button on small screens.
+- **Shared UI and infrastructure**: it also uses `DataTable`, `ListPagination`, `PageSizeSelect`, `InlineErrorAlert`, the `use-list-*`, `use-server-sort`, `use-row-actions`, `use-blocking-error` and `use-touch-friendly-size` composables, and the session store.

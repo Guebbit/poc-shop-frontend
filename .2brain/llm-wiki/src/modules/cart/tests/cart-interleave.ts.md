@@ -1,35 +1,38 @@
 ---
 source: src/modules/cart/tests/cart-interleave.ts
-sha256: 1ed0ccfe308d2e480557eeb8f79cd660e2617cce0cefca807f33e01ae67930db
-signature: 752094bbf0cd64626a561e441ce5457af10342233c8687c4231a16e4b3f2f7e7
-generated_at: 2026-11-10T04:01:23.411865+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1ed0ccfe308d2e480557eeb8f79cd660e2617cce0cefca807f33e01ae67930db
+context_sha256: 9fab4a62c08a928a404e3546e33f80897188dd33c09d8c9169e8fa16a9638850
+generated_at: 2026-12-14T10:54:03.178281+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-interleave.ts
 
 ## Purpose
-
-A shared test helper that lets a spec fire cart store actions while holding back their network answers, so the spec controls the order in which responses are delivered. This enables deterministic testing of interleaved, concurrent, or out-of-order cart API calls.
+A shared test helper for cart store specs. It starts cart store actions against server answers that the test holds back, so a spec decides the order in which the "network" delivers them. It only works in a spec that mocks `@api` with a `vi.fn()` per cart operation. `vi.mock` applies to this file too, because it mocks the module graph rather than the importing file.
 
 ## Key elements
-
-- **`CartStore`** — Type alias for `ReturnType<typeof useCartStore>`; the canonical store type used across interleave specs.
-- **`signInAs(id?)`** — Sets or clears `useSessionStore().viewer` and awaits `nextTick()` so watchers settle before the test proceeds.
-- **`Action`** (interface) — Pairs a mocked `@api` client function (`.mock.calls`, `.mockReturnValueOnce`) with a `run(store)` callback that triggers the corresponding store action.
-- **`ACTIONS`** — A `Record<string, Action>` mapping (`add`, `update`, `updateOther`, `remove`, `clear`, `shipping`, `read`) covering every cart store mutation/read. Each entry wraps the already-`vi.mocked` API function.
-- **`Held`** (interface) — Returned by `issue`; holds the never-rejecting `settled` promise for the store action and an `answer(cart)` resolver that delivers the server response.
-- **`issue(store, action)`** — Arms `action.api.mockReturnValueOnce` with a gated promise (from `gate`), invokes the store action, waits via `vi.waitFor` until the mock call is recorded, and returns the `Held` handle.
+- `CartStore`: type alias for `ReturnType<typeof useCartStore>`.
+- `signInAs(id?)`: sets `useSessionStore().viewer` to a customer with that id (`<id>@x.test`, verified), or to `undefined` to sign out. It returns `nextTick()` so the store's watchers run.
+- `Action`: interface for one store action. `api` is the mocked client function, and `run(store)` starts the action.
+- `ACTIONS`: a map of the actions that replace the cart with the server's answer. The keys are `add`, `update`, `updateOther`, `remove`, `clear`, `shipping` and `read`.
+  - `add` calls `addCartItem('p1', 1)`.
+  - `update` calls `updateCartItem('p1', 5)`.
+  - `updateOther` calls `updateCartItem('p2', 7)`.
+  - `remove` calls `removeCartItem('p1')`.
+  - `clear` calls `clearCart()`.
+  - `shipping` calls `setShippingMethod('standard')`.
+  - `read` calls `fetchCart()`.
+  - `update` and `updateOther` share the same mocked API, `updateCartItemByProductId`.
+- `Held`: a request that is on the wire. `settled` is the store's own promise for the action, and it never rejects. `answer(cart)` delivers the server's answer for that request.
+- `issue(store, action)`: creates a `gate`, queues its promise with `mockReturnValueOnce`, and runs the action. It then waits with `vi.waitFor` until the mock has recorded exactly one new call, so the request has left before it returns a `Held`. Calling `answer(cart)` resolves the gate with `answered(cart)`.
 
 ## Relationships
-
-- **`src/modules/cart/store.ts`** — Imports `useCartStore` (type-only) to derive `CartStore`; `issue` drives the store's action methods.
-- **`tests/support/unit/async-answers.ts`** — Imports `gate` (deferred-promise factory) and `answered` (wraps a `CartResponse` into the `Answer` envelope the store expects).
-- **Sibling spec files** (e.g. `store-interleavings.spec.ts`, `store-add-key.spec.ts`, `store-late-answer.spec.ts`, `use-cart-stock-poll.spec.ts`) — Downstream consumers that import `ACTIONS`, `issue`, `signInAs`, and `CartStore` to build interleaving scenarios.
+- `../store`: only the type of `useCartStore` is imported. The actions it calls (`addCartItem`, `updateCartItem`, `removeCartItem`, `clearCart`, `setShippingMethod`, `fetchCart`) are the ones under test.
+- `tests/support/unit/async-answers.ts`: provides `gate` (a controllable promise), `answered` and the `Answer` type.
+- Specs in `cart/tests/` that use it for ordering cases: `store-add-key`, `store-checkout-key`, `store-interleavings`, `store-late-answer`, `store-stale-answer` and `store-stock-poll`. The composable specs `use-cart-focus-refresh` and `use-cart-stock-poll` are also listed as neighbors.
 
 ## Notes
-
-- This file is only safe to import from a spec that has already called `vi.mock('@api', …)`. Because `vi.mock` mocks the module graph (not just the importing file), the mocks are visible here too.
-- `issue` returns a `settled` promise that swallows rejections (`.catch(() => undefined)`) so an unhandled store error doesn't crash the spec; assertions on state are the spec's responsibility.
-- `update` and `updateOther` both call `updateCartItemByProductId`; they differ only in the product-id argument (`'p1'` vs `'p2'`), allowing a spec to gate two distinct logical updates behind the same mock.
-- `vi.waitFor` inside `issue` polls until `mock.calls.length` increments, guaranteeing the request has "left" before the spec can proceed with the next action.
+- `issue` calls `mockReturnValueOnce` and counts calls to the mock. Concurrent `issue` calls on the same API therefore queue answers in call order.
+- `settled` swallows rejections with `.catch(() => undefined)`, so a spec can await it without handling errors.
+- `ACTIONS` uses `satisfies Record<string, Action>`, which keeps the key names narrow. The `ACTIONS` object is built at import time with `vi.mocked(...)`, so the `@api` mock has to be registered before this file loads.

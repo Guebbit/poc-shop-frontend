@@ -1,33 +1,30 @@
 ---
 source: tests/e2e/specs/journeys/op39-a-new-product-arrives-with-its-first-count.cy.ts
-sha256: fa86ad6134f57385040bd87965aa2bc8eca61dff2a9317dec91f24f6edbf96e6
-signature: 56368f3a149c299ee9ae3030098a64bf241422ea4ddc7a912a0e7a79a52a1e02
-generated_at: 2026-11-10T07:18:19.532605+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 3b9c90adf9bbf805e741fae1d7d2dd724bb83cd46f0a371128eb999baf4c7c5d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:16:51.576856+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op39-a-new-product-arrives-with-its-first-count.cy.ts
 
 ## Purpose
-
-Cypress end-to-end test for journey **OP39**: an admin creates a new product (with an opening quantity of 7) through the product form, and the spec verifies that the inventory board reflects 7 on-hand / 0 reserved / 7 available and that the movement ledger contains exactly one "Received" row for that product. It exists to guard the combined product-creation + initial-count flow across the `account`, `inventory`, and `products` modules.
+A Cypress end-to-end journey spec (OP39) that checks a newly created product with an opening quantity of seven ends up with the right stock. It creates the product through the admin form, then verifies the inventory board and the movements ledger. It asserts only what holds however the create and receive calls are made internally: the on-screen field and the resulting stock.
 
 ## Key elements
-
-- **`unique()`** – Returns a `${Date.now()}-${random}` string so two concurrent spec runs against the same backend cannot collide on product names.
-- **`beforeEach`** – Visits `/en`, calls `cy.restore()`, then revisits `/en` to establish a clean session before each test.
-- **`it('creates the product and receives seven units')`** – The sole test case. It:
-  1. Logs in as admin, fills the product-creation form (title, price `9.90`, on-hand `7`, sample image), submits, and asserts the URL navigates away from `/create`.
-  2. Visits `/en/inventory`, locates the row by title via `[data-test=level-row]`, and asserts the three numeric cells equal `[7, 0, 7]`.
-  3. Filters the movement list by the generated product title and asserts exactly one row with reason text "Received".
+- **Header comment `// requires-module: account, inventory, products`**: declares the app modules this spec depends on.
+- **`unique()`**: returns a per-run string (timestamp plus random number) so specs sharing a backend don't collide on product titles.
+- **`beforeEach`**: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Test `creates the product and receives seven units`**, in three `cy.step` phases:
+  1. As `admin` (`cy.loginAs`), fills `/en/products/create`: English title (`OP39 lamp <unique>`), price `9.90`, on-hand `7`, and a file upload from `tests/e2e/fixtures/sample-image.png` (`force: true`). It submits the form and expects the URL to include `/products/` but not `/create`.
+  2. On `/en/inventory`, finds the `[data-test=level-row]` containing the title and asserts that cells 1–3 (on hand, reserved, available) equal `[7, 0, 7]`.
+  3. Filters the movements ledger by product title (`movements-filter-product`, picking the matching `listbox` option) and asserts exactly one `[data-test=movement-reason]` with text `Received`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+None in the dependency graph. The spec is self-contained: it has no graph neighbors and imports nothing.
 
 ## Notes
-
-- The `// requires-module: account, inventory, products` comment is a convention flagging which backend modules must be running before the spec executes.
-- Assertions are deliberately scoped to "what holds on screen" (field values and stock numbers) rather than checking intermediate API calls, per the module docstring.
-- The product title is intentionally unique per run (`OP39 lamp ${unique()}`) to avoid name collisions when multiple specs target the same backend instance.
-- `cy.restore()` in `beforeEach` implies a shared Cucumber-style state-management layer; the exact mechanism lives elsewhere in the test support code.
+- The spec uses the custom Cypress commands `cy.restore`, `cy.loginAs` and `cy.step`, and an image fixture. None of them are defined in this file.
+- Selectors use `data-test` attributes, plus `#translation-panel-en` for the title field.
+- The product filter input is selected with `input:not([type=hidden])`.
+- The stock assertion reads cell text with `Number(...)`, so the expected columns are positional (index 1 to 3).

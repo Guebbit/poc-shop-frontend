@@ -1,35 +1,38 @@
 ---
 source: src/ui/organisms/FormCard.vue
-sha256: 2281fe2aa78ea3bac70f72605ead0967301c2f14ecbaa87f30112842500b6858
-signature: 2281fe2aa78ea3bac70f72605ead0967301c2f14ecbaa87f30112842500b6858
-generated_at: 2026-11-10T06:31:23.037654+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 30803736b880e3bbcde419c7ea43f46cc4e9a4fb2fa1e1a6877348e56034de9f
+context_sha256: 0c5dc6b206405775db0a242e2aa7ad2f66e531ad84bd536dd7739244d5cd9116
+generated_at: 2026-12-14T13:31:27.819039+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/FormCard.vue
 
 ## Purpose
-
-A shared card layout for single-form pages (e.g. `ProductCreate`, `UserCreate`, auth pages). It fixes the card width, the `novalidate` `<form>` wrapper, the block submit button, and the optional centred "back" text link, so each page only supplies its own fields and submit logic. It is deliberately a sibling of `ItemDetailLayout` rather than a child of `LayoutDefault`, because the page owns its own layout.
+A reusable card for single-form pages. It renders the fields, one submit button and an optional text link back, so views like `ProductCreate` and `UserCreate` only supply their own fields and script. It is a sibling of `ItemDetailLayout`. It doesn't use `LayoutDefault`, because the page owns its layout.
 
 ## Key elements
-
-- **`SIZE_CLASSES`** — Map of `md` / `xl` to Tailwind classes (`mt-16 max-w-md` vs `mt-10 max-w-xl`) that control card width and top margin.
-- **Props** — `submitLabel`, `backTo` + `backLabel` (pair-gated back link), `size` (default `xl`), `submitColor` (default `primary`), `submitTest` (exposed as `data-test` on the submit button), `loading` (disables and spins the submit button).
-- **Slots** — `before` (above form), default (the fields), `after-submit` (inside form, below button — typically a blocking error), `footer` (below form — e.g. OAuth buttons).
-- **`emit('submit')`** — Fired on form submit; the owning page handles validation and the actual API call.
-- **`formElement` (exposed)** — A `ref` to the `<form>` element, exposed via `defineExpose` so the parent page's `useStructureFormValidation` can focus the first invalid field.
-- **`routerLinkI18n`** — Wraps `backTo` to add the locale prefix before rendering the text link.
+- **Props**
+  - `submitLabel` (required): the already-translated submit button text.
+  - `backTo` and `backLabel`: the text link under the form. It renders only when both are set.
+  - `size`: `'xl'` (default, `max-w-xl`) or `'md'` (`max-w-md`), taken from the `SIZE_CLASSES` map.
+  - `submitColor`: defaults to `'primary'`. A destructive action passes `error`.
+  - `submitTest`: sets `data-test` on the submit button.
+  - `loading`: makes the button spin and disables it, so a second submit is refused.
+- **Slots**
+  - `before`: above the form.
+  - default: the fields.
+  - `after-submit`: inside the form, under the button, e.g. the blocking error.
+  - `footer`: below the form, e.g. OAuth buttons.
+- **Emit**: `submit` fires on form submit. The page owns validation and does the actual submitting.
+- **Exposed**: `formElement`, a ref to the `<form>`.
+- **Template**: a `v-card` with the `narrow-column p-8` classes. Inside it is a `novalidate` form with `@submit.prevent`, and the submit is a block, large `v-btn`.
 
 ## Relationships
-
-- **`tests/support/e2e/touch.ts`** — The `submitTest` prop is rendered as `data-test` on the submit button, providing the hook that e2e test utilities use to locate and interact with the button.
-- **`scripts/mutation/baseline.ts`** — Listed as a graph neighbor; likely involved in generating or comparing visual/structural baselines for this component in a mutation or regression pipeline.
+- None of the graph neighbors (`scripts/audit/check-clean.ts`, `scripts/mutation/baseline.ts`, `tests/support/e2e/touch.ts`) is referenced in this file, so no interaction with them is visible here.
+- `formElement` is exposed for `useStructureFormValidation`, which focuses the first invalid field inside the form. The page holding the form state is a level above the element.
 
 ## Notes
-
-- The form uses `novalidate`, so browser-level validation is suppressed; the page is expected to validate via its own logic (likely `useStructureFormValidation`, which needs the exposed `formElement`).
-- The `after-submit` slot is **inside** the `<form>`; `footer` is **outside**. Placing content in the wrong slot changes whether it participates in form submission.
-- The back link renders only when **both** `backTo` and `backLabel` are truthy.
-- `submitColor` is a free-form string (e.g. `primary`, `error`), not a union type — destructive pages pass `error`.
-- Slot names follow kebab-case in templates (`#after-submit`); the TS type uses the matching key with an eslint-disable comment.
+- The form uses `novalidate`, so validation is left to the page and not the browser.
+- `backLabel` and `submitLabel` must be translated before they are passed in.
+- The `after-submit` slot name is kebab-case, so it needs an ESLint naming-convention disable.

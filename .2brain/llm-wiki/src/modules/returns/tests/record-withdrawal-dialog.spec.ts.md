@@ -1,37 +1,35 @@
 ---
 source: src/modules/returns/tests/record-withdrawal-dialog.spec.ts
-sha256: 897955abba38c8cfc6f0c67853691023d1d3178f907d8b5e5f901e10066efc8e
-signature: 25c83418e6cd0d33b1290769d929001a80184253b7f58ee2ece05c5f28419ca4
-generated_at: 2026-11-10T05:39:42.763555+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9b614858d100b354c719f04e8a17048fedcb05ce403ef29f7c2f497550fcdaf2
+context_sha256: 8e46ffe1c53aeb708ca52c3d737052ee62933784a8171a73f2712429681d5f5b
+generated_at: 2026-12-14T12:37:43.303084+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/tests/record-withdrawal-dialog.spec.ts
 
 ## Purpose
-
-Unit tests for the `RecordWithdrawalDialog` component. Verifies that a buyer-stated withdrawal submission enforces both required fields (day and channel), rejects future dates, forwards an ISO instant + channel to the store's `openReturn`, emits `recorded` on success, and keeps server rejections (e.g. 409 window-closed) visible in-dialog.
+Vitest spec for `RecordWithdrawalDialog`, the dialog for recording a withdrawal the buyer stated outside the shop. It checks that a day and a channel are both required, that the day can't be in the future, and that the payload sent is an instant plus the channel. The store's `openReturn` is spied. The step-up prompt belongs to the http layer, so this file doesn't cover it.
 
 ## Key elements
-
-- **`mountDialog`** – Mounts the dialog in its open state (`modelValue: true`) with `openReturn` spied via `vi.spyOn` on the Pinia store; stubs `VDialog` to a bare slot wrapper and attaches to `document.body`.
-- **`fill(wrapper, day, channel)`** – Sets the `datetime-local` input value and emits `update:modelValue` on the `VSelect`, then flushes promises.
-- **`beforeEach`** – Resets Pinia (`setActivePinia(createPinia())`) and loads the `en` locale.
-- **`it('sends the stated day as an instant…')`** – Happy path: asserts `openReturn` is called with an ISO `requestedAt` and `statedVia`, and `recorded` is emitted once.
-- **`it.each([...])('sends nothing with %s')`** – Parameterized rejection: missing day, missing channel, future date. Asserts `openReturn` is never called and no `recorded` emit.
-- **`it('keeps a refusal in the dialog…')`** – Mocks `openReturn` to reject with a 409 problem; asserts the error message renders in `[data-test=record-withdrawal-error]` and no `recorded` emit.
+- `wireModulesIntoCore()`: called at module load to set up the module wiring the tests need.
+- `mountDialog()`: spies `useReturnsStore().openReturn` to resolve `aReturn()`. It mounts the dialog open with `orderId: 'o1'`, using the vuetify and i18n plugins. `VDialog` is stubbed as a plain `<div><slot /></div>`, and the wrapper is attached to `document.body`. It returns `{ wrapper, openReturn }`.
+- `fill(wrapper, day, channel)`: sets the `[data-test=stated-at-date] input` value, emits `update:modelValue` on the `VSelect` via `emitOn`, then flushes promises.
+- `beforeEach`: sets a fresh Pinia and loads the `en` locale.
+- Tests in `describe('RecordWithdrawalDialog')`:
+  - **Happy path:** filling `2026-01-02T03:04` with channel `phone` and submitting calls `openReturn` with `{ orderId: 'o1', reason: 'withdrawal', requestedAt: <local date as ISO string>, statedVia: 'phone' }`. The dialog also emits `recorded` once.
+  - **Validation (`it.each`):** `openReturn` is not called and `recorded` is not emitted when the day is missing, the channel is missing, or the day is in the future (`2999-01-01T00:00`).
+  - **Refusal:** when `openReturn` rejects with `aProblem(409, [{ code: 'RETURN_WINDOW_CLOSED', ... }])`, the message appears in `[data-test=record-withdrawal-error]` and `recorded` is not emitted.
 
 ## Relationships
-
-- **`RecordWithdrawalDialog.vue`** – The component under test; imported and mounted directly.
-- **`store.ts`** – Provides `useReturnsStore`; its `openReturn` action is the sole spy target.
-- **`tests/support/unit/fixtures.ts`** – Supplies `aReturn()` (a valid return object) and `aProblem(409, …)` (a structured error) used as mock return/reject values.
-- **`tests/support/unit/mounted-vm.ts`** – Provides `emitOn`, used to simulate Vuetify `VSelect` model updates.
-- **`tests/support/unit/wire-modules.ts`** – Provides `wireModulesIntoCore()`, invoked at module top-level to wire shared test modules before any test runs.
+- `src/modules/returns/components/RecordWithdrawalDialog.vue`: the component under test. The spec drives it through the `data-test` hooks `stated-at-date`, `record-withdrawal-form` and `record-withdrawal-error`, and through its `modelValue` and `orderId` props.
+- `src/modules/returns/store.ts`: provides `useReturnsStore`, whose `openReturn` action is spied and mocked.
+- `src/modules/returns/tests/return-fixtures.ts`: provides `aReturn()`, the resolved value of the mocked `openReturn`.
+- `tests/support/unit/fixtures.ts`: provides `aProblem`, which builds the rejected 409 problem.
+- `tests/support/unit/mounted-vm.ts`: provides `emitOn`, used to set the `VSelect` value.
+- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
 
 ## Notes
-
-- `wireModulesIntoCore()` is a **top-level side effect** on import; test order within the file does not matter for this setup, but the module must be imported before any test executes.
-- `VDialog` is stubbed with a minimal `<div><slot/></div>` template to bypass Vuetify's overlay/portal machinery while still rendering the dialog content.
-- `attachTo: document.body` is required so Vuetify components that depend on the real DOM (e.g. VSelect dropdown) render correctly.
-- The module doc comment explicitly scopes out the step-up / HTTP-layer prompt; only the store action contract is tested here.
+- The expected `requestedAt` is built with `new Date(2026, 0, 2, 3, 4).toISOString()`. The `datetime-local` input is therefore read as local time and converted to a UTC instant.
+- The channel is set by emitting on the `VSelect` instead of interacting with the DOM.
+- Values seen in the tests: `phone`, `email`, `letter` and `other`.

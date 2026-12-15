@@ -1,34 +1,36 @@
 ---
 source: scripts/lighthouse/audit-environment.ts
-sha256: c2d231c193b7c289713a141a174202d406e9bb8b6726a3935bb462ca1b2b9be0
-signature: c59d0195865e47e55e710c7ec658af927de23fb9a4fdc413ed77e977d13c979c
-generated_at: 2026-11-10T02:41:49.109567+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 40f4bec505afdf005d263481abc1bd5a9da445bffaaca09bcf38fe04151830ef
+context_sha256: c3da870b60f22f44b7c3ab09fbc37ec8a03616785d156704101603c98bb773f0
+generated_at: 2026-12-14T09:43:04.140901+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/lighthouse/audit-environment.ts
 
 ## Purpose
-
-Defines the fixed, loopback-only environment variables and container-start generator list that the Lighthouse audit build receives. It was extracted from `build.ts` so the unit test suite can import these pure definitions without pulling in the full build pipeline.
+Defines what the Lighthouse audit build is given: the environment variables (all URLs pointing at loopback) and the list of container-start generator scripts to run. It is split out of `build.ts` so the unit suite can import it without pulling in the build itself.
 
 ## Key elements
-
-- **`AUDIT_BUILD_DIR`** (`'dist-lighthouse'`) — Output folder for audit artifacts; gitignored.
-- **`AUDIT_API_URL`** (`'http://localhost:3100'`) — The single-process demo backend every e2e script boots.
-- **`DEMO_UMAMI_WEBSITE_ID`** — Fixed UUID matching `.env-example`; not exported.
-- **`auditEnvironment(sinkPort)`** — Returns a `Record<string, string>` of Vite env vars. All URLs point to loopback so the audit proves no external host is needed. Uses `sinkCollectUrl`/`sinkScriptUrl` to build FARo and Umami endpoints on the given sink port. Also sets `VITE_TOURS_ENABLED`, `VITE_ROBOTS_INDEX`, and `VITE_SITEMAP_URL`.
-- **`generatorScripts(directory)`** — Reads `directory` (expected: `docker/docker-entrypoint.d`), filters filenames matching `/-generate-.*\.sh$/`, sorts them, and returns full paths in run order.
+- `AUDIT_BUILD_DIR` — the audit build's output folder name, `'dist-lighthouse'` (gitignored).
+- `auditEnvironment(sinkPort)` — returns a `Record<string, string>` of env vars for the build and generators. It sets:
+  - `VITE_API_URL` to `backendOrigin()`.
+  - `VITE_TOURS_ENABLED` to `'false'`.
+  - `VITE_FARO_URL` to `sinkCollectUrl(sinkPort)`.
+  - `VITE_UMAMI_SRC` to `sinkScriptUrl(sinkPort)`.
+  - `VITE_UMAMI_WEBSITE_ID` to the fixed demo id.
+  - `VITE_ROBOTS_INDEX` to `'true'`.
+  - `VITE_SITEMAP_URL` to `${backendOrigin()}/sitemap/index.xml`.
+- `generatorScripts(directory)` — reads `directory` (meant to be `docker/docker-entrypoint.d`), keeps files matching `-generate-*.sh`, sorts them, and returns their full paths in run order.
+- `DEMO_UMAMI_WEBSITE_ID` (private) — the fixed demo Umami website id from `.env-example`, so the tracker has an id to work with.
 
 ## Relationships
-
-- **`scripts/lighthouse/analytics-sink.ts`** — Imports `sinkCollectUrl` and `sinkScriptUrl` to compose the FARo and Umami URLs inside `auditEnvironment`.
-- **`scripts/lighthouse/build.ts`** — The original home of these definitions; now imports them from this module so its own logic stays focused on orchestration.
-- **`tests/unit/scripts/lighthouse/audit-environment.spec.ts`** — Unit-tests the exported constants and functions in isolation (possible because this file has no runtime side-effects beyond `readdirSync`).
+- `scripts/e2e/ports.ts` — supplies `backendOrigin()` for the API and sitemap URLs.
+- `scripts/lighthouse/analytics-sink.ts` — supplies `sinkCollectUrl` and `sinkScriptUrl`, which point the Faro and Umami settings at the local sink.
+- `scripts/lighthouse/build.ts` — the build this module was split out of, per the header comment.
+- `tests/unit/scripts/lighthouse/audit-environment.spec.ts` — the unit spec for this file.
 
 ## Notes
-
-- `auditEnvironment` intentionally overrides any values a developer's `.env` might supply; it is the single source of truth for the audit's network surface.
-- `VITE_ROBOTS_INDEX` and `VITE_SITEMAP_URL` are set even though no current script reads them yet (the sitemap/robots lane is anticipated). Leaving them in is harmless but they will become load-bearing once that lane lands.
-- `generatorScripts` relies on the `*-generate-*.sh` naming convention in the entrypoint directory; renaming or adding scripts that don't match that pattern will silently exclude them from the audit run.
-- The module is side-effect-free at import time (no I/O, no network), which is what makes it safe to import in unit tests.
+- The returned environment overrides whatever a developer's `.env` bakes in. Because every URL is loopback, the audit shows nothing depends on an outside host.
+- `VITE_ROBOTS_INDEX` and `VITE_SITEMAP_URL` are read by `docker/docker-entrypoint.d/42-generate-robots.sh`.
+- Generator order comes from the lexical sort of filenames, so the numeric prefixes (e.g. `42-`) determine the run order.

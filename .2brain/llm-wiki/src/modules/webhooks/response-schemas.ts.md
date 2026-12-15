@@ -1,26 +1,24 @@
 ---
 source: src/modules/webhooks/response-schemas.ts
-sha256: 030a15d0e82118425010ab5b4c99cf37e1d668b04d3a70f2534ee9c76c970f47
-signature: c78e832d7c80cf2a0408c87f68c8883b98e6ce4b1240d928e7a287f547039fd6
-generated_at: 2026-11-10T06:13:00.171868+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e0ecfdde45c4c288b325e3ae5298b3521453b7b64ae5c353d9b31cf3c454310f
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:14:03.428778+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/response-schemas.ts
 
 ## Purpose
-
-Declares the response-schema contract rows for every operation the generated route table (`contracts/rest/routes.ts`) attributes to the `webhooks` backend module. It exists so that the global response-envelope validation pipeline knows which OpenAPI response shapes apply to webhooks endpoints.
+Declares the response-envelope schema rows for the `webhooks` backend module. It selects every operation that the generated route table attributes to `webhooks`, using the `x-module` stamps in `openapi.yaml`. Responses from those endpoints can then be validated against the generated schemas.
 
 ## Key elements
-
-- **`webhooksResponseSchemas: ResponseSchemaRoute[]`** — The sole export. Built by calling `routesForModules(schemas, ['webhooks'])`, which filters the shared schema registry (`@api/schemas`) down to routes stamped with `x-module: webhooks` in `openapi.yaml`. Each entry describes the expected response envelope for one webhooks endpoint.
+- `webhooksResponseSchemas: ResponseSchemaRoute[]` is the file's only export. It is built by calling `routesForModules(schemas, ['webhooks'])`, which filters the routes to the `webhooks` module and pairs them with the schemas from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file. It consumes two external modules (`@api/schemas` and `@/infrastructure/http/response-schema-map`) but no other files in the dependency graph import it directly; it is consumed indirectly through the module-manifest registration mechanism described in its docblock.
+- `@api/schemas` supplies the generated schemas, imported as a namespace and passed to `routesForModules`.
+- `@/infrastructure/http/response-schema-map` provides `routesForModules` and the `ResponseSchemaRoute` type. The `ResponseSchemaRoute` docblock there states the two rules every row obeys.
+- The file's docblock says the export is registered through the webhooks module manifest. The manifest itself isn't shown here.
 
 ## Notes
-
-- Enabling or disabling the webhooks domain is purely folder- and manifest-driven: the file's presence (and its registration via the module manifest) turns contract validation on; deleting the folder turns it off. There is no runtime toggle.
-- The `routesForModules` helper does the filtering; this file itself contains no per-route logic. If a route is missing, check the `x-module` stamp in `openapi.yaml` rather than editing this file.
+- The rows aren't hand-written. Adding or moving an operation in `openapi.yaml` (via its `x-module` stamp) changes what this list contains.
+- Per the docblock, enabling the webhooks domain turns its contract validation on, and deleting the module folder turns it off.

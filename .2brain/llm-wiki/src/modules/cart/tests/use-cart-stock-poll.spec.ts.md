@@ -1,40 +1,56 @@
 ---
 source: src/modules/cart/tests/use-cart-stock-poll.spec.ts
-sha256: dddeb85d408b596a4af1e51c406594e0f887f97f3b8f69a84cc16b6a52872770
-signature: e7b3b9dd3a29e71a6e97be58f09da7b39247b4cb9f51893bf1c9448ac6e27b95
-generated_at: 2026-11-10T04:13:08.948733+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 40f8ec9bd9121f2b833dec944dc2c75dce98923cbae413127f03a32601987e3f
+context_sha256: 35550f730d25610c22295980b8b129c3393fbbe3cdda85f316fd908b766559ab
+generated_at: 2026-12-14T11:07:00.209836+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
-# src/modules/cart-stock-poll.spec.ts
+# src/modules/cart/tests/use-cart-stock-poll.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useCartStockPoll` composable. Drives the real Pinia cart store under fake timers to verify the full polling lifecycle: env-knob opt-in, auth gating, tab-visibility pause/resume, interaction with in-flight cart writes, and permanent teardown on logout / account switch / unmount.
+Vitest spec for `useCartStockPoll`, the cart page's opt-in stock poll. It runs with fake timers against the real Pinia cart store and a mocked `@api`. It checks when polling starts, pauses and stops, and how it behaves alongside the shopper's own cart writes.
 
 ## Key elements
-
-- **`openPage()`** – Simulates the cart page's `setup()`: grabs `useCartStore()`, creates an `EffectScope`, and runs `useCartStockPoll` inside it. Returns the store.
-- **`signedIn(id)`** – Sets a token on the session store and calls `signInAs(id)` to register a viewer, so `isAuth` is true.
-- **`setVisibility(next)`** – Mutates the mocked `document.visibilityState`, dispatches `visibilitychange`, and awaits `nextTick()`.
-- **`passSeconds(n)`** – Wraps `vi.advanceTimersByTimeAsync` for readable assertions.
-- **`beforeEach`** – Installs fake timers, fresh Pinia, resets mocks, stubs `getCart` to resolve a fixture cart, and spies on `document.visibilityState`.
-- **`afterEach`** – Stops the active effect scope (prevents timer/listener leaks) and restores real timers.
-- **Describe blocks** – "the knob", "only for a signed-in person", "a hidden tab", "next to the shopper's own writes".
-- **`@api` mock** – Every cart API function is stubbed via `vi.mock('@api', …)` so no real network calls occur.
+- **`KNOB`** (`VITE_CART_STOCK_POLL_SECONDS`): the env variable that enables polling. Tests set it with `vi.stubEnv`.
+- **`scope`**: an `EffectScope` that stands in for the cart page's setup. `afterEach` stops it.
+- **`visibility`**: the value returned by a spy on `document.visibilityState`.
+- **`signedIn()`**: calls `signInForTest()`, then `signInAs('u1')`.
+- **`openPage()`**: creates the store and runs `useCartStockPoll` inside a new effect scope. It returns the store.
+- **`setVisibility(next)`**: updates `visibility`, dispatches `visibilitychange`, then awaits `nextTick`.
+- **`passSeconds(n)`**: wraps `vi.advanceTimersByTimeAsync(n * 1000)`.
+- **Test groups:**
+  - **The knob:**
+    - Unset, empty, `0`, negative, non-numeric and fractional values set no timer, no `visibilitychange` listener and make no `getCart` call.
+    - A positive whole number polls every N seconds.
+    - A runtime `__APP_CONFIG.CART_STOCK_POLL_SECONDS` overrides the build env value.
+    - The poll does not read the cart on open.
+    - The poll's response is written to the store, so `quantityAvailable` updates.
+  - **Signed-in only:**
+    - Guests are never polled.
+    - Logout stops polling permanently, even after a later sign-in.
+    - An account switch stops it.
+    - Scope stop clears the timer and removes the visibility listener.
+  - **Hidden tab:**
+    - Polling pauses while the tab is hidden.
+    - Becoming visible triggers one re-read, then the interval resumes.
+    - A page opened in a hidden tab does not poll until it becomes visible.
+    - A repeated `visible` event does not trigger a re-read.
+  - **Alongside writes:**
+    - A tick is skipped while a write is in flight, and polling resumes at the next tick after the write answers.
+    - A stale poll answer arriving after a write does not overwrite the write's result.
+    - A slow read is not overlapped by a second read.
+    - A failed read is survived, and the next tick tries again.
 
 ## Relationships
-
-- **`use-cart-stock-poll.ts`** – System under test; the composable run inside the `effectScope`.
-- **`store.ts`** (`useCartStore`) – The Pinia store the poll reads from and writes into; assertions target its `cart` / `cartItems` state.
-- **`cart-fixtures.ts`** (`aCart`) – Builds realistic cart payloads for `getCart` mock resolutions and write answers.
-- **`cart-interleave.ts`** (`ACTIONS`, `issue`, `signInAs`) – Provides the "shopper's write" machinery (`issue(store, ACTIONS)`) and the sign-in helper used to simulate auth transitions.
-- **`async-answers.ts`** (`gate`, `answered`) – Lets tests resolve a `getCart` promise at a controlled moment (races between poll and write).
-- **`wire-modules.ts`** (`wireModulesIntoCore`) – Called once at module top to register stores/composables so they resolve inside the test's Pinia instance.
+- Tests `useCartStockPoll` from `../composables/use-cart-stock-poll` and drives the real `useCartStore` from `../store`, checking `cart` and `cartItems`.
+- Imports `aCart` from `cart-fixtures.ts` to build cart responses.
+- Imports `ACTIONS`, `issue` and `signInAs` from `cart-interleave.ts`. `issue` starts an in-flight write against the store, and `signInAs` signs a viewer in or out.
+- Imports `gate`, `answered` and the `Answer` type from `tests/support/unit/async-answers.ts` to build controllable promises for `getCart`.
+- Imports `signInForTest` from `tests/support/unit/fake-session.ts` and calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at module load.
+- Mocks every cart function exported by `@api`, and uses `getCart` as the polled call.
 
 ## Notes
-
-- The knob is `VITE_CART_STOCK_POLL_SECONDS`; a runtime value on `window.__APP_CONFIG.CART_STOCK_POLL_SECONDS` overrides the build-time env. Valid values are positive whole-number strings; everything else (unset, `""`, `"0"`, negative, non-numeric, fractional) means **no** timer and **no** `visibilitychange` listener.
-- The poll intentionally does **not** fire on page open — the page's own initial `GET /cart` covers that moment.
-- A slow in-flight poll blocks the next tick (no piling); a rejected poll is swallowed and the next tick retries.
-- `scope.stop()` in `afterEach` is the primary teardown; forgetting it would leak intervals and `visibilitychange` listeners into subsequent tests.
+- `beforeEach` uses fake timers, clears `localStorage`, creates a fresh Pinia and calls `vi.resetAllMocks()`. It then re-stubs `getCart` to resolve a cart with `p1` ×2.
+- Tests assert on `vi.getTimerCount()` to prove that no timer is left running.
+- After a visibility change, the tests flush with `vi.advanceTimersByTimeAsync(0)` before checking `getCart` calls.

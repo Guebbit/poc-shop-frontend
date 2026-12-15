@@ -1,36 +1,34 @@
 ---
 source: src/modules/products/tests/product-edit-translations-link.spec.ts
-sha256: ae82771db1e89efdfa5b7d3006d40202a4a278505dd67890f73a9d8da22e40de
-signature: 910b23b216cb3fc5d2e08cd63ec07688616eefb3a8b60d2e0bfe7e8c2d50b92e
-generated_at: 2026-11-10T05:28:34.651712+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:27:58.792835+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-edit-translations-link.spec.ts
 
 ## Purpose
-
-Guards against `ProductEdit.vue` crashing when the `locales` module is absent from a build. A previous bug caused `:to="{ name: 'EntityTranslations' }"` to throw during render when that route was unregistered. This spec verifies the component either omits the link (route missing) or displays it (route present + permission granted), without throwing in either case.
+Vitest spec that checks `ProductEdit.vue`'s link to the generic translations screen doesn't assume the `EntityTranslations` route exists. A build without the optional `locales` module used to throw when resolving the link against an unknown route name. This spec proves the page renders without the link in that case, and that the link still appears when the route exists and the user has permission.
 
 ## Key elements
-
-- **`routerWithTranslations` / `routerWithoutTranslations`** – Two memory-history routers built via `collectModuleRoutes`; the former includes the `locales` module (and thus the `EntityTranslations` route), the latter filters it out.
-- **`modulesWithoutLocales`** – `enabledModules` with `locales` removed; used to build the "no-route" router.
-- **`ADMIN_PRODUCT`** – Minimal product fixture (id, title, price, one `en` translation) that the mocked GET `/products/p1` returns.
-- **`signInWithTranslationsPermission()`** – Sets up a Pinia session with an `editor` role and a CASL ability to `read Translation`, isolating the route-existence check from the permission check.
-- **`describe('…route gone')`** – Mounts `ProductEdit` under `routerWithoutTranslations`; asserts no throw and `[data-test=translations-link]` is absent.
-- **`describe('…route and permission')`** – Mounts under `routerWithTranslations`; asserts the link is present.
-- **`beforeEach`** – Resets Pinia, mocks `orvalMutator` to return locale list + product via `parseOrvalFixture`, and loads the `en` locale.
+- `modulesWithoutLocales`: `enabledModules` filtered to drop the module named `locales`.
+- `routerWithTranslations`: memory-history router under `/:locale`, with children from `collectModuleRoutes(enabledModules)`, so it includes `locales`.
+- `routerWithoutTranslations`: the same router built from `modulesWithoutLocales`, so `EntityTranslations` is undefined.
+- `ADMIN_PRODUCT`: an `aProduct(...)` fixture (id `p1`, title "Widget", price `9.99` EUR) that the edit page hydrates from.
+- `signInWithTranslationsPermission()`: calls `signInForTest()`, sets an `editor` viewer on the session store, and sets `tenantAbility` to a CASL ability allowing `read` on `Translation`. This keeps the route check separate from the ability check.
+- `beforeEach`: creates a fresh Pinia, resets the mocked `orvalMutator`, and loads the `en` locale. The mock answers `GET /locales` and `GET /products/p1` with `parseOrvalFixture` output, and resolves `undefined` for anything else.
+- Test "renders with no throw, and no link": mounts `ProductEdit` on the router without the route. It asserts the mount doesn't throw and that `[data-test=translations-link]` doesn't exist.
+- Test "shows the link": mounts on the full router and asserts `[data-test=translations-link]` exists.
 
 ## Relationships
-
-- **`src/modules/products/views/ProductEdit.vue`** – The component under test; the spec mounts it and inspects its DOM for the translations link.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` registers the module registry so `collectModuleRoutes` and `enabledModules` resolve correctly in the test environment.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `parseOrvalFixture` validates the mocked HTTP payloads against the Orval-generated OpenAPI schema, ensuring fixture shapes stay in sync with the API contract.
+- `src/modules/products/views/ProductEdit.vue`: the component under test.
+- `src/modules/products/tests/product-fixtures.ts`: supplies `aProduct` for the admin record.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time, before the mocks and routers are set up.
+- `tests/support/unit/fixtures-locales.ts`: `aLanguage()` builds the `/locales` response.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` builds the mocked `/locales` and `/products/p1` responses.
+- `tests/support/unit/fake-session.ts`: `signInForTest()` provides the signed-in session.
+- It also imports from `@/kernel/registry` (`collectModuleRoutes`), `@/modules` (`enabledModules`), `@/i18n`, and `@/ui/vuetify`, and uses the session store from `@/infrastructure/session.ts`. The `@/infrastructure/http` module is mocked so `orvalMutator` is a mock function.
 
 ## Notes
-
-- The test deliberately grants `read Translation` ability in *both* cases so that the presence/absence of the link is attributable solely to route registration, not to permission denial.
-- `orvalMutator` is fully mocked at module level (`vi.mock('@/infrastructure/http', …)`); no real network calls are made.
-- The `data-test=translations-link` attribute is the contract between the spec and the view; renaming it in `ProductEdit.vue` will silently break this test.
-- `wireModulesIntoCore()` is called once at module scope (outside `beforeEach`), so it runs before any test and mutates shared state—other specs in the same worker must not rely on it being absent.
+- The tests count on `enabledModules` including a module named `locales`. If that module is renamed or removed, the "with route" case would no longer exercise the intended path.
+- The no-route test calls `mount` twice: once inside `expect(...).not.toThrow()`, then again to get a wrapper. The first mounted wrapper is never unmounted.
+- The `flushPromises()` call lets the mocked HTTP responses settle before the link lookup.

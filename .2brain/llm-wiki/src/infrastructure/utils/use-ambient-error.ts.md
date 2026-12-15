@@ -1,28 +1,24 @@
 ---
 source: src/infrastructure/utils/use-ambient-error.ts
-sha256: b8deba729f3dce1b7a648979e0e68a846b7c39514d3802c4ccab2dc84d9201e8
-signature: 03295bd6c059b14bb794e57f5039b37608af421d6bb7e91cc15fd7a11d5933d8
-generated_at: 2026-11-10T03:14:10.529080+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T10:04:26.908412+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/utils/use-ambient-error.ts
 
 ## Purpose
-
-Composable that returns a ready-to-use error handler for **ambient** (fire-and-forget) background reads. When a background fetch rejects, the returned handler toasts the error messages instead of blocking the UI — the "ambient failure" side of the pattern described in `docs/theory/request-flow.md#blocked-vs-ambient-failures`.
+Composable that supplies the error handler for fire-and-forget background reads. When such a read fails, the handler shows an ambient toast with the error's messages. It is the "ambient" half of the blocked-vs-ambient failure split described in `docs/understand/request-flow-strategies.md#blocked-vs-ambient-failures`. `useMissingRecord` covers the "record is not there" half.
 
 ## Key elements
-
-- **`useAmbientError()`** *(only export)* — Resolves `useNotificationsStore()` and returns a `(error: unknown) => void` handler. The handler delegates to `notifyErrorMessages(addMessage, error)`, which extracts toast-worthy messages and pushes them into the notifications store.
+- `useAmbientError(): (error: unknown) => void` is the only export.
+  - It resolves `addMessage` from `useNotificationsStore()` (from `@guebbit/vue-toolkit`).
+  - It returns a handler that passes `addMessage` and the rejected value to `notifyErrorMessages`.
+  - Intended usage: `fetchX().catch(onAmbientError)`.
 
 ## Relationships
-
-- **`src/infrastructure/utils/logger.ts`** — No direct import in this file. Likely a transitive dependency reached through `notifyErrorMessages` (imported from `errors.ts`), which may log to the shared logger before or alongside surfacing toast messages.
+- Depends on the notifications store in `@guebbit/vue-toolkit` and on `notifyErrorMessages` from `@/infrastructure/utils/errors.ts`, which does the actual message extraction and toasting.
+- The module doc says failures are "reported to Faro". This file contains no Faro or logging code itself, so that reporting is not visible here. `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file does not import or call it.
 
 ## Notes
-
-- Must be called inside a component's `setup` (or another composition-API context) so the notifications store can be resolved; calling it inside an event handler will fail to access the store.
-- Intended usage pattern: `fetchX().catch(onAmbientError)` where `onAmbientError = useAmbientError()`.
-- Companion to `useMissingRecord` (the "record is not there" half of the same failure taxonomy). Do not confuse the two — ambient errors are unexpected rejections; missing records are expected 404s.
-- The parameter is typed `unknown`, not `Error`. `notifyErrorMessages` is responsible for safe extraction of messages.
+- Call `useAmbientError` in `setup`, where the notifications store can be resolved. Calling it later, outside that context, may fail to resolve the store.
+- The returned handler is synchronous and returns nothing. It swallows the error as far as the caller is concerned, so the `.catch` chain ends there.

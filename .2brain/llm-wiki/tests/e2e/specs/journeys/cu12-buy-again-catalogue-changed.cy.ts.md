@@ -1,35 +1,36 @@
 ---
 source: tests/e2e/specs/journeys/cu12-buy-again-catalogue-changed.cy.ts
-sha256: c5211d455503418beff9ef3ebe76f51b9c9d72cd09d1dc039ff59ce442bf658c
-signature: 3867a3c84e96b222525452e0f1ad21db36fe64f9dc43e313a227e5ebc9caccc7
-generated_at: 2026-11-10T06:54:31.920702+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c5211d455503418beff9ef3ebe76f51b9c9d72cd09d1dc039ff59ce442bf658c
+context_sha256: c194cc8f57bff4c4b7369a72fe522c18e4656d3a5868d3088131f949276d0081
+generated_at: 2026-12-14T13:54:45.342765+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu12-buy-again-catalogue-changed.cy.ts
 
 ## Purpose
-
-End-to-end test for journey CU12: a customer re-orders from a past order whose three products have diverged (one unchanged, one with a replaced image, one deleted). It verifies that the order page renders live-catalogue images (never a frozen copy or a broken one), that "buy again" names the line it could not restore, and that the resulting cart contains exactly the still-purchasable items. No payment occurs.
+Cypress end-to-end journey "CU12 · Buy again after the catalogue changed". It opens an old order whose three products have met different fates (untouched, picture replaced, deleted). It checks that the order page shows live pictures, and that "buy again" puts only the still-purchasable lines in the cart. It also checks that the notice names the dropped line. Nothing is paid, so card budgets are untouched. The file header declares `requires-module: cart, orders, products`.
 
 ## Key elements
-
-- **`OrderLine`** (interface) — shape of a single order item as returned by the API; `product` is always present, `current` (with optional `imageUrl`) is absent when the product is deleted.
-- **`Fate`** (type) — the three catalogue outcomes: `'untouched' | 'replaced' | 'deleted'`.
-- **`fateOf(line)`** (const function) — classifies a line: no `current` → `deleted`; `imageUrl` matches `UPLOAD_PATH` → `replaced`; otherwise → `untouched`.
-- **`describe('CU12 · …')`** — single `beforeEach` (visit → `cy.restore()` → visit) and one test case that:
-  - fetches the order via `cy.apiAs` to determine each line's fate,
-  - asserts the page's `data-test=lazy-image` elements show the live `imageUrl` (or a placeholder for deleted lines) and that the image actually decoded (`naturalWidth > 0`),
-  - clicks `data-test=order-reorder`, confirms the "no longer sold" notice names the deleted product,
-  - asserts the cart (DOM and API) holds exactly the two non-deleted items.
+- `OrderLine` (interface): an order line as the API serves it, with `product: { id, title }` and an optional `current: { imageUrl? }`. `current` is absent once the product is gone.
+- `Fate` (type): `'untouched' | 'replaced' | 'deleted'`.
+- `fateOf(line)`: returns `'deleted'` if `current` is undefined. Otherwise it returns `'replaced'` if `current.imageUrl` matches `UPLOAD_PATH`, and `'untouched'` if not.
+- The `describe` block has a `beforeEach` and one `it` test:
+  - `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+  - The test logs in as `user` and resolves the order id with `cy.subjectId('order.mixedImageStates')`.
+  - It visits `/en/orders/<id>` and fetches the order through `cy.apiAs`.
+  - It asserts the line fates sort to exactly `['deleted', 'replaced', 'untouched']`.
+  - For each line it checks the `[data-test=lazy-image]` inside the matching `[data-test=order-item]`:
+    - Deleted lines must have `data-placeholder="true"`.
+    - Other lines must have no placeholder, and the `img` `src` must contain the live `imageUrl`.
+    - Every line's visible `img` must have decoded (`naturalWidth > 0`).
+  - It clicks `[data-test=order-reorder]` and expects a "no longer sold" notice containing the deleted product's title. It also expects the path to end in `/cart`.
+  - The cart must show `lines.length - 1` `cart-item` entries. `GET /cart` must return exactly the product ids of the non-deleted lines.
 
 ## Relationships
-
-- **`tests/support/e2e/images.ts`** — provides `UPLOAD_PATH`, a regex that identifies content-hashed uploaded image URLs. `fateOf` uses it to distinguish a *replaced* image (user-uploaded) from a *seeded* one. No other symbols from that module are used here.
+- Imports `UPLOAD_PATH` from `tests/support/e2e/images.ts`. It is a regex used in `fateOf` to tell a content-hashed uploaded replacement picture from a seeded one under `/images/seed/`.
 
 ## Notes
-
-- The test depends on a pre-seeded fixture (`cy.subjectId('order.mixedImageStates')`) that must contain exactly one line of each fate; the `toSorted()` comparison enforces that.
-- Image-decode assertion (`naturalWidth > 0`) catches 404s that would still set a valid `src` attribute but render a zero-size image — a check a simple attribute assertion would miss.
-- `cy.restore()` in `beforeEach` resets the database between runs; the test is not idempotent without it.
-- The `requires-module` comment at the top declares this test needs the `cart`, `orders`, and `products` feature modules enabled in the test environment.
+- Fates are read from the API, not hard-coded. The test passes only if the seeded order has one line of each fate.
+- The `img:not([aria-hidden])` selector skips hidden images. The decode check guards against a 404 leaving a zero-width image.
+- `toSorted()` is used for order-independent comparisons.

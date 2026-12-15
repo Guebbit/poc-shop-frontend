@@ -1,39 +1,42 @@
 ---
 source: tests/support/e2e/role-sweep.ts
-sha256: 19b98fa33bfdeb4a038286b1783bfb15ea332b02c176e52cabfce89772083335
-signature: 365e7361dcff8e06be47807a005d491636a54d6c17b1a7c663d85c2ed23629fd
-generated_at: 2026-11-10T07:34:18.890370+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 28f70b5b7d27ce2cc914a3f5311df2b00b6a6667b71705dd4de02b48e128e2a6
+context_sha256: 869e7d765dc67c7d9457393e59e6da95910f883f19dd111a91d1fd49390a7c70
+generated_at: 2026-12-14T14:28:29.295039+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/role-sweep.ts
 
 ## Purpose
-
-Provides `sweepRoles`, a reusable test harness that walks a module's pages once per staff persona and asserts each persona gets exactly the pages, menu links, and buttons its CASL permissions allow. Expected access is derived at runtime from `GET /account` (the same endpoint `session.can` reads), so no hand-typed permission matrix can go stale.
+Cypress helper that sweeps a module's pages once per staff persona and checks that each role gets exactly the page, menu link and buttons its permission rules allow. Expected outcomes are derived from the persona's own rules (fetched from `GET /account`), not hand-written. Each module supplies its own cases, so the helper names no domain and a module can be deleted without leaving a stale central matrix.
 
 ## Key elements
-
-- **`RoleSweepCase`** (interface) — one page under test: `route` (string or async fn), optional `can` permission, optional `menuHref`, `pageRoot` selector, optional `buttons`.
-- **`RoleSweepButton`** (interface) — a control whose presence is gated on a single `[action, subject]` permission.
-- **`SWEEP_PERSONAS`** — default persona list: `user`, `editor`, `moderator`, `manager`, `warehouse`, `support`, `operator`, `admin`.
-- **`sweepRoles(label, cases, personas?)`** (export) — declares a `describe` with one `it` per persona; signs in, sets up a pass-through 401/403 intercept, fetches the persona's abilities, and walks all cases.
-- **`evaluatorOf(persona)`** — calls `GET /account` as the persona, unpacks CASL rules into a combined `can()` evaluator (tenant OR platform scope).
-- **`expectAllowed` / `expectRefused`** — assert the page either renders cleanly (no 401/403, correct menu link, correct buttons) or is bounced by the router.
-- **`menuHas(href)`** — checks whether the admin menu contains a given link.
-- **`expectButtons(buttons, evaluator)`** — asserts each button's DOM presence matches its permission.
+- `sweepRoles(label, cases, personas?)`: declares a `describe` with one `it` per persona. Each `it` restores state, signs in with `cy.loginAsFast`, installs an intercept on the API origin that records 401/403 statuses, fetches the persona's evaluator, then walks every case.
+- `RoleSweepCase`: describes one page with these fields:
+  - `name` and `route`: `route` is a string path (locale prefix included) or a function returning a chainable path.
+  - `can`: optional `[action, subject]`. When absent, every persona, including the customer, must load the page.
+  - `menuHref`: optional admin-menu link that must be present only if the page is allowed.
+  - `pageRoot`: a selector that exists once the page has rendered.
+  - `buttons`: optional list of `RoleSweepButton`.
+- `RoleSweepButton`: a `selector` plus the `can` pair that gates the control's presence.
+- `SWEEP_PERSONAS`: default persona list: `user`, `editor`, `moderator`, `manager`, `warehouse`, `support`, `operator`, `admin`.
+- `evaluatorOf` (internal): calls `cy.apiAs(persona, 'GET', '/account')`, unpacks the `abilities.tenant` and `abilities.platform` rule lists with CASL into two abilities, and answers `can` as true if either scope grants it. This mirrors `session.can`.
+- `expectAllowed` (internal): visits the page and checks that `pageRoot` exists and the pathname is unchanged. It then calls `cy.settleNetwork()` and asserts that no 401/403 was collected. Finally it checks the menu link is present and that buttons match the persona's permissions.
+- `expectRefused` (internal): uses `isTurnedBack(path)` and asserts the menu link is absent.
+- `menuHas` and `expectButtons` (internal): check menu-link presence and button presence against the evaluator.
 
 ## Relationships
-
-- **`src/modules/api-keys/tests/e2e/roles.cy.ts`**, **`src/modules/cart/tests/e2e/roles.cy.ts`**, **`src/modules/example/tests/e2e/roles.cy.ts`**, **`src/modules/inventory/tests/e2e/roles.cy.ts`**, **`src/modules/locales/tests/e2e/roles.cy.ts`**, **`src/modules/observability/tests/e2e/roles.cy.ts`**, **`src/modules/orders/tests/e2e/roles.cy.ts`**, **`src/modules/payments/tests/e2e/roles.cy.ts`**, **`src/modules/products/tests/e2e/roles.cy.ts`**, **`src/modules/stats/tests/e2e/roles.cy.ts`**, **`src/modules/tasks/tests/e2e/roles.cy.ts`**, **`src/modules/users/tests/e2e/roles.cy.ts`**, **`src/modules/webhooks/tests/e2e/roles.cy.ts`** — each imports `sweepRoles` and `RoleSweepCase` to declare its module's pages.
-- **`tests/support/e2e/harness.ts`** — provides `skipUnlessSessionMode`, used to run only in `jwt` mode.
-- **`tests/support/e2e/steps.ts`** — provides `adminMenuLinks` and `isTurnedBack`, used by `menuHas` and `expectRefused`.
+- `harness.ts`: provides `skipUnlessSessionMode`, which restricts the sweep to the `jwt` session mode.
+- `./steps` (not in the neighbor list): provides `adminMenuLinks` and `isTurnedBack`.
+- `../scenario-description`: provides the `E2ERole` type.
+- The per-module `roles.cy.ts` specs (api-keys, cart, inventory, locales, notes, observability, orders, payments, products, stats, tasks, users, webhooks) call `sweepRoles` with their own cases.
+- `docs/reference/tests-e2e.md` documents the e2e test support.
 
 ## Notes
-
-- Runs **jwt session mode only**; the cookie leg is skipped because page access and API doors are session-mode-agnostic.
-- The API intercept is **pass-through** (listens only); it collects 401/403 statuses without altering requests.
-- `refusals` array is **reset per page visit**, not per `it`, so a 403 on one page doesn't leak into the next.
-- Only `session.can`-gated buttons are checked; `actions.*`-gated controls are left to journey tests.
-- A case with **no `can`** means the page requires no rule — every persona (including shopper) must load it without 401/403.
-- The per-module `describe` pattern (vs. a central matrix) is intentional: deleting a module removes its `roles.cy.ts` without orphaning a central spec.
+- Only the jwt leg runs, because the pages and the doors they call do not depend on how the session is kept.
+- Only `session.can`-gated buttons are checked. Buttons gated by `actions.*` are left to journey specs.
+- The 401/403 check catches a route `meta.can` that disagrees with the API door its page calls.
+- The intercept only listens, and every request continues.
+- The collector array is reset at the start of each allowed page visit.
+- The menu-link check treats a persona with no `[data-test=admin-menu]` (the customer) as having no links.

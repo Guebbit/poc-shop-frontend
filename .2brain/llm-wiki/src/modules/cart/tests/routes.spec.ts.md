@@ -1,31 +1,27 @@
 ---
 source: src/modules/cart/tests/routes.spec.ts
-sha256: 284834997c61d55cd5359edc7e86c2570653436b0228c141d84f26328bf3faaa
-signature: 9020eb3a703bfc868f3886082a4242390dc7acac28dec0ab5197b85517b0df89
-generated_at: 2026-11-10T04:09:26.076367+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2fe6fe3b9b2ff80b2494c8294a4f706dfa02d877faa6571755b921a9b3b61e66
+context_sha256: 8011b04b8268bc750ad6486334f269ef8bddcfd1f037effd0e3cdbea0164bfb2
+generated_at: 2026-12-14T11:04:44.475912+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/routes.spec.ts
 
 ## Purpose
-
-Verifies that every route declared in the cart module has an explicit, correct `meta.access` value and no unintended permissions. This guards against a route silently losing its access declaration and becoming publicly reachable — a failure no other test in the suite would catch.
+A Vitest spec that pins the access requirement (`meta.access`) declared by every route in the cart module. It guards against a route silently losing its `meta.access`, which would leave it open to anyone while all other tests keep passing. Expected values are written out literally rather than derived from the records under test. The spec lives with the module because these are facts about the cart domain, and it complements a separate router spec that checks enforcement is attached.
 
 ## Key elements
-
-- **`byName(name)`** — local helper that finds a `RouteRecordRaw` in the imported route list by its `name` property.
-- **`'Cart' declares access: open`** (parameterized via `it.each`) — asserts the Cart route exists and its `meta.access` is exactly `'open'`. The expected value is hard-coded (not derived from the route records) so a missing `meta` object still fails loudly.
-- **`'asks no permission'`** — asserts `meta.can` is `undefined` on the Cart route, confirming no per-account permission gate is set.
-- **`'declares no route this file does not know about'`** — asserts the sorted list of route names equals `['Cart']`, catching any new route added without an access decision.
+- `byName(name)`: helper that finds a `RouteRecordRaw` in the imported `routes` by its `name`.
+- `describe('cart route access')`: the test suite, containing three checks:
+  - `it.each([['Cart', 'open']])`: asserts the `Cart` route exists and has `meta.access === 'open'`. The table is where new routes and their expected access values get added.
+  - `asks no permission`: asserts `Cart` has no `meta.can`.
+  - `declares no route this file does not know about`: compares the sorted list of route names to `['Cart']`, so adding a route without deciding its access fails the test.
 
 ## Relationships
-
-- **Imports `routes` from `src/modules/cart/routes.ts`** — the file under test. Tests assert against the raw route records directly (not a resolved router), so no locale prefix or full app context is needed.
-- The module docstring notes that a companion router spec (elsewhere) proves access enforcement is *attached* to the router; this file proves the declarations are *present* on the records.
+- Imports the default export (route records array) from `src/modules/cart/routes.ts` and asserts directly against those records. It does not use a resolved router, so it needs neither the locale prefix nor the rest of the app.
 
 ## Notes
-
-- Expected access values are written as literals rather than read back from the route objects, deliberately so that a missing `meta` field fails the assertion instead of being silently absent.
-- The "no unknown routes" test is the module's completeness guard: adding a new cart route without adding a corresponding assertion here will break the test.
-- The `open` access level (not `auth`) is intentional — guests have a browser-stored cart that merges on sign-in.
+- `Cart` is `open` rather than `auth` because guests also have a cart, kept in the browser until sign-in merges it.
+- The module docs say this spec proves the declarations exist, while the router spec proves enforcement is attached.
+- Adding a route to `routes.ts` requires updating both the `it.each` table and the name list in the last test.

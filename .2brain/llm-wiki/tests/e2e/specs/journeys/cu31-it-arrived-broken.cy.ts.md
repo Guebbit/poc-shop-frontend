@@ -1,38 +1,45 @@
 ---
 source: tests/e2e/specs/journeys/cu31-it-arrived-broken.cy.ts
-sha256: 9680cc56eea70df06a91e42832bf3a2128ba4ea1cff67ed28ac65db4d622b33c
-signature: 71309898f3bff9552b8ad8045ffba936c973c4fe2e3ea313d0415611dbe6a102
-generated_at: 2026-11-10T06:59:54.193878+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e04137ed540d857314a1d2fd39b62ae8fda5c690303476adff3dabe67df41b2f
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:59:31.265858+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu31-it-arrived-broken.cy.ts
 
 ## Purpose
-
-End-to-end Cypress journey test for CU31 ("It arrived broken"). It walks a two-line delivered order through a full multi-role return cycle — customer submits a defective-goods partial return, support approves, warehouse receives — then a second return of the remaining units as "wrong item" — verifying form validation, refund amounts (in cents, from the API), credit notes, and mail notifications at each step.
+Cypress end-to-end journey "CU31 · It arrived broken". A customer has a delivered order with two lines. They return part of one line as defective through the "Return goods" form. Support approves the return, the warehouse receives it, and the money goes back. They then return the rest as the wrong item. The story checks that the form refuses invalid input. It also checks the shipping rule for part-returns: shipping is refunded only with the return that takes the last unit, and in full when the goods were faulty or not what was ordered. Money is compared in cents against what the API reports, never against a sum computed on the page.
 
 ## Key elements
-
-- **`inCents(amount)`** — local helper that converts a decimal amount string/number to integer cents (`Math.round(Number × 100)`). All money assertions use this.
-- **`OrderLike`, `PaymentLike`, `ReturnLike`, `OptionsLike`** — narrow structural interfaces describing only the slices of API responses this test reads, used as generics for `cy.apiAs<…>`.
-- **`describe('CU31 · It arrived broken')` / single `it(…)`** — one long test that sequences the entire journey via `cy.step(…)` blocks. Roles are switched with `cy.switchUser('support' | 'warehouse' | 'user')`.
-- **`beforeEach`** — visits `/en`, calls `cy.restore()` (fixture reset), visits again.
-- **Money assertions** — always compare `inCents(payment.amountRefunded)` against `inCents(order line price)` pulled from the API, never from DOM text.
+- `// requires-module:` header: declares the modules the spec needs (account, delivery, inventory, orders, payments, returns).
+- `OrderLike`, `PaymentLike`, `ReturnListItemLike`, `ReturnLike`, `OptionsLike`: minimal local interfaces for the API responses the story reads.
+- `inCents(amount)`: converts a decimal string or number to integer cents with `Math.round(Number(amount) * 100)`.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- The single `it` test, in order:
+  - Reads the `order.deliveredTwoLines` subject and the order via the API. It asserts line A holds 2 units and line B holds 1, and records each line's product id and price in cents.
+  - As the customer, checks that the return form is offered.
+  - Submits the form empty and expects the "Pick at least one item" and "Choose a reason" errors.
+  - Enters quantity 3 on line A and expects the quantity error. The `@openReturn` intercept must show no requests.
+  - Sets quantity 1, adds a note, and double-clicks submit. The test asserts the request body and the 201 response (`requested`, `defective`), and that exactly one request went out.
+  - Checks the "received" mail.
+  - Checks that `/returns/options` and the form now offer only the remaining quantity ("Quantity (up to 1)").
+  - As support, confirms the receive form is absent, approves the return, and checks the approved status and mail. Support does not see the customer's return form on the order page.
+  - As the warehouse, receives it with the refund remedy preselected and no deduction field. The refund equals one unit's price in cents, with no shipping. The inventory movement shows "Restock".
+  - Checks the payment (`partially_refunded`, `amountRefunded` equal to line A's price), one credit note, the refunded mail, and the customer-side UI markers.
+  - Creates a second `wrong_item` return through the API for A and B (one unit each), then approves and receives it as support and warehouse. The visible content ends partway through this step.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the shared step helpers imported at the top:
-  - `creditNotesOf` — fetches credit notes for an order as a given role.
-  - `centsOf` — reads a `[data-test=…]` element and asserts its cent value.
-  - `eventually` — polls an async API call until a predicate is satisfied (used for refund propagation).
-  - `orderMailTo` — asserts a specific e-mail was sent to the customer for the order.
-  - `paymentOfOrder` — fetches the payment record for an order as a given role.
+Imports `creditNotesOf`, `centsOf`, `eventually`, `orderMailTo` and `paymentOfOrder` from `tests/support/e2e/steps.ts`. They are used for these checks:
+- `centsOf`: reads the refund amount from the UI in cents.
+- `eventually`: polls until the refund shows up on the payment.
+- `paymentOfOrder`: fetches the order's payment as admin.
+- `creditNotesOf`: fetches the order's credit notes.
+- `orderMailTo`: asserts that a mail was sent to the customer.
 
 ## Notes
-
-- **Money rule under test:** shipping is refunded *only* with the return that takes the last unit of the order; when the reason is `defective` or `wrong_item`, the full amount (shipping included) is refunded. The test asserts the first (partial) return refunds only goods cents, and the second (full) return refunds the entire paid amount.
-- **Form validation is checked client-side:** empty submission and over-quantity are rejected without a `POST` — verified by intercepting `**/returns` and asserting zero requests.
-- **Double-click guard:** the test explicitly `dblclick`s the submit button and asserts exactly one `201` response, guarding against duplicate submissions.
-- **Role isolation:** support can see the return detail but not the "Return goods" form; the warehouse sees the receive form but not the approve button. The test asserts the *absence* of the other role's UI elements.
-- **The file is truncated in the wiki source** — the test continues past the second-return payment assertion. Any downstream steps (e.g., final credit-note count, mail) should be read from the full file if further detail is needed.
+- The spec also calls custom Cypress commands (`cy.restore`, `cy.subjectId`, `cy.apiAs`, `cy.loginAs`, `cy.switchUser`, `cy.step`, `cy.pickOption`). They are not defined in this file.
+- The roles `user`, `support`, `warehouse` and `admin` are used. Receiving is checked to be a warehouse action and not a support one.
+- Selectors use `data-test` attributes.
+- The refund is derived from the product prices the API returns, not from totals shown in the UI.
+- The refund and payment checks use `eventually` because the refund is not instant.

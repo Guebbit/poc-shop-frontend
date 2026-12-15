@@ -1,42 +1,46 @@
 ---
 source: src/modules/cart/tests/store-checkout-key.spec.ts
-sha256: 03bbf267563ef2e7facf997288f21dc2bc6c1eb7b343cc974269b4b81b97b7fa
-signature: f783f80d4f590dc1f2117e503d66eeb3ec77df6b4f20d4956340ecaea73ff6bc
-generated_at: 2026-11-10T04:10:14.601238+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f00be67c48e635e13e8d7d6f3499c3a583c3efd949e7969ca14d4fa0833d383d
+context_sha256: e64d2b9d3d02cd1e0b5bca1cbbbccd5151c5e1fbe8815dca588d3e138a4ab17a
+generated_at: 2026-12-14T11:05:19.873900+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/store-checkout-key.spec.ts
 
 ## Purpose
-
-Vitest spec for the cart store's `Idempotency-Key` lifecycle on `POST /cart/checkout`. It verifies the store's rules for when a key is **reused** (same order after a lost answer, 503, unknown 500, in-flight 409 retries) versus **rotated** (different body, definitive server verdict like insufficient stock, confirmed order written, different signed-in person), ensuring the client never sends one key with two bodies and never leaks a key across users.
+Vitest spec for the cart store's handling of the `Idempotency-Key` sent with `POST /cart/checkout`. It pins down the client-side rule that a key follows a fingerprint of the order (body, cart lines, shipping choice) and the person, survives a reload, and ends once a verdict is known. The server behaviour it assumes is described in the module doc: 422 `IDEMPOTENCY_KEY_MISMATCH` when a key is reused with another body, 409 `IDEMPOTENCY_IN_FLIGHT` while the first attempt runs, and replay of a recorded outcome (a 5xx too).
 
 ## Key elements
-
-- **`loadedStore()`** — creates a fresh store that has already called `fetchCart` (2 × `p1`), because checkout refuses to run before a cart read.
-- **`sentPairs()`** — extracts every `[Idempotency-Key, serialized-body]` pair from `apiCheckout` mock calls, in send order; used to assert reuse/rotation.
-- **`freshStore` / `disposeAll`** (from `trackStores`) — Pinia store factory + cleanup so each test gets an isolated store instance.
-- **`describe("one Idempotency-Key, one body")`** — 9 cases covering: no reuse across different bodies; reuse after lost answer, reload, 503, unknown-500; rotation after different body, 409 insufficient-stock, confirmed-500 (cart still full), and cross-user inheritance.
-- **`describe("an attempt the server says is still running")`** — 2 cases using fake timers to advance through `IN_FLIGHT_RETRY_DELAYS_MS` steps, asserting the same key is retried each wait and that a "next press" after exhaustion still carries the original key.
-- **`vi.mock('@api', …)`** — replaces the entire API surface with `vi.fn()` stubs; tests drive only `getCart` and `checkout`.
+- `wireModulesIntoCore()` and `vi.mock('@api', ...)`: wire the modules and replace every cart API function (`getCart`, `checkout`, etc.) with `vi.fn()`.
+- `freshStore` / `disposeAll` (from `trackStores()`): create stores and dispose them in `afterEach`.
+- `loadedStore()`: builds a store that has already fetched a two-unit cart (`p1` x2). A checkout names the page's total, so it refuses to run before a cart was read.
+- `sentPairs()`: returns the `{ key, body }` pairs from the mocked `checkout` calls. It reads the key from the `Idempotency-Key` header and JSON-stringifies the body.
+- `beforeEach` / `afterEach`: clear `localStorage` and `sessionStorage`, set a new Pinia, reset mocks, restore real timers.
+- `describe('one Idempotency-Key, one body')`:
+  - A lost answer followed by a different body must not reuse the first key for that new body.
+  - The same order after a lost answer, a reload, or a 503 keeps the key, so the retry replays.
+  - A different signed-in person does not inherit the key.
+  - A refusal the server will repeat (409 `CART_INSUFFICIENT_STOCK`) ends the key.
+  - A bare 500 (`INTERNAL`) or the API's own 503 (`SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`) ends the key when the cart is re-read and is still full.
+  - If that re-read fails too, the key is kept.
+  - After a bare 500 the cart is re-read exactly once, and it is left empty if the order was written.
+- `describe('an attempt the server says is still running')`, using fake `setTimeout` timers:
+  - On 409 `IDEMPOTENCY_IN_FLIGHT` the call is retried under the same key after each `IN_FLIGHT_RETRY_DELAYS_MS` wait and resolves with the replayed order.
+  - After the last wait it gives up but keeps the key. The next press sends the same key again, for `IN_FLIGHT_RETRY_DELAYS_MS.length + 2` calls in total.
 
 ## Relationships
-
-| Neighbor | Interaction |
-|---|---|
-| `src/modules/cart/idempotent-calls.ts` | Imports `IN_FLIGHT_RETRY_DELAYS_MS` to drive fake-timer advances in the in-flight retry cases. |
-| `src/modules/cart/tests/cart-fixtures.ts` | Imports `aCart` to build the 2-unit cart fixture passed to `getCart`. |
-| `src/modules/cart/tests/cart-interleave.ts` | Imports `signInAs` to switch the signed-in identity between "a" and "b" for the cross-user test. |
-| `src/modules/cart/tests/track-stores.ts` | Imports `trackStores` for per-test Pinia store creation and `disposeAll` in `afterEach`. |
-| `tests/support/unit/async-answers.ts` | Imports `answered`, `lostAnswer`, `apiRejection` to shape mock resolve/reject values (HTTP status, in-flight, timeout). |
-| `tests/support/unit/fixtures.ts` | Imports `anOrder` as the successful checkout response. |
-| `tests/support/unit/wire-modules.ts` | Imports `wireModulesIntoCore()` (called at module top) to wire the DI container before any test runs. |
-| `contracts/rest/index.ts` | Provides the `@api` module (the mocked surface); the test asserts on the request shape defined by that contract. |
+- `src/modules/cart/idempotent-calls.ts`: provides `IN_FLIGHT_RETRY_DELAYS_MS`, which the in-flight tests use to advance fake timers and count attempts.
+- `src/modules/cart/tests/cart-fixtures.ts`: `aCart` and `anOrder` build the mocked cart and order responses.
+- `src/modules/cart/tests/cart-interleave.ts`: `signInAs` switches the signed-in person in the per-person key test.
+- `src/modules/cart/tests/track-stores.ts`: `trackStores` supplies the store factory and its cleanup.
+- `tests/support/unit/async-answers.ts`: `answered`, `lostAnswer` and `apiRejection` build the mocked resolved, lost-response and HTTP-error outcomes.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore` is called at import time to set up the module wiring.
+- `@api`: mocked in full, so no real network calls are made.
 
 ## Notes
-
-- **Bare-500 tri-state logic.** The store re-reads the cart after an unadorned 500. If the re-read succeeds and the cart is **full**, the key is *rotated* (server didn't act). If the re-read **fails** (lost), the key is *kept* (state unknown, replay is safe). If the re-read succeeds and the cart is **empty**, the order was written and the key is rotated. Three separate tests pin all three branches.
-- **Fake-timer scope.** `vi.useFakeTimers({ toFake: ['setTimeout'] })` is applied only inside the in-flight `it` blocks; `afterEach` calls `vi.useRealTimers()` unconditionally to guarantee cleanup.
-- **`loadedStore` vs. `freshStore`.** Tests that need a prior cart read use `loadedStore`; the cross-user and reload tests re-invoke it after a Pinia reset or sign-in change to simulate a "new page" while `localStorage`/`sessionStorage` (cleared only in `beforeEach`) persist the key.
-- **`@api` is fully mocked at module level.** No real HTTP occurs; assertions are on the mock call log, making the tests deterministic and independent of network timing.
+- A "lost answer" means the request's response never arrived, so the server may or may not have placed the order. The tests treat that as a reason to keep the key when the body is unchanged.
+- A 5xx is kept or ended depending on what the cart re-read shows. If the cart is still full, no order was written and the server would replay the stored error, so the key ends. If the cart is empty, or the re-read fails, the key is kept.
+- A plain 503 (`UNAVAILABLE`) is treated as "server did not act", so the key is kept. The API's own 503 codes (`SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`) are recorded under the key, so they end it.
+- Persistence is checked by resetting Pinia while leaving `sessionStorage` alone, which simulates a reload. The spec itself doesn't say which storage holds the key, only that a new store reads it "from the tab".
+- `src/modules/cart/tests/cart-fixtures.ts` is imported twice, as two separate import lines.

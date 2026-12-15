@@ -1,36 +1,34 @@
 ---
 source: index.html
-sha256: a25c3d3f4ff9e830a0dc572018406a3d7dc45aff2df96ffb8cf0e69e0f715087
-signature: a25c3d3f4ff9e830a0dc572018406a3d7dc45aff2df96ffb8cf0e69e0f715087
-generated_at: 2026-11-10T02:16:54.086174+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 17c2b763a5a15d566914fba0f454bfaf3dcc8edf8878744b90b5894c56837224
+context_sha256: 439dca0ad990d1c41f695c95c2ed4d7b0f0ccd11afd43c9d564ddf2f81103bb2
+generated_at: 2026-12-14T09:24:35.809237+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # index.html
 
 ## Purpose
-
-The static HTML entry point for the Vue 3 storefront. It provides the minimal DOM shell (`#app`), a framework-free loading splash, browser metadata, and the script-loading order (runtime config → app bundle) before any JavaScript executes.
+The HTML entry point for a Vue 3 storefront boilerplate (products, cart, orders, account). It provides the page shell, a pre-JavaScript loading splash, theme-colour and favicon metadata, and loads the runtime config script and the app bundle (`src/main.ts`).
 
 ## Key elements
-
-- **`#app` div** — mount point that Vue replaces on bootstrap; initially contains a static `.app-splash` spinner visible until the first render.
-- **Splash CSS** — plain CSS (no Vuetify/Tailwind) with light/dark colors matching the theme's `background`/`on-background` tokens; respects `prefers-reduced-motion`.
-- **`<meta name="theme-color">`** — two media-scoped tags for the address-bar color; rewritten at runtime by `useThemeColorMeta`.
-- **`%APP_NAME%` / `%BASE_URL%` placeholders** — template tokens substituted at build or deploy time (title, meta description, script `src`).
-- **`<script src="%BASE_URL%config.js">`** — loads the runtime config file *before* the app bundle; path is anchored to the app base (not relative) so deep-link cold loads resolve correctly.
-- **`<script type="module" src="/src/main.ts">`** — the Vite-built app entry point.
-- **`<noscript>`** — static fallback message when JavaScript is disabled.
+- **Placeholders**: `%APP_NAME%` (meta description and `<title>`) and `%BASE_URL%` (the `config.js` path) are substituted at build or serve time. The substitution mechanism is not shown in this file.
+- **`<title>`**: only the pre-boot default. Per the comment, the router replaces it on every navigation with `<page> — <app name>`.
+- **Favicon and manifest links**: apple-touch-icon, 32px and 16px PNGs, `site.webmanifest`, Safari mask-icon (`#ff9800`), `favicon.ico`, and the MS tile config (`browserconfig.xml`), all under `/favicon/`.
+- **`theme-color` meta pair**: light (`#ffffff`) and dark (`#171b23`) variants selected by `prefers-color-scheme`. They cover first paint and the `system` theme. Per the comment, `useThemeColorMeta` rewrites both once the app is up.
+- **Inline `@layer` statement**: declares the cascade order `vuetify-core, vuetify-components, vuetify-overrides, vuetify-utilities, theme, base, components, utilities, vuetify-final`.
+- **Splash CSS**: `.app-splash` (centered flex, `100dvh`) and `.app-splash__spinner` (CSS spinner, `app-splash-spin` keyframes). It has dark-mode colours via `prefers-color-scheme` and disables the animation under `prefers-reduced-motion`.
+- **`<noscript>`**: tells users the app needs JavaScript.
+- **`<div id="app">`**: the Vue mount point. It contains the splash (`role="status"`, `aria-label="Loading"`), which Vue replaces on mount.
+- **`<script src="%BASE_URL%config.js">`**: classic script that loads runtime config. It comes before the module script.
+- **`<script type="module" src="/src/main.ts">`**: the app bootstrap.
 
 ## Relationships
-
-- **`docker/docker-entrypoint.d/`** — at every container start, writes a runtime-config script into the serving root so the `<script src="%BASE_URL%config.js">` tag above resolves. In dev, unit tests, and `vite preview` that file is absent; the browser logs one harmless 404 and the app proceeds.
-- **`src/infrastructure/runtime-config.ts`** — reads the values injected by the config script (or, when that script is missing, falls back to Vite's environment variables). The ordering guarantee in this file (config script before `main.ts`) is the contract it relies on.
-- **`src/main.ts`** — the module script loaded immediately after the config script; its bootstrap (locale merge, first navigation) is what eventually replaces the splash inside `#app`.
-- **`src/ui/vuetify/theme.ts`** — defines the `background` and `on-background` color tokens; the splash CSS hardcodes the same literal values so the pre-JS paint matches the theme.
+- **`docker-compose.production.yml`**: the page's comments say the runtime config script is written fresh at every container start. This ties the page to the containerised production deployment that this compose file defines. The HTML does not reference the compose file directly.
+- **`DESIGN.md`**: the splash colours are stated to match the app theme's `background` and `on-background` colours, and the `theme-color` values correspond to the `surface` colour. The HTML does not reference DESIGN.md directly.
 
 ## Notes
-
-- The splash colors are **duplicated** as literals in this file. If `theme.ts` changes its `background`/`on-background` tokens, the inline styles here must be updated manually — there is no build-time injection.
-- `%BASE_URL%config.js` (not `./config.js`) is intentional: a relative path would resolve against the current URL on a deep link (e.g. `/en/products/` → `/en/products/config.js`), which 404s.
-- The config script tag must appear **before** the `main.ts` script tag; reordering breaks the runtime-config contract.
+- **Keep the `@layer` order in sync with the app's main stylesheet.** The comment says the same statement opens that stylesheet. A layer's position is fixed by the first rule that names it, and the bundler may load component chunk CSS first. If the orders differ, Vuetify's reset can outrank its components (for example, a small button rendered at 16px).
+- **The runtime config script is absent in dev, unit tests and `vite preview`.** The request falls back to this page, which produces one harmless console error. The app then reads `import.meta.env` instead, per the comment. The script must load before the app bundle.
+- **`%BASE_URL%` is used instead of `./config.js`.** A relative path would resolve to `/en/products/config.js` on a cold deep link.
+- **The splash uses plain CSS with hardcoded colours.** Vuetify and Tailwind are still loading at that point. Its colours are not driven by the app theme at runtime.

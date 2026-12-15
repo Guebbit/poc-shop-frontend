@@ -1,33 +1,30 @@
 ---
 source: src/modules/orders/domain/export-refusal.ts
-sha256: 1f19ec54fa0f982d817796a34a7645327bdf260b6ee0f54b925d20c198ec2173
-signature: ef4847abc445141c30881f4818d04d446aa3a81c733ea62624102ac276c5de55
-generated_at: 2026-11-10T04:58:42.735134+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 1f19ec54fa0f982d817796a34a7645327bdf260b6ee0f54b925d20c198ec2173
+context_sha256: 6ec2bc98a8dc6219e8f5b76fb09c65459f7429d6bb87c9e6cf7513d361450d36
+generated_at: 2026-12-14T11:53:05.038069+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/domain/export-refusal.ts
 
 ## Purpose
-
-Classifies the two specific failure modes of `GET /orders/export` (oversized filter result, rate-limit exceeded) so the UI can show a targeted message for each, as opposed to a generic error. Pure and side-effect free — it inspects the reject envelope produced by the HTTP layer and returns a token the caller maps to copy.
+A pure helper that classifies a rejected `GET /orders/export` request into one of the two refusals the screen has dedicated wording for. Anything else is left to the generic failure message.
 
 ## Key elements
-
-- **`ExportRefusal`** (type) — union `'too-large' | 'rate-limited'`; the only two refusals with dedicated user-facing copy.
-- **`exportRefusalOf(error: unknown): ExportRefusal | undefined`** — inspects `status` and the first entry of `errors[]`:
-  - `429` → `'rate-limited'`
-  - `422` + first error `code === 'ORDER_EXPORT_TOO_LARGE'` → `'too-large'`
-  - anything else → `undefined` (caller falls back to the generic failure message)
+- `ExportRefusal`: the type `'too-large' | 'rate-limited'`.
+- `exportRefusalOf(error: unknown): ExportRefusal | undefined`: reads `status` and the first entry of `errors[]` from the rejection value.
+  - Status `429` returns `'rate-limited'`. This means the per-account export budget is spent.
+  - Status `422` with first error `code === 'ORDER_EXPORT_TOO_LARGE'` returns `'too-large'`. This means the filters match more rows than the server's cap.
+  - Anything else returns `undefined`. That includes non-object input, a missing or empty `errors` array, and a 422 with a different code.
 
 ## Relationships
-
-- **`src/modules/orders/domain/index.ts`** — barrel file that re-exports `ExportRefusal` and `exportRefusalOf` for consumers importing from the domain path.
-- **`src/modules/orders/tests/timeline-domain.spec.ts`** — unit tests that exercise `exportRefusalOf` with various reject envelopes (429, 422 + code, unrelated errors, non-object inputs).
-- **`src/modules/orders/views/OrdersList.vue`** — the view that calls `exportRefusalOf` after an export promise rejects and branches on the returned token to pick the specific error string.
+- `src/modules/orders/domain/index.ts` is a neighbor in the domain module. The file shows no import or export links, so how it is wired up there is not visible here.
+- `src/modules/orders/views/OrdersList.vue` is a neighbor, apparently the screen that words these refusals. This file does not show how the view calls it.
+- `src/modules/orders/tests/timeline-domain.spec.ts` is a neighbor in the tests. This file does not show what the spec covers.
 
 ## Notes
-
-- The function deliberately returns `undefined` for every status/code combination it does not own; callers must treat that as "use the generic message." It never throws.
-- Only the **first** element of `errors[]` is inspected. A 422 with the correct code in a later slot will not match.
-- The check order matters: 429 is tested before the 422/code branch, so a hypothetical 422-with-code that also carries a 429 (unlikely but possible in a malformed envelope) would classify as `'rate-limited'`.
+- The helper has no imports and no side effects. It narrows `unknown` defensively and never throws.
+- The 429 check does not look at error codes. Only the 422 case needs the `ORDER_EXPORT_TOO_LARGE` code.
+- Only the first error in `errors[]` is checked for the code.
+- The expected input is the reject envelope built by the HTTP layer, with `status` and `errors[]`.

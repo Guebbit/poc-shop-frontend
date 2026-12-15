@@ -1,40 +1,39 @@
 ---
 source: src/i18n/index.ts
-sha256: 1a1fd8c24290589c5f71b76b7f7bc9567a1b165156e7bc162f509122d13ce524
-signature: f8e07f14eb209c4aa3c6f8940bc532fe7d727de469ae43c7651b6b049be78ed9
-generated_at: 2026-11-10T03:00:27.800604+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 09d396d6cbeeee72e135a1f6ca0e67468ad2a40d3f6b53e9c69927e550d8f17a
+context_sha256: ba8f06c90142ae8846f2fc122f6dc16b9a55782695b44ad373b651451a5ba7eb
+generated_at: 2026-12-14T09:55:25.385025+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/i18n/index.ts
 
 ## Purpose
-Core i18n runtime that manages which languages exist, which are loaded, and the load → activate → merge pipeline every locale switch passes through. Bundled dictionaries are code-split per locale via Vite dynamic imports. The file is deliberately self-contained (no app-specific imports) so the entire `src/i18n/` directory can be extracted into a standalone package.
+Core i18n runtime for the app: it tracks which languages exist, which are loaded, and provides the load/activate/merge pipeline that every locale switch goes through. Bundled dictionaries are code-split per locale. It is intentionally self-contained (no knowledge of modules, Pinia, or the generated API client) so `src/i18n/` can be lifted out into its own package. API-stored overrides are layered on top elsewhere (`src/infrastructure/locale-overrides.ts`, called from `main.ts` and the router guard).
 
 ## Key elements
-- **`bundledLocales`** — array of locale codes discovered at build time from `src/locales/*.json` via `import.meta.glob`.
-- **`supportedLanguages`** — mutable array starting as `bundledLocales`; extended at boot by `mergeRemoteLocales` with API-reported languages.
-- **`loadedLanguages`** — tracks which locales have been fetched into memory during the session.
-- **`localeDirections` / `localeNativeNames`** — records populated by `mergeRemoteLocales` at boot (RTL flag, native self-name).
-- **`registerLocaleContributors`** — installs per-locale dictionary loaders contributed by enabled modules; must be called before the first `loadLocale`.
-- **`i18n`** — the shared `vue-i18n` instance (`legacy: false`); locale/fallback read from `__APP_CONFIG` then `.env` then `'en'`.
-- **`translate`** — module-scope key lookup bound to `i18n.global.t`; used outside components (e.g. Zod schema thunks).
-- **`_loadLocale`** — loads a locale's JSON (dynamic import), merges module dictionaries via `_updateLocale`, then activates it; falls back to default on failure.
-- **`mergeDictionaries`** — deep-merges two `TranslationDictionaries` with the rule that arrays are replaced wholesale (not index-merged); uses `structuredClone` so neither argument is mutated.
-- **`loadBundledDictionary`** — resolves the full merged dictionary (shared + all module slices) for a locale as a plain object, without touching the running `i18n` instance.
-- **`runtimeLocaleValue`** — reads `APP_DEFAULT_LOCALE` / `APP_FALLBACK_LOCALE` from `window.__APP_CONFIG` to keep this file free of app-module imports.
-- **`TranslationDictionaries`** — recursive interface allowing `string`, `string[]`, nested objects, and arrays of objects (for `tm()`/`rt()` rendering of lists).
+- `bundledLocales`: locale codes discovered from `/src/locales/*.json` via `import.meta.glob`.
+- `supportedLanguages`: starts as a copy of `bundledLocales` and is mutated at boot by `mergeRemoteLocales` to add API-offered languages. It is mutable on purpose, because other modules import the binding by value.
+- `loadedLanguages`: list of languages already fetched.
+- `localeDirections`: language tag → `'ltr' | 'rtl'`, filled from the API manifest. A missing tag is treated as `ltr`. `_changeLanguage` uses it to set `<html dir>`.
+- `localeNativeNames`: language tag → its own name (e.g. "Español"), filled from the API manifest. `AppLanguageSwitcher.vue` reads it.
+- `i18n`: the app-wide `createI18n` instance, in composition mode (`legacy: false`). Default and fallback locales come from `window.__APP_CONFIG` (`APP_DEFAULT_LOCALE`, `APP_FALLBACK_LOCALE`), then `VITE_APP_*` env vars, then `'en'`. It defines a `customSnakeCase` modifier.
+- `translate(key, named?)`: lookup against the active locale outside component setup. The Zod schemas use it inside thunks so messages are resolved at parse time. It does not re-translate errors already on screen.
+- `registerLocaleContributors(loadersByLocale)`: installs per-locale loaders for module dictionaries, replacing any previous set. It must be called before the first load, which in the app happens in `main.ts`.
+- `onLocaleLoadError(handler)`: installs the callback that hears about a bundled dictionary failing to load. It replaces any previous handler.
+- `_loadLocale(i18n, locale)`: if the locale is already loaded, it just activates it. If the locale is supported, it dynamically imports `@/locales/${locale}.json`, runs `_updateLocale` to merge module dictionaries, then runs `_changeLanguage`. On import failure it calls the error handler and falls back to `getDefaultLocale()`. Unsupported locales also fall back to the default.
+- `mergeDictionaries(base, extra)`: deep merge via lodash `mergeWith` on a `structuredClone` of `base`, so neither input is mutated. Arrays are replaced whole rather than merged by index.
+- `TranslationDictionaries`: message tree type, including string-array leaves.
+- Other helpers (`_updateLocale`, `_changeLanguage`, `getDefaultLocale`, `mergeRemoteLocales`, and the function that reads a bundled dictionary without touching the running instance) are referenced in the visible part of the file. Their bodies are not shown here.
 
 ## Relationships
-- **`src/i18n/language-label.ts`** — consumes `supportedLanguages` and/or `localeNativeNames` to render a human-readable label for a given locale code.
-- **`src/i18n/router-link.ts`** — relies on `translate` (or the `i18n` instance) to produce localized route labels for navigation.
-- **`src/kernel/registry.ts`** — calls `registerLocaleContributors` from the composition root, wiring each enabled module's locale loader into this runtime without `src/i18n/` importing any module.
-- **`src/modules/notifications/store.ts`** — imports `translate` to produce localized notification messages at runtime.
+- `src/infrastructure/utils/logger.ts`: this file does not import the logger. The `onLocaleLoadError` callback exists because this tier may import nothing outside itself, so the composition root, which owns the logger, installs the handler to report load failures.
+- `src/kernel/registry.ts` and `src/modules/notifications/store.ts`: the visible part of this file contains no direct interaction with either. The documented flow is that module locale loaders are passed in by the composition root through `registerLocaleContributors`, because `infrastructure` may not import `@/modules`.
+- `src/i18n/language-label.ts` and `src/i18n/router-link.ts`: sibling files in the same package. The visible part of this file does not show how they interact with it.
 
 ## Notes
-- `supportedLanguages` is **mutable by design**: `mergeRemoteLocales` pushes onto it, and many modules import the binding by reference. Reassigning the variable would desynchronize those consumers.
-- `mergeDictionaries` replaces arrays whole (a translated list is edited in full); it does **not** merge array elements index-by-index.
-- `runtimeLocaleValue` duplicates the two-line `__APP_CONFIG` read from `@/infrastructure/runtime-config` intentionally, to avoid a cross-package import that would break extraction.
-- Several `import()` template literals carry `// Stryker disable` comments because Vite requires a static string for code-splitting analysis; mutating them breaks the entire build.
-- `legacy: false` is mandatory — the composition API (`i18n.global.t`) depends on it.
-- The `customSnakeCase` modifier joins spaces with underscores; it is the only registered vue-i18n modifier.
+- If `registerLocaleContributors` is skipped, module keys render as their own names.
+- `import.meta.glob` and the dynamic import template are annotated for Stryker (mutation testing) because Vite needs static literals there. Don't change them into computed values.
+- The runtime config read (`runtimeLocaleValue`) duplicates `@/infrastructure/runtime-config` on purpose, so `src/i18n` stays free of app imports.
+- `supportedLanguages` deliberately has no env-var list. The folder says what shipped and the API says what is translated.
+- Offline, `localeDirections` and `localeNativeNames` are empty.

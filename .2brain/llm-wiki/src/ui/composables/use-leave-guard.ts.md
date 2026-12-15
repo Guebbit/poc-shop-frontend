@@ -1,32 +1,33 @@
 ---
 source: src/ui/composables/use-leave-guard.ts
-sha256: 8abee45a9a84416014511eedaf06cc62390861ed95a22fb5882a98d9942af2d3
-signature: 43e6c58e32f89102e5109fe52ef3a310819344a391cd9d3bec0e9d47f3ca7e8d
-generated_at: 2026-11-10T06:23:55.698859+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ff81e1065d054507fc580e3e4be8fa520a283849357f8b9cf5cfd3e5d1d9958d
+context_sha256: 2206a4c5ab1c3ca7508ae220d5dbaece0ec2a76ef5722b29030dc2831a8ea2c6
+generated_at: 2026-12-14T13:25:28.419177+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-leave-guard.ts
 
 ## Purpose
-
-A design-system composable that prevents a user from accidentally discarding unsaved form input. It intercepts in-app route changes (via the shared confirm dialog) and browser-level unloads (via the native `beforeunload` prompt), but stays silent when there is nothing to lose—the form is clean, was just saved, or the session has already ended.
+Vue composable that warns before a half-typed form (one that creates or edits a lasting record) is discarded. In-app navigation asks through the shared confirm dialog, and a tab close or reload gets the browser's own prompt. It stays silent when nothing would be lost: the form is clean, it was just saved, or the viewer is no longer signed in (a forced sign-out is not a choice to leave).
 
 ## Key elements
-
-- **`useLeaveGuard(isDirty, isSignedIn)`** — the main composable. Accepts a reactive dirty flag (from `useStructureFormValidation`) and a callback that reads the current sign-in state. Returns a `UseLeaveGuardReturn` object.
-- **`UseLeaveGuardReturn.markSaved()`** — call after a successful save. Suppresses the leave prompt even though the form still reads dirty (common on create-pages that navigate away immediately after saving). The flag auto-clears once the form next reads clean.
-- **`onBeforeRouteLeave` hook** — registered per-component; returns a Promise from `dialog.confirm` (or `true` to allow navigation) when `holdsWork()` is true.
-- **`warnOnUnload`** — `beforeunload` handler that calls `event.preventDefault()` and sets `event.returnValue = ''` to trigger the browser's own prompt.
-- **Conditional `beforeunload` listener** — a `watch` on `holdsWork()` adds/removes the listener only while work would actually be lost, keeping the page eligible for Firefox's bfcache. Cleaned up on scope disposal.
+- `useLeaveGuard(isDirty, isSignedIn, commit?, words?)` is the composable.
+  - `isDirty` is a readonly ref for whether the form differs from its baseline (the doc names `useStructureFormValidation().isDirty`).
+  - `isSignedIn` is a getter supplied by the caller, because a design-system composable must not read the session itself.
+  - `commit` is optional. It is called before an in-app leave asks. It saves what it can and returns whether anything is still unsaved, and `false` means leave without a question. A tab close never calls it.
+  - `words` optionally overrides the dialog text.
+- `UseLeaveGuardReturn` is the return type. Its only member is `markSaved()`. Call it after a successful save, since create pages navigate away while the form still reads dirty. The saved flag is cleared again once the form reads clean.
+- `LeaveGuardWords` holds the optional `title`, `message`, `confirmLabel` and `cancelLabel`. Any part left out falls back to the `generic.unsaved-changes-*` translations. An example use is one-time backup codes that were never kept.
+- `holdsWork()` is an internal check: `isDirty && !saved && isSignedIn()`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- `src/ui/dialog.ts`: `useDialogStore().confirm(...)` shows the in-app leave question. It is called with `color: 'warning'` and returns a promise of whether to leave.
+- `docs/reference/tests.md`: the file's content shows no direct interaction with it. Presumably it is related only through the test documentation.
+- It also uses `onBeforeRouteLeave` from `vue-router` and `translate` from `@/i18n`.
 
 ## Notes
-
-- The `beforeunload` listener is **registered and unregistered dynamically** (not set once at mount). This is intentional: a permanently attached listener evicts the page from Firefox's back/forward cache.
-- `event.returnValue = ''` is required alongside `event.preventDefault()` for Chromium to actually show the prompt; the eslint-disable comment documents this.
-- The caller is expected to supply `isSignedIn` as a function (not a ref) so the composable itself never reads the session store—keeping it a pure design-system composable.
-- The `saved` flag is a local `ref`, not part of any store; it resets automatically when `isDirty` transitions to `false`.
+- The route-leave guard returns `true` to allow the leave and a promise of the user's choice otherwise.
+- The focused element is captured before `commit` runs, because `commit` blurs it. If the user chooses to stay, focus is restored after `nextTick`, provided the element is still connected.
+- The `beforeunload` listener is registered only while `holdsWork()` is true. A permanent listener would keep the page out of the browser's back/forward cache (Firefox). It is also removed on scope disposal.
+- The handler sets `event.returnValue = ''` as well as calling `preventDefault()`, because Chromium needs `returnValue` to show the prompt. This is why an ESLint deprecation rule is disabled on that line. Browsers ignore custom text in this prompt.

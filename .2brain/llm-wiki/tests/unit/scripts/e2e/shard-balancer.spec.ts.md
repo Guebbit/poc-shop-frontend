@@ -1,30 +1,32 @@
 ---
 source: tests/unit/scripts/e2e/shard-balancer.spec.ts
-sha256: eb45490cf7703ad1fb21b1322c30cc028e919ede5535ebc0bb5a363b8274203e
-signature: 7b397e0c07e65f6aba0902fe78d94fa16e6468e6b1e3f2cbcda5c95605f3c0a4
-generated_at: 2026-11-10T08:17:39.043237+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 95178536e2960f95f979d847a1350605506eeccfb90e0d8ff6cc5c1f43141986
+context_sha256: d12bccb992bde4a97f05d10b29d742cdd44913df2c086bb46fa00632d1b52712
+generated_at: 2026-12-14T15:00:56.348399+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/e2e/shard-balancer.spec.ts
 
 ## Purpose
-
-Unit tests for the LPT (Longest-Processing-Time) shard-balancing algorithm in `scripts/e2e/shard-balancer.ts`. The file verifies that `weighSpecs` assigns correct weights and ordering, that `balanceShards` distributes specs across shards as expected, and that the real `SECONDS` timing table is non-degenerate. It exists because the balancer is the only algorithmic logic in the otherwise process-orchestration `scripts/` directory.
+Vitest unit tests for the LPT (longest-processing-time) shard balancer used by `scripts/e2e/run-shards.ts`. The tests run against small hand-built duration tables instead of the real timings, so the properties being checked stay readable regardless of the measured numbers.
 
 ## Key elements
-
-- **`spec(file, key?)`** — local helper that builds a `Spec` object; `key` defaults to `file`.
-- **`describe('weighSpecs')`** — three cases: known key resolves to its measured duration; unknown key falls back to the mean of known durations; output is sorted heaviest-first.
-- **`describe('balanceShards')`** — four cases: a single spec heavier than the rest gets its own shard; near-equal specs split evenly; more shards than specs yields empty shards (no error); zero shards + zero specs returns `[]`.
-- **`describe('SECONDS — the real timing table')`** — two sanity guards: the table has more than 15 entries and all values are positive, preventing the algorithmic tests above from passing vacuously.
+- `spec(file, key = file)` — local helper that builds a `Spec` (`{ file, key }`).
+- `describe('weighSpecs')` — checks that:
+  - a known spec gets its measured duration as its weight;
+  - an unknown spec gets the mean of the known durations (40 and 20 give 30);
+  - results are sorted heaviest first.
+- `describe('balanceShards')` — checks that:
+  - a spec heavier than all the others combined is placed alone (50 vs 10+10 on 2 shards gives loads `[50, 20]`);
+  - four equal specs split evenly (`[20, 20]`);
+  - extra shards stay empty (`{ files: [], load: 0 }`) when there are more shards than specs;
+  - a shard count of 0 with no specs returns `[]`.
+- `describe('SECONDS — the real timing table')` — sanity guard on the real exported table. It must have more than 5 entries and only positive values, so the tests above can't pass vacuously against an empty or degenerate table.
 
 ## Relationships
-
-- **`scripts/e2e/shard-balancer.ts`** — the sole import target. Provides `SECONDS` (the real duration table), `weighSpecs`, `balanceShards`, and the `Spec` type. This spec file is the only unit test for that module.
+Imports `SECONDS`, `weighSpecs`, `balanceShards` and the `Spec` type from `scripts/e2e/shard-balancer.ts`, the only module under test. Only the `SECONDS` tests use real data. The `weighSpecs` and `balanceShards` tests pass in their own inputs.
 
 ## Notes
-
-- Algorithmic tests use small hand-built weight arrays (e.g. `[{ weight: 50 }, { weight: 10 }, { weight: 10 }]`) rather than the real `SECONDS` values, so expected shard assignments remain readable and deterministic.
-- The `SECONDS` describe block is intentionally minimal — it only checks cardinality and positivity, not specific durations. Its purpose is to catch a table that was accidentally emptied or corrupted, which would make every `weighSpecs`/`balanceShards` test pass for the wrong reason.
-- The file imports from `../../../../scripts/e2e/shard-balancer` (four directory levels up), reflecting the `tests/unit/scripts/e2e/` nesting convention.
+- `weighSpecs` looks durations up by `Spec.key`, not by `file`. The `spec` helper defaults the key to the file, but most tests override it.
+- The expected `weighSpecs` output is `{ file, weight }` objects, and `balanceShards` returns `{ files, load }` per shard.

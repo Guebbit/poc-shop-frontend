@@ -1,36 +1,33 @@
 ---
 source: src/modules/products/tests/translation-tab-errors.spec.ts
-sha256: 7012e171b8bc3a5d97d89e1224f7611774ae9405a89536b0127f4fd3bc3b0a52
-signature: 7012e171b8bc3a5d97d89e1224f7611774ae9405a89536b0127f4fd3bc3b0a52
-generated_at: 2026-11-10T05:32:11.171237+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 41c6d26f4456f9c070462528fcbdd248ca6f099f973a1b905345a47aa889ac8e
+context_sha256: b25ef9aae074ca877321320db541d5f39ab1640530cc9137b61c170f259bb8ba
+generated_at: 2026-12-14T12:30:50.790421+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/translation-tab-errors.spec.ts
 
 ## Purpose
-
-Vitest spec that pins the behavior of the three error-counting helpers in `../translation-tab-errors`. It exists so that the flat-issue bucketer, the Zod-error adapter, and the server-error adapter each remain correct across their documented edge cases (non-translation paths, malformed items, and the three envelope shapes a rejected write can arrive in).
+Vitest spec for `translation-tab-errors.ts`, which computes the per-locale error counts that a product form's language tabs show as badges. It pins the edge cases of the shared bucketing function and of the two wrappers that feed it, one for Zod errors and one for server rejections.
 
 ## Key elements
-
-- **`describe('translationTabErrorCounts')`** — 4 tests verifying the core bucketer: groups by `path[1]` when `path[0]` is `'translations'`; returns `{}` for non-locale paths, top-level refinements, single-segment `['translations']` paths, and an empty issue array.
-- **`describe('translationTabErrorCountsFromZodError')`** — 1 test confirming the Zod adapter delegates to the same bucketing rule by reading `ZodError.issues`.
-- **`describe('translationTabErrorCountsFromServerError')`** — 6 tests covering:
-  - Reading `error.errors` directly.
-  - Falling back to `error.data.errors`.
-  - Falling back to `error.response.data.errors` (axios-shaped rejection).
-  - Ignoring field pointers outside `translations.*` (e.g. `price`).
-  - Ignoring items with missing `details` or a non-string `details.field`.
-  - Returning `{}` for `new Error(...)`, a plain string, and `null`.
+- **`describe('translationTabErrorCounts')`** covers the flat-issue bucketer:
+  - Issues with paths like `['translations', <locale>, ...]` are counted per locale.
+  - Issues with no locale are ignored: top-level fields like `['price']`, an empty path, and a bare `['translations']`.
+  - An empty issue list gives `{}`.
+- **`describe('translationTabErrorCountsFromZodError')`** checks that a `ZodError`'s own issues go through the same bucketing rule.
+- **`describe('translationTabErrorCountsFromServerError')`** takes `(error, defaultLocale)` and covers these cases:
+  - Errors are found in three envelope shapes: `error.errors`, `error.data.errors`, and `error.response.data.errors` (axios-style).
+  - Each item's locale comes from `details.field` strings like `translations.it.title`.
+  - Fields outside `translations.*` (e.g. `price`) are ignored.
+  - Items with no `details`, or with a non-string `details.field`, are ignored.
+  - A top-level `title` or `description` field counts against the default locale's tab. With `'en'` as the default, two such items plus one `translations.it.title` give `{ en: 2, it: 1 }`.
+  - Rejections with no errors array (an `Error`, a string, `null`) give `{}`.
 
 ## Relationships
-
-- **`src/modules/products/translation-tab-errors.ts`** — the sole production dependency. This spec imports and exercises all three of its exports: `translationTabErrorCounts`, `translationTabErrorCountsFromZodError`, and `translationTabErrorCountsFromServerError`. No other module is imported.
+Imports `translationTabErrorCounts`, `translationTabErrorCountsFromZodError` and `translationTabErrorCountsFromServerError` from `../translation-tab-errors` (`src/modules/products/translation-tab-errors.ts`). This is the only module under test. It also uses `ZodError` from `zod` to build input.
 
 ## Notes
-
-- The flat bucketing rule is positional: `path` must be an array with `path[0] === 'translations'` and `path[1]` a locale string. Anything else is silently dropped.
-- The server-error path uses **dot-notation strings** (`translations.it.title`) in `details.field`, not the array form used by Zod. The two adapters are independent entry points into the same underlying count.
-- The three envelope shapes (`error.errors` → `error.data.errors` → `error.response.data.errors`) are tested in priority order; the implementation is expected to return the first match it finds.
-- The spec deliberately feeds `null`, a string, and a bare `Error` to the server adapter to lock in the "no `errors` array anywhere" guard—these inputs have no `.errors` property, so the function must not throw.
+- The tests use plain object literals for server errors, so they don't depend on any HTTP client.
+- The header comment says the bucketer is the one both the Zod and server-error paths funnel into.

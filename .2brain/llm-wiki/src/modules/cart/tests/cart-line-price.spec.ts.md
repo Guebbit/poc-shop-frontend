@@ -1,33 +1,33 @@
 ---
 source: src/modules/cart/tests/cart-line-price.spec.ts
-sha256: 4b200c83589b450207ffbd781b6cf4244d11fb6ed222d1dae4c6111c2d0885dc
-signature: cabfc8276c9c8b3133ca7371beb0dffca9127230563cd76260a43b6dfb915332
-generated_at: 2026-11-10T04:01:45.951551+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 0e18612378949f8ba21b4c09e2c8ab19549e222d9fa4f631f2f65e53b158f234
+context_sha256: 3e9f854e57a12c7835c025c977a4a3d524f38a7c9f1b49f6f600c042f62da1e6
+generated_at: 2026-12-14T10:54:28.435671+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/cart-line-price.spec.ts
 
 ## Purpose
-Verifies that `SignedInCart` renders both the unit price and the line total (unit × quantity) in the resolved product's currency, and renders nothing until the product lookup completes. Unlike the broader `cart-view.spec.ts`, the cart store's product-resolution logic runs for real here; only the `@api/searchProducts` network call is stubbed, so the price computation path is exercised end-to-end.
+Vitest unit spec for the cart's line price display: unit price × quantity, in the resolved product's currency. Unlike `cart-view.spec.ts`, the products lookup runs for real here. Only `@api`'s `searchProducts` is mocked, because the price is exactly what that lookup resolves.
 
 ## Key elements
-- **`CART`** — A `CartResponse` fixture with one line (product `p1`, qty 3, total £29.97) used to preload the store.
-- **`vi.mock('@api', …)`** — Partial mock that replaces `searchProducts` with a resolved `contractResponse` for a single product (`p1`, £9.99 GBP) while preserving all other `@api` exports.
-- **`mountCart()`** — Helper that seeds the Pinia cart store, spies `fetchCart`, mounts `SignedInCart` with router/Vuetify/i18n plugins and stubs for ShippingSelector / AddressPicker / PaymentMethodSelector, then awaits `flushPromises`.
-- **`describe('a cart line price')`** — Two tests:
-  - *shows the unit price and the line total once the product resolves* — asserts `searchProducts` was called with `{ id: ['p1'], page: 1, pageSize: 1 }` and that `[data-test=cart-line-price]` contains both `£9.99` and `£29.97`.
-  - *shows nothing before the product has resolved* — makes `searchProducts` return a pending promise; asserts the price element does not exist.
+- `vi.mock('@api', ...)`: keeps the original `@api` exports and replaces `searchProducts`. The mock resolves a contract-shaped search response with one product (`p1`, "Widget", `9.99` GBP, `NO_PRODUCT_ACTIONS`).
+- `CART`: a `CartResponse` fixture with one line (`p1`, quantity 3, `in_stock`) and an items total of `29.97` GBP, so the unit price and the line total are distinguishable.
+- `mountCart()`: puts `CART` into the Pinia cart store, stubs `fetchCart` to resolve `CART`, and mounts `SignedInCart` with the router, Vuetify and i18n. `ShippingSelector`, `AddressPicker` and `PaymentMethodSelector` are stubbed. It resolves to the wrapper after `flushPromises()`.
+- `beforeEach`: creates a fresh Pinia, clears mocks, loads the `en` locale, pushes `/en/cart` and waits for the router.
+- Test "shows the unit price and the line total once the product resolves":
+  - Asserts `searchProducts` is called with `{ id: ['p1'], page: 1, pageSize: 1 }`.
+  - Asserts the `[data-test=cart-line-price]` text contains `£9.99` and `£29.97`.
+- Test "shows nothing before the product has resolved": makes `searchProducts` return a never-resolving promise and asserts `[data-test=cart-line-price]` does not exist.
 
 ## Relationships
-- **`SignedInCart.vue`** — The component mounted and under test; the spec asserts on its rendered `[data-test=cart-line-price]` output.
-- **`store.ts`** — `useCartStore` is imported to preload `cart` state and spy on `fetchCart`.
-- **`mount-cart-page.ts`** — Supplies the `router` instance used in the mount global plugins and in `beforeEach` navigation.
-- **`wire-modules.ts`** — `wireModulesIntoCore()` is called at module top-level to register DI bindings before any test runs.
-- **`orval-fixture-schema.ts`** — `contractResponse` wraps the mock payload so it conforms to the generated `SearchProductsResponse` schema.
-- **`fixtures.ts`** — Provides the `NO_PRODUCT_ACTIONS` constant used in the mock product's `actions` field.
+- `SignedInCart.vue`: the component under test, mounted directly.
+- `store.ts`: `useCartStore` supplies the cart state, and `fetchCart` is spied on.
+- `mount-cart-page.ts`: provides the shared `router` used for navigation and as a plugin.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time to set up module wiring.
+- `tests/support/unit/orval-fixture-schema.ts`: `contractResponse` builds the mocked search response.
 
 ## Notes
-- The module doc block explicitly contrasts this file with `cart-view.spec.ts`: here the store's product-lookup code path executes (it calls the mocked `searchProducts`), whereas the view spec likely mocks the store layer entirely.
-- `searchProducts` is expected to be called with `pageSize: 1`, not the endpoint default of 10 — the assertion documents that the cart's batched read sizes the page to the number of lines.
-- The "pending promise" test does **not** use `vi.mock` reconfiguration; it reassigns the mock's return value on the already-mocked function, which is safe because the mock is set up at module level.
+- The first test's comment says the batched read is sized to the batch (`pageSize` equals the number of ids) because the endpoint's default page is 10.
+- The second test repeats the mount code from `mountCart()` inline. It does not reuse the helper, because it must set up the pending mock before mounting.

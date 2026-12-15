@@ -1,39 +1,50 @@
 ---
 source: src/infrastructure/http/validate.ts
-sha256: 0ff2106b791a17cbd1261376e11a2e90d4b8430b244fa0cb01d56aa911f53e83
-signature: 1ebcc73a3640e6e4b39abccadd6950252ec59e969e0363a7eb8e0b7d1e3861ef
-generated_at: 2026-11-10T03:07:06.013840+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 70f77f08efda83948a4d84aa443bd9c42d2ff02e0e16797d593ff2f04215a706
+context_sha256: 759a9aeb9c201611a68218061aea8556a9b6843a1996f17884c52d5541e94bcf
+generated_at: 2026-12-14T10:00:10.333483+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/validate.ts
 
 ## Purpose
-
-Runtime contract validation for the `orvalMutator` HTTP layer. It Zod-parses outgoing request bodies and incoming response bodies against the schemas resolved by the response-schema-map, enforcing at runtime the type guarantees the generated client makes. It gates on feature flags and a production-vs-dev distinction so that a backend adding a field never becomes a frontend outage.
+Contract validation for `orvalMutator`. It gates and performs Zod parsing of outgoing request bodies and incoming response bodies against the schemas resolved from the response-schema map. The goal is to make the generated API types' promises true at runtime. A mismatch throws in dev, unit and e2e profiles. In production it only reports to observability.
 
 ## Key elements
-
-- **`shouldValidateResponses()`** — Feature-flag gate (`VITE_VALIDATE_RESPONSES`). Defaults ON outside Vitest.
-- **`shouldValidateRequests()`** — Same pattern for outgoing bodies (`VITE_VALIDATE_REQUESTS`). Validates only; never rewrites the payload.
-- **`isReportOnly()`** — True when `PROD` is set and `VITE_CONTRACT_THROW !== 'true'`. Determines whether a mismatch is reported (Faro) or thrown.
-- **`validateResponseAgainstContract(config, data)`** — Resolves the response schema for the route, `safeParse`s the body. In report-only mode, strips unknown keys on object schemas before parsing. On failure: captures diagnostic to Faro, logs all issues, and (outside report-only) throws a `syntheticProblem` envelope. Skips blob responses and unmapped routes (fail-open).
-- **`validateRequestAgainstContract(config)`** — Resolves the request schema, `safeParse`s `config.data`. Skips non-JSON payloads (`FormData`, `Blob`). Same report-only/throw split as the response side.
-- **`isJsonPayload(data)`** *(private)* — Guard ensuring only plain JSON objects are validated; excludes `FormData` and `Blob`.
+- **`shouldValidateResponses()`**: reads `VITE_VALIDATE_RESPONSES` (`'true'`/`'false'`). When unset it defaults to ON unless `MODE === 'test'`, and that includes production.
+- **`shouldValidateRequests()`**: the request twin, driven by `VITE_VALIDATE_REQUESTS` with the same default.
+- **`isReportOnly()`**: true when `PROD` is set and `VITE_CONTRACT_THROW !== 'true'`. In this mode a mismatch is reported but never thrown.
+- **`formatContractIssues(issues)`**: renders every Zod issue as a `  - <path>: <message>` line, using `(root)` for an empty path.
+- **`validateResponseAgainstContract(config, data)`**:
+  - Skips `responseType === 'blob'`.
+  - Resolves the schema via `resolveResponseSchema`.
+  - On an unmapped route it logs a `[contract]` warning and returns. The warning is suppressed while the schema table is still loading.
+  - In report-only mode, object schemas are `.strip()`ped first, so unknown keys are tolerated.
+  - On failure it sends the diagnostic to `useObservabilityStore().captureException`. Outside report-only mode it also calls `logger.error` and throws a `syntheticProblem(0, 'Contract Mismatch', 'CONTRACT_MISMATCH', translate('api-errors.unknown'))`, typed as `AxiosResponseErrorData`.
+- **`validateRequestAgainstContract(config)`**:
+  - Skips non-JSON payloads. `isJsonPayload` is a private helper that excludes `FormData`, `Blob`, and non-objects.
+  - Returns on an unmapped route.
+  - On failure it reports to observability. Outside report-only mode it logs and throws a plain `Error(diagnostic)`.
 
 ## Relationships
-
-- **`response-schema-map.ts`** — Source of `resolveResponseSchema`, `resolveRequestSchema`, and `isResponseSchemaTableLoading`. This file is the sole consumer that enforces the mapped schemas at request time.
-- **`problem.ts`** — Provides `syntheticProblem`, used to build the `AxiosResponseErrorData` rejection envelope thrown on a hard contract mismatch.
-- **`contract-mismatch-text.ts`** — Supplies the `CONTRACT_MISMATCH_TEXT` string interpolated into both response and request diagnostic messages.
-- **`types.ts`** — Defines `AxiosResponseErrorData`, the shape that `validateResponseAgainstContract` throws and that downstream `catch` blocks destructure.
-- **`index.ts`** — Barrel file for the `http` module; re-exports this file's public API.
+- **`response-schema-map.ts`**: supplies `resolveResponseSchema`, `resolveRequestSchema` and `isResponseSchemaTableLoading`, which choose the schema for a method and URL.
+- **`problem.ts`**: `syntheticProblem` builds the rejection envelope thrown on a response mismatch.
+- **`contract-mismatch-text.ts`**: `CONTRACT_MISMATCH_TEXT` is embedded in both diagnostics.
+- **`types.ts`**: `AxiosResponseErrorData` is the type the thrown envelope must satisfy.
+- **`index.ts`**: a graph neighbor of this file. Its contents are not shown here.
+- **External collaborators**:
+  - `logger`
+  - the observability store (`captureException`)
+  - `translate` from i18n
+  - `zod` (type-only import)
+  - axios's `AxiosRequestConfig`
 
 ## Notes
-
-- **Vitest guard is load-bearing.** `import.meta.env.MODE !== 'test'` appears in both flag functions because Vitest sets `DEV: true`; without it, unit tests exercising `orvalMutator` with partial fixtures would throw.
-- **Blob skip is keyed on `config.responseType === 'blob'`,** not `instanceof Blob`, so the check is runtime-agnostic (worker, SSR, etc.).
-- **`.strip()` is applied conditionally** (only when `reportOnly && schema.type === 'object'`) to avoid pulling a zod value import into the entry chunk and to skip non-object schemas (e.g. `oneOf` login responses).
-- **`VITE_CONTRACT_THROW=true`** is the opt-in to throwing in a production build; only the `build:e2e` script sets it. All other production builds fail open (report-only).
-- **Unmapped routes fail open** (log, don't throw) because a missing map entry means the map is stale, not that the response is wrong. During lazy chunk loading the map reads as fully unmapped, so the warn is suppressed.
-- **The thrown value is a `syntheticProblem` object, not a plain `Error`** — every downstream `catch` destructures the `AxiosResponseErrorData` shape; the eslint disable is intentional.
+- The `MODE !== 'test'` default is deliberate. Vitest also sets `DEV`, and many unit tests call `orvalMutator` with partial fixtures.
+- Production fails open. Only builds with `VITE_CONTRACT_THROW=true` (the `build:e2e` bundle) throw.
+- The response rejection carries only a generic translated message. The full field list goes to Faro and, outside report-only mode, to the console. The Cypress `[contract]` hook relies on that console line.
+- Request validation only validates and never rewrites a body. Converting `''` to `null` is `toRequestBody`'s job, one layer up.
+- `zod` is imported as a type only, to keep it out of the entry chunk. Object schemas are detected by `schema.type === 'object'` and cast, not by `instanceof`.
+- `oneOf` responses such as login are not object schemas, so they are never stripped.
+- The eslint `only-throw-error` rule is disabled on the throw. The envelope is the client's rejection contract.

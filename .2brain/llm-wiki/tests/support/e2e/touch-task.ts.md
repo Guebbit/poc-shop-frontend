@@ -1,31 +1,30 @@
 ---
 source: tests/support/e2e/touch-task.ts
-sha256: 134af7a5a2c41cfbe41457a761db48d8ac13ce868d5718d3312ce70a5037f018
-signature: 44bf38f41a2f9039153956b10ef4daedf75d66fcf6eb14159e6bfbb7f084e00a
-generated_at: 2026-11-10T07:36:47.120895+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 134af7a5a2c41cfbe41457a761db48d8ac13ce868d5718d3312ce70a5037f018
+context_sha256: c8713978ff0c697a026008f0556021d0d494b269551d8179ddec4961bc21d28f
+generated_at: 2026-12-14T14:29:46.999140+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/e2e/touch-task.ts
 
 ## Purpose
-
-Node-side task handler that persists touch-reachability findings to disk (`reports/touch/<spec>.json`). It exists because hint-level findings (those that don't fail a test) would otherwise be invisible in `cypress run` output, and the browser cannot write files directly. The output is CI-uploaded alongside a11y reports.
+The Node half of the touch-reachability check run from Cypress tests. It writes every touch finding to disk under `reports/touch/<spec>.json`. This keeps the non-failing hints from scrolling past once in a Cypress log, which is only read in `cypress open`. CI uploads the reports like the a11y reports. It must be a `cy.task` because the browser cannot write files.
 
 ## Key elements
-
-- **`TouchRecordRequest`** — interface describing one page's scan: `spec` (relative spec name, used as filename), `context` (label passed by the caller), `url` (page URL at scan time), and `findings` (`TouchFinding[]`).
-- **`recordTouchFindings(request, directory)`** — the exported task callback. Delegates to `recordSpecEntry` to write a JSON report containing the URL, ISO timestamp, and findings. Returns the absolute report file path.
+- `TouchRecordRequest` — payload sent from the browser side:
+  - `spec`: `Cypress.spec.relative`, which names the report file.
+  - `context`: the label the caller passed to the check.
+  - `url`: where the page was when scanned.
+  - `findings`: an array of `TouchFinding`.
+- `recordTouchFindings(request, directory)` — records one scan's findings and returns the absolute path of the report file. It delegates to `recordSpecEntry`, passing `url`, a `recordedAt` ISO timestamp and `findings` as the entry.
 
 ## Relationships
-
-- **`cypress.config.ts`** — registers `recordTouchFindings` as a task so the browser side can invoke it, and supplies the `reports/touch` directory path.
-- **`tests/support/e2e/touch.ts`** — the browser-side counterpart; the command defined there sends a `TouchRecordRequest` payload to this task.
-- **`scripts/e2e/touch-findings.ts`** — provides the `TouchFinding` type used in the request and report.
-- **`tests/support/e2e/spec-report.ts`** — provides `recordSpecEntry`, the shared helper that actually writes the per-spec JSON file; this module is a thin domain wrapper around it.
+- `cypress.config.ts` registers this as a task and passes `reports/touch` as `directory`.
+- `scripts/e2e/touch-findings.ts` supplies the `TouchFinding` type.
+- `tests/support/e2e/spec-report.ts` supplies `recordSpecEntry`, which does the file writing. This file only builds the entry.
+- `tests/support/e2e/touch.ts` is the browser-side counterpart that sends the `TouchRecordRequest`. This is inferred from the module docs and the request type's doc comment, since the file doesn't import it.
 
 ## Notes
-
-- The `directory` parameter is not hardcoded here; the config passes `reports/touch`. This keeps the path configurable per project.
-- `recordSpecEntry` handles the per-spec file naming and merge logic, so this file doesn't need to know the on-disk layout.
-- The task is intentionally trivial (one delegation call) to keep the boundary between browser payload and disk format in one place.
+- The `context` label is passed to `recordSpecEntry` as the second key after `spec`. How entries are grouped within a file is decided there, not here.
+- `recordedAt` is set at record time with `new Date()`, not taken from the request.

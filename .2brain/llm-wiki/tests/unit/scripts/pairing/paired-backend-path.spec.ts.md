@@ -1,34 +1,43 @@
 ---
 source: tests/unit/scripts/pairing/paired-backend-path.spec.ts
-sha256: be95bf47bcf8a657538c06c2d6006a2cd999bc75e32871a061b7e29826f50499
-signature: 56e598251fdb7404318549753993ec5a19223f647d7dc2a0717b52a33a38b8ba
-generated_at: 2026-11-10T08:22:30.461111+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T15:06:19.036866+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/pairing/paired-backend-path.spec.ts
 
 ## Purpose
-
-Unit tests for `scripts/pairing/paired-backend-path.ts`, verifying the resolution order (shell env → `.env` file → sibling-directory default) and the placeholder-substitution helpers for demo/reset commands. Every case runs in a throwaway temp directory so the checkout's real `.env` never leaks into assertions.
+Vitest unit tests for `scripts/pairing/paired-backend-path.ts`, the resolver that tells both halves of the frontend/backend pairing where the other repo lives. The resolver feeds `cypress.config.ts` (`npm --prefix` for `cy.restore()`) and `check-spec-identity.ts` (hashing files under the path). A wrong or silently-wrong answer gives a confusing npm error or a false fork report, so the tests concentrate on how missing, empty, and malformed values are handled.
 
 ## Key elements
-
-- **`sibling()`** – helper that computes the sibling-directory path from the current temp working directory.
-- **`writeEnvironmentFile(contents)`** – helper that writes a `.env` file into the working directory for the current case.
-- **`describe('resolveBackendPath')`** – covers the core resolver: unset/empty/whitespace fallback, relative vs. absolute overrides, `.env` parsing (including `KEY = value` spacing), shell-wins-over-file priority, and the guarantee that `.env` keys are never merged into `process.env`.
-- **`describe('resolveLiveResetCommand')`** – covers `{backend}` and `{describeTo}` placeholder substitution; returns a string (shell-executed) or `undefined` when unset.
-- **`describe('resolveBackendDemoCommand')`** – covers `{backend}` substitution; returns an **argv array** (for `spawn` without a shell) or `undefined`; guarantees no empty-string arguments.
-- **`describe('resolveBackendDemoShardLimit')`** – covers numeric parsing; only positive integers are accepted—zero, negatives, fractions, non-numerics, and whitespace all yield `undefined`.
-- **`beforeEach` / `afterEach`** – create a `mkdtempSync` directory, mock `process.cwd`, stub `BACKEND_PATH` to `undefined`, and clean up after each case.
+- **Test setup (`beforeEach`/`afterEach`)**: creates a temp working directory, mocks `process.cwd()` to return it, and stubs `BACKEND_PATH` to `undefined`. The directory is removed after each case. This keeps the checkout's real `.env` from leaking in.
+- **`sibling()`**: helper returning `path.resolve(workingDirectory, DEFAULT_BACKEND_PATH)`, the expected sibling default.
+- **`writeEnvironmentFile(contents)`**: helper that writes a `.env` into the temp directory.
+- **`describe('resolveBackendPath')`**:
+  - The sibling default applies when the value is unset, empty, or whitespace-only.
+  - Relative overrides resolve against cwd; absolute overrides pass through unchanged; the result is always absolute.
+  - `.env` is read directly because `npm run` doesn't load it. Both `KEY=value` and `KEY = value` spellings work.
+  - The shell wins over `.env`.
+  - The empty `BACKEND_PATH =` from `.env-example` counts as unset.
+  - Nothing from `.env` is merged into `process.env`.
+- **`describe('resolveLiveResetCommand')`**:
+  - Returns `undefined` when `LIVE_RESET_COMMAND` is unset or blank.
+  - Substitutes `{backend}` (Node and PHP/composer variants).
+  - Substitutes `{describeTo}` with `LIVE_SCENARIO_FILE`.
+- **`describe('resolveBackendDemoCommand')`**:
+  - Returns `undefined` when `BACKEND_DEMO_COMMAND` is unset or blank.
+  - Substitutes `{backend}` and returns argv (an array), not a string.
+  - Never yields empty arguments, even with repeated whitespace.
+- **`describe('resolveBackendDemoShardLimit')`**: returns a positive integer from `BACKEND_DEMO_SHARD_LIMIT`. Unset, blank, non-numeric, zero, negative, and fractional values all give `undefined`.
 
 ## Relationships
-
-- **`scripts/pairing/paired-backend-path.ts`** – the module under test. The spec imports `DEFAULT_BACKEND_PATH`, `LIVE_SCENARIO_FILE`, `resolveBackendPath`, `resolveLiveResetCommand`, `resolveBackendDemoCommand`, and `resolveBackendDemoShardLimit` directly from it.
+- Imports `DEFAULT_BACKEND_PATH`, `LIVE_SCENARIO_FILE`, `resolveBackendPath`, `resolveLiveResetCommand`, `resolveBackendDemoCommand` and `resolveBackendDemoShardLimit` from `scripts/pairing/paired-backend-path.ts`, which is the code under test.
+- `tests/cross-cutting/route-name-coupling.spec.ts` is a graph neighbor, but this file doesn't reference it.
 
 ## Notes
-
-- The header comment explicitly mirrors `tests/unit/scripts/pairing/paired-frontend-path.test.ts`; keep both in lock-step when the resolver contract changes.
-- The empty-value trap is the most important edge case: `BACKEND_PATH =` (as shipped in `.env-example`) produces `''`, which `??` would let through to `path.resolve(cwd, '')` — i.e. the frontend repo itself. Tests assert the result is **not** `process.cwd()`.
-- `resolveBackendDemoCommand` returns an argv **array**, not a string, because the backend is spawned without a shell; a string form would swallow the stop-signal.
-- `resolveLiveResetCommand` returns a **string** (shell form) because it is executed via `npm --prefix … run …`.
+- The central bug guarded against: `.env-example` declares `BACKEND_PATH =` with no value, so copied `.env` files define it as `''`. Resolving that with `??` would give this repo's own root, and the sibling check would then compare the frontend against itself.
+- The reset and demo commands have no fallback. Unset means the step is skipped rather than run against an unchosen backend.
+- The demo command returns argv because the backend is spawned without a shell. A shell would swallow the signal that stops it.
+- A nonsensical shard limit is treated as unset so that a typo can't forbid every shard.
+- Tests that set `LIVE_RESET_COMMAND` or `BACKEND_DEMO_COMMAND` rely on `vi.stubEnv` and do not write `.env` files.
+- Its header comment says it mirrors a `paired-frontend-path.test.ts` in the backend repo, which is outside this repo's graph.

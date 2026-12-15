@@ -1,32 +1,28 @@
 ---
 source: scripts/e2e/webhook-tls.ts
-sha256: ff930c552bc473208c0ae89273ce5f573702e61ef05262cedcf4914bf82e8f3b
-signature: 0153ca4d6ec2975a179d2b2cc0f13f91977dee5e4f8702f37919720045e21be7
-generated_at: 2026-11-10T02:39:43.251562+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 199be0b84732c6295fda81f94454900fbfe889d35e85ae18e35310fec340186e
+context_sha256: 869faa8796de5f5ea94b0ecdec0f469108ed7160e5c6f3b1043ba28faa36b75a
+generated_at: 2026-12-14T09:39:57.783108+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/webhook-tls.ts
 
 ## Purpose
-
-Provides the TLS material (test CA + leaf certificate + key) for the demo webhook sink so that `https://` URLs on `127.0.0.1` are accepted by the backend. It exists as a standalone module so that both the sink (which serves the leaf) and the tester (which connects to it) read the same three PEM files from one place.
+Holds the TLS material for the demo webhook sink: a test CA and a leaf certificate for `127.0.0.1` signed by that CA. Webhook URLs are always `https://`, so a loopback receiver needs a certificate the backend trusts. This file loads the PEM files once so the code that serves and the code that reads them share the same copies.
 
 ## Key elements
-
-- **`TLS_DIRECTORY`** (internal const) — resolves to `<this file's dir>/tls`, the directory holding the synced PEM files.
-- **`readPem`** (internal helper) — reads a single PEM file from `TLS_DIRECTORY` into a `Buffer`.
-- **`WEBHOOK_SINK_TLS`** (export, `as const`) — object with three `Buffer` fields (`ca`, `cert`, `key`) matching the shape `node:https` options expect. Loaded eagerly at module-import time.
+- `WEBHOOK_SINK_TLS` (export): a const object with `ca`, `cert` and `key` as `Buffer`s, read synchronously from `webhook-sink-ca.pem`, `webhook-sink-cert.pem` and `webhook-sink-key.pem`. The shape matches the options `node:https` accepts.
+- `TLS_DIRECTORY` (private): the `tls` directory next to this file, resolved with `import.meta.dirname`.
+- `readPem(name)` (private): reads one file from `TLS_DIRECTORY` with `readFileSync`.
 
 ## Relationships
-
-- **`scripts/e2e/webhook-sink.ts`** — the code that *serves*: imports `WEBHOOK_SINK_TLS` to configure its HTTPS server with the leaf cert and key.
-- **`scripts/e2e/webhook-tester.ts`** — the code that *reads*: imports `WEBHOOK_SINK_TLS` to supply the CA (and, via a proxy, the same leaf) when reaching the sink URL.
-- **`tests/unit/scripts/e2e/webhook-sink.spec.ts`** — exercises the sink that consumes this file's export.
-- **`tests/unit/scripts/e2e/webhook-tester.spec.ts`** — exercises the tester that consumes this file's export.
+- `scripts/e2e/webhook-sink.ts`: the serving side. Per the header comment, it serves the leaf certificate.
+- `scripts/e2e/webhook-tester.ts`: the reading side. Per the header comment, the live profile's `webhook-tester` is reached through a proxy that serves the same leaf.
+- `tests/unit/scripts/e2e/webhook-sink.spec.ts` and `tests/unit/scripts/e2e/webhook-tester.spec.ts`: unit specs for the two modules above. They are neighbors in the dependency graph, but the file content shows no direct interaction with this module.
 
 ## Notes
-
-- The three PEM files in `tls/` are **copies owned by the backend**. The backend regenerates them (`npm run scenario:tls`) and syncs them via `sync:frontend`. Do **not** edit them in this repo.
-- The leaf private key is intentionally committed and is only valid for `127.0.0.1`.
-- A "spec-identity check" in the backend compares these copies to its originals; a mismatch there means the sync step was skipped.
+- The three PEM files are the backend's. Its `sync:frontend` copies them here, and the spec-identity check compares them. Do not edit them here. The backend regenerates them with `npm run tool -- scenario:tls`.
+- The private key is public on purpose and is only good for loopback.
+- The PEM files are read at module import time, so a missing file makes the import throw.
+- The backend trusts the CA through its development doubles, and only while the sink URL is set.

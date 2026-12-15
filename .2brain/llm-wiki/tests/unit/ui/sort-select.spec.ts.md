@@ -1,29 +1,26 @@
 ---
 source: tests/unit/ui/sort-select.spec.ts
-sha256: f7381d57640e74890f622200f94fc3a94ac8f646fe4c155c7658ab764de13421
-signature: 6d9a741b0021714858277b3aa88750a6b3c920abd5710513f25455f2e9c4a89d
-generated_at: 2026-11-10T08:29:09.347730+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T15:11:33.084472+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/sort-select.spec.ts
 
 ## Purpose
-
-Unit tests for the `SortSelect.vue` component, verifying that it prepends a default-order option (value `null`) before caller-supplied options, and that `v-model` binding (inbound `modelValue` / outbound `update:modelValue`) works correctly through Vuetify's `VSelect`.
+Vitest unit tests for the `SortSelect.vue` molecule. They check that the component puts the default order first with a `null` value, followed by the caller's options, and that it passes `v-model` straight through to Vuetify's `VSelect`.
 
 ## Key elements
-
-- **`mountSelect(modelValue?)`** — helper that mounts `SortSelect` with a fixed label, one sample option (`-price` / "Price: high to low"), and the Vuetify plugin registered globally. Defaults `modelValue` to `null`.
-- **`describe('SortSelect')`** — contains two tests:
-  - Asserts the `items` prop forwarded to `VSelect` is `[ {value: null, title: 'Newest first'}, …caller options ]`.
-  - Asserts `modelValue` is passed through to `VSelect`, and that emitting `update:modelValue` on the inner select produces a matching `update:modelValue` emission on `SortSelect`.
+- `mountSelect(modelValue = null)`: helper that mounts `SortSelect` with the Vuetify plugin from `@/ui/vuetify`. It uses label `'Sort by'`, default label `'Newest first'`, one option (`-price` / "Price: high to low"), and the given model value.
+- Test "offers the default order first…": finds the inner `VSelect` and asserts its `items` prop equals `[{ value: null, title: 'Newest first' }, { value: '-price', title: 'Price: high to low' }]`.
+- Test "forwards the model…": mounts with `'-price'` and asserts `VSelect`'s `modelValue` prop is `'-price'`. It then emits `update:modelValue` with `null` from the `VSelect` and asserts the wrapper re-emits `[[null]]`.
 
 ## Relationships
-
-No graph neighbors are documented for this file.
+No graph neighbors are listed. From its imports, the file depends on:
+- `SortSelect.vue`, imported via the `@/ui/molecules/SortSelect.vue` alias, the component under test.
+- `@/ui/vuetify`, the Vuetify plugin instance installed in the mount.
+- `VSelect` from `vuetify/components`, used to locate the inner select.
+- `@vue/test-utils` and `vitest`.
 
 ## Notes
-
-- The default order uses `null`, **not** `undefined` — this is intentional and asserted explicitly. Callers should treat `null` as "no sort applied."
-- Tests interact with `VSelect` internals via `wrapper.findComponent(VSelect)` and `select.vm.$emit(...)`, so they rely on Vuetify's component contract staying stable.
+- The default option's value is `null`, not `undefined`. The header comment calls this out explicitly.
+- The tests inspect `VSelect` props and emitted events rather than rendered DOM, so they don't open the dropdown.

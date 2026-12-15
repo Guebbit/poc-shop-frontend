@@ -1,33 +1,24 @@
 ---
 source: src/modules/returns/routes.ts
-sha256: 28a478f312a64f341afcaabb6f6823fba1f3aef18b291f9c59e489b3ee319c94
-signature: 28a478f312a64f341afcaabb6f6823fba1f3aef18b291f9c59e489b3ee319c94
-generated_at: 2026-11-10T05:38:23.329099+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T12:36:29.920257+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/routes.ts
 
 ## Purpose
-
-Defines the Vue Router route table for the returns module: a customer-facing list, a staff queue over the same list, and a single-return detail page. Exported as the module's default array so the app's module registry can mount it without further assembly.
+Route table for the returns module. It defines three lazily loaded pages: the returns list, a staff queue over that same list, and the page for a single return. The default export is an array of `RouteRecordRaw` records, checked with `satisfies`. The app's module registry mounts it.
 
 ## Key elements
-
-- **Default export (route array)** — Three `RouteRecordRaw` entries, type-checked via `satisfies RouteRecordRaw[]`:
-  - **`ReturnsList`** (`/returns`) — Customer's own returns. Requires `auth` access. Lazy-loads `./views/ReturnsList.vue`.
-  - **`SalesReturns`** (`/sales/returns`) — Staff queue over all returns. Requires `auth` **and** the `read:Return` permission (`can: ['read', 'Return']`). Reuses the same `ReturnsList.vue` view but gets its own i18n title so the admin menu can show a distinct entry/badge.
-  - **`ReturnTarget`** (`/returns/:id`) — Single-return detail page. Requires `auth`. Lazy-loads `./views/ReturnTarget.vue` with `props: true` (passing the `id` param as a component prop).
-
-- **Meta conventions** — Every route carries `access: 'auth'` and an i18n `title` key; only `SalesReturns` additionally declares a `can` permission array.
+- **Default export**: a `RouteRecordRaw[]` with three routes:
+  - `returns` (`ReturnsList`): the returns list, loading `./views/ReturnsList.vue`. The module doc says the server decides what it shows: a customer's own returns, or every return for staff. Requires `access: 'auth'` only. Title key: `returns-list-page.page-title`.
+  - `sales/returns` (`SalesReturns`): the staff queue. It loads the same `./views/ReturnsList.vue` as `ReturnsList`. It adds `can: ['read', 'Return']`, which the code comment says only staff hold. Title key: `returns-list-page.page-title-sales`. It is a separate route so the admin menu can have its own entry and badge.
+  - `returns/:id` (`ReturnTarget`): a single return, loading `./views/ReturnTarget.vue`. `props: true` passes `:id` to the component as a prop. Title key: `return-target-page.page-title`.
 
 ## Relationships
-
-- **`src/modules/returns/module.ts`** — Consumes this file's default export to register the returns routes with the application's module registry.
-- **`src/modules/returns/tests/routes.spec.ts`** — Tests the route records defined here (paths, names, meta, component resolution).
+- `src/modules/returns/module.ts` is the returns module's entry point. It presumably supplies these routes to the module registry, but that wiring isn't visible in this file.
+- `src/modules/returns/tests/routes.spec.ts` is the spec for this route table.
 
 ## Notes
-
-- `ReturnsList` and `SalesReturns` intentionally mount the **same component** (`ReturnsList.vue`); differentiation is purely via the `can` permission and the i18n title key. The view itself is expected to branch on the caller's permissions at runtime.
-- Permission model: a caller's ability to *act* on a return lives in `Return.actions` (referenced in the file header comment), not in these route definitions. The routes only gate *visibility* of the list/queue.
-- `props: true` on `ReturnTarget` means `:id` is forwarded as a prop to the component; the component must declare it in its own props.
+- The queue is the only route that needs a permission beyond a session. Per the module doc, what a caller may do to a return is governed by `Return.actions`, not by these routes.
+- `ReturnsList` and `SalesReturns` share one component. Route name and `meta` distinguish them, so the title differs between the two.

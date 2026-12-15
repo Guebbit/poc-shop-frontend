@@ -1,31 +1,36 @@
 ---
 source: src/ui/dialog.ts
-sha256: f897c15442e111da945c7f23334bb87950d2260c436203791981522e90b55e9a
-signature: c24dd73649e02dc960eefa8f0cbb17e30a504a5804261fb9ff515afa575977bf
-generated_at: 2026-11-10T06:26:17.345560+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e71090a3d7b0e3e165cea581e8c3f035ec8139f61837b5b4ed5ee4f9c83cf203
+context_sha256: c923c67573202692583899941e4bb95847ff5b122579f7ba0aea23a566b24357
+generated_at: 2026-12-14T13:27:12.454819+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/dialog.ts
 
 ## Purpose
-
-A Pinia store that replaces the synchronous, un-themeable `globalThis.confirm()` with an async, queueable, promise-based confirmation dialog. Callers push a `DialogRequest` and `await` a `boolean` resolution; a separate host component renders the queue's head and calls back to settle the promise.
+A Pinia store (`useDialogStore`) that replaces the synchronous `globalThis.confirm()` with an async, themeable, queued confirmation. Callers push a request and await a boolean. The store holds only the queue and the promises. It has no Vuetify import and no rendering knowledge, so it can be tested in jsdom without a component tree.
 
 ## Key elements
+- **`DialogRequest`** (exported interface): the question's content.
+  - `message` is required.
+  - `title`, `confirmLabel`, `cancelLabel`, `color` (`'primary' | 'error' | 'warning'`) and `link` (`{ to, label, note }`) are optional.
+  - All strings must arrive already translated, because the store has no dictionary.
+  - The `link` opens in a new tab so the question stays open. Its route must already be localized.
+- **`DialogEntry`** (internal): a `DialogRequest` plus a monotonically increasing `id` and the promise's `resolve` function.
+- **`useDialogStore`**: the store, with these members:
+  - `queue`: a ref of pending entries, oldest first.
+  - `confirm(request)`: pushes an entry and returns `Promise<boolean>`. It resolves `true` on accept and `false` on decline, close or Escape. It never rejects.
+  - `answer(answer)`: shifts the head of the queue and resolves it. The host calls it once per click.
+  - `declineAll()`: resolves every pending entry `false` and empties the queue. It is meant for when the person left while a dialog was open.
 
-- **`DialogRequest`** (exported interface) — The shape of one confirmation: `title?`, `message`, `confirmLabel?`, `cancelLabel?`, `color?` (`'primary' | 'error' | 'warning'`). All strings arrive pre-translated.
-- **`DialogEntry`** (internal interface) — Extends `DialogRequest` with a monotonically increasing `id` and the `resolve` callback that settles the caller's promise.
-- **`useDialogStore`** (exported, `defineStore('dialog', …)`) — Exposes:
-  - `queue` — reactive array of pending `DialogEntry[]`, oldest-first.
-  - `confirm(request)` — pushes an entry and returns a `Promise<boolean>` that never rejects.
-  - `answer(answer)` — shifts the head of the queue and resolves its promise; no-op if the queue is empty.
+## Relationships
+- **`src/ui/organisms/DialogHost.vue`**: the renderer. It is mounted once by the layout, shows the head of `queue`, and calls `answer`. It supplies fallback button labels when `confirmLabel` or `cancelLabel` is omitted.
+- **`src/ui/composables/use-leave-guard.ts`**: a navigation-guard consumer of this store, per the "navigation guard" use case in the doc comment. The file content does not show the exact call pattern.
+- **`docs/reference/src-ui.md`**: reference documentation for the UI layer.
 
 ## Notes
-
-- **Queue, not replace.** Simultaneous `confirm` calls (e.g. a row-delete racing a navigation guard) are answered strictly FIFO; a click on dialog N never resolves dialog N+1.
-- **Promise never rejects.** Dismissal (Escape, close) resolves `false`, same as a cancel click.
-- **No i18n ownership.** The store is design-system code; callers must pass already-translated strings via their own `t()`.
-- **`message` naming rule.** For a single-row destructive action the message must name that specific row (e.g. `t('…confirm-delete', { name: item.title })`); a bare "delete this item?" is treated as a bug. Bulk or self-only actions are the sole exception.
-- **jsdom-friendly.** Because the store holds only the queue and promises with no component dependency, it is unit-testable without mounting a component tree.
-- **Rendering lives elsewhere.** The companion `ui/organisms/DialogHost.vue` reads `queue[0]` and calls `answer(true | false)`; this file imports no Vuetify component.
+- Requests queue rather than replace. Concurrent askers, such as a row delete racing a navigation guard, each get their answer in order, and neither resolves on the other's click.
+- For a `color: 'error'` confirm about a single list row (delete, revoke, removal), `message` must name that row, for example `t('…-page.confirm-delete', { name: item.title })`. Bulk or self-only actions are the exception.
+- Callers migrating from `confirm()` can use `.then((accepted) => { if (!accepted) return; ... })`.
+- `answer` resolves whatever is at the front of the queue. It does nothing on an empty queue.

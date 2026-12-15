@@ -1,38 +1,35 @@
 ---
 source: tests/e2e/specs/journeys/op25-hold-release.cy.ts
-sha256: 46f18a19b85aee33cf3b59b8cfb2d36fe6bb77de57dc3e2ec99195de26c23090
-signature: 114a63fce647c0574e622a18656dbbe9d4f43301ad6a08db098c746ceff1e824
-generated_at: 2026-11-10T07:15:00.241569+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 46f18a19b85aee33cf3b59b8cfb2d36fe6bb77de57dc3e2ec99195de26c23090
+context_sha256: 4588c466eb8a10f64ef73534979c8579f2c2259481d267928daf77059d6f7479
+generated_at: 2026-12-14T14:14:12.593053+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op25-hold-release.cy.ts
 
 ## Purpose
-
-Cypress E2E journey test for OP25: verifying the full staff hold/release lifecycle of a fulfillment group. It confirms that a seeded "High risk" hold is displayed correctly, that release makes the group shippable, that re-holding requires a reason (plus optional note and buyer message), that the buyer receives a masked notice and a transactional email, and that the timeline properly hides staff-only detail from the buyer.
+Cypress end-to-end journey "OP25" covering how staff release a fulfillment hold on an order group and put it on hold again. It checks the admin's order card (status, reason, available buttons), the hold dialog, the API's `fulfillmentStatus`, the buyer-facing email, the order timeline, and what the buyer can and cannot see. It requires the modules `account`, `delivery` and `orders` (per the `requires-module` header).
 
 ## Key elements
-
-- **`BUYER_MESSAGE`** — constant string (`"Is the flat number right?"`) used as the buyer-facing message when holding; later asserted in the sent email.
-- **`OrderLike`** / **`FulfillmentLike`** — minimal structural interfaces for the API responses this test reads (`fulfillmentStatus`, `items[].id`).
-- **`describe('OP25 · Hold a group back, then let it go')`** — single `it` block that walks through the entire journey in sequential `cy.step` segments:
-  1. Admin sees the held card (reason, no ship button, `on_hold` status via API).
-  2. Admin clicks release → status clears, ship button appears.
-  3. Admin re-holds via the dialog → picks one of exactly 3 reasons, types note + buyer message, submits.
-  4. Buyer receives an email whose subject mentions the address and whose body contains `BUYER_MESSAGE` (checked via `mailMentions`).
-  5. Cancel on the hold dialog leaves state unchanged.
-  6. Stale-dialog conflict: a concurrent API hold makes the UI submission fail and display an inline error.
-  7. Timeline entries for `fulfillment_held` / `fulfillment_released` carry a `staff-only` marker for admin.
-  8. Buyer view: no staff reason, no note, no timeline hold/release rows; only a generic "delayed" notice is shown.
+- `describe('OP25 · Hold a group back, then let it go')`: a single `it` that runs the whole story on the seeded order `order.onHold`. `beforeEach` visits `/en`, restores state, then visits `/en` again.
+- `BUYER_MESSAGE`: the text staff enter as the optional message for the buyer ("Is the flat number right?"). It is later searched for in the email.
+- `OrderLike` and `FulfillmentLike`: minimal local interfaces. They type the API responses (`fulfillmentStatus`, and `items[].id`).
+- The story runs in this order:
+  1. The admin sees "On hold" and the "High risk" reason, with no ship or hold button. The API reports `on_hold`.
+  2. Release: the status becomes "Not shipped yet", the ship button appears, and the API no longer reports `on_hold`.
+  3. Hold again: the submit button is disabled until a reason is chosen, and exactly 3 reasons are offered. The test picks "Incorrect address" and adds a note and the buyer message. The card then shows the reason and note, and has no ship button.
+  4. The buyer is emailed (subject containing "check the delivery address", body matched with `mailMentions`).
+  5. Cancel in the hold dialog writes nothing.
+  6. Stale dialog: while the dialog is open, a direct `POST /delivery/fulfillment-orders/{id}/hold` with reason `other` holds the group. Submitting then shows `hold-error` and the dialog stays open.
+  7. The timeline shows `fulfillment_held` and `fulfillment_released` entries marked staff-only.
+  8. As the buyer: the timeline exists, but the staff note, the staff reason, and the held and released rows are all absent. A `data-notice="delayed"` notice containing "held back for a moment" is shown.
 
 ## Relationships
-
-- **`scripts/e2e/mail-message.ts`** — provides `mailMentions(mail, text)`, a predicate helper that checks whether an email body contains a given substring. Used to assert the buyer-facing message arrived in the transactional email.
+- Imports `mailMentions` from `scripts/e2e/mail-message.ts`. It is used as the predicate when waiting for the buyer's email, to confirm that the email mentions the shop's message.
 
 ## Notes
-
-- The test relies on a pre-seeded subject (`cy.subjectId('order.onHold')`) and `cy.restore()` in `beforeEach`; without that fixture the scenario is unrunnable.
-- The "stale dialog" step issues a raw `POST /delivery/fulfillment-orders/:id/hold` via `cy.apiAs` while the UI dialog is open, simulating a concurrent hold. The assertion is only that `[data-test=hold-error]` is non-empty — it does not check a specific message.
-- The three staff hold reasons are asserted by count (`have.length, 3`); the specific set (`High risk`, `Incorrect address`, and one more) is implied but not enumerated in assertions. The doc comment notes `awaiting_stock` is intentionally excluded.
-- `cy.emailTo` is a project-level custom command (not part of this file) that polls for a matching email; the predicate passed to it composes subject check with `mailMentions`.
+- The module doc says only three staff reasons are offered. `awaiting_stock` belongs to the stock itself and is never offered. The buttons come from the card's own actions, so the screen holds no rule of its own.
+- The stale-dialog step uses the first item's id from `/orders/{id}/fulfillment-orders`, and falls back to an empty string if there is none.
+- The test relies on project-defined Cypress custom commands (such as login, restore and API helpers) that are not defined in this file.
+- Selectors rely on `data-test` attributes and the `role=listbox`/`option` roles.

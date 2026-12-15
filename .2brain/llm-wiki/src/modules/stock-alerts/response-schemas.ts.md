@@ -1,27 +1,24 @@
 ---
 source: src/modules/stock-alerts/response-schemas.ts
-sha256: d9e395ec925aa85514b588f79682be7474af27cddb6f10c3968f1c277f524ae8
-signature: 7e3d689f87f797bb87899deebb8f72756caed4b862f9b70b0022d7bbb483d821
-generated_at: 2026-11-10T05:54:45.976355+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 6d0cb5f20de08bf6d96059eae96b7607f2d5380484b603baa01c66fa442e2b57
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T12:56:19.653954+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stock-alerts/response-schemas.ts
 
 ## Purpose
-
-Declares the response-envelope schema rows for every endpoint the `stock-alerts` domain calls. The rows are registered through the module manifest so that contract validation is enabled by the module's presence and disabled by deleting the folder.
+Declares the response-schema rows for the `stock-alerts` backend module. It collects every operation that the generated route table (from `openapi.yaml`'s `x-module` stamps) attributes to `stock-alerts`. These rows are used for contract validation of the module's API responses.
 
 ## Key elements
-
-- **`stockAlertsResponseSchemas`** (`ResponseSchemaRoute[]`) — The single export. Built by calling `routesForModules(schemas, ['stock-alerts'])`, which filters the shared schema registry (`@api/schemas`) to rows stamped with the `stock-alerts` module tag. Consumed by the HTTP infrastructure for response contract validation.
+- **`stockAlertsResponseSchemas`** (`ResponseSchemaRoute[]`): the file's only export. It is built by calling `routesForModules(schemas, ['stock-alerts'])`. That call selects the routes stamped for the `stock-alerts` module and pairs them with the generated schemas from `@api/schemas`.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+- Imports `* as schemas` from `@api/schemas`, the generated response schemas.
+- Imports `routesForModules` and the `ResponseSchemaRoute` type from `@/infrastructure/http/response-schema-map`. That module also holds the two rules every row obeys, in `ResponseSchemaRoute`'s docblock.
+- The file's docblock says the array is registered through the module manifest. The manifest itself is not shown here, so this page does not describe how it wires the array in.
 
 ## Notes
-
-- The module tag (`'stock-alerts'`) must match the `x-module` stamp in `openapi.yaml`; a mismatch silently yields an empty row array.
-- Validation is toggled purely by folder existence — no feature-flag or config entry is involved.
-- The type `ResponseSchemaRoute` is imported as a type-only import; the runtime value comes from `routesForModules`.
+- The docblock says the module owns its contract validation. Enabling the domain turns validation on, and deleting the module folder turns it off.
+- The rows are derived, not hand-written. To change which operations appear, change the `x-module` stamps in `openapi.yaml` and regenerate. Editing this file is not the way to do it.

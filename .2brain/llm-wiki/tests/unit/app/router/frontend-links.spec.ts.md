@@ -1,34 +1,42 @@
 ---
 source: tests/unit/app/router/frontend-links.spec.ts
-sha256: 519f5673619ca931c85b98fbe0aa3944de1d35f2e58888543810ec17c970c60b
-signature: 605de9d4bac26070fe1e8669d49353aa71458d2f6467c0a7693c1f79f9453817
-generated_at: 2026-11-10T07:49:38.157090+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 83220f6e75a85d736bd9af5b82c531fbd4abf04b26f6cba190ecf232e8a8d1cd
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:39:57.843128+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/router/frontend-links.spec.ts
 
 ## Purpose
-
-Validates that every backend-originated link (notification emails, sitemap) defined in `contracts/frontend-links.yaml` resolves to a real, non-catch-all route on the frontend router, and that each staff "summary" link with query parameters actually targets a list view that reads those parameters. A renamed or removed route fails here in CI rather than surfacing as a 404 in a reader's inbox.
+A Vitest contract test that checks every frontend path the backend links to (in mail and in its sitemap) against the real router. The paths come from `contracts/frontend-links.yaml`, handed over by `sync:frontend`. A renamed route fails here instead of becoming a 404 in a reader's inbox. The file is marked `// requires-module: account`.
 
 ## Key elements
-
-- **`resolvesToAPage(template)`** — Replaces `{placeholder}` tokens with a literal, strips query/fragment, calls `router.resolve('/en/<path>')`, and asserts the result matched at least one route that is not a catch-all.
-- **`SUMMARY_READERS`** — A hand-maintained map from each filtered staff summary key to the view file that reads the query, the source-level text that declares the query key, and the enum values the path must set. Used to verify both that the view source contains the declaration and that the URL's values still exist in the imported enum.
-- **`sourceOf(file)`** — Reads a file under `src/modules/` so the summary tests can assert on the view's source text without importing it.
-- **`beforeAll` (60 s timeout)** — Imports `@/app/router` once outside any single test's budget; mirrors the pattern in `router.spec.ts`.
-- **Mocks** — Stubs `@/app/guards/authentications.ts` (`tryRestoreAuth`, `enforceRouteAccess`) and `@/infrastructure/observability/store.ts` (`useObservabilityStore`) because importing the router pulls those modules in at load time, but the guards themselves are not exercised by `resolve`.
-- **Three tests in "backend links resolve"** — Iterate `rules.links`, `rules.staffPages`, and `rules.staticPages`, asserting each resolves to a real page.
-- **Two tests in "staff summary paths open the filtered list"** — (1) Completeness guard: the set of `staffPages` keys whose URL contains `?` must exactly equal `Object.keys(SUMMARY_READERS)`, so a new row cannot skip the check. (2) Per-entry `it.each`: verifies the view source declares the query key and the URL carries a value that the enum still defines.
+- **`vi.mock` stubs**: stub `src/app/guards/authentications.ts` (`tryRestoreAuth`, `enforceRouteAccess`) and `src/infrastructure/observability/store.ts` (`useObservabilityStore`). Guards are not under test, because `resolve` never runs them. The stubs exist because importing the router loads these two modules, and `router.spec.ts` stubs them the same way.
+- **`rules`**: the parsed YAML, with `links`, `staffPages` and `staticPages`.
+- **`served`**: the set of module names from `enabledModules` (`@/modules`).
+- **`OWNER`**: maps a link key to the non-core module that owns its page. A key missing from the table is treated as core and must resolve, so a new link can't skip the check by being left off.
+- **`isServed(key)`**: true if the key has no owner or its owner module is enabled in this build. Rows for modules the build left out are skipped.
+- **`beforeAll`**: imports `@/app/router` once, with a 60s timeout, so the module graph load stays outside any test's budget.
+- **`resolvesToAPage(template)`**:
+  - Replaces `{id}` and `{token}` placeholders with `x` and drops the fragment and query.
+  - Resolves `/en/<path>` with `router.resolve`.
+  - Returns true only if there are matched records and none has a `catchAll` path.
+- **`describe('backend links resolve on the router')`**: three tests covering `links`, `staffPages` and `staticPages`.
+  - Each test checks that the served set is non-empty.
+  - The staff pages test allows an empty list when none of `notifications`, `tasks` or `shop-tasks` is served.
+  - Failures report as `[key, result]` pairs.
+- **`sourceOf(file)`**: reads a file under `src/modules/`.
+- **`SUMMARY_READERS`**: for each filtered staff summary path, the list view or component that reads it, the text that must appear in it (`declares`), and the query values the path must set (`accepts`).
+- **`describe('the staff summary paths open the filtered list')`**:
+  - The first test checks that the sorted set of `staffPages` entries containing `?` (served ones) equals the sorted `SUMMARY_READERS` keys, so a new summary row can't skip the check.
+  - The `it.each` tests read the view source and assert it contains each `declares` string. They also assert the path's query values include each `accepts` value.
 
 ## Relationships
-
-The dependency graph reports no registered neighbors for this file. At runtime it dynamically imports `@/app/router` (the object under test), reads `contracts/frontend-links.yaml` as plain text (generated by the `sync:frontend` task), imports `OrderFulfillmentStatus`, `OrderStatus`, and `ReturnStatus` from `@/types/enums.ts`, and reads several view files under `src/modules/` as source text.
+No graph neighbors. It runs against the real router and module list via `@/app/router` and `@/modules`, and it reads the contract YAML and the `src/modules/*` view sources from disk.
 
 ## Notes
-
-- The `{placeholder}` → `'x'` substitution in `resolvesToAPage` is intentional: parameter *values* are not the concern, only that the path shape matches a registered route.
-- `SUMMARY_READERS` is a manual registry. If you add a new filtered staff page to `frontend-links.yaml`, you must also add a `SUMMARY_READERS` entry or the completeness test will fail.
-- The enum-value assertions (`reader.accepts`) catch the case where a query param in the YAML still references a value that has been removed from the TS enum, which would silently open an unfiltered list.
-- The 60-second `beforeAll` timeout is deliberate; the router's module graph is large and cold-import is expensive. Do not lower it without profiling.
+- Paths are resolved under the `/en/` locale prefix.
+- The summary-reader checks are source-text matches (`toContain`), not renders. They are brittle to reformatting of the declared strings in the view files.
+- Adding a link to the contract YAML for a non-core module requires an `OWNER` entry. A new filtered staff path requires a `SUMMARY_READERS` entry.
+- File paths are read relative to `process.cwd()`, so tests must run from the repo root.

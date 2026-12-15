@@ -1,33 +1,26 @@
 ---
 source: tests/unit/infrastructure/http/client.spec.ts
-sha256: 952a78a48aa154b36748fe58c7e73d42c362eb403476bd6665bb0582cabc33ee
-signature: 80787c6e6bf1c594b33eaf762fe3170965f97a385657c36a60671afd4e5295b0
-generated_at: 2026-11-10T07:55:36.547094+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:44:22.201568+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/client.spec.ts
 
 ## Purpose
-
-Vitest spec that verifies the shared axios instance (`src/infrastructure/http/client.ts`) is configured correctly at import time: base URL, timeout, credential handling, and the precedence of runtime `__APP_CONFIG` over build-time `VITE_*` environment variables. It exists to catch the silent failure mode where a missing env var causes relative calls to hit the dev server or a hung request to hang indefinitely.
+Unit tests for the shared axios instance exported from `src/infrastructure/http/client.ts`. The module reads its base URL and timeout from the environment at import time, with fallbacks. A missing value would fail silently, either by sending relative calls to the dev server or by letting requests hang forever. These tests check each configuration path separately.
 
 ## Key elements
-
-- **`loadClient(environment)`** — Helper that calls `vi.resetModules()`, stubs the given env vars (or explicitly unsets them when the value is `undefined`), then performs a fresh dynamic `import('@/infrastructure/http/client.ts')` so module-scope env reads re-execute. Returns the module promise.
-- **`afterEach`** — Deletes the `__APP_CONFIG` global so the runtime-override test doesn't leak into other tests.
-- **"takes the base URL and timeout from the environment"** — Asserts `instance.defaults.baseURL` and `.timeout` match the stubbed `VITE_API_URL` / `VITE_AXIOS_TIMEOUT`.
-- **"falls back to same-origin relative calls and a ten second timeout"** — With both vars unset, asserts `baseURL` is `''` (not `undefined`) and `timeout` is `10_000`.
-- **"sends credentials, so the httpOnly refresh cookie travels with every call"** — Asserts `instance.defaults.withCredentials === true`.
-- **"a runtime-configured API_URL and timeout win over the build-time VITE_* values"** — Sets `globalThis.__APP_CONFIG` before import and verifies those values override the env vars.
+- `loadClient(environment)`: helper that calls `vi.resetModules()`, stubs each given variable with `vi.stubEnv` (`undefined` unsets it), then dynamically imports `src/infrastructure/http/client.ts` (via the `@/infrastructure/http/client.ts` alias). This re-runs the module-scope env reads on every call.
+- `afterEach`: deletes `globalThis.__APP_CONFIG` so runtime config doesn't leak between tests.
+- Test: env values. `VITE_API_URL` and `VITE_AXIOS_TIMEOUT` (`'2500'`) become `baseURL` `'http://api.test'` and numeric `timeout` `2500`.
+- Test: fallbacks. With both variables unset, `baseURL` is `''` and `timeout` is `10_000`.
+- Test: credentials. `withCredentials` is `true`, so the httpOnly refresh cookie travels with every call.
+- Test: runtime override. `globalThis.__APP_CONFIG` (`API_URL`, `AXIOS_TIMEOUT`) takes precedence over the build-time `VITE_*` values.
 
 ## Relationships
-
-- **`tests/cross-cutting/module-map.spec.ts`** — The module-map spec catalogues test files by path; this file is expected to appear as a unit-test entry for the `infrastructure/http` module. No code is shared.
-- **`scripts/lighthouse/evaluate.ts`** — No direct import or code-level interaction found in this file. Listed as a graph neighbor, likely because both touch the HTTP layer or app-config plumbing indirectly.
+The graph neighbors, `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`, are not referenced in this file's content, so no direct interaction is visible. The only source dependency is `src/infrastructure/http/client.ts`, which provides the `instance` export under test.
 
 ## Notes
-
-- Tests use **dynamic `import()`** rather than a static top-level import specifically so each case re-executes the module-scope `process.env` reads after `vi.resetModules()`. A static import would share one cached instance across all cases.
-- The fallback assertion checks for the empty string `''`, not `undefined`, because axios treats `undefined` as "no prefix" by accident (it happens to work) whereas `''` is an explicit decision to make relative calls same-origin.
-- The `VITE_AXIOS_TIMEOUT` value is passed as a **string** in the env stub (matching how Vite injects env vars), and the test asserts it arrives as a **number** (`2500`) in `instance.defaults.timeout` — the client module is responsible for the conversion.
+- The fallback `baseURL` is asserted as an empty string, not `undefined`. The comment says axios treats `undefined` as "no prefix", which gives the same result by accident rather than by decision.
+- The timeout is asserted as a number even though the env and runtime values are strings.
+- Every test needs a fresh import, so always go through `loadClient`. A static import would freeze the config at first load.

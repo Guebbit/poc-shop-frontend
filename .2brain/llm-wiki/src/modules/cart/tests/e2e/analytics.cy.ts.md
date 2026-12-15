@@ -1,34 +1,39 @@
 ---
 source: src/modules/cart/tests/e2e/analytics.cy.ts
-sha256: 251d50750b721af2fa8a1506f8f204e548f6375799c682724f187913f11be2cd
-signature: 251d50750b721af2fa8a1506f8f204e548f6375799c682724f187913f11be2cd
-generated_at: 2026-11-10T04:04:29.139319+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 707047bee50a4b86df2f7e0c15148b3e4cf52acf26d55a9f428cd69fd8ab6e44
+context_sha256: 34a4ec13ade2fb71cfeac4ba79d19a96fa0694233ef4cc55007c291cc8607bca
+generated_at: 2026-12-14T10:57:07.390493+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/e2e/analytics.cy.ts
 
 ## Purpose
-
-Cypress end-to-end spec that asserts a single add-to-cart user action produces **exactly one** `cart_item_added` row in Umami, guarding against a double-emission bug where both the frontend cart store and the backend `POST /cart/items` handler fire the same event name. It also verifies that a plain page visit emits **zero** backend-owned events (`checkout_completed`, `order_created`, `payment_succeeded`). Only runnable against a live Umami instance; skipped under the demo profile.
+A live-only Cypress end-to-end spec that checks one add-to-cart action writes exactly one `cart_item_added` row into Umami. It guards against a past bug where both the frontend (cart store) and backend (`POST /cart/items`) emitted the same event with identical name, properties, website id and visitor hash. Each repo's own tests passed, but counts read double. Only a live run with both trackers pointed at a real Umami can count rows.
 
 ## Key elements
-
-- **`describe('Analytics, end to end')`** — top-level suite; calls `cy.skipUnlessLive()` in `beforeEach` so the whole file is inert when Umami is not wired up.
-- **`it('records one add-to-cart once, not twice')`** — captures pre-state event/pageview counts, performs a real UI flow (login → visit in-stock product → click `[data-test=add-to-cart]`), then asserts:
-  - Pageview delta ≥ 1 (control: proves the browser tracker actually reached Umami).
-  - `cart_item_added` delta is exactly 1 (neither 0 — backend silent — nor 2 — both repos emitting).
-- **`it('writes no server-owned event for a visit that changes nothing')`** — visits `/en`, confirms the pageview was recorded (tracker liveness), then asserts deltas of 0 for every backend-owned event name.
-- **Consent gate** — both tests set `cy.setCookie('analyticsConsent', 'granted')` before any Umami tag can load.
-- **Time window** — all counts use `since = Date.now() - 60 * 1000` to limit the query to roughly the last minute.
+- **`describe('Analytics, end to end')`**: the single suite. Its `beforeEach` calls `cy.skipUnlessLive()`.
+- **Test: "records one add-to-cart once, not twice"**:
+  - Records `since` as one minute ago, then calls `cy.restore()` and sets the `analyticsConsent=granted` cookie.
+  - Snapshots the baseline `cart_item_added` count and pageview count.
+  - Logs in as `user` (`cy.loginAs`), visits an in-stock product (`cy.subjectId('product.inStock')`) at `/en/products/:id`, clicks `[data-test=add-to-cart]` and waits for the "Product added to cart" text.
+  - **Control:** waits for pageviews to rise above the baseline. This proves the browser tracker reaches Umami, so any single row must come from the backend.
+  - **Assertion:** waits for `cart_item_added` and asserts the delta equals exactly 1. The message explains that 2 means both repos emit and 0 means the backend isn't reporting.
+- **Test: "writes no server-owned event for a visit that changes nothing"**:
+  - Visits `/en` with consent granted and confirms a pageview was recorded.
+  - Asserts the delta is 0 for `checkout_completed`, `order_created` and `payment_succeeded`.
+  - Uses deltas rather than window counts so other tests' events don't cause failures.
 
 ## Relationships
-
-- **`tests/support/e2e/umami.ts`** — sole import source. Provides the Umami-API helpers this spec relies on: `umamiSession()` (auth/session token), `eventCounts(session, since)` (bulk event tally), `pageviewCount(session, since)` (pageview tally), `waitForEvent(session, since, name, minCount)` (poll until a named event hits a threshold), and `waitForPageviews(session, since, minCount)` (poll until pageviews hit a threshold). All assertions in this file are built on the values those helpers return.
+Imports its Umami helpers from `tests/support/e2e/umami.ts`:
+- `umamiSession`: provides the session passed to every query.
+- `eventCounts`: event name to count, since a timestamp.
+- `pageviewCount`: current pageview total.
+- `waitForPageviews` and `waitForEvent`: wait until a count reaches a target.
 
 ## Notes
-
-- **The pageview check is a control, not an assertion under test.** Without it, "one `cart_item_added` row" is ambiguous: a dead frontend + working backend and a working frontend + dead backend both yield delta 1. The pageview delta proves the browser half is live, so the one row can only be the backend's.
-- **Delta-based, not absolute.** Every count is measured as `(after − before)` over a shared `since` window. This isolates this spec's traffic from whatever the rest of the parallel suite produced in the same minute.
-- **UI-driven, not API-driven.** The add-to-cart is performed by clicking the real button after `cy.loginAs('user')` and `cy.subjectId('product.inStock')`. The point is to exercise the exact path where both trackers fire simultaneously.
-- **`cy.restore()` is called once per test** (inside the first `it`, not in `beforeEach`). The file's header comment ties this to the same "live-only" reason as `cy.skipUnlessLive()`; if the demo profile ever wires Umami, both guards should be revisited together.
+- It skips under the demo profile (`npm run test:e2e`). That profile runs a real backend but wires no Umami, so there is nothing to count. Using `cy.skipUnlessLive()` keeps this reason in one place, shared with `cy.restore()`.
+- Pageviews are the liveness signal because this journey writes no custom events. `products_searched` is never fired on it.
+- Consent must be granted via cookie, because Umami's tag loads only after consent.
+- The add-to-cart goes through the UI, not the API, so a single user action sets off both trackers.
+- `cy.skipUnlessLive`, `cy.restore`, `cy.loginAs` and `cy.subjectId` are repo-wide Cypress commands used here but not defined in this file.

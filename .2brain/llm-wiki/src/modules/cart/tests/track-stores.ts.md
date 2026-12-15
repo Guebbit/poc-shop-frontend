@@ -1,30 +1,27 @@
 ---
 source: src/modules/cart/tests/track-stores.ts
-sha256: 76ccab015bc19f2550eca6d1f85cd6abb9399034ceeb1df5093c1d4705376ca8
-signature: bdf67ae119050a431bffd9c90b3ed2f0d9d3c508bc9e1062b7b33bb1ecb4c070
-generated_at: 2026-11-10T04:12:21.339736+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 76ccab015bc19f2550eca6d1f85cd6abb9399034ceeb1df5093c1d4705376ca8
+context_sha256: 9d5c0f72c124af261de9354f27b167586a1060661fa6fd153025ca998a062245
+generated_at: 2026-12-14T11:06:29.201667+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/track-stores.ts
 
 ## Purpose
-
-A tiny test helper that tracks every cart store a spec creates and disposes them all together after each case. Without it, the `storage` listener each store attaches to `globalThis` would leak across tests. It lives in its own file (rather than in `cart-interleave.ts`) because that sibling imports the generated API client, which breaks specs that partially mock `@api`.
+A test helper that tracks every cart store a spec creates so they can all be disposed after each test case. Disposal matters because each cart store adds a `storage` listener to `globalThis`, which would otherwise outlive its case. It is kept separate from `cart-interleave.ts` because that file imports the generated client, which a spec that partially mocks `@api` cannot afford.
 
 ## Key elements
-
-- **`trackStores`** (exported) — Returns a pair of methods:
-  - **`fresh()`** — Creates a cart store via `useCartStore()`, records it in an internal array, and returns it.
-  - **`disposeAll()`** — Calls `$dispose()` on every tracked store and resets the array. Intended to be called from `afterEach`.
-- **`CartStore`** (local type) — `ReturnType<typeof useCartStore>`; used only for typing the internal `created` array.
+- `trackStores()`: factory that keeps a private list of created stores and returns two functions:
+  - `fresh()`: calls `useCartStore()`, records the store, and returns it.
+  - `disposeAll()`: calls `$dispose()` on every tracked store, then resets the list. Intended to be called from `afterEach`.
+- `CartStore` (internal type): `ReturnType<typeof useCartStore>`. It is not exported.
 
 ## Relationships
-
-- **`src/modules/cart/store.ts`** — Imports `useCartStore`, the sole production dependency of this file.
-- **Spec files** (`guest-cart-store.spec.ts`, `store-add-key.spec.ts`, `store-checkout-key.spec.ts`, `store-double-seed.spec.ts`, `store-interleavings.spec.ts`, `store-late-answer.spec.ts`, `store-stale-answer.spec.ts`, `store-stock-poll.spec.ts`) — Consumers. Each calls `trackStores()` at the top of its `describe` block, uses `fresh()` to obtain stores under test, and registers `disposeAll` in `afterEach`.
+- Imports `useCartStore` from `src/modules/cart/store.ts`, which is the only runtime dependency.
+- The neighboring specs in `src/modules/cart/tests/` are its consumers: `guest-cart-store.spec.ts`, `store-add-key.spec.ts`, `store-checkout-key.spec.ts`, `store-double-seed.spec.ts`, `store-interleavings.spec.ts`, `store-late-answer.spec.ts`, `store-stale-answer.spec.ts` and `store-stock-poll.spec.ts`. They are linked to it in the dependency graph.
 
 ## Notes
-
-- The only reason this file exists separately from `cart-interleave.ts` is the import-isolation concern: that sibling pulls in the generated API client, which is incompatible with specs that partially mock `@api`.
-- `disposeAll` is idempotent (a second call disposes an empty array), so it is safe to call unconditionally in `afterEach` even when a test failed before `fresh()` was called.
+- Each call to `trackStores()` has its own list, so a spec should create one tracker and call `disposeAll` in `afterEach`.
+- Stores created by calling `useCartStore()` directly, not through `fresh()`, are not tracked and will not be disposed.
+- Keep this file free of imports from the generated API client. The header comment gives that as the reason it is separate from `cart-interleave.ts`.

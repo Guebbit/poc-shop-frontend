@@ -1,28 +1,37 @@
 ---
 source: src/modules/shop/module.ts
-sha256: 9d6e32bd8358835bef764da96a63ed6555648155ec8a96e625c8794b2ad069ae
-signature: 9d6e32bd8358835bef764da96a63ed6555648155ec8a96e625c8794b2ad069ae
-generated_at: 2026-11-10T05:44:41.391637+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 27ab3c4a6d2a20ee6e2d218d84d51677089a724a87b425c9c956fc3ceabe14c6
+context_sha256: c3db7e732e46016356bac311538df5df63469cbafa3d026888b10077134ef7bb
+generated_at: 2026-12-14T12:43:48.965599+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/module.ts
 
 ## Purpose
-App-module manifest for the `shop` module. It registers the module with the kernel (name, response schemas, boot-time setup) so the shop's settings load once at startup and are validated against their schema. It owns no routes, no navigation, and no locales.
+App-module manifest for the shop tier. It is a plain object satisfying `AppModule`. It loads the shop's settings once at boot, contributes the storefront landing to the Home page, adds two items to the Terms page, and owns the About and FAQ pages with their menu entry. The core only reads `GET /config`, so deleting the module removes the settings load, its readers and those pages without the core noticing. The context map is in `docs/modules/shop.md`.
 
 ## Key elements
-- **`export default { … } satisfies AppModule`** — The sole export. A plain object conforming to the `AppModule` type from `@/kernel/registry`.
-  - `name: 'shop'` — Module identifier used by the registry.
-  - `routes: []` — Explicitly empty; the shop contributes no page routes.
-  - `responseSchemas` — Lazy dynamic import of `./response-schemas` → `shopResponseSchemas`, used for response validation.
-  - `setup` — Called at boot; invokes `loadShop()` (fire-and-forget, guaranteed non-rejecting).
+- **Default export**: the manifest object, checked with `satisfies AppModule`.
+  - `name: 'shop'`.
+  - `routes`: imported from `./routes`.
+  - `navigation`: one entry, `StaticAbout` (label `navigation.label-about`, `plural: 1`, `order: 99`, `Info` icon). The comment says this one entry reaches both prose pages and the legal ones, because they cross-link at the bottom.
+  - `responseSchemas`: lazily imports `./response-schemas` and returns `shopResponseSchemas`.
+  - `locales`: lazy `en` and `it` JSON dictionaries, wrapped with `dictionary` from `@/kernel/registry`.
+  - `slots`:
+    - `home`: `[ShopLanding]`, imported statically.
+    - `terms-sections`: async components `ShopTermsItem.vue` (the backorder promise) and `ShopAccessibilityStatement.vue` (the accessibility statement).
+  - `setup`: calls `loadShop()` as a fire-and-forget `void` promise.
+  - `devBlocks`: a "Shop settings" block that links to the docs page and describes the currency, decimal places, ship-to countries, backorder promise and time zone. It also notes the Home landing. It exists only when `import.meta.env.DEV` is true and is `undefined` otherwise.
 
 ## Relationships
-- **`src/modules/shop/shop.ts`** — Source of `loadShop`, the only runtime import. The manifest triggers this load during module setup.
-- **`src/modules/shop/tests/shop.spec.ts`** — Test suite covering the shop logic this manifest wires in at boot.
+- `src/modules/shop/shop.ts` provides `loadShop`, which `setup` calls at boot.
+- `src/modules/shop/routes.ts` supplies the module's routes.
+- `src/modules/shop/components/ShopLanding.vue` is registered in the `home` slot.
+- `src/modules/shop/tests/shop.spec.ts` is a neighbor, presumably the module's tests. The file doesn't show what it covers.
+- `src/modules/cart/module.ts`, `src/modules/delivery/module.ts`, `src/modules/orders/module.ts` and `src/modules/products/module.ts` are graph neighbors, but this file doesn't reference them directly.
 
 ## Notes
-- `loadShop` is intentionally a floating promise: it catches its own errors, logs, and leaves the shop in an empty state rather than rejecting. The `void` + eslint-disable pair is load-bearing—do not "fix" it.
-- The module is described as *page-less and group-owned*: removing the shop (`npm run demo:remove`) drops both this load call and its readers. The core only reads `GET /config`, so it is unaffected.
-- Context map lives at `docs/modules/shop.md`.
+- `ShopLanding` is imported statically on purpose. A lazy chunk would arrive after the route's own chunk and shift the page, with content and a scrollbar appearing.
+- `loadShop` never rejects. It logs and leaves the shop empty, so the floating promise is safe and the `no-floating-promises` lint rule is disabled for that line.
+- The `devBlocks` content is folded away in production builds because Vite replaces `import.meta.env.DEV` with `false`.

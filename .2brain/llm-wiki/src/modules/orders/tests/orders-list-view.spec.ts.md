@@ -1,44 +1,58 @@
 ---
 source: src/modules/orders/tests/orders-list-view.spec.ts
-sha256: b1ad5c004925a8057fab6c5c517c793a8b6e7187b1d930ee64e712e9ce97faa0
-signature: 693f162ae4a4a1f099b90eba88cac9b2b2e73a189efc92c621ca876e53d87b16
-generated_at: 2026-11-10T05:03:45.403281+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 72c5c798e5171e0b53381e096236c605f9d39d1e6576b8f6cd2f4404ef1a1cd3
+context_sha256: deebfba59e008426ff8c3f6d141e68c08c2221660a2eb502fb15af5072953368
+generated_at: 2026-12-14T12:00:25.262435+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/orders-list-view.spec.ts
 
 ## Purpose
-
-Vitest suite that verifies the **mount-level decisions** of the `OrdersList` page: which optional sub-components and row actions the page renders (or withholds) based on the viewer's abilities and the server-supplied `actions` flags. It deliberately stubs out child components and HTTP calls so that only the page's own rendering logic is exercised.
+Vitest suite for the `OrdersList` page (`src/modules/orders/views/OrdersList.vue`). It checks what the page decides to render and do: the New order button, the RF-reference lookup (`payments`' `OrderReferenceSearch`), the row delete/restore/permanent-delete controls, and how list rows merge into the orders store. The lookup's own behavior is tested elsewhere (`src/modules/payments/tests/order-reference-search.spec.ts` and `src/modules/payments/tests/store.spec.ts`). This suite only checks that the page mounts it.
 
 ## Key elements
-
-- **`mountList(scope)`** – Mounts `OrdersList` with `watchSearchOrders` replaced by a no-op stub; accepts `'mine'` or `'all'` to choose the account vs. staff scope. Used by most describe blocks.
-- **`signInAsPaymentRecorder`** – Seeds the session store with the `create:Payment` tenant ability (the gate for the RF-reference lookup).
-- **`signInAsOrderDeleter`** – Seeds the session store with the `delete:Order` tenant ability (the gate for Delete / Restore row actions).
-- **`signInReadingOrders(pinnedToOwner)`** – Seeds either a wide `display:Order` rule or a narrow owner-pinned `read:Order` rule to exercise the filter-visibility branch.
-- **`order(id, deletedAt?)`** – Wraps `anOrder` from the shared fixtures with the column fields the list renders.
-- **`deleteFlags(remove, permanent, restorable)`** – Builds a full `actions` object (all other fields set to `false`) matching the server contract for the row-action tests.
-- **`router`** – In-memory Vue Router built from `collectModuleRoutes(enabledModules)`; used for route-level assertions (e.g. navigation to `/en/orders/:id/edit`).
-- **`vi.mock('@api')`** – Replaces `searchOrders` with a mock so the soft-deleted-row and permanent-delete suites can shape the paginated response directly.
-- **`vi.mock('@guebbit/js-toolkit')`** – Stubs `downloadBlob` to prevent real HTTP during mount.
-- **Describe blocks** – Four focused suites: RF-reference lookup visibility/navigation, soft-deleted row (Restore vs Delete), permanent-delete action placement, and customer-vs-staff filter visibility.
+- **Module-level setup**
+  - `wireModulesIntoCore()` runs at import time.
+  - `@guebbit/js-toolkit` is mocked so `downloadBlob` is a `vi.fn()`.
+  - `@api` is mocked so `searchOrders` is a `vi.fn()`. Only the soft-deleted-row suite and the cached-order suite use it. The other suites stub the store's search directly.
+  - `router` is a memory-history router with `/:locale` as the parent route. Its children come from `collectModuleRoutes(enabledModules)`.
+- **`beforeEach`**: sets a fresh Pinia, clears mocks, loads the `en` locale, then pushes `/en/orders` and waits for the router.
+- **Sign-in helpers** set the session viewer and abilities (`signInForTest` plus `session.setAbilities`):
+  - `signInAsPaymentRecorder` grants `create:Payment`.
+  - `signInAsOrderCreator` grants `create:Order`.
+  - `signInAsOrderDeleter` grants `delete:Order`.
+- **`mountList(scope = 'mine' | 'all')`**: spies on `orders.watchSearchOrders` to return a stub (`search`, `error`). It then mounts `OrdersList` with the router, Vuetify and i18n, and stubs `OrderReferenceSearch` by name.
+- **`order(id, deletedAt?)`**: builds a list item with `anOrderListItem`.
+- **`deleteFlags(remove, permanent, restorable)`**: builds the server `actions` object. Delete, hard-delete and restore are set from the arguments, and every other action is `false` or empty.
+- **Test groups**
+  - *New order button*:
+    - On the staff page (`all`), a viewer who may create orders sees `[data-test=orders-new]`, and its `href` is `/en/sales/orders/new`.
+    - A viewer without the ability doesn't see it.
+    - It isn't shown on the account page (`mine`), even to a viewer who may create orders.
+  - *RF-reference lookup*:
+    - Hidden without the payment ability.
+    - Hidden on the `mine` scope, even for an operator.
+    - Shown on the `all` scope for an operator.
+    - When it emits `found` with an order id, the page pushes `/en/orders/o1/edit`. The test uses `emitOn` and `vi.waitFor`.
+  - *Soft-deleted row*: a live canceled row shows Delete, and a deleted row shows Restore instead. Clicking `row-restore` calls `orders.restoreOrder('gone')`.
+  - *Row over a cached full order*: list rows merge over an order already cached by the detail page. The test checks that `email` survives and `totalPrice` comes from the list.
+  - *Permanent-delete action*: shown only on a canceled unpaid row. The visible part of the test sets up an open row and a canceled one, and the rest isn't shown.
 
 ## Relationships
-
-- **`src/modules/orders/views/OrdersList.vue`** – The component under test; mounted directly (not via the barrel) with a named `OrderReferenceSearch` stub.
-- **`src/modules/orders/store.ts`** – `useOrdersStore` is spied on: `watchSearchOrders` is replaced per mount; `restoreOrder` is spied to assert the restore call.
-- **`contracts/rest/index.ts`** (`@api`) – Source of `searchOrders` (mocked) and the `schemas` re-export used by `contractResponse` to build typed fixture payloads.
-- **`tests/support/stub.ts`** – `asStub` wraps return values so Vitest can type-check mocked calls without leaking `as any`.
-- **`tests/support/unit/fixtures.ts`** – `anOrder` provides a valid `Order` base object for the `order` factory.
-- **`tests/support/unit/mounted-vm.ts`** – `emitOn` triggers a Vue emit on the stubbed `OrderReferenceSearch` to simulate the "found" event.
-- **`tests/support/unit/orval-fixture-schema.ts`** – `contractResponse` validates the fixture shape against the Orval-generated `SearchOrdersResponse` schema before returning it.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` registers module side-effects (i18n, routes, stores) once at module scope before any test runs.
+- **`src/modules/orders/views/OrdersList.vue`**: the component under test. It's mounted with a `scope` prop, or with no props in the soft-deleted and cached-order suites.
+- **`src/modules/orders/store.ts`**: `useOrdersStore` is spied on (`watchSearchOrders`, `restoreOrder`) and seeded (`addOrder`). Its cached orders are read back for assertions.
+- **`src/modules/orders/tests/order-fixtures.ts`**: `anOrderListItem` builds the list rows.
+- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore` registers modules before the router is built.
+- **`tests/support/unit/mounted-vm.ts`**: `emitOn` fires the lookup's `found` event.
+- **`tests/support/unit/fake-session.ts`**: `signInForTest` is the base for the sign-in helpers.
+- **`tests/support/unit/orval-fixture-schema.ts`**: `contractResponse` builds the mocked `searchOrders` responses from the API's `SearchOrdersResponse` schema.
+- **`tests/support/stub.ts`**: `asStub` casts partial stubs to the expected types.
+- **`src/modules/orders/composables/use-order-hero.ts` and `tests/e2e/specs/journeys/ac7-delete-account-with-open-orders.cy.ts`**: no direct use is visible in the shown content.
 
 ## Notes
-
-- The suite does **not** test `OrderReferenceSearch` internals (field, jump, store read); those live in `payments/tests/order-reference-search.spec.ts`. The component is stubbed by name (`template: '<div />'`) to keep the suite off the real HTTP call.
-- The RF-reference lookup is **never** shown on the customer (`'mine'`) scope, even to a capable operator; it appears only on the staff (`'all'`) scope with `create:Payment`.
-- Row actions (Delete, Hard-Delete, Restore) are driven **exclusively** by the server's `actions` flags in the response payload—the page makes no independent status/payment-status inference.
-- The e2e neighbor `ac7-delete-account-with-open-orders.cy.ts` is not imported here; it exercises the same domain at the browser level but shares no code with this unit suite.
+- `OrderReferenceSearch` is stubbed by name rather than mocked through the barrel. This tests the page's decision to render it and avoids the real HTTP call its setup would fire.
+- The page decides nothing about delete controls from order status. It shows what the server's `actions` flags allow, and `deleteFlags` fakes those flags.
+- Rows are stored as partial list items, so opening the list doesn't strip lines from an order the detail page already cached.
+- In the `found` test, `OrderReferenceSearch` emits and does not navigate itself, because `payments` declares no `dependsOn` on `orders`. The orders page owns the `OrderEdit` route and does the push.
+- The file has a stray doc comment about soft-deleted rows sitting directly above the `deleteFlags` docblock.

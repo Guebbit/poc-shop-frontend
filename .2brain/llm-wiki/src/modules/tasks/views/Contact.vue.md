@@ -1,42 +1,49 @@
 ---
 source: src/modules/tasks/views/Contact.vue
-sha256: da3719577561fd60ee46aa40e169c99607585f689e61907ccce8c4bc13ba08aa
-signature: da3719577561fd60ee46aa40e169c99607585f689e61907ccce8c4bc13ba08aa
-generated_at: 2026-11-10T06:01:39.239720+00:00
-model: ollama:qwen3.8:27b
+source_sha256: a6c602d07268873a8141459cee5b49b6966aab149c2c3b654b65fa802ae269c2
+context_sha256: 7bd42d2250615cb9b7eaa6cf87fde95d76dac9507c5dcca3e001fcc09146fd6c
+generated_at: 2026-12-14T13:03:52.078567+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/views/Contact.vue
 
 ## Purpose
-Public, unauthenticated contact form for visitors. Accepts name, email, subject, optional category/order-number (pre-filled from `?category=` / `?order=` query params), and a message; validates via Zod and submits through the tasks store. Includes a honeypot field, a human-challenge widget, and a fallback support-email link.
+The public contact form (`ContactPage`). It requires no login, so it serves visitors who cannot log in. Submissions go through the tasks store, and the admin reads them on the tasks page. The form is validated against a Zod schema, and a successful submit resets it in place.
 
 ## Key elements
-
-- **`ContactPage`** – component name declared in a separate `<script lang="ts">` block (required for `<KeepAlive>` / devtools; `<script setup>` cannot set it).
-- **`ContactForm`** – interface defining the form shape, including the honeypot `website` field.
-- **`categoryFromLink()` / `orderFromLink()`** – read `route.query.category` and `route.query.order` to pre-fill the form; both validate/truncate against known values.
-- **`categoryOptions`** (computed) – dropdown items with i18n labels, led by a "no category" (`undefined`) entry.
-- **`useStructureFormValidation<ContactForm>`** – provides `form`, `formErrors`, `handleSubmit`, `resetForm`, `applyServerErrors`, and `isSubmitting`; revalidates on `locale` change.
-- **`useBlockingError()`** – dedicated submit-blocked state (`submitError`, `reportSubmitError`, `clearSubmitError`) shown via `InlineErrorAlert`.
-- **`submitForm()`** – orchestrates validation → `submitContact(payload, antibotToken)` → success toast (echoes typed email) → `resetForm()`; on failure applies server errors or reports a blocking error.
-- **`loadConfig()`** – called unconditionally so `publicConfig.supportEmail` is available for the fallback link.
-- **`withAntibotToken(humanCheck.value?.token)`** – attaches the challenge token to every submission.
+- **Dual script blocks**: a plain `<script>` block sets `name: 'ContactPage'` for devtools and `<KeepAlive>`. The `<script setup>` block holds the logic.
+- **`ContactForm`**: the form shape. Fields are `name`, `email`, `subject`, `message`, optional `category`, `reference`, and the honeypot `website`.
+- **`categoryFromLink()` / `referenceFromLink()`**: pre-fill `category` and `reference` from the `?category=` and `?reference=` query params. An order page can link here this way.
+  - Only values in the `TaskCategory` enum are accepted as a category.
+  - A reference must be a string and is truncated to `referenceMax`.
+- **`categoryOptions`**: a computed list of i18n-labelled `TaskCategory` choices, led by a "none" option.
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`): provides `form`, `formErrors`, `showFormErrors`, `isSubmitting`, `handleSubmit`, `resetForm` and `applyServerErrors`.
+  - It validates with `contactSchema`.
+  - It revalidates when the locale changes.
+  - On invalid input it shows a "fix errors" toast.
+- **`submitForm()`**:
+  - It clears any previous blocking error, then calls `submitContact` from the tasks store.
+  - Empty optional fields are sent as `undefined`, and `reference` is trimmed.
+  - The call passes `withAntibotToken(antibotToken.value)`.
+  - On success it shows a toast that includes the typed email, then resets the form.
+  - On failure, `applyServerErrors` maps server errors onto fields. Unmapped errors go to `reportSubmitError` and show in `InlineErrorAlert`.
+- **`humanChecks` / `antibotToken`**: components from the `human-check` slot (`useSlot`) are rendered dynamically. Each one's `@solved` event stores the token. They attach unconditionally because `POST /tasks` is always guarded by a human-challenge gate.
+- **`supportEmail`**: read from `publicConfig` after `loadConfig()`. When present, a `mailto:` fallback line is shown.
+- **`privacyLink`**: from `localizedLinkIfRouted(router, 'StaticPrivacy')`. The privacy sentence and `RouterLink` render only when that route exists.
+- **Template**: a `FormCard` wrapper with Vuetify inputs. Each has a `data-test` attribute, and the submit button uses `contact-submit`. Field errors for email, subject and message come from `fieldErrorProps`.
 
 ## Relationships
-
-- **`src/modules/tasks/schemas.ts`** – imports `contactSchema` (Zod validation) and `orderNumberMax` (max length for the order-number field).
-- **`src/modules/tasks/store.ts`** – imports `useTasksStore` and calls `submitContact(payload, antibotToken)` to dispatch the REST request.
-- **`contracts/rest/index.ts`** – provides the `TaskCategory` type (via `@types` re-export) used for the category enum and form typing.
-- **`src/infrastructure/utils/logger.ts`** – used indirectly: `loadConfig()` logs (rather than throws) on fetch failure, which is why the call is fire-and-forget.
-- **`src/modules/tasks/tests/contact-view.spec.ts`** – unit/component test suite for this view.
-- **`src/modules/account/views/TwoFactorChallenge.vue`** – shares the `HumanCheck` organism and the antibot-token pattern, but this file does not import it directly.
+- `src/modules/tasks/store.ts`: `useTasksStore().submitContact` performs the submission.
+- `src/modules/tasks/schemas.ts`: supplies `contactSchema` for validation and `referenceMax` for truncation and the input `maxlength`.
+- `src/modules/tasks/enums.ts`: `TaskCategory` supplies the category options and validates the query param.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file doesn't import it. `loadConfig` is documented as logging its own failures.
+- `src/modules/tasks/tests/contact-view.spec.ts`: the test spec for this view, which the `data-test` hooks suggest.
+- `src/modules/account/views/TwoFactorChallenge.vue` is a neighbor, but nothing in this file shows a direct interaction.
+- Shared UI and infrastructure: `FormCard`, `InlineErrorAlert`, `useBlockingError`, `useSlot`, `withAntibotToken`, `loadConfig`/`publicConfig`, `localizedLinkIfRouted`, `fieldErrorProps`, and the toolkit's `useNotificationsStore`.
 
 ## Notes
-
-- **Honeypot positioning** – the `website` input is placed at `absolute left-[-9999px] size-0 overflow-hidden` with `aria-hidden` and `tabindex="-1"`. This is deliberate: `display:none` / `sr-only` would either let a screen-reader user reach it (failing a11y) or hide it from bots. The eslint-disable on the Tailwind restriction class is intentional.
-- **Component name in a second `<script>` block** – do not merge it into `<script setup>`; the two blocks serve different purposes.
-- **`loadConfig()` never rejects** – it logs and leaves the address unset; hence the `no-floating-promises` disable.
-- **`revalidateOn: locale`** – form validation messages re-render when the user switches language; this is a convention from `useStructureFormValidation`, not something this file enforces.
-- **Success does not navigate** – the form resets in place; the visitor stays on the page and can send another message.
-- **Multiple `@typescript-eslint/no-unsafe-*` disables** – a known TS-ESLint limitation with `InstanceType<typeof SFC>` on template refs; the exposed members (`formElement`, `token`) are verified in the child components' `defineExpose`.
+- **Honeypot**: the `website` input is positioned off-screen (`left-[-9999px]`). It has `aria-hidden`, `tabindex="-1"` and `autocomplete="off"`. A real visitor never fills it, and a non-empty value makes the backend treat the message as spam. It is deliberately not `display:none` or `sr-only`.
+- **Optional `site` module**: `site` is not a dependency of `tasks`, so the privacy link is resolved through the router. If the route is absent, the sentence is omitted.
+- **Category and reference inputs**: `category` and `reference` have no field-error binding in the template.
+- **ESLint suppressions**: they cover the `formElement` ref typing, the floating `loadConfig()` call, and the honeypot's restricted classes.

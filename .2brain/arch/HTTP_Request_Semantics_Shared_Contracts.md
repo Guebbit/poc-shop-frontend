@@ -1,0 +1,618 @@
+---
+tags:
+  - 2brain
+  - 2brain/arch
+  - project/target-repo
+type: architecture
+component: HTTP_Request_Semantics_Shared_Contracts
+---
+
+```mermaid
+graph LR
+    Idempotency_Error_Contract_Primitives["Idempotency & Error Contract Primitives"]
+    Request_Ordering_Store_State_Synchronization["Request Ordering & Store State Synchronization"]
+    Contract_Spec_Generation_Domain_Type_Primitives["Contract Spec Generation & Domain Type Primitives"]
+    Idempotency_Error_Contract_Primitives -- "Anchored at compile time by the generated error-code vocabulary" --> Contract_Spec_Generation_Domain_Type_Primitives
+    Idempotency_Error_Contract_Primitives -- "Provides the settle-side of the take/claim/settle protocol that Group 2 orchestrates" --> Request_Ordering_Store_State_Synchronization
+    Request_Ordering_Store_State_Synchronization -- "Consumes domain type primitives for reactive state modeling" --> Contract_Spec_Generation_Domain_Type_Primitives
+    Request_Ordering_Store_State_Synchronization -- "Composes idempotency key lifecycle into the guarded-write protocol" --> Idempotency_Error_Contract_Primitives
+    click Idempotency_Error_Contract_Primitives href "./Idempotency_Error_Contract_Primitives.md" "Details"
+    click Request_Ordering_Store_State_Synchronization href "./Request_Ordering_Store_State_Synchronization.md" "Details"
+```
+
+## Details
+
+A cross-cutting concern that defines the request/contract vocabulary shared across the app: idempotency key management, request tickets, error normalization, plus the shared-rules contract spec generator and kernel/UI type primitives that modules rely on.
+
+### Idempotency & Error Contract Primitives [[Expand]](./Idempotency_Error_Contract_Primitives.md)
+The foundational request-semantics layer that every guarded write in the app passes through. It mints and settles Idempotency-Key headers per user intent, normalizes backend error responses into a typed AnsweredRejection shape with hasErrorCode predicates, and exposes the kernel slot-name vocabulary and UI type primitives that modules import as their shared contract surface. The sendKeyed helper is the single choke-point where send-then-settle pairing lives, ensuring a key is never reused after an answer.
+
+**Related Classes/Methods**:
+
+- `src.infrastructure.http.idempotency.IdempotencyKeyKeeper`:19-36
+- `src.infrastructure.http.idempotency.sendKeyed`:104-118
+- `src.infrastructure.utils.errors.AnsweredRejection`:67-77
+
+**Source Files:**
+
+- `src/app/components/app-nav-item.ts`
+  - `src.app.components.app-nav-item.AppNavItem` (L15-L49) - Interface
+- `src/infrastructure/http/idempotency.ts`
+  - `src.infrastructure.http.idempotency.IdempotencyKeyKeeper` (L19-L36) - Interface
+  - `src.infrastructure.http.idempotency.useIdempotencyKey` (L45-L62) - Class
+  - `src.infrastructure.http.idempotency.useIdempotencyKey.withKey` (L53-L57) - Method
+  - `src.infrastructure.http.idempotency.useIdempotencyKey.settle` (L58-L60) - Method
+  - `src.infrastructure.http.idempotency.IdempotencyKeysBySubject` (L65-L73) - Interface
+  - `src.infrastructure.http.idempotency.useIdempotencyKeys` (L82-L92) - Class
+  - `src.infrastructure.http.idempotency.useIdempotencyKeys.forSubject` (L86-L90) - Method
+  - `src.infrastructure.http.idempotency.sendKeyed` (L104-L118) - Class
+  - `src.infrastructure.http.idempotency.then() callback` (L110-L113) - Function
+  - `src.infrastructure.http.idempotency.sendKeyed.then() callback` (L114-L117) - Function
+- `src/infrastructure/utils/errors.ts`
+  - `src.infrastructure.utils.errors.AnsweredRejection` (L67-L77) - Interface
+  - `src.infrastructure.utils.errors.hasErrorCode` (L217-L231) - Class
+  - `src.infrastructure.utils.errors.hasErrorCode.errors.some() callback` (L223-L228) - Function
+- `src/infrastructure/utils/use-missing-record.ts`
+  - `src.infrastructure.utils.use-missing-record.useMissingRecord` (L30-L52) - Class
+  - `src.infrastructure.utils.use-missing-record.useMissingRecord.<function>` (L35-L51) - Function
+- `src/kernel/slots.ts`
+  - `src.kernel.slots.SlotNames` (L25-L60) - Interface
+- `src/modules/cart/domain/checkout-attempt.ts`
+  - `src.modules.cart.domain.checkout-attempt.checkoutFingerprint.lines.map() callback` (L27-L27) - Function
+- `src/modules/cart/store.ts`
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.fetchTracked` (L128-L137) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.fetchTracked.finally() callback` (L133-L136) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.cartItems` (L147-L147) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.cartSummary` (L152-L152) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.cartShipping` (L158-L158) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.badgeQuantity` (L285-L289) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.badgeMoney` (L296-L300) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.fetchSummary` (L338-L354) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.replaceCartFrom` (L371-L381) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.replaceCartFrom.fetchTracked() callback` (L375-L381) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.replaceCartFrom.fetchTracked() callback.then() callback` (L377-L380) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.replaceCart` (L389-L390) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.replaceCart.replaceCartFrom() callback` (L390-L390) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.pollCart` (L417-L432) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.addCartItemAction` (L455-L463) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.addCartItemAction.replaceCart() callback` (L456-L459) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.addCartItemAction.replaceCart() callback.sendKeyed() callback` (L457-L458) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.addCartItemAction.then() callback` (L460-L463) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.updateCartItem` (L472-L476) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.setShippingMethod` (L487-L488) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.removeCartItemAction` (L496-L500) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.removeCartItemAction.replaceCart() callback` (L497-L497) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.removeCartItemAction.then() callback` (L497-L500) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.clearCartAction` (L508-L512) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.clearCartAction.replaceCart() callback` (L509-L509) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.clearCartAction.then() callback` (L509-L512) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.settleFailedCheckout.then() callback` (L538-L538) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.checkout` (L587-L619) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.sendMerge` (L646-L677) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.sendMerge.fetchTracked() callback` (L647-L677) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.sendMerge.fetchTracked() callback.then() callback` (L650-L659) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.sendMerge.fetchTracked() callback.catch() callback` (L660-L676) - Function
+  - `src.modules.cart.store.defineStore('cart') callback.mergeGuestCart` (L713-L744) - Class
+  - `src.modules.cart.store.defineStore('cart') callback.mergeGuestCart.then() callback` (L722-L726) - Function
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.seedAfterSignIn.read` (L760-L772) - Class
+  - `src.modules.cart.store.useCartStore.defineStore('cart') callback.seedAfterSignIn.read.catch() callback` (L761-L771) - Function
+- `src/modules/delivery/composables/use-preorder-summaries.ts`
+  - `src.modules.delivery.composables.use-preorder-summaries.usePreorderSummaries.summaries.computed() callback` (L22-L22) - Function
+- `src/modules/delivery/store.ts`
+  - `src.modules.delivery.store.defineStore('delivery') callback.fetchPreorderBoard` (L135-L145) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.fetchPreorderSummaries` (L152-L169) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.fetchMethods` (L177-L184) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.fetchFulfillmentForOrder` (L221-L221) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.process` (L231-L232) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite.orderId` (L250-L252) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite.orderId.fulfillmentOrders.value.find() callback` (L251-L251) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite.reread` (L257-L260) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite.reread.catch() callback` (L260-L260) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite.reread.then() callback` (L261-L263) - Function
+  - `src.modules.delivery.store.defineStore('delivery') callback.ship` (L275-L286) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.ship.fetchAny() callback.then() callback` (L279-L282) - Function
+  - `src.modules.delivery.store.defineStore('delivery') callback.fulfill` (L294-L305) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.fulfill.fetchAny() callback.then() callback` (L298-L301) - Function
+  - `src.modules.delivery.store.defineStore('delivery') callback.hold` (L314-L315) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.release` (L324-L325) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.deliver` (L334-L335) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.markLost` (L345-L346) - Class
+  - `src.modules.delivery.store.defineStore('delivery') callback.editTracking` (L355-L356) - Class
+- `src/modules/inventory/store.ts`
+  - `src.modules.inventory.store.useInventoryStore` (L63-L312) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback` (L63-L312) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.fetchMovements` (L128-L136) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchMovements.fetchAny() callback` (L129-L136) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchMovements.fetchAny() callback.then() callback` (L131-L135) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.fetchLevels` (L145-L153) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchLevels.fetchAny() callback` (L146-L153) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchLevels.fetchAny() callback.then() callback` (L148-L152) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.fetchPreorderLevels` (L162-L173) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchPreorderLevels.fetchAny() callback` (L163-L173) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchPreorderLevels.fetchAny() callback.collect` (L164-L168) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchPreorderLevels.fetchAny() callback.collect.then() callback` (L165-L168) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.fetchPreorderLevels.fetchAny() callback.then() callback` (L169-L172) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.refetchLevelsThen` (L182-L182) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.refetchLevelsThen.then() callback` (L182-L182) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.setLimit` (L191-L192) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.setLimit.fetchAny() callback` (L192-L192) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.rereadAfterFault` (L205-L214) - Class
+  - `src.modules.inventory.store.defineStore('inventory') callback.rereadAfterFault.then() callback` (L208-L208) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.rereadAfterFault.then() callback` (L212-L214) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.receive` (L224-L237) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.receive.fetchAny() callback` (L226-L235) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.receive.fetchAny() callback.then() callback` (L228-L231) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.receive.fetchAny() callback.catch() callback` (L232-L235) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.adjust` (L247-L260) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.adjust.fetchAny() callback` (L249-L258) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.adjust.fetchAny() callback.then() callback` (L251-L254) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.adjust.fetchAny() callback.catch() callback` (L255-L258) - Function
+  - `src.modules.inventory.store.defineStore('inventory') callback.sweep` (L267-L268) - Class
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.sweep.fetchAny() callback` (L268-L268) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.sweep.fetchAny() callback.then() callback` (L268-L268) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.reloadAfterWrite` (L279-L282) - Class
+  - `src.modules.inventory.store.defineStore('inventory') callback.reloadAfterWrite.then() callback` (L281-L281) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.reloadAfterWrite.then() callback` (L282-L282) - Function
+  - `src.modules.inventory.store.useInventoryStore.defineStore('inventory') callback.useResetOnViewerChange() callback` (L287-L295) - Function
+- `src/modules/locales/schemas.ts`
+  - `src.modules.locales.schemas.tag.error` (L46-L46) - Method
+  - `src.modules.locales.schemas.localesLanguageSchema.tag.error` (L48-L48) - Method
+  - `src.modules.locales.schemas.name.error` (L51-L51) - Method
+  - `src.modules.locales.schemas.localesLanguageSchema.name.error` (L52-L52) - Method
+  - `src.modules.locales.schemas.nativeName.error` (L55-L55) - Method
+  - `src.modules.locales.schemas.localesLanguageSchema.nativeName.error` (L57-L57) - Method
+  - `src.modules.locales.schemas.localesEntrySchema.app.error` (L84-L84) - Method
+  - `src.modules.locales.schemas.localesEntrySchema.key.error` (L85-L85) - Method
+  - `src.modules.locales.schemas.localesEntrySchema.value.error` (L86-L86) - Method
+- `src/modules/notes/domain/publication.ts`
+  - `src.modules.notes.domain.publication.Publication` (L21-L26) - Interface
+- `src/modules/notes/module.ts`
+  - `src.modules.notes.module.'@/infrastructure/utils/logger.ts'.LogScopes` (L25-L27) - Interface
+- `src/modules/notes/provided.ts`
+  - `src.modules.notes.provided.ProvidedNote` (L19-L26) - Interface
+- `src/modules/notifications/types.ts`
+  - `src.modules.notifications.types.InboxItem` (L13-L44) - Interface
+- `src/modules/orders/domain/reorder.ts`
+  - `src.modules.orders.domain.reorder.reorderOutcome.named` (L43-L46) - Class
+  - `src.modules.orders.domain.reorder.reorderOutcome.named.results.filter() callback` (L45-L45) - Function
+  - `src.modules.orders.domain.reorder.reorderOutcome.named.map() callback` (L46-L46) - Function
+- `src/modules/orders/domain/timeline.ts`
+  - `src.modules.orders.domain.timeline.TimelineTools` (L33-L44) - Interface
+  - `src.modules.orders.domain.timeline.TimelineLine` (L49-L54) - Interface
+  - `src.modules.orders.domain.timeline.describeTimelineEntry.parts` (L299-L301) - Class
+  - `src.modules.orders.domain.timeline.describeTimelineEntry.parts.filter() callback` (L300-L300) - Function
+- `src/modules/orders/store.ts`
+  - `src.modules.orders.store.addNote` (L167-L170) - Class
+  - `src.modules.orders.store.addNote.sendKeyed() callback` (L168-L169) - Function
+  - `src.modules.orders.store.listCreditNotes` (L200-L201) - Class
+  - `src.modules.orders.store.listCreditNotes.then() callback` (L201-L201) - Function
+- `src/modules/payments/composables/use-paged-table.ts`
+  - `src.modules.payments.composables.use-paged-table.PagedTable` (L21-L30) - Interface
+  - `src.modules.payments.composables.use-paged-table.usePagedTable` (L39-L85) - Class
+  - `src.modules.payments.composables.use-paged-table.usePagedTable.pageTotal.computed() callback` (L56-L56) - Function
+  - `src.modules.payments.composables.use-paged-table.usePagedTable.load.catch() callback` (L70-L73) - Function
+  - `src.modules.payments.composables.use-paged-table.usePagedTable.watch() callback` (L77-L77) - Function
+  - `src.modules.payments.composables.use-paged-table.usePagedTable.onMounted() callback` (L79-L82) - Function
+- `src/modules/payments/composables/use-record-offline-payment.ts`
+  - `src.modules.payments.composables.use-record-offline-payment.useRecordOfflinePayment` (L20-L39) - Class
+  - `src.modules.payments.composables.use-record-offline-payment.useRecordOfflinePayment.recordOfflinePayment` (L34-L37) - Method
+  - `src.modules.payments.composables.use-record-offline-payment.useRecordOfflinePayment.recordOfflinePayment.then() callback` (L36-L36) - Function
+- `src/modules/payments/store.ts`
+  - `src.modules.payments.store.usePaymentsStore` (L53-L630) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback` (L53-L630) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchMethods.fetchAny() callback` (L107-L111) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchMethods.fetchAny() callback.then() callback` (L108-L111) - Function
+  - `src.modules.payments.store.defineStore('payments') callback.fetchPaymentForOrder` (L122-L129) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchPaymentForOrder.fetchAny() callback` (L123-L129) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchPaymentForOrder.fetchAny() callback.then() callback` (L125-L128) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.rereadAfterFault` (L143-L156) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.rereadAfterFault.then() callback` (L154-L156) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.readPayment.fetchAny() callback` (L166-L166) - Function
+  - `src.modules.payments.store.defineStore('payments') callback.payForOrder` (L187-L213) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.payForOrder.fetchAny() callback` (L193-L212) - Function
+  - `src.modules.payments.store.defineStore('payments') callback.payForOrder.fetchAny() callback.then() callback` (L196-L201) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.payForOrder.fetchAny() callback.then() callback` (L203-L207) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.payForOrder.fetchAny() callback.catch() callback` (L208-L211) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.finishAtProvider.fetchAny() callback` (L230-L245) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.finishAtProvider.fetchAny() callback.then() callback` (L233-L236) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.finishAtProvider.fetchAny() callback.catch() callback` (L237-L243) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.readPaymentWithRefund` (L256-L264) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.readPaymentWithRefund.then() callback` (L261-L264) - Function
+  - `src.modules.payments.store.defineStore('payments') callback.refundPayment` (L284-L320) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.refundPayment.fetchAny() callback` (L294-L319) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.refundPayment.fetchAny() callback.then() callback` (L301-L304) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.refundPayment.fetchAny() callback.catch() callback` (L305-L318) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.settleRefundByHand.fetchAny() callback` (L343-L363) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.settleRefundByHand.fetchAny() callback.then() callback` (L349-L353) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.settleRefundByHand.fetchAny() callback.catch() callback` (L354-L360) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.cancelRefund.fetchAny() callback` (L383-L400) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.cancelRefund.fetchAny() callback.then() callback` (L387-L391) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.cancelRefund.fetchAny() callback.catch() callback` (L392-L398) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.syncRefunds.fetchAny() callback` (L413-L420) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.syncRefunds.fetchAny() callback.then() callback` (L415-L419) - Function
+  - `src.modules.payments.store.defineStore('payments') callback.recordOfflinePayment` (L434-L449) - Class
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.recordOfflinePayment.fetchAny() callback` (L436-L448) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.recordOfflinePayment.fetchAny() callback.then() callback` (L439-L443) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.recordOfflinePayment.fetchAny() callback.catch() callback` (L444-L447) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.findOrderIdByReference.fetchAny() callback` (L464-L467) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.findOrderIdByReference.fetchAny() callback.then() callback` (L466-L466) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchPaymentsPage.fetchAny() callback` (L515-L524) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchPaymentsPage.fetchAny() callback.then() callback` (L517-L523) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchAwaitingPage.fetchAny() callback` (L537-L552) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchAwaitingPage.fetchAny() callback.then() callback` (L545-L551) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchRefundsPage.fetchAny() callback` (L561-L570) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchRefundsPage.fetchAny() callback.then() callback` (L563-L569) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchAttention.fetchAny() callback` (L579-L585) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.fetchAttention.fetchAny() callback.then() callback` (L581-L584) - Function
+  - `src.modules.payments.store.usePaymentsStore.defineStore('payments') callback.useResetOnViewerChange() callback` (L591-L601) - Function
+- `src/modules/products/availability.ts`
+  - `src.modules.products.availability.AvailabilityEntry` (L27-L30) - Interface
+- `src/modules/products/domain/line-status.ts`
+  - `src.modules.products.domain.line-status.LineFacts` (L22-L48) - Interface
+- `src/modules/products/module.ts`
+  - `src.modules.products.module.'@/kernel/slots'.SlotNames` (L20-L39) - Interface
+- `src/modules/returns/schemas.ts`
+  - `src.modules.returns.schemas.declineReasonSchema.refine() callback` (L30-L30) - Function
+  - `src.modules.returns.schemas.declineReasonSchema` (L30-L32) - Class
+  - `src.modules.returns.schemas.declineReasonSchema.error` (L31-L31) - Method
+  - `src.modules.returns.schemas.declineMessageSchema` (L38-L46) - Class
+  - `src.modules.returns.schemas.declineMessageSchema.error` (L42-L45) - Method
+  - `src.modules.returns.schemas.cancelNoteSchema` (L64-L72) - Class
+  - `src.modules.returns.schemas.cancelNoteSchema.error` (L68-L71) - Method
+- `src/modules/returns/store.ts`
+  - `src.modules.returns.store.useReturnsStore` (L46-L250) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback` (L46-L250) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.openReturn` (L112-L121) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.openReturn.fetchAny() callback` (L113-L116) - Function
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.openReturn.fetchAny() callback.sendKeyed() callback` (L114-L115) - Function
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.openReturn.then() callback` (L117-L121) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.fetchOrderReturns` (L132-L135) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.fetchOrderReturns.fetchAny() callback` (L133-L133) - Function
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.fetchOrderReturns.then() callback` (L134-L134) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.fetchReturnOptions` (L145-L146) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.fetchReturnOptions.fetchAny() callback` (L146-L146) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.approve` (L154-L154) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.approve.updateTarget() callback` (L154-L154) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.decline` (L165-L170) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.decline.updateTarget() callback` (L167-L167) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.receive` (L180-L188) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.receive.updateTarget() callback` (L182-L185) - Function
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.receive.updateTarget() callback.sendKeyed() callback` (L183-L184) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.recordProof` (L198-L199) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.recordProof.updateTarget() callback` (L199-L199) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.close` (L210-L211) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.close.updateTarget() callback` (L211-L211) - Function
+  - `src.modules.returns.store.defineStore('returns') callback.cancel` (L221-L222) - Class
+  - `src.modules.returns.store.useReturnsStore.defineStore('returns') callback.cancel.updateTarget() callback` (L222-L222) - Function
+- `src/modules/stats/domain/period.ts`
+  - `src.modules.stats.domain.period.StatsPeriodChoice` (L14-L21) - Interface
+  - `src.modules.stats.domain.period.periodFromQuery.candidate.interval.find() callback` (L127-L127) - Function
+- `src/modules/webhooks/domain/subscription-status.ts`
+  - `src.modules.webhooks.domain.subscription-status.SubscriptionStatusFilter` (L32-L35) - Interface
+- `src/modules/webhooks/types.ts`
+  - `src.modules.webhooks.types.WebhookDeliveryFilters` (L12-L19) - Interface
+- `src/ui/composables/use-axios-upload-progress.ts`
+  - `src.ui.composables.use-axios-upload-progress.AxiosUploadProgress` (L14-L32) - Interface
+- `src/ui/types.ts`
+  - `src.ui.types.DetailFieldRow` (L54-L71) - Interface
+
+### Request Ordering & Store State Synchronization [[Expand]](./Request_Ordering_Store_State_Synchronization.md)
+The concurrency-control layer that guarantees answer-ordering for requests writing the same state. createRequestTickets issues monotonically-increasing tickets; an answer is applied only if no fresher answer has been applied since, preventing a slow stale response from overwriting a newer one. reset acts as an era barrier so a late answer for the previous viewer is kept out of the next viewer's store. useResetOnViewerChange wires this barrier to Vue's reactivity. The stores that consume these primitives all follow the same take-ticket, send, claim-on-answer pattern, making this group the shared state-synchronization contract for all read/write stores.
+
+**Related Classes/Methods**:
+
+- `src.infrastructure.utils.request-ticket.createRequestTickets`:48-85
+- `src.infrastructure.utils.request-ticket.RequestClaim`:16-27
+- `src.infrastructure.utils.use-reset-on-viewer-change.useResetOnViewerChange`:22-35
+- `src.modules.delivery.store.useDeliveryStore`:61-393
+- `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore`:25-71
+
+**Source Files:**
+
+- `src/infrastructure/utils/request-ticket.ts`
+  - `src.infrastructure.utils.request-ticket.RequestClaim` (L16-L27) - Interface
+  - `src.infrastructure.utils.request-ticket.RequestTickets` (L32-L41) - Interface
+  - `src.infrastructure.utils.request-ticket.createRequestTickets` (L48-L85) - Class
+  - `src.infrastructure.utils.request-ticket.createRequestTickets.take` (L65-L78) - Method
+  - `src.infrastructure.utils.request-ticket.createRequestTickets.take.Object.assign() callback` (L71-L75) - Function
+  - `src.infrastructure.utils.request-ticket.createRequestTickets.take.isSameEra` (L76-L76) - Method
+  - `src.infrastructure.utils.request-ticket.createRequestTickets.reset` (L79-L83) - Method
+- `src/infrastructure/utils/use-reset-on-viewer-change.ts`
+  - `src.infrastructure.utils.use-reset-on-viewer-change.useResetOnViewerChange` (L22-L35) - Class
+  - `src.infrastructure.utils.use-reset-on-viewer-change.watch() callback` (L30-L30) - Function
+  - `src.infrastructure.utils.use-reset-on-viewer-change.useResetOnViewerChange.watch() callback` (L31-L33) - Function
+- `src/modules/account/stores/oauth-links.ts`
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore` (L50-L128) - Class
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback` (L50-L128) - Function
+  - `src.modules.account.stores.oauth-links.defineStore('account-oauth-links') callback.fetchLinks` (L92-L96) - Class
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.fetchLinks.fetchAny() callback` (L93-L96) - Function
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.fetchLinks.fetchAny() callback.then() callback` (L95-L95) - Function
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.unlinkProvider.fetchAny() callback` (L108-L117) - Function
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.unlinkProvider.fetchAny() callback.then() callback` (L112-L115) - Function
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.unlinkProvider.fetchAny() callback.then() callback.then() callback` (L115-L115) - Function
+  - `src.modules.account.stores.oauth-links.useAccountOAuthLinksStore.defineStore('account-oauth-links') callback.useResetOnViewerChange() callback` (L122-L125) - Function
+- `src/modules/account/stores/sessions.ts`
+  - `src.modules.account.stores.sessions.useAccountSessionsStore` (L21-L87) - Class
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback` (L21-L87) - Function
+  - `src.modules.account.stores.sessions.defineStore('account-sessions') callback.fetchSessions` (L49-L56) - Class
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback.fetchSessions.fetchAny() callback` (L50-L56) - Function
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback.fetchSessions.fetchAny() callback.then() callback` (L52-L55) - Function
+  - `src.modules.account.stores.sessions.defineStore('account-sessions') callback.revokeSession` (L68-L71) - Class
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback.revokeSession.fetchAny() callback` (L69-L70) - Function
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback.revokeSession.fetchAny() callback.then() callback` (L70-L70) - Function
+  - `src.modules.account.stores.sessions.useAccountSessionsStore.defineStore('account-sessions') callback.useResetOnViewerChange() callback` (L76-L79) - Function
+- `src/modules/addresses/schemas.ts`
+  - `src.modules.addresses.schemas.addressText` (L24-L25) - Class
+  - `src.modules.addresses.schemas.addressText.error` (L25-L25) - Method
+  - `src.modules.addresses.schemas.requiredAddressText` (L34-L35) - Class
+  - `src.modules.addresses.schemas.requiredAddressText.error` (L35-L35) - Method
+  - `src.modules.addresses.schemas.addressSchema.country.error` (L49-L49) - Method
+- `src/modules/addresses/stores/addresses.ts`
+  - `src.modules.addresses.stores.addresses.useAddressesStore` (L28-L144) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback` (L28-L144) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.readBook` (L58-L64) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.readBook.then() callback` (L60-L63) - Function
+  - `src.modules.addresses.stores.addresses.defineStore('addresses') callback.fetchAddresses` (L71-L71) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.fetchAddresses.fetchAny() callback` (L71-L71) - Function
+  - `src.modules.addresses.stores.addresses.defineStore('addresses') callback.addAddress` (L88-L93) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.addAddress.fetchAny() callback` (L89-L92) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.addAddress.fetchAny() callback.sendKeyed() callback` (L90-L91) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.addAddress.fetchAny() callback.then() callback` (L92-L92) - Function
+  - `src.modules.addresses.stores.addresses.defineStore('addresses') callback.updateAddress` (L103-L104) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.updateAddress.fetchAny() callback` (L104-L104) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.updateAddress.fetchAny() callback.then() callback` (L104-L104) - Function
+  - `src.modules.addresses.stores.addresses.defineStore('addresses') callback.setDefaultAddress` (L113-L114) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.setDefaultAddress.fetchAny() callback` (L114-L114) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.setDefaultAddress.fetchAny() callback.then() callback` (L114-L114) - Function
+  - `src.modules.addresses.stores.addresses.defineStore('addresses') callback.removeAddress` (L123-L124) - Class
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.removeAddress.fetchAny() callback` (L124-L124) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.removeAddress.fetchAny() callback.then() callback` (L124-L124) - Function
+  - `src.modules.addresses.stores.addresses.useAddressesStore.defineStore('addresses') callback.useResetOnViewerChange() callback` (L130-L133) - Function
+- `src/modules/delivery/store.ts`
+  - `src.modules.delivery.store.useDeliveryStore` (L61-L393) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback` (L61-L393) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderBoard.fetchAny() callback` (L136-L145) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderBoard.fetchAny() callback.then() callback` (L138-L144) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderSummaries.fetchAny() callback` (L153-L169) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderSummaries.fetchAny() callback.collect` (L155-L164) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderSummaries.fetchAny() callback.collect.then() callback` (L160-L163) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchPreorderSummaries.fetchAny() callback.then() callback` (L165-L168) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchMethods.fetchAny() callback` (L178-L183) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchMethods.fetchAny() callback.then() callback` (L179-L183) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.readFulfillment` (L193-L202) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.readFulfillment.then() callback` (L196-L200) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.rereadAfterWrite` (L211-L212) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.rereadAfterWrite.then() callback` (L212-L212) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fetchFulfillmentForOrder.fetchAny() callback` (L221-L221) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.process.fetchAny() callback` (L232-L232) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.process.fetchAny() callback.then() callback` (L232-L232) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.failKeyedWrite` (L244-L264) - Class
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.ship.fetchAny() callback` (L277-L284) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.ship.fetchAny() callback.then() callback` (L283-L283) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fulfill.fetchAny() callback` (L296-L303) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.fulfill.fetchAny() callback.then() callback` (L302-L302) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.hold.fetchAny() callback` (L315-L315) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.release.fetchAny() callback` (L325-L325) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.deliver.fetchAny() callback` (L335-L335) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.markLost.fetchAny() callback` (L346-L346) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.editTracking.fetchAny() callback` (L356-L356) - Function
+  - `src.modules.delivery.store.useDeliveryStore.defineStore('delivery') callback.useResetOnViewerChange() callback` (L362-L369) - Function
+- `src/modules/locales/composables/use-cell-saves.ts`
+  - `src.modules.locales.composables.use-cell-saves.save` (L78-L107) - Class
+  - `src.modules.locales.composables.use-cell-saves.save.then() callback` (L90-L93) - Function
+- `src/modules/locales/composables/use-dictionary-aggregation.ts`
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation` (L31-L277) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.appKind` (L44-L46) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.appKind.computed() callback` (L45-L45) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.appKind.computed() callback.apps.value.find() callback` (L45-L45) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.hasBaseline` (L51-L53) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.hasBaseline.computed() callback` (L52-L52) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.languages.computed() callback` (L61-L62) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.languages` (L61-L63) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.languages.computed() callback.capabilities.value.filter() callback` (L62-L62) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.appOptions.computed() callback` (L68-L69) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.appOptions` (L68-L70) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.appOptions.computed() callback.apps.value.map() callback` (L69-L69) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.entriesIndex` (L95-L104) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.entriesIndex.computed() callback` (L95-L104) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.entriesIndex.computed() callback.filter() callback` (L100-L100) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.entriesIndex.computed() callback.map() callback` (L101-L101) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.baselines` (L109-L113) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.baselines.computed() callback` (L109-L113) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.allKeys` (L146-L153) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.allKeys.computed() callback` (L146-L153) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.missingByTag.computed() callback` (L158-L164) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.missingByTag` (L158-L165) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.missingByTag.computed() callback.languages.value.map() callback` (L160-L163) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.missingByTag.computed() callback.languages.value.map() callback.allKeys.value.filter() callback` (L162-L162) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.loadLanguage` (L182-L194) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.loadLanguage.then() callback` (L188-L193) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.putEntry` (L200-L206) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.putEntry.rows.some() callback` (L203-L203) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.putEntry.rows.map() callback` (L204-L204) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.dropEntry` (L212-L215) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.dropEntry.filter() callback` (L214-L214) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.loadBoard` (L226-L234) - Class
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.loadBoard.then() callback` (L229-L229) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.loadBoard.then() callback.languages.value.map() callback` (L229-L229) - Function
+  - `src.modules.locales.composables.use-dictionary-aggregation.useDictionaryAggregation.loadBoard.catch() callback` (L230-L233) - Function
+- `src/modules/locales/composables/use-dictionary-cell-editor.ts`
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.handleCellClear.remove` (L288-L305) - Class
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.handleCellClear.remove.then() callback` (L304-L304) - Function
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.handleCellClear.then() callback` (L314-L325) - Function
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.handleCellClear.finally() callback` (L326-L328) - Function
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.hasUnsaved.computed() callback` (L370-L371) - Function
+  - `src.modules.locales.composables.use-dictionary-cell-editor.hasUnsaved` (L370-L372) - Class
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.hasUnsaved.computed() callback.some() callback` (L371-L371) - Function
+  - `src.modules.locales.composables.use-dictionary-cell-editor.commitFocused` (L379-L385) - Class
+  - `src.modules.locales.composables.use-dictionary-cell-editor.useDictionaryCellEditor.commitFocused.some() callback` (L383-L383) - Function
+- `src/modules/notifications/store.ts`
+  - `src.modules.notifications.store.useNotificationsInboxStore.defineStore('notifications-inbox') callback.report` (L274-L275) - Class
+  - `src.modules.notifications.store.useNotificationsInboxStore.defineStore('notifications-inbox') callback.report.notifyErrorMessages() callback` (L275-L275) - Function
+  - `src.modules.notifications.store.defineStore('notifications-inbox') callback.sync` (L312-L324) - Class
+- `src/modules/orders/own-purchase-hold-store.ts`
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore` (L25-L71) - Class
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore.defineStore('own-purchase-hold') callback` (L25-L71) - Function
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore.defineStore('own-purchase-hold') callback.load.fetchAny() callback` (L53-L53) - Function
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore.defineStore('own-purchase-hold') callback.load.fetchAny() callback.then() callback` (L53-L53) - Function
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore.defineStore('own-purchase-hold') callback.load.then() callback` (L57-L59) - Function
+  - `src.modules.orders.own-purchase-hold-store.useOwnPurchaseHoldStore.defineStore('own-purchase-hold') callback.useResetOnViewerChange() callback` (L65-L68) - Function
+- `src/modules/orders/store.ts`
+  - `src.modules.orders.store.defineStore('orders') callback.watchOrder` (L353-L363) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.hardDeleteOrder` (L375-L376) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.restoreOrder` (L385-L386) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.cancelOrder` (L403-L411) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.overrideStatus` (L425-L426) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.correctShippingAddress` (L437-L438) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.correctBillingAddress` (L451-L464) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.createOrder` (L474-L480) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.fetchInvoice` (L501-L502) - Class
+  - `src.modules.orders.store.defineStore('orders') callback.fetchCreditNote` (L512-L515) - Class
+- `src/modules/stats/domain/chart.ts`
+  - `src.modules.stats.domain.chart.ChartSeries` (L11-L18) - Interface
+  - `src.modules.stats.domain.chart.ChartModel` (L23-L32) - Interface
+  - `src.modules.stats.domain.chart.chartTable.header.chart.series.map() callback` (L45-L45) - Function
+  - `src.modules.stats.domain.chart.chartTable.rows.chart.labels.map() callback` (L46-L49) - Function
+  - `src.modules.stats.domain.chart.chartTable.rows.chart.labels.map() callback.chart.series.map() callback` (L48-L48) - Function
+- `src/modules/stats/domain/csv.ts`
+  - `src.modules.stats.domain.csv.toCsv` (L46-L47) - Class
+  - `src.modules.stats.domain.csv.toCsv.map() callback.row.map() callback` (L47-L47) - Function
+- `src/modules/stats/domain/mermaid.ts`
+  - `src.modules.stats.domain.mermaid.xyChartSource` (L52-L62) - Class
+  - `src.modules.stats.domain.mermaid.xyChartSource.chart.labels.map() callback` (L56-L56) - Function
+  - `src.modules.stats.domain.mermaid.xyChartSource.chart.series.map() callback` (L59-L60) - Function
+  - `src.modules.stats.domain.mermaid.xyChartSource.chart.series.map() callback.values.map() callback` (L60-L60) - Function
+  - `src.modules.stats.domain.mermaid.pieChartSource` (L70-L78) - Class
+  - `src.modules.stats.domain.mermaid.pieChartSource.chart.labels.flatMap() callback` (L74-L75) - Function
+- `src/modules/stats/store.ts`
+  - `src.modules.stats.store.useStatsStore` (L49-L195) - Class
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback` (L49-L195) - Function
+  - `src.modules.stats.store.defineStore('stats') callback.loadDashboard` (L122-L150) - Class
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback.loadDashboard.fetchAny() callback` (L124-L148) - Function
+  - `src.modules.stats.store.defineStore('stats') callback.loadDashboard.fetchAny() callback.then() callback` (L126-L128) - Function
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback.loadDashboard.fetchAny() callback.then() callback` (L148-L148) - Function
+  - `src.modules.stats.store.defineStore('stats') callback.loadProductSales` (L158-L164) - Class
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback.loadProductSales.fetchAny() callback` (L159-L163) - Function
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback.loadProductSales.fetchAny() callback.then() callback` (L160-L163) - Function
+  - `src.modules.stats.store.useStatsStore.defineStore('stats') callback.useResetOnViewerChange() callback` (L169-L179) - Function
+- `src/modules/stock-alerts/store.ts`
+  - `src.modules.stock-alerts.store.useStockAlertsStore` (L20-L127) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback` (L20-L127) - Function
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.askedProductIds` (L37-L37) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.askedProductIds.computed() callback` (L37-L37) - Function
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.askedProductIds.computed() callback.items.value.map() callback` (L37-L37) - Function
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.replaceItems` (L67-L74) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.replaceItems.fetchAny() callback` (L68-L74) - Function
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.replaceItems.fetchAny() callback.then() callback` (L70-L73) - Function
+  - `src.modules.stock-alerts.store.defineStore('stock-alerts') callback.fetchStockAlerts` (L81-L81) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.fetchStockAlerts.replaceItems() callback` (L81-L81) - Function
+  - `src.modules.stock-alerts.store.defineStore('stock-alerts') callback.ensureStockAlerts` (L91-L98) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.ensureStockAlerts.catch() callback` (L92-L96) - Function
+  - `src.modules.stock-alerts.store.defineStore('stock-alerts') callback.ask` (L107-L107) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.ask.replaceItems() callback` (L107-L107) - Function
+  - `src.modules.stock-alerts.store.defineStore('stock-alerts') callback.cancel` (L115-L115) - Class
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.cancel.replaceItems() callback` (L115-L115) - Function
+  - `src.modules.stock-alerts.store.useStockAlertsStore.defineStore('stock-alerts') callback.useResetOnViewerChange() callback` (L120-L124) - Function
+- `src/modules/tasks/store.ts`
+  - `src.modules.tasks.store.useTasksStore` (L59-L244) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback` (L59-L244) - Function
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.keep` (L131-L137) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.keep.then() callback` (L133-L136) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.loadTask` (L144-L144) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.loadTask.keep() callback` (L144-L144) - Function
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.loadSummary.then() callback` (L152-L155) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.resolve` (L162-L162) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.resolve.keep() callback` (L162-L162) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.markSpam` (L164-L164) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.markSpam.keep() callback` (L164-L164) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.reopen` (L166-L166) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.reopen.keep() callback` (L166-L166) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.assign` (L168-L168) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.assign.keep() callback` (L168-L168) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.unassign` (L170-L170) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.unassign.keep() callback` (L170-L170) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.addNote` (L172-L177) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.addNote.keep() callback` (L173-L176) - Function
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.addNote.keep() callback.sendKeyed() callback` (L174-L175) - Function
+  - `src.modules.tasks.store.defineStore('tasks') callback.submitContact` (L202-L205) - Class
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.submitContact.fetchAny() callback` (L203-L204) - Function
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.submitContact.fetchAny() callback.sendKeyed() callback` (L204-L204) - Function
+  - `src.modules.tasks.store.useTasksStore.defineStore('tasks') callback.useResetOnViewerChange() callback` (L211-L215) - Function
+- `src/modules/wishlist/store.ts`
+  - `src.modules.wishlist.store.useWishlistStore` (L26-L170) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback` (L26-L170) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.replaceItems` (L53-L60) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.replaceItems.fetchAny() callback` (L54-L60) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.replaceItems.fetchAny() callback.then() callback` (L56-L59) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.savedProductIds` (L72-L72) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.savedProductIds.computed() callback` (L72-L72) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.savedProductIds.computed() callback.items.value.map() callback` (L72-L72) - Function
+  - `src.modules.wishlist.store.defineStore('wishlist') callback.fetchWishlist` (L87-L87) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.fetchWishlist.replaceItems() callback` (L87-L87) - Function
+  - `src.modules.wishlist.store.defineStore('wishlist') callback.ensureWishlist` (L98-L105) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.ensureWishlist.catch() callback` (L99-L103) - Function
+  - `src.modules.wishlist.store.defineStore('wishlist') callback.addToWishlist` (L114-L115) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.addToWishlist.replaceItems() callback` (L115-L115) - Function
+  - `src.modules.wishlist.store.defineStore('wishlist') callback.removeFromWishlist` (L123-L124) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.removeFromWishlist.replaceItems() callback` (L124-L124) - Function
+  - `src.modules.wishlist.store.defineStore('wishlist') callback.moveToCart` (L135-L147) - Class
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.moveToCart.replaceItems() callback` (L137-L141) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.moveToCart.replaceItems() callback.then() callback` (L138-L141) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.moveToCart.then() callback` (L142-L145) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.moveToCart.then() callback.then() callback` (L145-L145) - Function
+  - `src.modules.wishlist.store.useWishlistStore.defineStore('wishlist') callback.useResetOnViewerChange() callback` (L153-L157) - Function
+
+### Contract Spec Generation & Domain Type Primitives
+The build-time contract pipeline and domain-level type definitions that anchor the shared vocabulary. GenerateSpec, GeneratedExport, and KeyedEntry define how a rules file is transformed into a committed as-const TypeScript file, shared with the paired backend so a rules file written for one side reads identically on the other. ShipLineInput, ShipLinesVerdict, and shipmentCount provide the delivery domain's core type primitives. CoreDataTableFieldHeader and CoreDataTableSyntheticHeader define the UI organism's data-table header contract. ImportMetaEnv and ViteTypeOptions extend the Vite environment type surface. This group is the source-of-truth layer that defines the shapes the rest of the subsystem and the paired backend consume.
+
+**Related Classes/Methods**:
+
+- `scripts.contracts.shared-rules.generate-spec.GenerateSpec`:31-36
+- `scripts.contracts.shared-rules.generate-spec.GeneratedExport`:19-28
+- `src.modules.delivery.domain.ship-lines.ShipLinesVerdict`:22-27
+- `src.ui.organisms.data-table-headers.CoreDataTableFieldHeader`:17-37
+- `src.vite-env.d.ImportMetaEnv`:22-47
+
+**Source Files:**
+
+- `scripts/contracts/shared-rules/generate-spec.ts`
+  - `scripts.contracts.shared-rules.generate-spec.GeneratedExport` (L19-L28) - Interface
+  - `scripts.contracts.shared-rules.generate-spec.GenerateSpec` (L31-L36) - Interface
+  - `scripts.contracts.shared-rules.generate-spec.KeyedEntry` (L39-L44) - Interface
+- `scripts/lighthouse/pull-baseline.ts`
+  - `scripts.lighthouse.pull-baseline.then() callback` (L24-L26) - Function
+  - `scripts.lighthouse.pull-baseline.catch() callback` (L27-L32) - Function
+- `src/modules/delivery/domain/ship-lines.ts`
+  - `src.modules.delivery.domain.ship-lines.ShipLineInput` (L12-L17) - Interface
+  - `src.modules.delivery.domain.ship-lines.ShipLinesVerdict` (L22-L27) - Interface
+  - `src.modules.delivery.domain.ship-lines.shippableLines` (L35-L36) - Class
+  - `src.modules.delivery.domain.ship-lines.shippableLines.lines.filter() callback` (L36-L36) - Function
+  - `src.modules.delivery.domain.ship-lines.readShipLines.rows` (L49-L56) - Class
+  - `src.modules.delivery.domain.ship-lines.readShipLines.rows.map() callback` (L49-L56) - Function
+  - `src.modules.delivery.domain.ship-lines.readShipLines.picked` (L57-L57) - Class
+  - `src.modules.delivery.domain.ship-lines.readShipLines.picked.rows.filter() callback` (L57-L57) - Function
+  - `src.modules.delivery.domain.ship-lines.readShipLines.valid.rows.every() callback` (L59-L59) - Function
+  - `src.modules.delivery.domain.ship-lines.readShipLines.lines.picked.map() callback` (L60-L60) - Function
+  - `src.modules.delivery.domain.ship-lines.shipmentCount` (L74-L84) - Class
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.physical` (L78-L78) - Class
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.physical.fulfillmentOrders.filter() callback` (L78-L78) - Function
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.parcelIds` (L79-L79) - Class
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.parcelIds.physical.map() callback` (L79-L79) - Function
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.shipments.filter() callback` (L81-L81) - Function
+  - `src.modules.delivery.domain.ship-lines.shipmentCount.physical.filter() callback` (L82-L82) - Function
+- `src/modules/observability/composables/use-audit-trail.ts`
+  - `src.modules.observability.composables.use-audit-trail.UseAuditTrailReturn` (L27-L40) - Interface
+  - `src.modules.observability.composables.use-audit-trail.entries` (L90-L90) - Class
+  - `src.modules.observability.composables.use-audit-trail.useAuditTrail.entries.computed() callback` (L90-L90) - Function
+  - `src.modules.observability.composables.use-audit-trail.total` (L95-L95) - Class
+  - `src.modules.observability.composables.use-audit-trail.useAuditTrail.total.computed() callback` (L95-L95) - Function
+  - `src.modules.observability.composables.use-audit-trail.pages` (L100-L100) - Class
+  - `src.modules.observability.composables.use-audit-trail.useAuditTrail.pages.computed() callback` (L100-L100) - Function
+  - `src.modules.observability.composables.use-audit-trail.fetchPage` (L109-L109) - Class
+  - `src.modules.observability.composables.use-audit-trail.useAuditTrail.fetchPage.then() callback` (L109-L109) - Function
+- `src/ui/organisms/data-table-headers.ts`
+  - `src.ui.organisms.data-table-headers.CoreDataTableFieldHeader` (L17-L37) - Interface
+  - `src.ui.organisms.data-table-headers.CoreDataTableSyntheticHeader` (L46-L67) - Interface
+- `src/vite-env.d.ts`
+  - `src.vite-env.d.ViteTypeOptions` (L13-L15) - Interface
+  - `src.vite-env.d.ImportMetaEnv` (L22-L47) - Interface

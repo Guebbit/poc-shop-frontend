@@ -1,40 +1,50 @@
 ---
 source: src/modules/returns/tests/withdrawal-panel.spec.ts
-sha256: 61e757d5ba76690fe12177fad3a9bbec2f622bf5685ef09a27efe076cff60be3
-signature: 0bb14d7edbdcf007627d4b6e18e4a6974ee129e4b73a1c30d37698a558d2102d
-generated_at: 2026-11-10T05:41:25.888394+00:00
-model: ollama:qwen3.8:27b
+source_sha256: f6764f3ef166b9a07f96b25439f929f630bd37628036a22a3e252f071121e897
+context_sha256: 0fe9e0740d940836d7b1c2d5e1f4c4a4da5fe59686dd3ba74bf81a3e1a0c119a
+generated_at: 2026-12-14T12:39:56.704195+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/tests/withdrawal-panel.spec.ts
 
 ## Purpose
-
-Vitest unit spec for `WithdrawalPanel.vue`. Verifies the panel's conditional rendering (server-driven button visibility, blocked-reason messaging, deadline text), the confirmation-gated withdrawal call, error surfacing, staff permission gating for "Record a withdrawal," and the hand-off of returnable/reason data into the nested `ReturnRequestForm`. Store actions are spied here; HTTP transport is deliberately left to `store.spec.ts`.
+Vitest component spec for `WithdrawalPanel.vue`. It checks that the withdrawal button appears only when the server allows it, asks for confirmation before acting, and reports the outcome. It also covers the returns form and the staff "record a withdrawal" flow. Store actions are spied, as in the sibling component specs. The transport layer is left to `store.spec.ts`.
 
 ## Key elements
-
-- **`mountPanel(props, existing?, options?)`** – Mounts `WithdrawalPanel` with Pinia, Vuetify, i18n, and a memory router already wired. Spies `fetchOrderReturns`, `fetchReturnOptions`, and `openReturn` *before* mount (the component destructures actions in `setup`). Returns `{ wrapper, store }`.
-- **`signInWith(abilities)`** – Populates the session store with a test token, viewer, and `[action, subject]` ability pairs so permission-gated UI can be asserted.
-- **`NO_OPTIONS` / `FOR_BUYER` / `RETURNABLE`** – Inline `ReturnOptions` fixtures representing "nothing returnable," "staff can withdraw + return," and "items still returnable" respectively.
-- **`router`** – `createMemoryHistory` router exposing `ReturnTarget` and `Contact` routes the panel links to.
-- **`describe('WithdrawalPanel')`** – Main suite: empty-state, deadline rendering (date-only, no time), confirmation flow (confirm/decline), server-error blocking, three `withdrawBlocked` reasons via `it.each`, disabled-button no-op, and "already opened" withdrawal listing.
-- **`describe('staff acting for the buyer')`** – Asserts `record-withdrawal-open` button and `ReturnRequestForm` visibility based on `update:Return` ability and `canWithdraw` prop.
-- **`describe('returns form')`** – Asserts `ReturnRequestForm` receives correct `lines`, `reasons` (withdrawal excluded), and `exceptions` props, and that the panel renders nothing when no options exist.
+- `router`: a memory-history router with `ReturnTarget` (`/:locale/returns/:id`) and `Contact` routes, which the panel links to.
+- `NO_OPTIONS`: a `ReturnOptions` fixture for an order with nothing to return or cancel. Other tests spread it to build variants.
+- `mountPanel(props, existing, options)`: spies `fetchOrderReturns`, `fetchReturnOptions` and `openReturn` on the returns store **before** mounting, because the component destructures its actions at setup. It mounts `WithdrawalPanel` with vuetify, i18n and the router, and stubs `VDialog` as a plain slot wrapper. It returns `{ wrapper, store }`.
+- `signInWith(tenant)`: signs in a staff viewer (`role: 'owner'`) with the given tenant abilities.
+- `beforeEach`: sets a fresh Pinia and loads the `en` locale.
+- Test groups, selected via `data-test` attributes:
+  - **Withdrawal button:**
+    - The panel renders nothing when there is nothing to show.
+    - The deadline is shown as a date only, with no time of day.
+    - Before a deadline exists, the text says the period starts at delivery.
+    - `openReturn({ orderId: 'o1', reason: 'withdrawal' })` is called only after the dialog confirm resolves true, and the panel then emits `opened`.
+    - A declined confirm does nothing.
+    - A rejected `openReturn` shows `withdraw-error` and emits no `opened`.
+  - **Blocked states:** an `it.each` over `all_excluded`, `window_closed` and `nothing_left`. The button is disabled, a reason and a contact link are shown, and clicking never calls `openReturn`.
+  - **Existing returns:** an already-opened withdrawal is listed as `order-return`.
+  - **Staff acting for the buyer:** a caller with `update:Return` sees `record-withdrawal-open` and a `ReturnRequestForm` with `staff` true and `exceptions` passed through. A buyer with `canWithdraw` does not get this. A caller with only `read:Return` gets nothing.
+  - **Returns form:**
+    - It appears when `returnable` is non-empty, even without a withdrawal button.
+    - It is absent when nothing is returnable.
+    - It receives the server's `returnable` lines unchanged.
+    - The reasons it receives are filtered (checked in a test that is cut off in the excerpt).
 
 ## Relationships
-
-- **`WithdrawalPanel.vue`** – The component under test; imported and mounted directly via `mount()`.
-- **`ReturnRequestForm.vue`** – Imported and asserted against inside the mounted `WithdrawalPanel` tree; the spec checks the props the panel passes down (`staff`, `lines`, `reasons`, `exceptions`) by locating the rendered form element.
-- **`store.ts` (`useReturnsStore`)** – Imported; its actions are spied on before mount so no real HTTP occurs.
-- **`wire-modules.ts`** – `wireModulesIntoCore()` called once at module scope to register shared DI/i18n wiring before any test runs.
-- **`fixtures.ts` (`aReturn`)** – Imported factory for a default `Return` object used in "already opened" assertions and as the mock resolution for `openReturn`.
-- **`mounted-vm.ts` (`emitOn`)** – Imported for use in assertions on emitted events (file is truncated; the import is present at the top).
+- `src/modules/returns/components/WithdrawalPanel.vue`: the component under test.
+- `src/modules/returns/components/ReturnRequestForm.vue`: found with `getComponent` to assert the props it receives (`staff`, `exceptions`, `lines`, `reasons`).
+- `src/modules/returns/store.ts`: `useReturnsStore` actions are spied. The tests assert on `openReturn`.
+- `src/modules/returns/tests/return-fixtures.ts`: `aReturn()` builds return records, including the mocked `openReturn` result and the existing-returns list.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at module load.
+- `tests/support/unit/fake-session.ts`: `signInForTest()` is used by `signInWith`.
+- `tests/support/unit/mounted-vm.ts`: `emitOn` is imported, but the visible part of the file doesn't use it.
+- Outside the listed neighbors, the spec also uses `useDialogStore` (`confirm` is mocked), `useSessionStore` (viewer and abilities), `i18n`/`loadLocale`, and the vuetify plugin.
 
 ## Notes
-
-- Spies are attached **before** `mount()` because `WithdrawalPanel` destructures store actions during `setup`; spying after mount would be too late.
-- `VDialog` is stubbed to a bare `<div><slot /></div>` so the confirm dialog's slot content is accessible without Vuetify's overlay machinery.
-- Element queries rely exclusively on `data-test` attributes, not on Vuetify class names or component structure.
-- `wireModulesIntoCore()` is called at module top-level (once per test file), not in `beforeEach` — it mutates global module registries.
-- The `beforeEach` block recreates Pinia and loads the `'en'` locale; each test gets a fresh store instance.
+- Spies must be installed before `mount`. In the failure test, `openReturn` is re-mocked with `vi.mocked(store.openReturn)` after mounting. This works because the spy object is the one the component holds.
+- Failure messages come from `error.response.data.message`.
+- Existing returns are passed with an `as never` cast.

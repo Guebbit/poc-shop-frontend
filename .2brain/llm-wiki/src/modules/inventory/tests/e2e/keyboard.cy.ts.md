@@ -1,29 +1,29 @@
 ---
 source: src/modules/inventory/tests/e2e/keyboard.cy.ts
-sha256: 22bf46b306e3d0c494fe21c0ea0e5cd4d8aa72212fb4e6107b7714160a635d2f
-signature: 22bf46b306e3d0c494fe21c0ea0e5cd4d8aa72212fb4e6107b7714160a635d2f
-generated_at: 2026-11-10T04:33:14.280015+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5b07d69bd85978c0b1fe073a3b93127716926b34e67438db6e3ba5c0fc8c4e8e
+context_sha256: 448c1fc805167aeea2f0a17e4211af1ede0cb501c8bb3b02b5663c0e6cf453c8
+generated_at: 2026-12-14T11:18:41.544499+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/e2e/keyboard.cy.ts
 
 ## Purpose
-
-Cypress e2e test that verifies the WAI-ARIA keyboard contract of the inventory stock board's preorder-allowance (backorder-limit) modal dialog: focus moves in on open, Tab is trapped inside, Escape closes without persisting changes, and focus returns to the button that opened the dialog.
+A Cypress end-to-end test that checks the keyboard behavior of the stock board's preorder-allowance dialog. The dialog is a modal that follows the WAI-ARIA Dialog pattern. Focus moves into it on open. Tab stays inside it. Escape closes it without writing anything. Focus returns to the button that opened it. The warehouse account is the one that sets allowances.
 
 ## Key elements
-
-- **`describe('inventory dialogs by keyboard')`** — top-level suite; logs in as the `warehouse` account (the role that sets allowances) and restores DB state in `beforeEach`.
-- **`it('the allowance dialog traps Tab, closes on Escape and hands focus back')`** — the single test case. Opens the inventory page, confirms a `level-row` exists, then delegates the full keyboard-pattern assertion to a shared helper.
-- **Selector for the opener button** — `tbody tr:nth-child(1) [data-test=level-backorder-limit]`, a native CSS selector targeting the first row's backorder-limit button.
-- **Selector for the dialog** — `[data-test=backorder-limit-dialog]`.
+- `describe('inventory dialogs by keyboard')`: the test suite.
+- `beforeEach`: visits `/en`, calls `cy.restore()`, then logs in with `cy.loginAs('warehouse')`.
+- The `it` test, "the allowance dialog traps Tab, closes on Escape and hands focus back":
+  - Visits `/en/inventory`.
+  - Waits until at least one `[data-test=level-row]` exists.
+  - Calls `expectDialogKeyboardPattern` with two selectors: the opener button and the dialog.
+    - Opener: `tbody tr:nth-child(1) [data-test=level-backorder-limit]`, which is the first row's backorder-limit button.
+    - Dialog: `[data-test=backorder-limit-dialog]`.
 
 ## Relationships
-
-- **`tests/support/e2e/dialog-keyboard.ts`** — imports and calls `expectDialogKeyboardPattern(openerSelector, dialogSelector)`, which encapsulates the focus-in / Tab-trap / Escape-close / focus-restore sequence. This file provides the two selectors and the login context; the helper performs the actual keyboard assertions.
+- Imports `expectDialogKeyboardPattern` from `tests/support/e2e/dialog-keyboard.ts`. That shared helper runs the actual keyboard assertions. This file only supplies the page setup and the two selectors.
 
 ## Notes
-
-- A native CSS selector is used for the opener button (rather than a `data-test`-only query) because the helper also inspects the document after closing to confirm the opener element survived. A `data-test`-only selector might not survive the helper's internal re-query against the live DOM.
-- The test is scoped to the first table row; additional rows are assumed identical in structure.
+- The opener selector is a plain native selector, not a Cypress chain. A comment in the file says the helper also asks the document whether the opener survived the dialog.
+- The test targets the first table row only.

@@ -1,37 +1,34 @@
 ---
 source: tests/e2e/specs/journeys/bo3-notify-me-when-it-is-back.cy.ts
-sha256: 01d0a41b4cd18cb6a9b44074a0aa75544c14ef9786804acfffbb211bc994acc5
-signature: ee93c4d462e6ae9845c81734b11762bc6148bfc4aac1a649fbcaab40ac0ae088
-generated_at: 2026-11-10T06:53:32.023429+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 252a4d272701b8833301fc82bb8466151efa85eed0d4aa3edcdce53fa2ce730c
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:53:45.261314+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/bo3-notify-me-when-it-is-back.cy.ts
 
 ## Purpose
-
-E2E journey test for the **BO3 · Notify me when it is back** feature. It verifies the full stock-alert lifecycle from a signed-in shopper's perspective: request notification on a sold-out product, confirm the button state changes to "You'll be told", restock the item as admin, then assert exactly one email (linking to the product) and one inbox row arrive, and that the request is subsequently cleared.
+A Cypress end-to-end journey spec, "BO3 · Notify me when it is back". A signed-in shopper asks to be notified about a sold-out product and the button changes to "You'll be told". The shelf is then restocked and the stock-alert sweep runs. The shopper should get one mail linking to the product and one inbox row, and the request should be gone afterwards. The header says it was written against the live pages but not yet run in a browser, so selectors may need adjusting on the first run. It requires the modules `account`, `inventory`, `products` and `stock-alerts`.
 
 ## Key elements
-
-- **`unique()`** – returns a timestamp+random string so product titles (and thus API records) stay unique across parallel runs on a shared backend.
-- **`InboxLike`** – minimal structural interface (`{ items: { code: string }[] }`) for the `/notifications` response slice the test asserts against.
-- **`beforeEach`** – visits `/en`, calls `cy.restore()` (fixture reset), visits `/en` again to get a clean session.
-- **Single `it` block** – drives the whole story in one test:
-  1. Creates a sold-out product as `editor` via `cy.apiAs`.
-  2. Logs in as `user`, clicks the `[data-test=notify-me]` button, asserts text changes to *"You'll be told"*.
-  3. Restocks via `cy.apiAs('admin', …)` on the inventory receive endpoint.
-  4. Asserts one email with subject containing "is back" and body containing the product URL.
-  5. Polls `/notifications` with `eventually` until a `shop-tasks.stock-alert` row appears.
-  6. Visits `/en/stock-alerts` and asserts `[data-test=stock-alert-row]` no longer exists.
+- `unique()`: returns a timestamp-plus-random string. It makes product titles unique per run so two specs on one backend don't collide.
+- `InboxLike`: a minimal type for the part of the `/notifications` response the test reads (`items[].code`).
+- `describe('BO3 · Notify me when it is back')`: the single suite. Its `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- The one test, "is told once, by mail and in the inbox, when the product is restocked". Its steps are:
+  1. The `editor` creates a product through `POST /products` with a price and no stock.
+  2. The `user` logs in, opens `/en/products/{id}` and clicks `[data-test=notify-me]`. The button text changes from "Notify me" to "You'll be told".
+  3. The `admin` receives 3 units through `POST /inventory/levels/{id}/receive`.
+  4. `cy.runJob('sweep-stock-alerts')` pulls the sweep.
+  5. `cy.accountOf('user')` gives the shopper's email. `cy.emailTo` waits for a mail whose subject includes "is back", and the test asserts the mail body contains `/products/{id}`.
+  6. `eventually` polls `GET /notifications` until an item with code `shop-tasks.stock-alert` appears.
+  7. The test visits `/en/stock-alerts` and asserts no `[data-test=stock-alert-row]` exists.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** – provides the `eventually` helper, which wraps a Cypress command + predicate into a retry loop. The test uses it to poll the notifications endpoint asynchronously (the inbox row is written server-side after restock and may not be immediately visible).
-- The `requires-module` header comment declares dependencies on the **account**, **inventory**, **products**, and **stock-alerts** modules—these are the backend services the test's API calls hit.
+- Imports `eventually` from `tests/support/e2e/steps.ts` to poll the inbox API until the predicate holds. This is the only dependency-graph neighbor.
 
 ## Notes
-
-- The file's own doc comment warns it was *written against the live pages and not yet run in a browser*; first execution may require selector adjustments.
-- Three distinct API roles are used in one test: `editor` (create product), `user` (shopper actions), `admin` (restock). Ensure all three roles exist in the fixture/seed before running.
-- `eventually` is the only import from `steps.ts`; all other `cy.*` commands (`step`, `apiAs`, `loginAs`, `emailTo`, `accountOf`, `restore`) are presumably registered as custom commands elsewhere in the support layer.
+- `cy.skipUnlessDemo()` skips the test outside the demo profile. The sweep is triggered with the demo's job lever, which the live profile doesn't offer. In production the sweep runs every five minutes.
+- The mail assertion falls back from `mail.text` to `mail.lines.join('\n')`.
+- The roles used are `editor`, `admin` and `user`.
+- The file calls custom Cypress commands (`cy.restore`, `cy.step`, `cy.apiAs`, `cy.loginAs`, `cy.runJob`, `cy.accountOf`, `cy.emailTo`) without defining or importing them.

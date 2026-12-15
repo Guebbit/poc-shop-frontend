@@ -1,35 +1,42 @@
 ---
 source: src/modules/webhooks/tests/e2e/actions.cy.ts
-sha256: 94ce506765d0f521165b9eb9eadce865b5251130c3b74c830134f734a959cbdf
-signature: cc10da89ff0d22b1d8a26d9bc00d2da87c96f8345b47aa669607c8621dee0344
-generated_at: 2026-11-10T06:14:26.329997+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 20f76e4c8fa553df1f57c3a8aa98e5c2089c6cf1e22c0d903bb419d2f6dd9c07
+context_sha256: 85ca370da5d8e238ace299012d3845130d4478c030fa3dca3ce81c25a063b53b
+generated_at: 2026-12-14T13:15:41.700008+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-End-to-end resilience specs for the webhooks module. Each scenario forces a server fault on a real form/row action (create, edit, delete, slow read) and asserts that the UI shows the expected alert, preserves user input, and succeeds on retry. The file is a pure test registration module — it has no exports of its own.
+Cypress e2e spec that defines the webhooks module's failure scenarios and runs them through the shared `actionTable` runner. Each scenario has a request answered with a server fault. The spec checks that the UI shows the alert, keeps what the user typed, and works again once the stub is removed.
 
 ## Key elements
-
-- **`unique()`** — local helper that returns a timestamp-and-random suffix, used to build non-colliding webhook names when two specs hit the same backend.
-- **`actionTable('webhooks', [...])`** — the single top-level call. Registers four scenario objects with the shared runner:
-  - *create failure* — types URL, description, and event picker; submits; expects `webhook-create-error` alert.
-  - *edit failure* — pre-creates a subscription, types a description on the edit form; submits; expects `webhook-edit-form-error` alert.
-  - *delete failure* — pre-creates a subscription, clicks row delete + confirm; expects `webhooks-list-row-action-error` alert and the row to remain.
-  - *slow record read* — navigates to the edit page with the GET stubbed slow; asserts the form stays closed until the record lands and typed values survive a refetch.
-- Each scenario specifies `persona: 'admin'`, a `route` (string or async), `trigger`, `intercept` (method / url pattern / OpenAPI operation id), `kind` (`form` | `row` | `slow`), the `alert` message id, and a human-readable `message`.
+- `unique()`: builds a per-run name from `Date.now()` and a random number, so two specs on one backend don't collide. It is used for sink endpoint paths (`/hook-<unique>`).
+- `actionTable('webhooks', [...])`: registers four rows, all with the `admin` persona:
+  - **Failed create** (`kind: 'form'`): route `/en/webhooks/subscriptions/create`.
+    - `prepare` fills the URL (from a sink endpoint), the description, and the `note.published` event type.
+    - `prepare` then closes the picker and waits for `[role=listbox]` to be gone.
+    - `trigger` submits the form.
+    - It intercepts `POST **/webhooks/subscriptions`, expects the alert `webhook-create-error`, and expects the message "The create failed".
+  - **Failed edit** (`kind: 'form'`): `route` creates a subscription and returns its `/edit` URL.
+    - `prepare` waits for the URL field to be populated, then types a description.
+    - It intercepts `PATCH **/webhooks/subscriptions/*`, expects the alert `webhook-edit-form-error`, and expects the message "The save failed".
+  - **Failed delete** (`kind: 'row'`): `route` creates a subscription and returns the list page.
+    - `trigger` clicks the first `row-delete` button, then the dialog confirm button.
+    - It intercepts `DELETE **/webhooks/subscriptions/*`, expects the alert `webhooks-list-row-action-error`, and expects the message "The delete failed".
+    - `listed: '[data-test=list-row]'` is the selector for the row that must stay listed.
+  - **Slow record read** (`kind: 'slow'`): the edit page's `GET **/webhooks/subscriptions/*` is delayed.
+    - The form stays closed until the read lands, and a refetch must keep the typed value.
+    - The field is `webhook-description` and the typed text is "typed before the switch".
+- Each `intercept` entry has `method`, `url` and an OpenAPI-style `operation` path (`/webhooks/subscriptions` or `/webhooks/subscriptions/{id}`).
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** — provides the `actionTable` runner that interprets each scenario object (routes, stubs the intercept, types values, asserts the alert, then un-stubs and re-triggers for the retry assertion).
-- **`tests/support/e2e/integrator.ts`** — provides `sinkEndpoint`, an integration-test helper that registers a one-shot webhook sink URL with the backend and returns it for typing into the form.
+- `tests/support/e2e/action-table.ts`: supplies `actionTable`, which consumes the row definitions (persona, route, prepare, trigger, intercept, kind, alert, message, and so on) and does the fault injection and assertions.
+- `tests/support/e2e/integrator.ts`: supplies `sinkEndpoint`, which returns a URL for a webhook target. Rows use it for the subscription URL, both when typing it into the create form and when seeding subscriptions.
 
 ## Notes
-
-- The `prepare` block for the create scenario explicitly waits for the event-type listbox to close (`cy.get('[role=listbox]').should('not.exist')`). The runner snapshots all visible inputs as "typed values"; a still-animating listbox would be misread as form input.
-- Routes that need a pre-existing subscription (edit, delete, slow-read) are **async functions** returning the URL; the `actionTable` runner awaits them before visiting.
-- All scenarios target the `admin` persona, so non-admin access paths are intentionally out of scope here.
-- The `intercept.operation` field mirrors the OpenAPI operation id, which the runner uses to match the correct stub even when URL patterns overlap (e.g., `GET` vs `PATCH` on `**/webhooks/subscriptions/*`).
+- The comment in the create row says the runner reads every input on the page as the form's typed values. The `[role=listbox]` wait is there so a slow-closing picker (a checkbox per event) isn't mistaken for typing.
+- `route` can be a string or a function. The edit, delete and slow rows use a function that seeds data through the backend and returns the path.
+- The spec also uses the custom Cypress commands `cy.pickOption` and `cy.createWebhookSubscription`, which are not defined in this file.
+- The `slow` row has no `prepare`, `trigger`, `alert` or `message`. It only needs `field` and `typed`.

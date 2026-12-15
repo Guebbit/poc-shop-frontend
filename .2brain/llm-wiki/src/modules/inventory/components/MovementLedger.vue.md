@@ -1,43 +1,41 @@
 ---
 source: src/modules/inventory/components/MovementLedger.vue
-sha256: f61134668634332557184418e2ffa9d023055c5ef303f302e0fd9b6d5adb4505
-signature: f61134668634332557184418e2ffa9d023055c5ef303f302e0fd9b6d5adb4505
-generated_at: 2026-11-10T04:29:58.207943+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 8a2a1bc6afebae0ab3dee801995c6e2a386f920da6ae5a723d58e6e8d7e7cb1d
+context_sha256: 0b7ea4050f1ecd89f439e37ff8cd8eafe48819248e67ead8b3b3a4786bf6c13b
+generated_at: 2026-12-14T11:14:31.661233+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/components/MovementLedger.vue
 
 ## Purpose
-
-Renders the "Movement Ledger" tab: a paginated, filterable table of all stock transitions (newest-first) showing product, on-hand/reserved/backorder deltas, reason, and reference. Also hosts the **sweep** action that expires stale reservation holds, since that write targets the same ledger.
+The "movement ledger" tab of the inventory screen. It lists every stock transition newest-first, filterable by product and reason and paginated. It also hosts the sweep action, which expires stale reservation holds. It reads and writes through `useInventoryStore` directly. Filters are local refs, and the ledger is re-fetched whenever they or the page change.
 
 ## Key elements
-
-- **`movementHeaders`** (computed) – Localized column definitions for the `DataTable`; the `product` column is `synthetic: true` because the title is looked up, not read from the row.
-- **`filters` / `movementsProductId` / `movementsReason`** – Local reactive filter state. `movementsProductId` and `movementsReason` are writable computed properties that patch `filters`.
-- **`useListUrlState`** – Persists filters and page into the URL under the `movements-` prefix (distinct from the stock board's `levels-` keys on the same screen).
-- **`useProductPicker` / `useProductPickerPin`** – Powers the search-backed product filter dropdown. The pin ensures a programmatically-set product id (e.g. from `focusProduct`) remains displayable even if it isn't in the current search results.
-- **`productFilterChoice` / `reasonFilterChoice`** (`useAnyFilterChoice`) – Bridge between the `null`-valued "All" row in the dropdown and the `undefined` value the filter logic expects.
-- **`loadMissingTitles`** (watched on `movements`) – Batch-fetches product titles for ids not yet in the catalogue dictionary; failures are silently swallowed (ids remain as fallback).
-- **`loadMovements`** – Calls `inventoryStore.fetchMovements` with current page/filters; triggered by a `watch` on page + filters.
-- **`focusProduct(productId)`** – Exposed via `defineExpose`; sets the product filter and resets to page 1 so the parent board can jump into a product's history.
-- **`handleSweep`** – Wrapped in `singleFlight`; asks `dialogStore.confirm`, then calls `inventoryStore.sweep()`. Gated by the `sweep:StockLevel` session permission. Errors render as an inline `InlineErrorAlert` via `useBlockingError`.
-- **`DELTA_CLASSES` / `deltaClass` / `signed`** – Color-coding and sign formatting for the numeric delta cells.
-- **`useOrderLink`** – Resolves a movement's `reference` to an order-page route when applicable.
-- **`PAGE_SIZE = 10`** – Deliberately small; this is an admin reference table, not a feed.
+- **Named script block**: a plain `<script>` exports `name: 'MovementLedger'`. This gives the component a stable name for devtools and `<KeepAlive>`, because `<script setup>` can't declare one.
+- **`movementHeaders`**: computed, localized `DataTable` columns (when, product, on-hand, reserved, backordered, reason, reference, note). `product` is `synthetic`, since the row only carries a `productId`.
+- **`filters`, `movementsProductId`, `movementsReason`, `movementsPage`**: local filter and page state. The two computed refs are get/set views onto `filters`.
+- **`useListUrlState`**: syncs filters and page to the URL under the `movements-` prefix. The stock board on the same screen uses `levels-*`.
+- **`useProductPicker` / `useProductPickerPin`**: a search-backed product filter. The pin keeps an externally set product id displayable even if it isn't in the current search page.
+- **`productFilterOptions`, `reasonFilterOptions`, `productFilterChoice`, `reasonFilterChoice`**: select options, each with an "everything" row whose value is `null`. `useAnyFilterChoice` maps `null` on screen to `undefined` in the model.
+- **`loadMovements` / `loadLedger`**: call `inventoryStore.fetchMovements` with page, `PAGE_SIZE` (10), product and reason. `loadLedger` clears and sets `loadFailed`, and passes errors to `useAmbientError`, which toasts them.
+- **`loadMissingTitles` / `productTitle`**: use `useProductLines` (`loadProducts`, `productOf`) to batch-fetch only the product titles not yet in the dictionary. A title that can't be found falls back to showing the id. A failed title read is swallowed.
+- **`signed`, `deltaClass`, `DELTA_CLASSES`**: format deltas as `+n`/`-n`/`0` and color them (muted for zero, `text-error` for negative, `text-success` for positive).
+- **`focusProduct(productId)`**: exposed via `defineExpose`. Sets the product filter and resets to page 1, and is used for the stock board's history button.
+- **Sweep state**: `useBlockingError` provides `sweepError`, `reportSweepError` and `clearSweepError`, so a sweep failure shows as one alert above the table instead of a toast. The sweep handler itself is beyond the visible part of the file. The imports (`useDialogStore`, `singleFlight`, `useSessionStore`, `addMessage`, `InlineErrorAlert`) indicate a confirm dialog, single-flight protection, an admin permission check and a toast.
 
 ## Relationships
-
-- **`src/modules/inventory/store.ts`** – Primary data source: `fetchMovements` (read), `sweep` (write), and reactive refs `movements`, `movementsTotal`, `loading` consumed via `storeToRefs`.
-- **`src/modules/inventory/composables/use-product-picker.ts`** – Provides the search-backed product dropdown (`query`, `options`, `pin`) used by the product filter.
-- **`src/modules/inventory/views/InventoryLedger.vue`** – Parent view that embeds this component and calls the exposed `focusProduct` method when the user clicks a product's history link on the stock board.
-- **`src/modules/inventory/tests/movement-ledger.spec.ts`** – Unit/integration tests exercising this component's filters, sweep flow, and pagination.
+- **`src/modules/inventory/store.ts`**: `useInventoryStore` supplies `movements`, `movementsTotal`, `loading` and `fetchMovements`. It also owns the sweep write.
+- **`src/modules/inventory/composables/use-product-picker.ts`**: provides `useProductPicker` and `useProductPickerPin` for the product filter.
+- **`src/modules/inventory/enums.ts`**: `StockMovementReason` supplies the reason filter options and the URL param whitelist.
+- **`src/modules/inventory/views/InventoryLedger.vue`**: the view that hosts this component. `focusProduct` is exposed for the stock board's history button, which sits on the same screen.
+- **`src/modules/inventory/tests/movement-ledger.spec.ts`**: the spec for this component.
+- **`src/modules/inventory/index.ts`**: the inventory module's entry point. The imports don't show what it exports.
+- **`src/infrastructure/utils/logger.ts`**: a graph neighbor, but no logger usage appears in the visible part of the file.
 
 ## Notes
-
-- The component declares its name in a separate `<script>` block because `<script setup>` cannot set `name`; this is required for `<KeepAlive>` and devtools identification.
-- The "All" rows in both filter dropdowns use `value: null` rather than `undefined` because Vuetify interprets `undefined` as "use the item's title as the value," which would post a translated label instead of clearing the filter.
-- `sweep` is idempotent server-side; the confirm dialog exists to signal intent (releasing holds cancels associated orders), not to warn of destructiveness.
-- The sweep button is hidden for roles that lack the `sweep:StockLevel` permission; warehouse and manager roles can still read the ledger.
-- Tailwind class strings live in a top-level `DELTA_CLASSES` const (not inline) so the Tailwind content scanner picks them up.
+- The "everything" filter rows use `null`, not `undefined`. Vuetify treats an `undefined` item value as "use the title", which would submit the translated label as the filter.
+- `loadProducts` is forced, so only missing ids are passed to it. Passing known ids would refetch them.
+- The sweep button is meant for admins only. The session store is asked for `sweep:StockLevel`, and the warehouse and manager roles read the ledger without the button.
+- `DELTA_CLASSES` is a top-level const so the Tailwind lint can read the class strings.
+- The product filter uses `POST /products/search` through the picker, not the products store's unpaged `listProducts()`, which only holds the first page.

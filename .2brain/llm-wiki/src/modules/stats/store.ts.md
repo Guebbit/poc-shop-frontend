@@ -1,41 +1,43 @@
 ---
 source: src/modules/stats/store.ts
-sha256: 0d67c0ef84c5134cf1fe929675cb976de36a440f9cd8e8f580e3d33ae18d5a08
-signature: 306d8b17651925a00ca9089c2684ecdf04ad20dc92e26fc84ed14afc67ef2c02
-generated_at: 2026-11-10T05:49:58.521718+00:00
-model: ollama:qwen3.8:27b
+source_sha256: cd77a94d4478d1f1757b06a538834b2b9bdb274f2212afb2261eea3d44e35bfe
+context_sha256: 4472601c63689ee5a6addb1bf061e0258d5e96e2775e1b74da826ab669e579dd
+generated_at: 2026-12-14T12:52:35.995509+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/store.ts
 
 ## Purpose
-
-Pinia store (setup syntax) that holds the last API answer for each block of the sales dashboard plus one product's time-series for the drill-down page. It exposes two actions—`loadDashboard` (fires all seven GETs in parallel for a chosen period) and `loadProductSales` (fetches one product's series)—and nothing else. No values are cached across periods; the API deliberately sends `no-store` because the data represents live shop takings.
+Pinia store (`useStatsStore`) for the stats domain. It holds the last answer from each read-only stats endpoint for the sales dashboard and for the per-product sales page. Nothing is cached across periods, because the API answers `no-store` on purpose (these are the shop's takings). The store does no arithmetic or currency conversion. It keeps what the endpoint returned so it can't disagree with the invoices.
 
 ## Key elements
-
-- **`useStatsStore`** — the exported Pinia store (`defineStore('stats', …)`).
-- **`loading`** — shared boolean from `useStructureRestApi`; true while any stats request is in flight.
-- **Seven block refs** (`sales`, `products`, `categories`, `paymentMix`, `operations`, `customers`, `pipeline`) — each typed to its API response; `undefined` until the first answer lands.
-- **`productSeries`** — one product's units-over-time, for the drill-down view.
-- **`limits`** — the period ceilings the API echoes in every period answer; `undefined` until then.
-- **`takeLimits<T>(response)`** — internal helper that lifts `.limits` off a period response into the `limits` ref and returns the response unchanged.
-- **`loadDashboard(period: StatsPeriodChoice)`** — fires the seven GETs via `Promise.all`; resolves `undefined` on success, rejects on the first failure (already-answered blocks retain their new values).
-- **`loadProductSales(productId, period)`** — fetches a single product's series; resolves with the stored value.
-- **`TOP_PRODUCTS`** (const 10) — limit passed to the top-products endpoint.
+- `useStatsStore`: setup-style Pinia store with id `'stats'`. It uses `useStructureRestApi` (resourceKey `'stats'`, shared `queryClient`) for the `loading` flag and the `fetchAny` request runner.
+- State refs, all `undefined` until the first answer lands:
+  - `sales`: headline totals, the previous period's totals, and the buckets over time.
+  - `products`: top products.
+  - `categories`: net sales per category.
+  - `paymentMix`: payment method and provider mix.
+  - `operations`: cancellation, return and refund rates.
+  - `customers`: new versus returning customers.
+  - `pipeline`: transfers awaiting money and paid orders not yet shipped.
+  - `productSeries`: one product's units over time.
+  - `limits`: the period ceilings the API reports on each period answer.
+- `loadDashboard(period)`: takes a `StatsPeriodChoice` and fires the seven reads together inside `fetchAny`, using `Promise.all`. Sales also receives `interval`. Products also receives `limit: TOP_PRODUCTS` (10). It rejects with the first failure, and blocks that already answered keep their new values.
+- `loadProductSales(productId, period)`: loads one product's series via `getProductSalesSeries`, stores it in `productSeries` and resolves with it.
+- `takeLimits`: internal helper that copies `response.limits` into `limits` and returns the response.
+- `TOP_PRODUCTS`: constant for the size of the top-products block.
 
 ## Relationships
-
-- **`src/modules/stats/domain/index.ts`** — type-only import of `StatsPeriodChoice`, the period shape used by both actions.
-- **`src/modules/stats/domain/period.ts`** — underlying definition behind the `StatsPeriodChoice` type (re-exported through `domain/index.ts`).
-- **`src/modules/stats/views/StatsDashboard.vue`** — consumer: reads the seven block refs and calls `loadDashboard`.
-- **`src/modules/stats/views/StatsProductSales.vue`** — consumer: reads `productSeries` and calls `loadProductSales`.
-- **`src/modules/stats/tests/store.spec.ts`** — unit tests for this store.
-- **`src/modules/stats/tests/views.spec.ts`** — tests the two views that consume the store.
+- Imports the `StatsPeriodChoice` type from `./domain` (`src/modules/stats/domain/index.ts`, with period logic in `src/modules/stats/domain/period.ts`). Its `from`, `to` and `interval` fields supply the request parameters.
+- Calls the eight stats endpoints from `@api` and types the results with `@types`.
+- The module's views, `src/modules/stats/views/StatsDashboard.vue` and `src/modules/stats/views/StatsProductSales.vue`, read this store's state and call its loaders.
+- `src/modules/stats/tests/store.spec.ts` and `src/modules/stats/tests/views.spec.ts` test the store directly and through the views.
+- `src/modules/stats/index.ts` is the module entry that sits alongside it in the graph.
 
 ## Notes
-
-- **No arithmetic, no currency conversion.** The store stores exactly what each endpoint returns (money grouped per currency) and performs no aggregation; a second implementation of "net sales" would risk disagreeing with the invoices.
-- **`pipeline` is a point-in-time snapshot.** `loadDashboard` calls `getPipelineStats()` with no period arguments, and it does *not* go through `takeLimits`—it is the only block that bypasses the shared `limits` extraction.
-- **Partial update on failure.** Because the seven calls run in a `Promise.all`, a single rejection rejects the whole promise, but any block that already resolved keeps its newly assigned value. There is no rollback.
-- **`fetchAny` / `queryClient` coupling.** All requests are routed through `useStructureRestApi` with a shared `queryClient` from `@/infrastructure/query-client.ts`; the store does not call `fetch` or the `@api` functions directly outside the `fetchAny` wrapper.
+- `pipeline` is a snapshot of "now". Its request takes no period, and its response is not passed through `takeLimits`, so it doesn't update `limits`.
+- Every other block updates `limits` from its response, including `productSeries`.
+- `useResetOnViewerChange` (from `@/infrastructure/utils`) clears all nine refs, so the next viewer's dashboard starts empty.
+- `loadDashboard` resolves to `undefined`.
+- The JSDoc on `loadProductSales` omits the `productId` param.

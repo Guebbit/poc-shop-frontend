@@ -1,33 +1,30 @@
 ---
 source: src/modules/payments/tests/e2e/actions.cy.ts
-sha256: 5a80206ff4a2a85f9dc5c6f4325ca9e165893c98f21e61e083c18629319b4549
-signature: d3b8b576d209065308a28044b3a472c1e1bd610ce44b41922adc1c41ebbf5146
-generated_at: 2026-11-10T05:13:53.366107+00:00
-model: ollama:qwen3.8:27b
+source_sha256: b63a5f20123a6a91a68b1ead3a5a6c447014adceb4748bc14feb2959c610834b
+context_sha256: 9e6cbfaae948277c920706cdffc6af58642077b053a7f25b755f85b0d8cbd1d2
+generated_at: 2026-12-14T12:13:32.088002+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/e2e/actions.cy.ts
 
 ## Purpose
-
-Declarative Cypress e2e tests that verify each payments list tab (All, Awaiting, Refunds, Attention) renders its empty-state UI when the corresponding API call returns an empty page. Each case intercepts the network request, stubs a schema-validated empty response, and asserts the screen shows the empty-state copy with zero rows.
+Cypress e2e spec for the payments module's empty states. It uses the shared `actionTable` runner to check that each payments tab, when its list read returns an empty page, shows the empty-state copy, no rows and no pager. Each response body is checked against a generated Zod schema.
 
 ## Key elements
-
-- **`emptyPage`** – Shared constant for the standard paged empty response: `{ items: [], meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 } }`.
-- **`actionTable('payments', [...])`** – The single test-table registration. Each row declares one scenario:
-  - **All tab** – Intercepts `POST **/payments/search`; validates with `SearchPaymentsResponse`.
-  - **Awaiting tab** – Same intercept/schema as All; different route (`?tab=awaiting`).
-  - **Refunds tab** – Intercepts `GET **/payments/refunds?*`; validates with `ListRefundsResponse`.
-  - **Attention tab** – Intercepts `GET **/payments/attention`; validates with `ListPaymentAttentionResponse`; uses a non-paged empty body (`{ items: [] }`).
+- `emptyPage`: a constant paged response, `{ items: [], meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 } }`. It is reused as the `emptyBody` for the paged lists.
+- `actionTable('payments', [...])`: registers four cases. All use the `admin` persona and `kind: 'empty'`.
+  - **All tab** (`/en/sales/payments?tab=all`): intercepts `POST **/payments/search` and validates the body with `SearchPaymentsResponse`.
+  - **Awaiting tab** (`?tab=awaiting`): intercepts the same `POST **/payments/search` and validates with `SearchPaymentsResponse`.
+  - **Refunds tab** (`?tab=refunds`): intercepts `GET **/payments/refunds?*` and validates with `ListRefundsResponse`.
+  - **Attention tab** (`?tab=attention`): intercepts `GET **/payments/attention`. It returns `{ items: [] }` with no paging meta, and validates with `ListPaymentAttentionResponse`.
+- Every case sets `empty: { copy: '.v-empty-state', rows: '[data-test=list-row]' }`. These are the selectors for the empty-state element and for the rows that must not appear.
 
 ## Relationships
-
-- **`tests/support/e2e/action-table.ts`** – Provides the `actionTable` runner that consumes this file's declarative rows and generates the actual Cypress test cases (visit, stub, assert).
-- **`contracts/rest/schemas.zod.ts`** – Source of the three Zod response schemas (`SearchPaymentsResponse`, `ListRefundsResponse`, `ListPaymentAttentionResponse`) used to schema-check the stubbed empty bodies.
+- Imports `actionTable` from `tests/support/e2e/action-table.ts`. That runner takes the case definitions (persona, route, intercept, `emptyBody`/`emptySchema`, `empty` selectors) and does the stubbing and assertions. This file contains only data.
 
 ## Notes
-
-- The Attention tab's empty body is `{ items: [] }` (no `meta`), unlike the other three tabs which use the paged `emptyPage` shape. Don't "fix" it to match the others unless the backend contract changes.
-- All four cases run as the `admin` persona; there is no non-admin coverage in this file.
-- The file contains no `it()` / `cy.` calls directly — all test logic lives inside `actionTable`. To understand the assertion mechanics, read `action-table.ts`.
+- The All and Awaiting tabs share the same endpoint, `POST /payments/search`. The tab is selected by the `tab` query param in the route.
+- The Attention tab's empty body differs from the other three because it is an unpaged `{ items: [] }`.
+- Each `intercept` has an `operation` field that repeats its path (for example `/payments/search`).
+- The `emptySchema` values (`SearchPaymentsResponse`, `ListRefundsResponse`, `ListPaymentAttentionResponse`) are imported from `contracts/rest.generated/schemas.zod`.

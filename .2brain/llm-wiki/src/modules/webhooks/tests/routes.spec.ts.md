@@ -1,29 +1,39 @@
 ---
 source: src/modules/webhooks/tests/routes.spec.ts
-sha256: 5f0b0ed42a5a594f364411a76a7b72a7fcca828f7f48425fc616655826b0500f
-signature: 80ba74e07580eb1dd5344a530f266c81581b1ea72219e98615c81971bac7651d
-generated_at: 2026-11-10T06:15:00.046922+00:00
-model: ollama:qwen3.8:27b
+source_sha256: ddd3d539c744847793b330b6e6f1c367887088e019dc9a495b37a81754b889a7
+context_sha256: 63b28ac1b0105cf19ed412d4619e2762e1aebd4b15a04449b964240674015917
+generated_at: 2026-12-14T13:16:33.296312+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/webhooks/tests/routes.spec.ts
 
 ## Purpose
-
-Pins the `meta.access` and `meta.can` values every webhooks route declares, by name. It verifies the access *declarations* are present on the route records themselves (complementary to the router spec, which proves enforcement is *attached*). It runs standalone against the raw route array—no router, no locale prefix, no app.
+A Vitest spec that pins the `meta.access` and `meta.can` values declared by every route in the webhooks module. It checks the module's raw route records by name. It needs no resolved router, locale prefix, or other app code. Expected values are written out explicitly instead of derived, so a route that silently loses its access metadata (and so looks public) fails the test. It complements the router spec, which checks that enforcement is attached. This spec checks that the declarations exist.
 
 ## Key elements
+- `byName(name)`: helper that finds a `RouteRecordRaw` in the imported `routes` array by its `name`, or returns `undefined`.
+- `it.each` table in `describe('webhooks route access')`: one row per route, giving `[name, access, action, subject]`. Each case asserts that:
+  - the route exists;
+  - `meta.access` equals the expected value (`'auth'` for all five routes);
+  - `meta.can` equals `[action, subject]`.
+- Expected routes:
 
-- **`byName(name)`** – local helper; finds a `RouteRecordRaw` in the imported `routes` array by its `name` property.
-- **`it.each` table (5 routes)** – asserts, for each named route (`WebhooksList`, `WebhookCreate`, `WebhookTarget`, `WebhookEdit`, `WebhookDeliveries`), that `meta.access` is `'auth'` and `meta.can` matches the expected `[action, subject]` tuple.
-- **Completeness test** (`declares no route this file does not know about`) – asserts the *set* of route names in the imported `routes` array exactly equals the five names listed above, catching any new route added without an access decision.
+  | Route | Action | Subject |
+  |---|---|---|
+  | `WebhooksList` | `read` | `WebhookSubscription` |
+  | `WebhookCreate` | `create` | `WebhookSubscription` |
+  | `WebhookTarget` | `read` | `WebhookSubscription` |
+  | `WebhookEdit` | `update` | `WebhookSubscription` |
+  | `WebhookDeliveries` | `read` | `WebhookSubscription` |
+
+- Exhaustiveness test, `'declares no route this file does not know about'`: compares the sorted list of route names in `routes` against the sorted list of the five names above. A new route added without an access decision fails the test.
 
 ## Relationships
-
-- **`src/modules/webhooks/routes.ts`** – the sole SUT. This spec imports its default export (the route array) and inspects each record's `meta` field. No mocking; no router construction.
+- Imports the default export of `../routes` (`src/modules/webhooks/routes.ts`), an array of `RouteRecordRaw`. This is the only thing under test.
+- Uses the `RouteRecordRaw` type from `vue-router`, as a type import only.
 
 ## Notes
-
-- Access is tested **by route name**, not by path, so locale-prefixed URLs are irrelevant.
-- `meta.access` is expected to be the string `'auth'`; `meta.can` is an array `[action, subject]` (e.g. `['read', 'WebhookSubscription']`). Adding a new route without a `meta.access` entry will fail the completeness test, not the per-route assertions.
-- The file intentionally does **not** test that the router *enforces* the access policy—that responsibility belongs to the router-level spec.
+- Adding or renaming a webhooks route requires updating both the table and the name list in the exhaustiveness test.
+- The `action ? [action, subject] : undefined` branch handles a row with no action, which would expect `meta.can` to be `undefined`. Every current row has an action, so that branch is unused.
+- Uses `Array.prototype.toSorted`, so it needs a runtime that supports it.

@@ -1,37 +1,49 @@
 ---
 source: src/modules/account/module.ts
-sha256: 654e8adc54d3026bce67f3ae7830c833c0c59154b1b665051728a3491c8ab02b
-signature: 654e8adc54d3026bce67f3ae7830c833c0c59154b1b665051728a3491c8ab02b
-generated_at: 2026-11-10T03:24:52.966902+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 611f13a8b7d52a974a971d8d0e5c143e3a55b171d7e1cb325fd381116e10e386
+context_sha256: 53134a9e22cf115f516df7413186ccf3d8b09592de1f3a516cc747aeaddc4ae4
+generated_at: 2026-12-14T10:14:37.235656+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/module.ts
 
 ## Purpose
-
-Module manifest for the `account` domain (login, signup, profile, password reset, account deletion). It declares the routes, navigation entry, response schemas, and locale loaders that make up "having the account module enabled" in the kernel registry. It does not own the session token or auth guards — those live in `infrastructure/session`.
+Module manifest for `account`: a plain object satisfying `AppModule` that the kernel registry splices in by name. Declaring the routes, nav entry, response schemas, locale loaders, slot contributions and session credential here is what "having this module enabled" means. The module covers the visitor's own account: login, signup, profile, password reset and account deletion.
 
 ## Key elements
-
-- **`export default { … } satisfies AppModule`** — the sole export. A plain object registered by name (`'account'`) with:
-  - `name` — module identifier used by the kernel.
-  - `loadingKeys` — `['account']`; keys the loader awaits before routes are considered ready.
-  - `routes` — re-exported from `./routes.ts`.
-  - `navigation` — a single nav entry ("Profile", section `account`, order 70, `IdCard` icon) rendered in the app's navigation.
-  - `responseSchemas` — lazy import of `./response-schemas` → `accountResponseSchemas`.
-  - `locales` — lazy loaders for `en` and `it` JSON files, each passed through the shared `dictionary` helper from `@/kernel/registry`.
+- **Default export (`satisfies AppModule`)** — the manifest. Fields:
+  - `name: 'account'`, `loadingKeys: ['account']`.
+  - `routes` — imported from `./routes`.
+  - `navigation` — one `Profile` entry (`navigation.label-profile`, order 70, section `account`, `IdCard` icon).
+  - `eventTargets: { account: 'UserTarget' }` — a parked account event opens the account's own page.
+  - `responseSchemas` — lazy import of `accountResponseSchemas`.
+  - `locales` — lazy `en` and `it` JSON dictionaries, wrapped with `dictionary`.
+  - `setup` — fires `useCredentialStore().loadSessionMode()` once at boot, without awaiting. The comment says this reads the public config (`GET /config`) and never rejects.
+  - `slots` — lazy `defineAsyncComponent` contributions: `privacy-storage`, `privacy-sections`, `app-banners` (verification and staff-enrollment banners) and `app-dialogs` (`ReauthDialog`, `IdleSessionDialog`).
+  - `devBlocks` — dev-only documentation blocks, `undefined` in production builds. One block covers account features and one covers `access` (roles and permissions). Lines link to routes, including other modules' routes via `routeOf`, and some are `serverOnly`.
+  - `session` — the `SessionCredential` object (see below).
+- **`session`** (`SessionCredential`) — how the module proves a session to the shell:
+  - `authorize` sets `Authorization: Bearer <accessToken>` when a token exists. In cookie mode there is no token and the HttpOnly cookie is sent on its own.
+  - `hasSession`, `restore` and `noteActivity` delegate to the credential store.
+  - `onUnauthorized` comes from `./session-refresh`.
+  - `persistLocale` is `persistLocalePreference`.
+- **`SlotNames` augmentation** — declares the `'terms-sections': true` slot on `@/kernel/slots`. It is the checklist on the Terms page and takes no props.
 
 ## Relationships
-
-- **`src/modules/account/routes.ts`** — imported directly and passed as the `routes` field. The manifest is the registration point; `routes.ts` holds the actual route definitions and page components.
-- **`@/kernel/registry`** — provides the `AppModule` type (shape contract) and the `dictionary` helper (locale normalization). The kernel splices this object into its module registry by `name`.
-- **`users` module (referenced in doc comment)** — `account`'s forms validate against `usersSchema` / `usersPasswordSchema` from the users barrel so field rules are defined once. No direct import in this file.
-- **`infrastructure/session` (referenced in doc comment)** — owns the auth token and `isAuth` guard logic that runs before any `account` route renders.
+- `src/modules/account/stores/credential.ts` — `useCredentialStore` backs `authorize`, `hasSession`, `restore`, `noteActivity` and `setup`.
+- `src/modules/account/session-refresh.ts` — supplies `onUnauthorized`.
+- `src/modules/account/locale-preference.ts` — supplies `persistLocalePreference`, used as `persistLocale`.
+- `src/modules/account/routes.ts` — supplies the module's routes.
+- `src/modules/account/tests/development-block.spec.ts`, `record-targets.spec.ts`, `session-credential.spec.ts` and `session-refresh.spec.ts` — sit alongside the manifest and, judging by their names, cover the dev blocks, event targets, session credential and refresh. The file itself doesn't show what they assert.
+- `src/modules/users/module.ts` — referenced in a dev block (`routeOf: 'users'`, `UsersList`). The doc comment says forms reuse `usersSchema`/`usersPasswordSchema` from the users barrel, but those imports are not in this file.
+- `src/modules/observability/module.ts` — referenced in dev blocks (`routeOf: 'observability'`, route `Admin`).
+- `src/modules/cart/module.ts`, `src/modules/orders/module.ts` — graph neighbors. Nothing in this file visibly references them; they may contribute to the `terms-sections` slot, but that isn't shown here.
 
 ## Notes
-
-- The file is a *manifest*, not an entry point. It registers metadata; it contains no runtime logic beyond lazy import thunks.
-- `index.ts` (sibling file) re-exports `AddressPicker` so `cart`'s checkout can mount address selection without reaching into `account`'s stores or dialogs. That export is **not** declared in this manifest.
-- Subdomain tag is `generic` — the comment notes there is no competitive differentiation here and the client half is thin (renders forms over server-owned rules).
-- `plural: 2` on the nav entry controls how the nav label pluralises (presumably "Profile" vs. "Profiles" in a multi-account context).
+- The credential store must only be read inside calls, never at module scope. The manifest is read before Pinia is installed.
+- The session's proof lives here (`src/modules/account/stores/credential.ts`). The viewer's identity (`viewer`, the rules, `isAuth`) stays in `infrastructure/session`, because the router guards need it before any domain code runs. A build without this module is a guest everywhere.
+- `devBlocks` is gated on `import.meta.env.DEV`, which Vite folds to false in builds, so no dev text reaches production.
+- The `declare module '@/kernel/slots'` augmentation must target that exact interface, because the slot name belongs to the augmented module.
+- The Terms-page dev line links to `staticPageRouteName('terms')`. The "How sessions are kept" line reads `publicConfig.value?.session.mode`, falling back to "unknown: the API did not answer".
+- The doc comment declares the subdomain `generic` and points to `docs/modules/account.md`.

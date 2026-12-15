@@ -1,30 +1,29 @@
 ---
 source: src/ui/organisms/CardMaterialStat.vue
-sha256: 1bcd30004cc8e5232d28cd25fe632c6020deca2d4f1e6c89b8880119f4547687
-signature: 2d81945e51fa58ed09149fbc5a9a20ae7b90bbc929199221be1e3f5d7858a00f
-generated_at: 2026-11-10T06:30:02.183670+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 174c81eb29986ef09b136b1b37b274e68eee52fbef88c16a61b11ae51c9942b1
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T13:30:35.598020+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/organisms/CardMaterialStat.vue
 
 ## Purpose
-
-A presentational stat tile that displays a label, a headline value, and an optional subtitle inside a Vuetify card with a single accent-coloured top border. It exists to give callers a consistent, minimal "material stat" widget without any business logic — the caller supplies all formatted values.
+A small stat tile built on Vuetify's `v-card`. It shows a title label, a large headline value and an optional subtitle. The card's top border is colored by a theme accent. The only logic is building the Vuetify `border` prop string. The rest is layout.
 
 ## Key elements
-
-- **`props`** — `title` (string), `value` (string | number), `subtitle` (optional string), `accent` (optional `ThemeAccent`, defaults to `'primary'`). All values are pre-formatted by the caller.
-- **`border` (computed)** — The only non-trivial logic. Builds a Vuetify `border` prop string: `` `t-lg ${accent} opacity-100` ``. The `t-lg` class sets a 4 px top border; the accent colour class technically applies to all sides but is only visible on the top because no other sides are bordered.
-- **Template** — A `<v-card>` with `min-w-44` wrapping a `<v-card-text>` that renders the title (uppercase, tracking-widest), the value (3xl), and the subtitle (conditional, `v-if`).
-- **`ThemeAccent`** — Imported as a type from `@/ui/types.ts`; constrains the `accent` prop and the border colour token.
+- **Props** (`defineProps`):
+  - `title: string`: the stat label. It is rendered uppercase in small, tracked text.
+  - `value: string | number`: the headline value. The caller must format it already. It uses `wrap-anywhere` so long values wrap.
+  - `subtitle?: string`: an optional secondary line under the value. It renders only when set (`v-if`).
+  - `accent?: ThemeAccent`: the theme accent for the top border. It defaults to `primary`.
+- **`border` (computed)**: returns `` `t-lg ${accent ?? 'primary'} opacity-100` ``. This gives a 4px top edge (`t-lg`) in the accent color at full opacity. It is passed to `v-card`'s `border` prop.
+- **Template**: a `v-card` with a `min-w-44` class containing a `v-card-text` with three `<p>` elements (title, value, optional subtitle).
 
 ## Relationships
-
-No graph neighbors recorded. The component is a leaf: it imports only Vue's `computed` and the `ThemeAccent` type, and is consumed by parent components that render it.
+The graph shows no neighbors, so the file has no tracked interactions with other files in the dependency graph. It renders the Vuetify components `v-card` and `v-card-text`.
 
 ## Notes
-
-- The `value` prop is intentionally typed `string | number` so callers can pass either a raw number or a pre-formatted string (e.g. with units or commas). No internal formatting occurs.
-- The border-colour trick (`t-lg` + a colour class that affects all four sides) is a deliberate workaround for Vuetify's border API — the card has borders only on top, so the "all-sides" colour class is harmless elsewhere.
-- The component is purely layout; any conditional logic (showing/hiding) is left to the parent via `v-if` outside the component.
+- The card has no other border. The all-sides color class that Vuetify adds therefore shows only on the top edge.
+- Styling uses utility classes (Tailwind-style names such as `text-xs`, `tracking-widest` and `mt-2`) alongside Vuetify.
+- Nothing in the file formats `value`. Pass a display-ready string or number.

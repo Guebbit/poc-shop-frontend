@@ -1,35 +1,39 @@
 ---
 source: src/modules/payments/refund-notice.ts
-sha256: 7b27a3d06d19c85fb05f72f849498689ac476ce4c882ad827782a6a8d5ddc5f0
-signature: a70dc7e96315a1b9761f98d7015b89a9f0a84728b3bc291151b378fc12f80033
-generated_at: 2026-11-10T05:12:28.001194+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 792f813305161f32db9a7273001f26028576109c9c7f263495bd3cd4440b7eee
+context_sha256: 7aeb11e905898f39e4531225e99383513d2796fc77c0e3858ed862f31be9ddc7
+generated_at: 2026-12-14T12:12:00.093460+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/refund-notice.ts
 
 ## Purpose
-
-Single source of truth for the operator-facing toast shown after a refund request. Centralizes the "what does this refund outcome mean" logic so the payment drawer, order page, and return page all render the same wording and severity without each re-deriving it.
+Builds the toast shown to the operator after they request a refund. It centralizes the wording and severity so every screen that requests refunds (payment drawer, order page, return page) reports a refused card refund the same way, instead of each deciding on its own.
 
 ## Key elements
+- `refundNotice(t, refund, settleRefundByHand, doneKey)`: returns a `RefundNotice` for the refund just requested.
+  - `t`: the caller's translate function.
+  - `refund`: the record the request wrote (`id`, `status`, `failureReason`), or `undefined` if the answer carried none.
+  - `settleRefundByHand`: the payment's `actions.settleRefundByHand` list of refund ids, re-read after the request.
+  - `doneKey`: the per-screen i18n key for a refund that went through.
+- `RefundNotice` (interface): `{ text, type }`. `text` is already translated. `type` is an `EToastType`, either `SUCCESS` or `WARNING`.
+- `Translate` (internal type): `(key, parameters?) => string`.
 
-- **`RefundNotice`** (interface) — the output shape: `text` (already-translated string) and `type` (`EToastType.SUCCESS` or `EToastType.WARNING`).
-- **`refundNotice(t, refund, settleByHand, doneKey)`** (exported function) — pure, synchronous mapper that picks the toast:
-  - `refund.status === 'pending'` → SUCCESS, "recorded" copy.
-  - `refund` absent or non-failed (i.e. succeeded) → SUCCESS, using the caller-supplied `doneKey` (varies per screen).
-  - `refund.status === 'failed'` → WARNING, composed from the translated `failureReason` and a next-step hint (settle-by-hand vs. auto-retry) determined by whether `settleByHand` includes the refund's `id`.
-- **`Translate`** (type) — minimal i18n signature `(key, params?) => string` so callers can pass any compatible function.
+## Behavior
+- `pending` refund: `SUCCESS` toast with `refund-notice.recorded`.
+- Anything other than `failed` (including no refund at all): `SUCCESS` toast with `t(doneKey)`.
+- `failed` refund: `WARNING` toast with `refund-notice.refused`, filled with two parameters:
+  - `reason`: `payments-list-page.failure-reason-<failureReason>`, or `refund-notice.no-reason` if there is no reason.
+  - `next`: `refund-notice.settle-by-hand` if the refund id is in `settleRefundByHand`, otherwise `refund-notice.retried`.
 
 ## Relationships
-
-- **`use-order-refund.ts`** — the composable that fires the refund request and then calls `refundNotice` to produce the toast for the operator.
-- **`PaymentDrawer.vue`** — one of the three calling screens; passes its own `doneKey` and the `settleByHand` actions it re-reads after the request.
-- **`refund-notice.spec.ts`** — unit tests covering the pending / succeeded / failed paths and the settle-by-hand vs. retry branching.
+- `src/modules/payments/components/PaymentDrawer.vue` and `src/modules/payments/composables/use-order-refund.ts` are the likely callers that supply `t`, the refund record, and `doneKey`. The module doc names the payment drawer as one of the three screens.
+- `src/modules/payments/index.ts` is the module entry point in the graph.
+- `src/modules/payments/tests/refund-notice.spec.ts` is the spec for this file.
+- Imports `EToastType` from `@guebbit/vue-toolkit` and the `Refund` type from `@types`.
 
 ## Notes
-
-- The function is **pure** (no I/O, no async). All decisions are driven by the inputs; there is no hidden state.
-- Failure-reason translation uses the key pattern `payments-list-page.failure-reason-${reason}`, which couples this module's i18n keys to the *payments-list-page* namespace. Adding a new failure reason means adding a key in that namespace, not here.
-- `settleByHand` must be **re-read after the request** (the doc comment calls this out); passing a stale list will misreport the next-step hint.
-- When `refund` is `undefined` (server returned 201 but no record), the function falls into the non-failed branch and uses `doneKey`. Callers should ensure `doneKey` is appropriate for that case.
+- The server decides and the client copies. A provider-refused refund is a normal answer (201 with a `failed` record). Whether the operator can settle it by hand comes from `actions.settleRefundByHand`, and this file does not re-derive that rule.
+- The failure-reason wording uses keys under `payments-list-page.*`, not `refund-notice.*`.
+- The function is pure: it returns the notice and does not show the toast itself.

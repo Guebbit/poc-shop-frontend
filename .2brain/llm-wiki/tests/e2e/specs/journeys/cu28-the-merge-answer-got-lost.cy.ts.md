@@ -1,34 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/cu28-the-merge-answer-got-lost.cy.ts
-sha256: c8d93bf7c789d3062266e82e935d30ce53bc4e249f78ce192fd1f17866dcbc1c
-signature: b6b54f03ebba40ec18c11ec4e11d6e3e9191150e23bb4f3e099e0119ed5c3d22
-generated_at: 2026-11-10T06:58:44.267944+00:00
-model: ollama:qwen3.8:27b
+source_sha256: eef0652f7abf8756edb1dcd84788989eb6cdbf22311c7f316672acd8f23b426e
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:58:12.334249+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu28-the-merge-answer-got-lost.cy.ts
 
 ## Purpose
-
-Cypress E2E journey test for CU28: a guest signs in, the server applies the cart merge, but the HTTP response is replaced by a 502 before it reaches the browser. The test verifies the browser keeps its local cart copy, that a retry under the same idempotency key does not double the quantity, and that signing out clears the pending merge so a subsequent sign-in sends nothing.
+A Cypress end-to-end journey (CU28) covering a guest who signs in while the response to `POST /cart/merge` is lost. The server applies the merge but the browser receives a 502. The spec checks that the browser keeps the guest cart and retries, and that the retry does not double the quantities. It also checks that signing out ends the pending merge. It requires the `account`, `cart` and `products` modules.
 
 ## Key elements
-
-- **`GUEST_UNITS = 2`** — the quantity added as a guest; deliberately > 1 so a silent doubling is detectable.
-- **`signInThroughTheForm()`** — fetches the `user` account's credentials via `cy.accountOf` and submits them through the login form.
-- **`loseTheFirstMergeAnswer()`** — sets up `cy.intercept('POST', '**/cart/merge')` that lets the real request through to the server but swaps the first response's status to 502 via `request.on('response', r => r.send(502))`. Later calls pass untouched. Aliased as `@merge` so both attempts can be waited on.
-- **`guestAdds(name)`** — visits `/en/products`, opens the product by guarantee name, clicks "add to cart" `GUEST_UNITS` times, asserts the nav badge shows the total.
-- **`accountHolds(productId, quantity)`** — calls `GET /cart` via `cy.apiAs('user', …)` and asserts exactly one line for the product with the expected quantity.
-- **Test 1: "keeps the guest cart, and the retry after a reload adds it once"** — full lost-response → reload → retry flow; checks localStorage keys, server cart quantity, and the rendered cart item.
-- **Test 2: "ends the lost merge with the session"** — lost response → sign-out → sign-in again; asserts no second merge request is sent and the cart quantity is unchanged.
+- `GUEST_UNITS` (2): the number of units the guest adds. It is more than one so that a doubled quantity can't be mistaken for a correct one.
+- `signInThroughTheForm()`: reads the `user` account with `cy.accountOf` and calls `submitLoginForm`.
+- `loseTheFirstMergeAnswer()`: uses `cy.intercept` on `POST **/cart/merge`, aliased `merge`. The first call goes through to the real backend, and its response is then swapped for a 502 with `response.send(502)`. Later calls pass untouched.
+- `guestAdds()`: visits `/en/products`, opens `product.inStock` via `searchAndOpenProduct`, clicks add-to-cart `GUEST_UNITS` times, and checks the nav badge.
+- `accountHolds(productId)`: calls `GET /cart` as `user` through `cy.apiAs`. It asserts there is exactly one line for the product, with quantity `GUEST_UNITS`.
+- Test 1, "keeps the guest cart, and the retry after a reload adds it once":
+  - The guest signs in and the page shows "stays on this device".
+  - `GUEST_CART_KEY` and `GUEST_MERGE_ATTEMPT_KEY` are still in localStorage, and the server already holds the quantity once.
+  - After `cy.reload()`, the merge is sent again, both keys are cleared, and the cart shows one item with the quantity once.
+- Test 2, "ends the lost merge with the session...": after the lost merge, `cy.logout()` clears both localStorage keys. The next sign-in sends no merge (`@merge.all` has length 1), and the account cart still holds the quantity once.
+- `beforeEach`: visits `/en`, runs `cy.restore()`, and clears the user's cart with `DELETE /cart/items`.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — supplies four imported symbols used directly: `GUEST_CART_KEY` and `GUEST_MERGE_ATTEMPT_KEY` (localStorage key names asserted in the tests), `searchAndOpenProduct` (product-page navigation helper), and `submitLoginForm` (login form interaction).
+- Imports from `tests/support/e2e/steps.ts`: `GUEST_CART_KEY`, `GUEST_MERGE_ATTEMPT_KEY`, `searchAndOpenProduct` and `submitLoginForm`. These supply the localStorage key names, the product search/open step and the login form submission.
 
 ## Notes
-
-- The intercept pattern is intentionally **not** `cy.server({ forceNetworkError: true })`. From a response handler the browser never sees a failed request, so the app's error path would not fire. The 502 swap only changes the status code while preserving the real body/headers (which 5xx handlers typically ignore), giving the "server applied it, browser never knew" semantics.
-- Both tests assert on **server-side state** via `cy.apiAs('user', 'GET', '/cart')` rather than trusting the rendered page. The page is used only for UI-level confirmations (badge text, "stays on this device" message, cart-item count).
-- `cy.wait('@merge')` is used after sign-in and after reload to synchronise with the (possibly retried) merge request. In test 2 the second sign-in is verified to send *no* merge via `cy.get('@merge.all').should('have.length', 1)`.
-- The `beforeEach` clears the user's cart items with `DELETE /cart/items` and calls `cy.restore()` to reset any seeded test data, ensuring each scenario starts from a clean server state.
+- The file's header comment explains why the network is stubbed with `cy.intercept` and not `forceNetworkError`. With `forceNetworkError`, no error reached the app in a live run.
+- Server-side state is verified through the API (`accountHolds`), not by reading the page.
+- The test relies on the retry using the same `Idempotency-Key`. The file never reads that header directly. It only checks the resulting cart quantities.

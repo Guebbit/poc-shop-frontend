@@ -1,34 +1,34 @@
 ---
 source: tests/e2e/specs/journeys/cu9-shipping-rules-at-the-till.cy.ts
-sha256: 2954919c23b967ae9c57dc4334eed18288c2f76f3167b0317aebae56ee7b8a6e
-signature: 2954919c23b967ae9c57dc4334eed18288c2f76f3167b0317aebae56ee7b8a6e
-generated_at: 2026-11-10T07:02:50.822428+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:02:25.423578+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu9-shipping-rules-at-the-till.cy.ts
 
 ## Purpose
-
-End-to-end test for CU9 ("Shipping rules at the till"). Verifies that the cart enforces every delivery rule the shop exposes at checkout: free-shipping threshold, weight-based method refusal with fallback, pickup requiring no shipping address, and rejection of an address in a non-supported country. All assertions read prices in cents from the rendered page and check server-side refusal messages; no payment/card logic is exercised.
+A Cypress end-to-end journey ("CU9 · Shipping rules at the till") that walks a logged-in customer through the shop's delivery rules: standard shipping becomes free at a threshold, the picker only offers methods the basket fits, an over-weight method is refused with a fallback, pickup needs no shipping address, and an address in an unsupported country is refused at checkout. It checks the cart's (server's) answers, not just page rendering. Prices are read in cents off the screen. Nothing is paid, so card budgets are untouched.
 
 ## Key elements
-
-- **`describe('CU9 · Shipping rules at the till')`** – Single suite with one `it` block that walks through five sequential `cy.step()` scenarios in one cart session.
-- **`beforeEach`** – Visits `/en`, calls `cy.restore()` to reset persisted state, then visits `/en` again to get a clean page.
-- **Step 1 – Free-shipping threshold** – Adds one `product.rich`, asserts standard shipping > 0 cents; increments to two, asserts 0 cents and the "free" label.
-- **Step 2 – Weight refusal (stale UI)** – Injects a `product.heavy` via `cy.apiAs` POST behind the open page's back so the express radio is still visible; clicking it triggers the server error "Your basket is too heavy…" and the standard radio re-checks.
-- **Step 3 – Post-reload method list** – After `cy.reload()`, asserts express is absent, standard and pickup are present.
-- **Step 4 – Ship-to country refusal** – Adds a Paris address via `fillAddressDialog`, selects standard + that address, clicks checkout, asserts the refusal message and that the URL remains on `/cart`.
-- **Step 5 – Pickup has no shipping address** – Switches to pickup, confirms no shipping/billing-same pickers, checks out, verifies the order has `billingAddress` but no `shippingAddress` (checked via `cy.apiAs` GET on the order).
+- **Header `requires-module`**: `account, cart, delivery, inventory, orders, products`.
+- **`beforeEach`**: visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- **Single test** with five `cy.step` stages:
+  1. **Free threshold**: logs in as `user`, adds `product.rich` and opens the cart. Selects standard shipping and asserts the shipping cost is above 0. After clicking `cart-increase`, it asserts the cost is 0 and the method label contains "free". The step is debounced, so the totals move after the request lands.
+  2. **Weight refusal**: adds `product.heavy` through a POST to `/cart/items` while the page is open, so the express radio is stale. Clicking express shows "Your basket is too heavy for the chosen shipping method", and the picker falls back to standard.
+  3. **After reload**: the cart has 2 items. Standard and pickup are offered, and express is not.
+  4. **Unsupported country**: adds a French address ("Holiday", Rue Lepic, Paris) through the profile page. Selecting it with standard shipping and checking out shows "We don't ship to that address's country". The user stays on `/cart` with 2 items.
+  5. **Pickup**: no shipping address picker and no "same as billing" picker. Checkout reaches `#order-target`, and the order shows a billing address but no shipping address. A final `GET /orders/:id` asserts `shippingAddress` is `undefined` and `billingAddress` is defined.
 
 ## Relationships
+Imports four helpers from `tests/support/e2e/steps.ts`:
+- `addToCartFromStorefront` adds a product by subject key.
+- `shouldShowCents` asserts on a price read in cents from a selector.
+- `fillAddressDialog` fills the address form.
+- `idFromLocation` extracts the order id from the URL.
 
-- **`tests/support/e2e/steps.ts`** – Supplies the four imported helpers used throughout the spec: `addToCartFromStorefront` (adds a product by catalogue key to the cart), `shouldShowCents` (polls a `data-test` element and parses its cent value for assertions), `fillAddressDialog` (populates the address form with a given address object), and `idFromLocation` (extracts an ID from the current URL path).
+The test also calls custom Cypress commands (such as `cy.restore`, `cy.loginAs` and `cy.step`). They are not imported in this file, so it doesn't show where they are defined.
 
 ## Notes
-
-- The heavy-product step deliberately uses `cy.apiAs` POST *while the page is open* so the UI still shows the express radio. The refusal that follows is the server's response to a now-invalid choice — do not "fix" this by reloading first; the stale-UI scenario is the point.
-- `shouldShowCents` is used instead of a plain `cy.get().should('contain.text', …)` because the step action is debounced and the DOM updates asynchronously.
-- The file declares `requires-module: account, cart, delivery, inventory, orders, products` in a comment header — ensure those backend modules are booted before running this spec.
-- The test is intentionally monolithic (one `it`, five steps) to model a single customer journey; splitting steps into separate `it` blocks would break the shared cart state.
+- The module comment names the server error codes `CART_SHIPPING_METHOD_WEIGHT` and `CART_SHIP_TO_COUNTRY_NOT_SUPPORTED`. The test asserts on the user-facing messages, not the codes.
+- The heavy product is deliberately added through the API so the page offers a method the server then rejects.
+- Selectors use `data-test` attributes.

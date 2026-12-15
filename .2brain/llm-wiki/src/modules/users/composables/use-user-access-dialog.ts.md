@@ -1,36 +1,35 @@
 ---
 source: src/modules/users/composables/use-user-access-dialog.ts
-sha256: 39f6d08afcf8d95573bad8e1c0fa6747dd0d52bd37cdcb05b5de17d0835ce54d
-signature: f0f2a17977bee72106f3ccec0fe41df413046ee783d93a116ee0ed0bd009f42e
-generated_at: 2026-11-10T06:03:55.358258+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 39f6d08afcf8d95573bad8e1c0fa6747dd0d52bd37cdcb05b5de17d0835ce54d
+context_sha256: 4d09e8a973c98be1e35ffe953c639403ac9edf3519f53f1647261a43f7d8cae5
+generated_at: 2026-12-14T13:05:17.347835+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/composables/use-user-access-dialog.ts
 
 ## Purpose
-
-Promise-based composable wrapper around `UserAccessDialog.vue` that lets callers await the admin's decision the same way they await `useDialogStore().confirm()` (`request(...).then(result => …)`), instead of each wiring their own open flag and resolver. The dialog component itself stays a plain `v-model` component (the module's usual pattern, cf. `LanguageFormDialog.vue`); this composable is the shared layer consumed by three call sites.
+A promise wrapper around `UserAccessDialog.vue`. A caller awaits the admin's decision with `request(...).then((result) => ...)`, the same way it awaits `useDialogStore().confirm()`. It doesn't need its own open flag or resolver. The dialog stays a plain `v-model` component. This composable holds the logic that `UsersList.vue`, `UserTarget.vue` and `UserEdit.vue` would otherwise each reimplement.
 
 ## Key elements
-
-- **`UserAccessDialogTarget`** (interface) — describes the user the dialog acts on: `id`, `name`, current `role`, `active` state, and optional `actions` (server-answered permissions). Absent `actions` reads as "everything allowed."
-- **`UserAccessDialogRequestOptions`** (interface) — per-invocation options: `skipPicker` (skip the role/status picker) plus `chosenRole` / `chosenActive` for callers that already collected those values (e.g. `UserEdit.vue`).
-- **`UserAccessDialogResult`** (interface) — the admin's decision; each field present only when it differs from the loaded value. `role: null` means "remove the staff role" (the dialog's "none" option).
-- **`useUserAccessDialog()`** (composable, the sole function export) — returns:
-  - `isOpen`, `target`, `options` — reactive refs to bind onto `<UserAccessDialog>`.
-  - `request(target, options?)` — opens the dialog and returns a `Promise<UserAccessDialogResult | undefined>`.
-  - `confirm(result)` / `cancel()` — settle the pending promise and close the dialog.
+- **`useUserAccessDialog()`** returns state for one dialog instance:
+  - `isOpen` (ref): whether the dialog is shown.
+  - `target` (ref): the `UserAccessDialogTarget` being acted on. It is `undefined` while closed.
+  - `options` (ref): the `UserAccessDialogRequestOptions` for the open request. It is `undefined` while closed.
+  - `request(target, options = {})`: sets `target` and `options`, opens the dialog, and returns a `Promise<UserAccessDialogResult | undefined>`. The promise resolves with the changed fields on confirm and with `undefined` on cancel. It never rejects.
+  - `confirm(result)` and `cancel()`: handlers for the dialog's own events. Both call the internal `settleAndClose`, which sets `isOpen` to false and settles the pending promise.
+- **`UserAccessDialogTarget`**: `id`, `name`, and the loaded baseline `role` and `active`. It also has an optional `actions: UserActions` from `@types`, which holds what the signed-in admin may do to this account. The dialog offers the role picker only with `assignRole`, and the status toggle only with the `activate` or `deactivate` flag for the move. If `actions` is absent, it reads as "everything".
+- **`UserAccessDialogRequestOptions`**: `skipPicker`, `chosenRole` and `chosenActive`. These serve `UserEdit.vue`, whose own form already collected the values, so the dialog only runs its confirm step.
+- **`UserAccessDialogResult`**: `role` and `active`. Each field is present only when it differs from the target's loaded value. `role: null` removes the staff role (the dialog's "none" option).
 
 ## Relationships
-
-- **`UserAccessDialog.vue`** — the component this composable drives. The composable supplies `isOpen`, `target`, and `options` as template bindings, and `confirm`/`cancel` as event handlers on the dialog's emitted events.
-- **`UsersList.vue`**, **`UserTarget.vue`**, **`UserEdit.vue`** — the three call sites. `UserEdit.vue` additionally uses `skipPicker` with pre-collected `chosenRole`/`chosenActive` because its own form already gathered those values.
-- **`user-access-dialog.spec.ts`** — unit tests exercising this composable and the dialog.
+- **`UserAccessDialog.vue`**: the component this wraps. `isOpen`, `target` and `options` are bound onto it, and its events are wired to `confirm` and `cancel`.
+- **`UsersList.vue`, `UserTarget.vue`, `UserEdit.vue`**: the three call sites named in the module docs. `UserEdit.vue` uses the skip-picker options.
+- **`index.ts`** and **`user-access-dialog.spec.ts`**: they sit next to this file in the dependency graph, but the file's content doesn't show how they use it.
+- **Store `applyAccessChange`**: the result type is documented as the input that this store action turns into an `assign-role` or `revoke-role` call and an activate or deactivate call. The store isn't imported here.
 
 ## Notes
-
-- The promise returned by `request()` **never rejects**; cancellation resolves with `undefined`, mirroring the `useDialogStore().confirm()` contract. Callers should handle the `undefined` case.
-- `role` in the result is `string | null` — `null` is the sentinel for "remove role" and is distinct from the field being absent (unchanged).
-- `actions` on the target is optional; when omitted the dialog assumes all permissions (`assignRole`, `activate`, `deactivate`) are available.
-- `settle` is a module-local `let`, not a ref, because it holds a one-shot resolver and is reset to `undefined` after each invocation — it is intentionally not reactive.
+- `settle` is a plain closure variable, not a ref. Each `useUserAccessDialog()` call has its own `settle`, so one instance tracks only one pending request.
+- Calling `request()` again while a request is pending replaces `settle`. The earlier promise is never resolved.
+- `confirm` and `cancel` close the dialog and then call `settle` if one exists. They are safe to call when nothing is pending.
+- `target` and `options` are not cleared on close. The "`undefined` while closed" in their doc comments holds only before the first `request()`.

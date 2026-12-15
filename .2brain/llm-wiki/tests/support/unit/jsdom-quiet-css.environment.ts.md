@@ -1,33 +1,29 @@
 ---
 source: tests/support/unit/jsdom-quiet-css.environment.ts
-sha256: 961e805d76cd0eb236f6933585ff14cd904e63ef3f6357106b1cc4c1a927f6e8
-signature: 26de881c43e3735141dfef9634cc9049bb5e7def3056e83e42cf72020a378d4a
-generated_at: 2026-11-10T07:41:33.568054+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bba9a1a2b47b23a02a81a3426087864fb00ac73c13df51f89c01f595480a4f38
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:33:42.388555+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/support/unit/jsdom-quiet-css.environment.ts
 
 ## Purpose
-
-Custom Vitest environment that wraps the built-in jsdom environment and filters out one class of noise: the "Could not parse CSS stylesheet" errors jsdom emits when it encounters Vuetify's `@media` nested inside `@layer`. All other jsdom output and all other CSS processing remain intact, so computed-style assertions still work.
+A custom Vitest environment that wraps the built-in jsdom environment and suppresses jsdom's "Could not parse CSS stylesheet" errors. Vuetify's stylesheets nest `@media` inside `@layer`, which jsdom's CSS parser cannot read. The resulting noise is harmless, because jsdom keeps every rule it can parse, but it buries more useful warnings. CSS stays fully enabled, so specs can still assert on computed styles, unlike with `css: false`.
 
 ## Key elements
-
-- **`CSS_PARSING_ERROR`** — string constant (`'css-parsing'`) matching the `type` jsdom stamps on CSS parse failures.
-- **`createFilteredConsole()`** — builds a jsdom `VirtualConsole` that forwards all events to the real console except `jsdomError` events whose `type` is `CSS_PARSING_ERROR`. Also special-cases `unhandled-exception` to print the cause's stack trace.
-- **`jsdomEnvironment`** — reference to `builtinEnvironments.jsdom` from `vitest/runtime`; this environment delegates all setup to it.
-- **`withFilteredConsole(options)`** — spreads the incoming jsdom options and injects a fresh `virtualConsole` under `options.jsdom`. Called at setup time, not at config time.
-- **`environment`** (default export) — the Vitest `Environment` object with `name: 'jsdom-quiet-css'`, `viteEnvironment: 'client'`, and `setup`/`setupVM` that pass the filtered-console options through to the built-in jsdom setup.
+- `createFilteredConsole()`: builds a jsdom `VirtualConsole`. It captures the real `console` up front, because jsdom later replaces `globalThis.console` with one that routes back into the virtual console and would cause a loop. Regular `console.*` output is forwarded with `forwardTo(realConsole, { jsdomErrors: 'none' })`. A `jsdomError` handler then does the following:
+  - Drops errors whose `type` is `css-parsing`.
+  - Prints the `cause.stack` for `unhandled-exception` errors that have an `Error` cause.
+  - Prints `error.message` for everything else.
+- `withFilteredConsole(options)`: copies the environment options and sets `options.jsdom.virtualConsole` to a fresh filtered console. Vitest spreads these options after its own `virtualConsole`, so this one wins.
+- `environment` (default export): a Vitest `Environment` named `jsdom-quiet-css` with `viteEnvironment: 'client'`. Its `setup` and `setupVM` delegate to `builtinEnvironments.jsdom` with the filtered-console options.
 
 ## Relationships
-
-No graph neighbors. The file is a leaf in the dependency graph; it imports from `vitest/runtime`, `jsdom`, and `vitest/environments` (type-only) but is not imported by any other project file listed in the graph. It is referenced by name (`// @vitest-environment jsdom-quiet-css`) from spec files.
+No graph neighbors. It depends on `builtinEnvironments` and `Environment` from `vitest/runtime` and on `VirtualConsole` from `jsdom`. Vitest loads this file for specs that name this environment.
 
 ## Notes
-
-- **Grab `globalThis.console` early.** jsdom replaces `globalThis.console` with its own instance on boot, which routes back into this virtual console. The real console is captured *before* `VirtualConsole` is created to avoid infinite message loops.
-- **Why not in `vitest.config.ts`?** The config is serialized to worker processes; a `VirtualConsole` instance is not cloneable. Building it inside `setup`/`setupVM` avoids that. Vitest spreads the environment's returned options *after* its own defaults, so this `virtualConsole` wins.
-- **Type-only import of `Environment`.** Using `import type` prevents accidentally pulling in the deprecated runtime export from `vitest/environments`.
-- **`css: false` was rejected** because it disables all CSS processing, removing the ability to assert on computed styles. This approach keeps CSS fully active and drops only the one error type.
-- **Temporary by design.** The header comment says to revert to plain `environment: 'jsdom'` once jsdom's parser handles nested at-rules inside `@layer`.
+- The `VirtualConsole` is built inside the environment rather than in the Vitest config, because the config is serialized to worker processes and a `VirtualConsole` is not cloneable.
+- jsdom's `type` field on errors is not in the `Error` typings, so the handler casts to read it.
+- This is a temporary workaround. The file says to go back to plain `environment: 'jsdom'` once jsdom's parser handles nested at-rules inside `@layer`.
+- `setupVM` is called with a non-null assertion (`!`) on the built-in jsdom environment.

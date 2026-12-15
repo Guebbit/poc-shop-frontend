@@ -1,38 +1,41 @@
 ---
 source: src/modules/users/views/UserCreate.vue
-sha256: a02ab64a71b8b3f0add41f5948194938c25fa6fb8622b75c48861c63b86272bd
-signature: a02ab64a71b8b3f0add41f5948194938c25fa6fb8622b75c48861c63b86272bd
-generated_at: 2026-11-10T06:10:19.379446+00:00
-model: ollama:qwen3.8:27b
+source_sha256: efaf9bee03b154ef837d1c2f08c7ebbff0351006b556ed1b2536d90b014590a6
+context_sha256: a535faff33999d137e054d2f3dbea710de46c77862f0e0f7f8ad7372078a5dc4
+generated_at: 2026-12-14T13:10:57.098232+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/users/views/UserCreate.vue
 
 ## Purpose
-
-Renders the "Create User" form page. Collects email, username, optional role, locale, active flag, and an avatar image; validates the input client-side with a Zod schema, then delegates the actual API call (multipart or JSON) to the users store. On success it navigates to the new user's detail page; on failure it surfaces inline blocking errors.
+Admin-facing "create user" page. It renders a form (email, username, optional avatar, role, locale, active switch) and creates the user through the users store. There is no password field. The page tells the admin that the new owner is emailed a link to choose their own credential.
 
 ## Key elements
-
-- **`UserCreatePage`** (named component block) — stable name for devtools / `<KeepAlive>`; cannot be set inside `<script setup>`.
-- **`createSchema`** — Zod schema built once from `usersSchema.pick({ email, username }).extend({ role, active, locale, imageUpload })`. Messages are i18n thunks resolved at parse time in the active locale.
-- **`submitForm`** — validates via `useStructureFormValidation.handleSubmit`, tracks upload progress, calls `createUser`, then either navigates to `UserTarget` or routes the error through `applyServerErrors` / `useBlockingError`.
-- **`localeOptions`** — computed array derived from `supportedLanguages`, labelled via the active i18n locale.
-- **`useLeaveGuard`** integration — warns the visitor if they navigate away while `isDirty`; `markSaved()` clears the guard after a successful create.
-- **`useBlockingError`** (`submitError` / `reportSubmitError` / `clearSubmitError`) — keeps a failed submit's error visible inline next to the submit button instead of a transient toast.
+- **Named component block** – a separate `<script>` sets `name: 'UserCreatePage'`, because `<script setup>` can't declare one.
+- **`createSchema`** – `usersSchema.pick({ email, username })` extended with optional `role`, `active`, `locale` and `imageUpload` (`imageUploadSchema`).
+- **`useStructureFormValidation`** (from `@guebbit/vue-toolkit`) – supplies `form`, `formErrors`, `isDirty`, `isSubmitting`, `handleSubmit` and `applyServerErrors`.
+  - The initial state is `{ active: true }`, which mirrors the API default.
+  - It revalidates when `locale` changes.
+  - An invalid submit shows a `generic.fix-errors` toast.
+  - The `<form>` element is read lazily from the `FormCard` ref.
+- **`useLeaveGuard(isDirty, () => session.isAuth)`** – warns before a half-filled form is lost. `markSaved()` lifts the guard after a successful create.
+- **`useAxiosUploadProgress`** – `trackUpload` wraps the create call. `uploadProgress` feeds `FormImageUpload`.
+- **`localeOptions`** – built from `supportedLanguages`, with titles from `generic.<code>` translations.
+- **`useBlockingError`** – supplies `submitError`, `reportSubmitError` and `clearSubmitError`. The error renders in `InlineErrorAlert` instead of a toast.
+- **`submitForm`** – clears the previous error and runs `handleSubmit`. It calls `createUser(...)`, passing the request options from `trackUpload`. On success it calls `markSaved()`, shows a success toast and pushes to the `UserTarget` route with the new id. Server errors go to `applyServerErrors`. Errors that can't be mapped to a field go to `reportSubmitError`.
 
 ## Relationships
-
-- **`src/modules/users/schemas.ts`** — imports `usersSchema`, picks `email` + `username`, and extends with the remaining fields to form the page-local `createSchema`.
-- **`src/modules/users/store.ts`** — imports `useUsersStore`; calls `createUser(payload, { requestOptions })` inside `submitForm`.
-- **`src/modules/users/composables/use-role-options.ts`** — imports `useRoleOptions`; reads `grantableRoles()` (to conditionally hide the role select) and `roleOptions()` (select items).
-- **`src/modules/users/tests/user-create-view.spec.ts`** — unit/integration spec that exercises this view's form, validation, and submission paths.
+- **`src/modules/users/store.ts`** – `useUsersStore().createUser` does the creation. The multipart-versus-JSON choice lives in the store, not here.
+- **`src/modules/users/schemas.ts`** – `usersSchema` provides the email and username validation.
+- **`src/modules/users/composables/use-role-options.ts`** – `grantableRoles()` and `roleOptions()` supply the role select. The select is hidden when `grantableRoles()` is empty.
+- **`src/infrastructure/utils/logger.ts`** – no use is visible in this file.
+- **`src/modules/account/views/TwoFactorChallenge.vue`** – no direct interaction is visible in this file.
+- **`src/modules/users/tests/user-create-view.spec.ts`** – the spec for this view. Its contents aren't shown here.
+- **Other collaborators** – `FormCard`, `FormImageUpload`, `InlineErrorAlert`, `useSessionStore`, `useNotificationsStore`, `routerLinkI18n`, and the `UsersList` and `UserTarget` routes.
 
 ## Notes
-
-- **No password field.** The design intent (documented in the module comment) is that the new owner receives an email link to set their own credential; the form displays a note to that effect.
-- **Multipart vs. JSON branching** lives in `createUser` in the store, not here. This file only decides whether to attach `requestOptions` via `trackUpload`.
-- **`formElement` is a getter** (`() => card.value?.formElement`) so the DOM node is resolved at submit time, not while `FormCard` is still mounting. An ESLint suppression is required because TypeScript-ESLint cannot resolve the template-ref's SFC instance type.
-- **Role select is conditionally rendered** (`v-if="grantableRoles().length > 0"`). When the caller has no assignable roles the field disappears entirely.
-- **`active` defaults to `true`** in the initial form state, mirroring the API's `CreateUserRequest.active` default, so the switch reflects what an omitted value would produce.
-- **Navigation on success is fire-and-forget** (`void router.push(…)`). A `NavigationFailure` is handled globally by `router.onError` and must not convert a completed create into an error toast.
+- The `FormCard` back link goes to `UsersList`.
+- Navigation after success is fire-and-forget (`void router.push`). A navigation failure therefore can't turn a completed create into an error toast. vue-router reports such failures through `router.onError`.
+- The `formElement` getter carries an ESLint suppression, because TypeScript-ESLint can't resolve the `FormCard` instance type.
+- Fields have `data-test` attributes (`user-email`, `user-username`, `user-role`, `user-locale`, `user-active`, `user-setup-email-note`, `user-create-submit-error`) for tests.

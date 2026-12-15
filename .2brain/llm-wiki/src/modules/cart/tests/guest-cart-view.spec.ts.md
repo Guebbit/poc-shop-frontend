@@ -1,40 +1,40 @@
 ---
 source: src/modules/cart/tests/guest-cart-view.spec.ts
-sha256: 2093b96033042a661892784cef20c954a2bb049e4ea53a24fa44c4dafd94a2b6
-signature: df75cc8c633bd4d7cbe893db55986826c8e53e50be4d3a6132887ba1bbd08d1d
-generated_at: 2026-11-10T04:06:46.080538+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T11:02:49.561626+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/guest-cart-view.spec.ts
 
 ## Purpose
-
-Vitest spec that mounts `GuestCart.vue` against a real router and a stubbed `searchProducts` endpoint, verifying the guest's view of their cart: empty state, batched pricing, quantity steppers, sign-in redirect, line removal, cart clearing with confirmation, and graceful handling of products that are no longer available.
+Vitest component spec for the guest (not-signed-in) cart page, `GuestCart.vue`. It mounts the component against a real router built from the enabled modules' routes, with the batched products read (`searchProducts`) stubbed. It covers pricing, totals, quantity steppers, sign-in redirect, clearing and removing lines, and the case where a product has disappeared (the line stays, marked unavailable).
 
 ## Key elements
-
-- **`mountPage(lines, catalogue?, gate?)`** — Mounts `GuestCart` with a pre-seeded guest cart, configures the `searchProducts` mock, flushes promises, and returns `{ cart, wrapper }`. The optional `gate` parameter can defer or reject the product read.
-- **`catalogAnswers(catalogue, gate?)`** — Wires `searchProducts` to filter the provided catalogue by the requested `id` array, returning an `orval`-shaped `contractResponse`.
-- **`aProduct(id, price)`** — Minimal `Product` fixture factory (EUR, in-stock, buyable, `NO_PRODUCT_ACTIONS`).
-- **Router** — A `createMemoryHistory` router built from `collectModuleRoutes(enabledModules)`, so the `/en/login?continue=/en/cart` link resolves exactly as in the app.
-- **Test blocks** — `describe` groups: empty cart, pricing/totals, sign-in link, quantity steppers (incl. `MAX_GUEST_LINE_QUANTITY` ceiling), line removal, cart clear (dialog confirm + double-click guard), unavailable/off-sale product handling, and an axe-a11y check.
+- `vi.mock('@api', ...)`: keeps the real `@api` exports and replaces only `searchProducts` with a `vi.fn()`.
+- `router`: memory-history router with `/:locale` and children from `collectModuleRoutes(enabledModules)`, so `Login` resolves as in the app.
+- `aProduct(id, price)`: builds a `Product` (EUR, `NO_PRODUCT_ACTIONS`).
+- `catalogAnswers(catalogue, gate?)`: makes `searchProducts` return only products whose ids were requested in `body.id`, wrapped via `contractResponse(schemas.SearchProductsResponse, ...)` and `asStub`. An optional `gate` delays the answer, or rejects to fail the read.
+- `mountPage(lines, catalogue?, gate?)`: seeds `cart.guestLines`, installs the stub, mounts `GuestCart` with router, vuetify and i18n plugins, attached to `document.body`, and flushes promises. It returns `{ cart, wrapper }`.
+- `beforeEach` / `afterEach`: clear localStorage, create a fresh Pinia, clear mocks, load the `en` locale and navigate to `/en/cart`. Afterwards it unmounts and empties the body.
+- Test groups, selected by `data-test` attributes:
+  - **Empty cart**: shows "Your cart is empty" and makes no server call.
+  - **With lines**: one batched request (`{ id, page: 1, pageSize: n }`), per-line prices, thumbnail → image → placeholder image (`/images/no-image-placeholder.svg`) fallback, total shown only when every line is priced, line and unit counts in the summary, and no checkout button ("Sign in to check out").
+  - **Signing in**: the link goes to `/en/login?continue=/en/cart`.
+  - **Changing lines**: increase and decrease update `guestLines`. Decrease is disabled at 1, increase is disabled at `MAX_GUEST_LINE_QUANTITY`, and the icon buttons have product-named `aria-label`s. Removing the last line brings back the empty state.
+  - **Clearing**: confirms through `useDialogStore().confirm`. It empties the cart on yes and keeps it on no. Two quick clicks ask only once.
+  - **Product no longer there**: the line is kept and marked unavailable with a Remove button, and the other lines are untouched. The rest of this group is not visible.
 
 ## Relationships
-
-- **`src/modules/cart/components/GuestCart.vue`** — The component under test; all assertions target its `data-test` attributes and rendered text.
-- **`src/modules/cart/domain/index.ts`** — Imports `MAX_GUEST_LINE_QUANTITY` to assert the stepper ceiling.
-- **`src/modules/cart/store.ts`** — Imports `useCartStore` to seed `guestLines` and to assert post-interaction state.
-- **`tests/support/stub.ts`** — `asStub` wraps mock return values in the shape the component expects.
-- **`tests/support/unit/axe.ts`** — `axeViolations` runs the accessibility scan against the mounted DOM.
-- **`tests/support/unit/fixtures.ts`** — `NO_PRODUCT_ACTIONS` supplies the empty actions array in product fixtures.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `contractResponse` produces a typed, schema-valid API response envelope.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` registers modules so the router picks up cart routes.
-- **`src/modules/cart/tests/guest-cart.property.spec.ts`** — Sibling spec covering property-based (fuzzed) invariants for the same component; this spec covers concrete, deterministic scenarios.
+- `src/modules/cart/components/GuestCart.vue`: the component under test.
+- `src/modules/cart/store.ts`: `useCartStore` supplies `guestLines`, which the tests seed and assert on.
+- `src/modules/cart/domain/index.ts`: supplies `MAX_GUEST_LINE_QUANTITY` for the upper-bound test.
+- `tests/support/unit/axe.ts`: `axeViolations` is imported for accessibility checks.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time so module routes and registry are in place.
+- `tests/support/stub.ts` (`asStub`) and `tests/support/unit/orval-fixture-schema.ts` (`contractResponse`): build a typed, schema-valid stubbed API response.
+- `src/modules/cart/tests/guest-cart.property.spec.ts`: a sibling spec for the same guest cart. This file has no direct imports from it.
+- `tests/e2e/specs/journeys/cu18-the-wishlist-from-both-doors.cy.ts`: an e2e journey in the same area. There is no direct code link from this file.
 
 ## Notes
-
-- `wireModulesIntoCore()` is called at module top level (outside `beforeEach`) so it runs once for the whole spec file.
-- The `gate` parameter (a `() => Promise<unknown>`) is a deliberate pattern: passing `() => new Promise(() => undefined)` holds the product read open forever, used to test the "no total while unresolved" case; a rejecting promise simulates a read failure.
-- The clear-cart double-click test fires both clicks via `Promise.all` before either dialog resolves, asserting the dialog `confirm` is called exactly once (debounce/guard in the component).
-- `document.body.innerHTML = ''` in `afterEach` is required because `attachTo: document.body` is used for axe and router-link tests.
+- Prices are asserted with the `€` symbol under the `en` locale.
+- Dialog confirmation is spied on per test, after mounting.
+- A never-resolving `gate` is used to simulate a line that has no price yet.

@@ -1,30 +1,28 @@
 ---
 source: src/modules/cart/domain/stock-poll.ts
-sha256: 9429ff09a42eef1e1167f31f7aa784e801edf755742310e124426d8d74853f3a
-signature: aefef4c6254fb81e0ef1815305ad2bdf79669c2be5fd8aaf52de1f1eb5e77dc8
-generated_at: 2026-11-10T03:58:09.558901+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 9429ff09a42eef1e1167f31f7aa784e801edf755742310e124426d8d74853f3a
+context_sha256: 0a476c7684157b632d31fcc5601eda7abdf0e62d8d1d17059a5162174725f55e
+generated_at: 2026-12-14T10:51:37.227658+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/stock-poll.ts
 
 ## Purpose
-
-Pure validation logic for the cart's optional stock-poll interval. It translates the raw `VITE_CART_STOCK_POLL_SECONDS` env value into a timer-safe millisecond delay, or returns `undefined` to signal "polling is off." It reads no environment, starts no timer, and never guesses a default—anything that is not a plain positive whole number of seconds is treated as disabled.
+Defines the one rule for the cart stock poll: how a configured "every N seconds" value becomes a timer delay. It is pure, so it reads no environment and starts no timer. The poll is opt-in. Any value that is not a plain positive whole number of seconds means "off", and no default is guessed.
 
 ## Key elements
-
-- **`stockPollIntervalMs(raw: string | undefined): number | undefined`** — The sole export. Accepts the raw env string (possibly `undefined`), trims it, validates via a digits-only regex (`/^\d+$/`), converts to seconds, multiplies by 1000, and checks against `MAX_TIMER_MS`. Returns the delay in ms, or `undefined` for every invalid case.
-- **`MAX_TIMER_MS`** (`2 147 483 647`) — Module-private constant; the maximum signed 32-bit ms value a browser timer honours. Delays exceeding this are rejected rather than clamped.
+- `stockPollIntervalMs(raw: string | undefined): number | undefined`: Takes the raw knob (`VITE_CART_STOCK_POLL_SECONDS`) and returns the delay in milliseconds, or `undefined` for "no polling".
+  - The input is trimmed. It must match `/^\d+$/`, so forms like `'0x10'`, `'1e1'` and `'+5'` that `Number` would accept are rejected.
+  - Returns `undefined` for unset, blank, `0`, negative, fractional or non-numeric input.
+  - Returns `undefined` if seconds × 1000 exceeds `MAX_TIMER_MS`.
+- `MAX_TIMER_MS` (private, `2_147_483_647`): The longest delay a browser timer honours, a signed 32-bit millisecond count. Beyond it the timer fires immediately, so a poll meant to be rare would hammer the server.
 
 ## Relationships
-
-- **`src/modules/cart/composables/use-cart-stock-poll.ts`** — Consumes `stockPollIntervalMs` to decide whether and how often to schedule the actual stock-check request.
-- **`src/modules/cart/domain/index.ts`** — Barrel file that re-exports this module so callers can import from the domain namespace.
-- **`src/modules/cart/tests/stock-poll-interval.spec.ts`** — Unit tests covering the validation branches (valid numbers, blank, non-numeric, zero, overflow, hex/scientific-notation rejection).
+- `src/modules/cart/composables/use-cart-stock-poll.ts` is the neighbor that handles the polling itself. This file only supplies the interval rule.
+- `src/modules/cart/domain/index.ts` is the domain module's index and sits next to this file in the graph.
+- `src/modules/cart/tests/stock-poll-interval.spec.ts` is the spec covering the interval parsing.
 
 ## Notes
-
-- Validation is deliberately stricter than `Number()`: the digits-only regex rejects hex (`0x10`), scientific notation (`1e1`), and sign-prefixed strings (`+5`). Do not "simplify" to a numeric parse without accepting those forms.
-- The `undefined` return (not `0` or `null`) is the canonical "off" signal. Downstream code should check with `== null` or an explicit `=== undefined` guard.
-- Overflow is handled by returning `undefined`, not by capping to `MAX_TIMER_MS`—a poll that would exceed the timer ceiling is treated as misconfigured and disabled rather than silently accelerated.
+- `undefined` means "polling disabled". Callers must treat it as off rather than substitute a default.
+- Over-long values are disabled, not clamped to the maximum.

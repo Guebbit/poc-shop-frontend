@@ -1,40 +1,54 @@
 ---
 source: src/modules/notifications/tests/store.spec.ts
-sha256: eb7094cab6df6443b44ba4c488eac78787f436a3ae33093eaf263d4fdd76a229
-signature: 551c88a042ff1d59ad139db26cec015580e0a9a56a46d50b434bbbfcad3a3c87
-generated_at: 2026-11-10T04:50:04.914272+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 7c8046c64f2653b01662a221f74e3e85c4aef8462ddb2a7dbd1668e6a15b71cd
+context_sha256: 506e7790c7f4e9f533aace8a79eaec77eb49e3c31cfab70feea4036bc6efc12c
+generated_at: 2026-12-14T11:42:47.831887+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/tests/store.spec.ts
 
 ## Purpose
-
-Integration-style spec for `useNotificationsInboxStore` that verifies how server rows become persistent messages in the vue-toolkit message store, how concurrent reads and stream frames interact, and what each failure mode leaves behind. Transport is mocked (one router keyed on `METHOD /url`), but the generated HTTP client, the toolkit store, and the inbox store under test are all real, so the property under test is their combined behaviour.
+Unit spec for the notifications inbox store (`useNotificationsInboxStore`). It checks how server rows become persistent messages in the toolkit's message store, how refetches (`sync`), stream frames (`receiveCreated`) and the bell's writes change them, and what each failure leaves behind. The transport is mocked. The generated client, the toolkit store and the inbox store are real.
 
 ## Key elements
-
-- **`answers` / `vi.mock('@/infrastructure/http')`** — Module-level mock of `orvalMutator`; each test sets `answers['METHOD /url']` to a canned payload (validated through `parseOrvalFixture`) or a thunk that rejects/acts mid-request.
-- **`row(id, overrides)`** — Factory for a well-formed `Notification` (code `notifications.staff.outbox-dead`) with overridable fields.
-- **`serverHolds(rows)`** — Convenience to set `GET /notifications` to resolve with the given list.
-- **`refusal(status)`** — Returns a thunk that rejects with a shaped error (`status` + `errors[].message`), mimicking `onResponseReject`.
-- **`holdRead(rows)`** — Returns a release function; `GET /notifications` stays pending until the test calls it, enabling overlapping-read scenarios.
-- **`describe('sync', …)`** — Covers passive-header assertion, newest-first ordering, i18n text, quiet vs. toast visibility, in-place row update, auto-hide suppression, removal of server-dropped rows, non-notification message preservation, stream-during-read races, and failed-read recovery.
-- **`describe('a read that is still out when something else happens', …)`** — (truncated) Overlapping-read and stream-interleaving cases using `holdRead`.
-- **`ECHO_CODE` / `echoPreferred`** — A stand-in `AppNotice` whose `describe` echoes the `preferred` languages, used to verify i18n plumbing without a real module code.
-- **`beforeEach`** — Registers module notices, creates a fresh Pinia, clears mocks, seeds default 200-undefined answers for `POST /notifications/read-all` and `DELETE /notifications`, and loads the `en` locale.
+- **`answers`**: a record keyed by `METHOD /url`. Each test sets it before acting. A plain payload is returned as a resolved promise. A function is called instead, so a route can fail or act mid-request.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a router over `answers`. Payloads are parsed through `parseOrvalFixture`, so canned answers must match the real response schema.
+- **`row(id, overrides)`**: builds a `notifications.staff.outbox-dead` notification. Its text includes the row's id, so each row reads differently.
+- **`serverHolds(rows)`**: sets the `GET /notifications` answer to `{ items: rows }`.
+- **`holdRead(rows)`**: makes `GET /notifications` wait until the test releases it, using `Promise.withResolvers`. It returns the release function, which lets reads overlap.
+- **`refusal(status)`**: a rejecting answer shaped like `onResponseReject`'s error (`status` plus `errors: [{ message: 'boom' }]`).
+- **`requests()`**: lists the `METHOD url` calls the mocked transport saw.
+- **`toolkit()`**: returns the toolkit's `useNotificationsStore()`.
+- **`ECHO_CODE` / `echoPreferred`**: a stand-in notice, registered with `registerNotices`. Its text is the `preferred` language list the store passed in.
+- **Setup hooks**:
+  - `beforeAll` wires notices and registers the echo notice.
+  - `beforeEach` creates a fresh Pinia, clears mocks, resets `answers` with defaults for `POST /notifications/read-all` and `DELETE /notifications`, and loads the `en` locale.
+  - `afterEach` restores real timers.
+- **`describe('sync')`** covers:
+  - The read is sent with the `Session-Passive: true` header.
+  - Rows are added as persistent messages, newest first, with text rendered in the reader's language.
+  - Rows already waiting are added quietly, appearing in the bell and not as toasts.
+  - Known rows are updated in place, and a shown toast stays shown.
+  - A quietly added row gets no auto-hide timer.
+  - A toast the reader closed does not come back.
+  - Rows the server dropped are removed locally, with no `DELETE` request.
+  - Non-notification messages are left alone.
+  - A row pushed on the stream mid-read is not treated as dropped, including with two overlapping reads where the older one ends first.
+  - A failed read shows a toast and keeps the existing items.
+- **`describe('a read that is still out when something else happens')`**: starts with a case about a stream-pushed notification surviving overlapping reads. The visible content ends partway through this block.
 
 ## Relationships
-
-- **`src/modules/notifications/store.ts`** — Exports `useNotificationsInboxStore`, the system under test; every `describe` block drives its `sync`, `receiveCreated`, and `receiveC` (truncated) methods.
-- **`src/infrastructure/http/index.ts`** — Exports `orvalMutator`, the HTTP transport this spec intercepts so no real requests are issued; the mock routes every call through `parseOrvalFixture` before resolving.
-- **`tests/support/unit/orval-fixture-schema.ts`** — Exports `parseOrvalFixture`, which validates every canned response against the generated orval response schema, preventing fixture drift from the contract.
-- **`tests/support/unit/wire-modules.ts`** — Exports `wireModulesIntoCore`, called at module scope to register the test modules so that `collectModuleNotices` and `registerNotices` (used in `beforeEach`) have modules to iterate over.
+- Tests `../store` (`useNotificationsInboxStore`: `sync`, `receiveCreated`, `items`, `unreadCount`).
+- Mocks `@/infrastructure/http` (`src/infrastructure/http/index.ts`) and asserts on its `orvalMutator` calls and options.
+- Uses `registerNotices` and the `AppNotice` type from `../notice-registry` to add the echo notice.
+- Uses three helpers from `tests/support/unit/`:
+  - `wire-modules.ts`: `wireModulesIntoCore()` runs at import time.
+  - `wire-notices.ts`: `wireNotices()` runs in `beforeAll`.
+  - `orval-fixture-schema.ts`: `parseOrvalFixture` validates every canned response.
+- Uses `useNotificationsStore`, `EToastType` from `@guebbit/vue-toolkit`, plus `i18n`/`loadLocale` from `@/i18n`, and the `Notification` type from `@types`.
 
 ## Notes
-
-- The mock router key is `METHOD /url` (e.g. `GET /notifications`), not the full config object; any test that needs a dynamic or failing response sets the value to a function instead of a plain object.
-- `parseOrvalFixture` is called inside the mock *and* inside `holdRead`/dynamic thunks, so even "mid-request" answers must conform to the schema.
-- The spec asserts the `Session-Passive: true` header on the sync GET, tying the store's "passive" contract to the transport layer.
-- `vi.useFakeTimers()` / `vi.useRealTimers()` are managed per-test; `afterEach` always restores real timers.
-- The `ECHO_CODE` constant is deliberately outside the real notice-code union; the comment notes the `never` cast at usage sites is intentional.
+- `ECHO_CODE` is deliberately missing from the contract's union, so rows using it are answered unchecked.
+- It follows the same transport-mocked approach as the wishlist store's spec.
+- The `refusal` and mid-read tests rely on function answers, which bypass `parseOrvalFixture` unless the function parses its payload itself, as the overlap tests do.

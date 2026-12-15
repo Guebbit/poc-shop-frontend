@@ -1,38 +1,33 @@
 ---
 source: src/modules/payments/components/OrderReferenceSearch.vue
-sha256: 092bf226133c3f5a8086883c8add2ca1382ade6642893d9edaa2cc40d81af223
-signature: 092bf226133c3f5a8086883c8add2ca1382ade6642893d9edaa2cc40d81af223
-generated_at: 2026-11-10T05:08:07.137431+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 164b8edbe6cca5a3c443b1080f16cd6582b09f42add2e94ab0c5623288bf9c88
+context_sha256: 6f3ddc8080d2475470b3127051f8ba73f6665ed136c9a716c77401f4de678f15
+generated_at: 2026-12-14T12:06:58.515743+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/OrderReferenceSearch.vue
 
 ## Purpose
-
-A single-field lookup widget that lets an admin paste an RF creditor reference (as seen on a bank statement) and resolve it to the order that pays it. The component does **not** navigate itself; it emits the found order's ID so the hosting view decides what "found" means. It is published for any host to mount, because the `payments` module has no `dependsOn` reach into `orders`.
+A single-field lookup that lets an admin paste an RF creditor reference (e.g. from a bank statement line) and find the order it pays. It doesn't navigate itself. It emits the found order's id, and the host decides what to do (the orders list host jumps to `OrderEdit`). It is published only to operators with `create:Payment`.
 
 ## Key elements
-
-- **Dual `<script>` blocks** — a plain `<script>` block declares `name: 'OrderReferenceSearch'` for devtools / `<KeepAlive>`; all logic lives in `<script setup>`.
-- **`search()`** — the sole action. Trims the field, no-ops if blank or `paymentsStore.loading`, calls `paymentsStore.findOrderIdByReference(typed)`, then either emits `found` with the order ID or blocks in place via `useBlockingError`.
-- **`emit('found', orderId)`** — the only output contract. The host (e.g. `OrdersList.vue`) performs any navigation.
-- **`useBlockingError`** — distinguishes a *miss* (`warnSearchNotFound`, non-reporting) from a *real failure* (`reportSearchError`, sends to Faro). Both render through `InlineErrorAlert`; neither emits.
-- **`InlineErrorAlert`** — in-card error surface; no toast is used for either miss or failure.
-- **Button gating** — disabled while the field is blank or `paymentsStore.loading` is true. The component uses its own `<v-btn>` rather than `ListSearchActions` because this is a one-shot lookup, not a persistent list filter.
+- **Named script block**: a plain `<script>` exporting `name: 'OrderReferenceSearch'`, because `<script setup>` can't declare a component name. This gives devtools and `<KeepAlive>` a stable name.
+- **`found` emit**: `found: [orderId: string]`, fired only when a search lands on an order.
+- **`reference`**: a ref holding the typed text. It is cleared after a successful find.
+- **`search()`**: trims the input. It does nothing if the input is blank or the store is `loading`. Otherwise it clears any prior error and calls `paymentsStore.findOrderIdByReference`. A falsy result shows a "not found" warning (`order-reference-search.error-not-found`). A found id clears the field and emits `found`. A rejection goes to `reportSearchError`.
+- **`useBlockingError()`**: supplies `message`, `type`, `report`, `warn` and `clear` for the component's blocked state.
+- **Template**: a `v-card` with a `v-text-field` (Enter triggers search, and typing clears the error), a `v-btn` (disabled while the field is blank or the store is loading), and an `InlineErrorAlert`. All three carry `data-test` attributes: `order-reference-search`, `-input`, `-submit` and `-error`.
 
 ## Relationships
-
-- **`src/modules/payments/store.ts`** — imports `usePaymentsStore`; the component's only store interaction is the single call `findOrderIdByReference`.
-- **`src/modules/orders/views/OrdersList.vue`** — primary consumer: listens for the `found` emit and navigates to the order-edit route.
-- **`src/modules/payments/index.ts`** — re-exports this component as part of the module's public surface.
-- **`src/modules/payments/tests/order-reference-search.spec.ts`** — unit tests for the search, emit, and error paths.
-- **`src/infrastructure/utils/logger.ts`** — reached indirectly: `reportSearchError` (from `useBlockingError`) forwards real failures to the logger / Faro.
-- **`src/modules/payments/views/PaymentsList.vue`** — a potential host that can mount the component to look up an order by reference from within the payments context.
+- `src/modules/payments/store.ts`: uses `usePaymentsStore()` for `findOrderIdByReference` and the `loading` flag.
+- `src/infrastructure/utils/logger.ts`: no direct import here. Error reporting goes through `useBlockingError`, which sits in the neighboring utils.
+- `src/modules/payments/index.ts`: the module entry point, which presumably publishes this component for other hosts to mount.
+- `src/modules/payments/views/PaymentsList.vue`: a neighbor in the dependency graph. This file doesn't import it.
+- `src/modules/payments/tests/order-reference-search.spec.ts`: the spec for this component.
+- Imports `InlineErrorAlert` (`@/ui/molecules`) and `useBlockingError` (`@/infrastructure/utils`).
 
 ## Notes
-
-- The component intentionally has **no route knowledge**. It names no path and performs no navigation; coupling it to a specific route would break the "any host can mount" contract.
-- A *miss* (reference not found) and a *real failure* (network / 500) are both **blocking** — the search does not complete — but differ in tone and whether Faro is notified. Both are rendered inline, never as toasts (see `docs/theory/request-flow.md`).
-- The `reference` ref is cleared only on a successful hit, not on a miss, so the user can retry or correct the input.
-- `data-test` attributes are present on the card, input, button, and error alert for E2E stability.
+- The `payments` module declares no `dependsOn` on `orders`, because hosts may not have `orders`. This is why the component emits an id and names no route.
+- A miss and a real failure both block the search, so both render inline through `InlineErrorAlert` and not as a toast. They differ only in tone and in whether Faro is told: `warn` is used for a miss and `report` for a failure.
+- It deliberately doesn't use `ListSearchActions`. This is a one-shot lookup with no form and no persistent filtered list.

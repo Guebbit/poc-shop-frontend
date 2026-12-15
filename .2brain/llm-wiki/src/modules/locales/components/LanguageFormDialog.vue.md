@@ -1,43 +1,48 @@
 ---
 source: src/modules/locales/components/LanguageFormDialog.vue
-sha256: 7c023742d33f8bcbfd534c8251671a8f6e4dcfc43ad710ea918be65b265e62f4
-signature: d29ee254ff634c56e58d074f54149704284b6429196bcfc016b791e58ac3113f
-generated_at: 2026-11-10T04:38:59.640758+00:00
-model: ollama:qwen3.8:27b
+source_sha256: bc293803c85a7d00ce4054bd3eebb20b87f7373837e7217c20c45cbf7c407686
+context_sha256: ee76ac63562534ac6ed2851958b3d5692e7aa518b47b919393774709fe252139
+generated_at: 2026-12-14T11:23:07.477427+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/components/LanguageFormDialog.vue
 
 ## Purpose
-
-Create-or-edit dialog form for a single language entry in the locales module. It validates input against a schema (selected by create vs. edit mode) via `useStructureFormValidation`, resets its fields on every open, and emits the validated fields upward to whichever parent owns the save request.
+A single create-or-edit dialog for one language. It runs a schema-validated form through `useStructureFormValidation`. It switches between a create schema and an edit schema depending on whether a `language` prop is passed. It resets its fields on every open and emits the saved fields to the parent. It does not handle save errors itself. Two parents share it, and each supplies its own error state through a slot.
 
 ## Key elements
-
-- **`props.language`** — when present, the dialog switches to edit mode (tag disabled, active switch hidden); when absent, it's create mode.
-- **`props.saving`** — disables the submit button while the parent's request is in flight.
-- **`isOpen` (defineModel)** — two-way `v-model` controlling dialog visibility; the parent owns open/close state.
-- **`emit('save', fields)`** — fires after schema validation passes with `{ tag, name, nativeName, direction, active }`.
-- **`useStructureFormValidation`** — drives form state, per-field errors, and the `handleSubmit` / `applyServerErrors` / `setForm` helpers. Schema is a `computed` that picks between `localesLanguageSchema` and `localesLanguageEditSchema`.
-- **`watch(isOpen, …)`** — refills the form from `props.language` (or defaults) every time the dialog opens, so stale values never leak between uses.
-- **`directionOptions`** — computed pair of `{ value: 'ltr'|'rtl', title }` for the direction select, i18n-labelled.
-- **`defineExpose({ applyServerErrors })`** — lets a parent map a server-side refusal onto a specific form field.
-- **`<slot name="error">`** — reserved for the parent's post-validation failure message (e.g. duplicate tag, transport error).
-- **Template** — `DialogShell` → `v-card` → native `<form>` with `v-text-field` (tag, name, nativeName), `v-select` (direction), `v-switch` (active, create-only), and cancel/save buttons.
+- **Props**
+  - `language?` is the language being edited. If it is absent, the dialog creates one.
+  - `saving?` disables and shows loading on the submit button while the parent's save is in flight.
+- **`v-model` (`isOpen`)** is a required boolean. The parent owns the open state.
+- **Emit `save`** carries `{ tag, name, nativeName, direction, active }`. `tag` only matters on create.
+- **`isEdit`** is a computed flag that is true when `language` is defined.
+- **Form setup**
+  - `useStructureFormValidation` is given defaults `{tag:'', name:'', nativeName:'', direction:'ltr', active:true}`.
+  - The schema is `localesLanguageEditSchema` when editing and `localesLanguageSchema` when creating.
+  - It revalidates when the i18n `locale` changes.
+  - On invalid input it shows a toast with `generic.fix-errors`.
+- **`watch(isOpen)`** calls `setForm` from `props.language`, or from the defaults, each time the dialog opens.
+- **`directionOptions`** offers `ltr` and `rtl`, with titles from i18n.
+- **`handleSave`** calls `handleSubmit`, which emits `save` only if validation passes.
+- **`defineExpose({ applyServerErrors })`** lets the parent put a server refusal on a specific field.
+- **Template**
+  - It renders inside `DialogShell`, which provides `titleId`. The max width is `DIALOG_MAX_WIDTH.form`.
+  - Fields are tag, name, native name, a direction select, and an active switch.
+  - Field errors are bound with `fieldErrorProps`, and only when `showFormErrors` is true.
+  - The `error` slot sits above the buttons.
+  - `data-test` hooks: `language-form`, `language-tag`, `language-name`, `language-native-name`, `language-active`, `language-save`.
 
 ## Relationships
-
-- **`src/modules/locales/schemas.ts`** — imports `localesLanguageSchema` and `localesLanguageEditSchema`; the two differ only in whether `tag` is required.
-- **`src/modules/locales/views/LocalesList.vue`** — parent for the per-row edit dialog; passes a `language` prop and renders its own `InlineErrorAlert` into the `error` slot.
-- **`src/modules/locales/views/LocalesDictionary.vue`** — parent for the "add language" dialog; passes no `language`, uses create mode.
-- **`src/modules/locales/tests/form-dialogs.spec.ts`** — unit/integration specs covering validation, reset-on-open, and emit behavior.
+- `src/modules/locales/schemas.ts` supplies `localesLanguageSchema` and `localesLanguageEditSchema`.
+- `src/modules/locales/views/LocalesList.vue` uses this dialog for row edits. `src/modules/locales/views/LocalesDictionary.vue` uses it to add a language. Each fills the `error` slot with its own `InlineErrorAlert`, controls `v-model` and `saving`, and handles `save`.
+- `src/modules/locales/tests/form-dialogs.spec.ts` covers the dialog, presumably through the `data-test` hooks.
+- It imports `DialogShell`, `DIALOG_MAX_WIDTH`, `fieldErrorProps`, the `Language` and `LocaleDirection` types, and `useNotificationsStore` and `useStructureFormValidation` from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- **Two schemas, not one with a conditional rule.** A "sometimes-required" field is considered unreadable as a rule, so create and edit each get their own schema.
-- **Reset on open, not on mount.** The dialog is a single reused instance per page; the `watch(isOpen)` guard prevents yesterday's values appearing in a fresh create.
-- **`tag` is disabled on edit, not hidden.** It's what every other locale entry references, so the API keeps it immutable and the UI surfaces it read-only.
-- **`active` switch is create-only.** Existing languages are toggled via dedicated board buttons (`POST …/activate` / `…/deactivate`), not through this form.
-- **Submit button is never disabled on validity.** Invalid fields trigger inline error messages on submit rather than a greyed-out button, keeping the affordance discoverable.
-- **`revalidateOn: locale`** — the form re-runs validation whenever the i18n locale changes, so translated error messages appear immediately.
-- **No error handling of its own.** All save-side failures (duplicate tag, network) are the parent's responsibility; this dialog only handles *field-level* validation and exposes `applyServerErrors` for the parent to use.
+- **Tag handling:** the tag field is disabled on edit because every entry references it and the API keeps it immutable. Create and edit use two separate schemas rather than one with a conditional rule.
+- **Active switch:** it only appears on create. An existing language is activated or deactivated by its own buttons on the board (`POST …/activate`, `…/deactivate`).
+- **Reset on open:** the form refills on each open, not on mount. The dialog is one reused instance, so old values must not carry into a new create.
+- **Submit button:** it is never disabled on validity, only while `saving`. `handleSubmit` shows the error messages instead.
+- **Server errors:** the parent calls `applyServerErrors` on the exposed ref. The parent blocks the dialog only when that call returns false.

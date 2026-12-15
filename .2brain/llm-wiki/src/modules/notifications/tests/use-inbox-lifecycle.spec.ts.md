@@ -1,41 +1,42 @@
 ---
 source: src/modules/notifications/tests/use-inbox-lifecycle.spec.ts
-sha256: f32e6d251a62c393169b6578da5ed1b2242d3b8b6624f72879a1ae4acbb206d8
-signature: c3bbadd270a0bec546a5ba2436cae23d7fe76b447f02f74b1e1f2bf885d84d1c
-generated_at: 2026-11-10T04:50:18.420675+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 5fc74894aad838afa0c56e325fbf2b6721abc6733b54eb914e9c1ace61fcdcba
+context_sha256: 74f6faca0a31d43294941adeadf4c670bff0b05e5c07a3bfdd64aaa5d1e8e226
+generated_at: 2026-12-14T11:42:56.209724+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/tests/use-inbox-lifecycle.spec.ts
 
 ## Purpose
-
-Vitest spec for the `useInboxLifecycle` composable. It verifies the full wiring contract: which SSE URL and event names are opened, that every (re)open triggers a fresh inbox read, how each stream frame mutates the inbox store, and that session teardown or component unmount tears down the stream and clears notifications. The SSE client itself is mocked; the test owns the *interaction* assertions.
+Vitest spec for the inbox lifecycle in `useInboxLifecycle`. It covers who gets an inbox and a live stream, what each stream frame does, and what ends the stream. The SSE client and the HTTP mutator are mocked. The file therefore tests the wiring: which URL and events are opened, that every (re)open is followed by a read, and that a person leaving takes their notifications with them.
 
 ## Key elements
-
-- **`createSseClient` (mocked)** — Factory returning `{ close }`. Parameters are declared but ignored in the body so `mock.calls` retains full tuple typing for assertion purposes.
-- **`close` (shared mock)** — A single `vi.fn()` every mocked stream instance shares, allowing `toHaveBeenCalledTimes` assertions regardless of which stream opened.
-- **`orvalMutator` (mocked via `@/infrastructure/http`)** — Returns `parseOrvalFixture(…)` or rejects with `readFailure`, letting each test control the inbox payload and simulate HTTP errors.
-- **`row(id)`** — Builds a minimal `Notification` fixture (code `notifications.staff.outbox-dead`, audience `own`).
-- **`signIn(id)`** — Populates the session store with a token and viewer so the composable treats the user as authenticated.
-- **`start()`** — Runs `useInboxLifecycle()` inside a fresh `effectScope`, mirroring a component's `setup`.
-- **`lastCallbacks()`** — Shorthand for the callbacks object of the most recently opened stream.
-- **`readCount()`** — Counts `orvalMutator` calls to assert read frequency.
-- **`open()`** — Signs in, starts the composable, flushes promises, and returns the active stream's callbacks.
-- **Test groups** — `a guest`, `a signed-in person`, `the stream's frames`, `the end of a session`, `a language switch`.
+- `createSseClient` mock: a `vi.fn` that returns `{ close }`. Its parameters are declared but unused, so `mock.calls` stays typed and assertions on what the composable passed type-check. `@/infrastructure/create-sse-client` is mocked to delegate to it.
+- `close`: the shared fake stream `close`, used to assert the stream was closed.
+- `orvalMutator` mock (from `@/infrastructure/http`): answers `GET /notifications` with `inboxOnServer`, wrapped by `parseOrvalFixture`. It rejects with `readFailure` when that is set.
+- `inboxOnServer` / `readFailure`: per-test server state, reset in `beforeEach`.
+- `row(id)`: builds a `Notification` fixture.
+- `signIn(id)`: signs in via `signInForTest()` and sets `session.viewer` to a customer.
+- `start()`: runs `useInboxLifecycle()` inside an `effectScope`. `afterEach` stops that scope.
+- `lastCallbacks()` / `open()`: return the `SseClientCallbacks` of the most recently opened stream. `open()` signs in and starts first.
+- `readCount()`: the number of `orvalMutator` calls.
+- Test groups:
+  - **A guest**: no read, no stream, and `mayRead` is false.
+  - **A signed-in person**: the inbox is read and the stream opens on a URL ending `/notifications/stream`, with the events `notifications.created`, `notifications.deleted` and `notifications.read`. Each `onOpen` triggers another read. A failed read shows an error toast in the toolkit notifications store.
+  - **The stream's frames**: `created` adds an item, `deleted` removes by id, and `read` sets `unreadCount` to 0.
+  - **The end of a session**: sign-out closes the stream and empties the items. Switching to another user closes the old stream, opens a second one and loads the new inbox. Stopping the scope closes the stream.
+  - **A language switch**: after `loadLocale('it')`, item text is re-rendered in Italian.
 
 ## Relationships
-
-- **`src/modules/notifications/composables/use-inbox-lifecycle.ts`** — The system under test; imported and invoked inside `start()`.
-- **`src/modules/notifications/store.ts`** — `useNotificationsInboxStore` is read after every action to assert items, `unreadCount`, and clearing.
-- **`src/infrastructure/http/index.ts`** — `orvalMutator` is mocked at the module level so all HTTP reads flow through the controllable fake.
-- **`tests/support/unit/wire-modules.ts`** — `wireModulesIntoCore()` is called once at module scope to register DI bindings before any test runs.
-- **`tests/support/unit/orval-fixture-schema.ts`** — `parseOrvalFixture` converts the mutable `inboxOnServer` array into the exact response shape the composable expects, per request method and URL.
+- Tests `useInboxLifecycle` from `../composables/use-inbox-lifecycle`.
+- Reads state from `useNotificationsInboxStore` in `../store` (`items`, `unreadCount`).
+- Replaces `orvalMutator` in `src/infrastructure/http`.
+- Uses the test helpers `wire-modules.ts` (`wireModulesIntoCore`), `wire-notices.ts` (`wireNotices`), `orval-fixture-schema.ts` (`parseOrvalFixture`) and `fake-session.ts` (`signInForTest`, `signOutForTest`).
+- Also uses `useSessionStore`, `loadLocale`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
 
 ## Notes
-
-- `wireModulesIntoCore()` runs at **module import time**, not inside a `beforeEach`. If other specs in the same file relied on a different wiring, they would collide.
-- The shared `close` `vi.fn()` means you cannot distinguish which stream instance was closed; assertions are on total call count.
-- `loadLocale('en')` is called in `beforeEach` and explicitly reset in the language-switch test; forgetting the reset would leak locale state into subsequent runs.
-- The composable is executed via `effectScope.run`, so its reactive effects are bound to the scope. `scope.stop()` in `afterEach` is the teardown mechanism the "component goes away" test exercises.
+- `wireModulesIntoCore()` runs at import time and `wireNotices` runs in `beforeAll`.
+- `beforeEach` creates a fresh Pinia, clears all mocks and awaits `loadLocale('en')`.
+- The language test switches back to `'en'` at its end.
+- The read-on-reopen test exists because "a missed frame is never replayed".

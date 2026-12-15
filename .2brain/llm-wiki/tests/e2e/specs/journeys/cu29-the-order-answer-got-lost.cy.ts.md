@@ -1,37 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/cu29-the-order-answer-got-lost.cy.ts
-sha256: 42894de63242f147a30658fb48060898e72de021564c1bb2ec32abfb251da9f0
-signature: e9b96ab59ffe7fc6ca69fd46cf9251c3d548de09e8288f75adf1b52646c25790
-generated_at: 2026-11-10T06:59:01.630703+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e3157c901c35ba8fc8502ff733ad7d52cdd331e3e91fab135d00a3dafc3ff6ad
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T13:58:24.447323+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/cu29-the-order-answer-got-lost.cy.ts
 
 ## Purpose
-
-End-to-end test for use case CU29: the server successfully places an order but the response is lost in transit (replaced by a 502). Verifies that the customer can press "Place order" again and the API, honoring the `Idempotency-Key`, returns the *first* order instead of creating a duplicate. The test asserts order count, request identity (key + body), and cart consumption via API reads, not UI state.
+A Cypress end-to-end journey (CU29) that checks checkout idempotency. The server places an order but the response is replaced with a 502, so the browser reports a failure. When the customer presses "Place order" again, the second request must return the first order instead of creating another. The file declares `// requires-module: account, cart, inventory, orders, products`.
 
 ## Key elements
-
-- **`OrdersPage`** (local interface) — shape of the paginated `GET /orders` response used for counting.
-- **`orderCount()`** (local helper) — calls `GET /orders?pageSize=1` as the logged-in user and returns `meta.totalItems` as a `Cypress.Chainable<number>`.
-- **`describe` / `it` block** — single test that:
-  1. Logs in, adds a product to cart, selects `pickup` shipping, and records the pre-existing order count.
-  2. Intercepts `POST **/cart/checkout` to let the real request through, then swaps the first response to a 502 (simulating a lost answer).
-  3. Asserts the UI shows the checkout error, but the API count incremented by one.
-  4. Clicks checkout a second time, asserts the order detail page appears, the count did *not* increment further, and both intercepted requests carried the identical `Idempotency-Key` and body.
-  5. Confirms the cart is empty both in the DOM and via `GET /cart`.
-- **`beforeEach`** — visits the site, calls `cy.restore()` (seeds a clean state), and re-visits.
+- `OrdersPage` — local interface for the `/orders` list response (`items`, `meta.totalItems`).
+- `orderCount()` — helper that calls `GET /orders?pageSize=1` as `user` through `cy.apiAs` and yields `meta.totalItems`, or 0 if there is no page.
+- `describe('CU29 · …')` — has a `beforeEach` and one test, "lets the customer press again, and the second press is the first order, placed once".
+- `beforeEach` — runs `cy.visit('/en')`, then `cy.restore()`, then `cy.visit('/en')` again.
+- Test flow:
+  1. Log in as `user`, add `product.rich` to the cart, go to the cart, pick the `pickup` shipping method (no address needed), and record the order count.
+  2. Install a `cy.intercept` on `POST **/cart/checkout`. It records each request's `idempotency-key` header and JSON body. On the first request only, it uses `request.on('response', r => r.send(502))`. The real server therefore applies the request and only the answer is swapped.
+  3. Click checkout and assert `cart-checkout-error` appears. Read the order count back through the API and assert it is `before + 1`.
+  4. Click checkout again and assert `#order-target` exists, meaning the customer landed on the order.
+  5. Assert the order count is still `before + 1`. Assert two requests were captured, the first had a non-empty key, and the second deep-equals the first (same key and body). Assert the cart UI has no `cart-item` and `GET /cart` returns zero items.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — imports `addToCartFromStorefront` to populate the cart from the storefront in one step, avoiding a manual add-to-cart flow.
+- Imports `addToCartFromStorefront` from `tests/support/e2e/steps.ts` to put the product in the basket via the storefront.
 
 ## Notes
-
-- The intercept deliberately uses the `response` event handler (`request.on('response', …)`) rather than `cy.intercept`'s static reply, so the real backend *does* process the request before the status is swapped. This is what makes "applied, then lost" a faithful simulation.
-- Idempotency is verified by comparing the two intercepted requests' `Idempotency-Key` header and JSON body via `deep.equal`, not by any UI indicator.
-- The test requires the modules `account`, `cart`, `inventory`, `orders`, and `products` (declared in the top comment as `requires-module`).
-- `pickup` shipping is chosen specifically because it needs no address entry, keeping the checkout button enabled without extra form steps.
-- No payment / card budget is involved; the test exercises the order-placement idempotency path only.
+- The network is not stubbed in the sense of faking the backend. `cy.intercept` lets the real request through, so the backend applies it. Server-side effects are verified through the API, not through what the page shows.
+- No payment is made, so no card budget is spent.
+- The file's doc comment refers to CU28 as using the same approach.
+- `orders.before` is stored in an object and set inside a `.then`, so it is read later in the Cypress command queue.

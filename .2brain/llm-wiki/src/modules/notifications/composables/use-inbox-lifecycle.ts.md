@@ -1,37 +1,41 @@
 ---
 source: src/modules/notifications/composables/use-inbox-lifecycle.ts
-sha256: 6b98dd67de088cd688733920693d7667d5655097348e1e0ab6acefb5a5e42c8d
-signature: f6600f053bded865446a16e14b5769b7697be015ba92fcc04392a0897d43c631
-generated_at: 2026-11-10T04:48:00.688894+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 345f1d33d52ac71abdef83e69268692ceca3c07adf2654eb7c86d299b62fe30c
+context_sha256: bd7df8c00a8bdac70c3e97d24b28f8103468918ac514ebd5adfb4a311024f986
+generated_at: 2026-12-14T11:40:14.424290+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/notifications/composables/use-inbox-lifecycle.ts
 
 ## Purpose
-
-Vue composable that ties the notifications inbox to the signed-in session: it opens a Server-Sent Events stream and performs an initial read when an authenticated user is present, closes the stream and resets the inbox when the user leaves or switches accounts, and re-translates all notifications when the locale changes. It is meant to be called once from a long-lived shell component.
+Keeps the notifications inbox in step with the signed-in person. While a signed-in session exists, it fetches the inbox and holds the live SSE stream open. When that person leaves or changes, it closes the stream and empties the inbox, so the next person never sees someone else's notifications. It also re-translates all notifications when the UI language changes.
 
 ## Key elements
-
-- **`useInboxLifecycle()`** (exported) — Entry point. Returns a `ComputedRef<boolean>` (`mayRead`) indicating whether the current session can see notifications. Internally wires up the SSE stream, inbox sync, and watchers.
-- **`streamUrl()`** — Builds the absolute SSE endpoint by appending `/notifications/stream` to the REST base URL (honours `API_URL` override; does **not** use the `API_SSE` override).
-- **`NOTIFICATION_EVENT_NAMES`** — Derived from `NOTIFICATIONS_CHANNELS`; the three event names the stream emits (`notifications.created`, `notifications.deleted`, `notifications.read`).
-- **`handlers`** (local) — Maps each event name to the corresponding inbox-store method (`receiveCreated`, `receiveDeleted`, `receiveRead`).
-- **`start()` / `closeStream()` / `refresh()`** (local) — Lifecycle helpers: `start` performs a fresh read then opens the SSE client; `closeStream` tears it down; `refresh` calls `inbox.sync()`.
-- **`watch` on viewer id** — Keyed on `session.viewer?.id` (or `undefined`). On every change it closes the stream, resets the inbox, and restarts if a viewer is present. `{ immediate: true }` handles a restored session.
-- **`watch` on `i18n.global.locale.value`** — Triggers `inbox.retranslate` so notification text follows the active locale.
-- **`onScopeDispose(closeStream)`** — Ensures the stream is closed when the owning component unmounts.
+- **`useInboxLifecycle()`**: the only export. Call it once from a component that lives as long as the app shell. It returns a `ComputedRef<boolean>` saying whether the session may read notifications. This is `session.isAuth`, and no permission is checked.
+- **`NOTIFICATION_EVENT_NAMES`**: the values of the generated `NOTIFICATIONS_CHANNELS` constant. These are the events `GET /notifications/stream` sends.
+- **`streamUrl()`**: builds `${instance.defaults.baseURL}/notifications/stream` from the REST client's base URL.
+- **`handlers`**: maps each stream event to an inbox store action:
+  - `notifications.created` → `receiveCreated`
+  - `notifications.deleted` → `receiveDeleted`
+  - `notifications.read` → `receiveRead`
+- **`refresh()`**: fires `inbox.sync()` without awaiting it. The store reports its own failures.
+- **`start()`**: calls `refresh()`, then opens the stream with `createSseClient`. `onOpen` calls `refresh` again, and `onEvent` dispatches to `handlers`.
+- **`closeStream()`**: closes the current stream, if any, and clears the reference.
+- **Watchers**:
+  - The first watches the signed-in person's id, or `undefined` when `mayRead` is false. On every change it closes the stream and calls `inbox.reset()`. If there is an id, it calls `start()`. It runs `immediate`, so an already-restored session is handled.
+  - The second watches `i18n.global.locale.value` and calls `inbox.retranslate`.
+- `onScopeDispose(closeStream)` closes the stream when the owning scope is disposed.
 
 ## Relationships
-
-- **`store.ts`** — Imports `useNotificationsInboxStore`; all stream events and the initial read are written through its `sync`, `receiveCreated`, `receiveDeleted`, `receiveRead`, `retranslate`, and `reset` methods.
-- **`NotificationsBell.vue`** — Expected consumer. The JSDoc directs callers to invoke `useInboxLifecycle` from a component that lives as long as the app shell; the bell component fits that role and reads the returned `mayRead` ref for rendering.
-- **`use-inbox-lifecycle.spec.ts`** — Unit-test file that exercises the composable's watchers, stream open/close behaviour, and locale re-translation logic.
+- **`src/modules/notifications/store.ts`**: uses `useNotificationsInboxStore` for `sync`, `reset`, `retranslate`, `receiveCreated`, `receiveDeleted` and `receiveRead`.
+- Outside the listed graph neighbors, it also imports the session store, the SSE client factory, the REST client, `i18n` and the generated `@types` channel names and `SseEventPayload` type.
+- The neighbors `src/modules/notifications/components/NotificationsBell.vue` and `src/modules/notifications/index.ts` are not referenced in this file's content.
+- `src/modules/notifications/tests/use-inbox-lifecycle.spec.ts` sits next to it in the dependency graph, and presumably tests this composable.
 
 ## Notes
-
-- The SSE stream is **not replayable**: any event written while the stream is closed is lost, so every `(re)open` is preceded by a fresh `inbox.sync()` read. This is the central invariant the module enforces.
-- `mayRead` is a simple `session.isAuth` check — no permission/role query is made. Every signed-in account (including staff) gets an inbox; guests do not.
-- The `onEvent` callback uses a type assertion (`handlers[name] as …`) because the compiler cannot correlate the generic `name`/`payload` pair; the cast is safe by construction.
-- The floating promise from `inbox.sync()` inside `refresh` is intentionally suppressed (eslint-disable); the store handles its own error reporting.
+- The stream only carries events written while it is open. Every open or reopen is followed by a fresh `sync()`, because frames written while it was down are never replayed.
+- Switching straight from one account to another restarts the inbox, because the watcher is keyed on the person's id rather than on a signed-in flag.
+- The stream URL derives from the REST base URL, which honours the runtime `API_URL` override. The observability stream's `API_SSE` override does not apply.
+- The `onEvent` handler casts `handlers[name]`, because TypeScript can't correlate the generic name and payload pair.
+- Further background is in `docs/modules/notifications.md`.

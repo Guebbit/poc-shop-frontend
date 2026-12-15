@@ -1,35 +1,44 @@
 ---
 source: src/modules/stats/tests/views.spec.ts
-sha256: c9d4a65e35ee8b84fd6cdefd944a65e44fc8cdd94e2279fa90f93259ecb9cd6f
-signature: eef24ff720c666f7153a1b0931eb9add7d8c2dd25fb99cd363c9687309a98481
-generated_at: 2026-11-10T05:53:02.048107+00:00
-model: ollama:qwen3.8:27b
+source_sha256: c9d4a65e35ee8b84fd6cdefd944a65e44fc8cdd94e2279fa90f93259ecb9cd6f
+context_sha256: a4fb7dc391ccf684b16e9d49c5105c444c3e2cb5b9bba09d2611618bbcdfeddc
+generated_at: 2026-12-14T12:55:07.260660+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/tests/views.spec.ts
 
 ## Purpose
-Integration-level Vitest spec for the two stats page views (`StatsDashboard`, `StatsProductSales`). It mounts each page against a real router, a fresh Pinia store (with its load methods stubbed), Vuetify, and i18n, then asserts on the period passed to the store, error rendering, link targets, and empty-state display. The composable blocks these pages use have their own dedicated specs.
+Vitest spec for the two stats pages, `StatsDashboard` and `StatsProductSales`, with the stats store stubbed and the chart component replaced by a marker. It covers when each page loads, which period it loads with, what a failed load looks like, and where a product page links. The blocks the pages compose are tested in their own specs.
 
 ## Key elements
-- **`makeRouter()`** – Builds a memory-history router containing the full module route tree (`collectModuleRoutes(enabledModules)`) plus a stub `SalesOrders` route the stats pages link to.
-- **`MermaidStub`** – A minimal component (`<pre data-test="stub-chart" />`) that replaces `MermaidChart` so no real chart renders in tests.
-- **`SERIES`** – A `ProductSeries` fixture (product "p1", one bucket, `timeZone: 'Europe/Rome'`) reused across product-page tests.
-- **`mountDashboard(router, url?)`** – Navigates the router, mounts `StatsDashboard` with plugins/stubs, flushes promises, and returns the settled wrapper.
-- **`mountProduct(router, url)`** – Same pattern for `StatsProductSales`, passing `productId: 'p1'` as a prop.
-- **`answerProductWith(series)`** – Stubs `useStatsStore().loadProductSales` to set `store.productSeries` and resolve with the given series; returns the spy for call assertions.
-- **`describe('StatsDashboard')`** – Four tests: default 30-day period, URL-carried period, preset re-trigger, and failure alert rendering.
-- **`describe('StatsProductSales')`** – Four tests: product title from series, "view orders" link with query params, sold-nothing empty state, and URL query staying in sync with the displayed period.
+- `makeRouter()` builds a memory-history router. It uses the real module routes (`collectModuleRoutes(enabledModules)`) under `/:locale`, plus a stand-in `SalesOrders` route at `sales/orders`, because this module only links to that page.
+- `MermaidStub` replaces `MermaidChart` with `<pre data-test="stub-chart">`.
+- `SERIES` is a sample `ProductSeries`. It is for product `p1`, titled "Kibble", with one bucket (3 ordered, 1 reversed) and Europe/Rome day buckets.
+- `mountDashboard(router, url)` and `mountProduct(router, url)` push the URL, mount the page with the router, Vuetify and i18n plugins and the chart stub, then `flushPromises()`. `mountProduct` passes `productId: 'p1'`.
+- `answerProductWith(series)` spies on `store.loadProductSales`. The spy sets `store.productSeries` and resolves with the series.
+- `beforeEach` sets a fresh Pinia and loads the `en` locale.
+
+`StatsDashboard` tests:
+- With no period in the URL, `loadDashboard` is called once with `interval: 'day'` and a `to`/`from` span of 29 days, i.e. the last 30 days.
+- A period in the query string (`from`, `to`, `interval`) is passed to `loadDashboard` unchanged.
+- Clicking `[data-test=stats-preset-last-7]` triggers a second load with a `day` interval.
+- A rejected load, built with `aProblem(500, ...)`, shows its message in `[data-test=stats-load-error]`.
+
+`StatsProductSales` tests:
+- The page calls `loadProductSales('p1', period)` using the period from the URL and renders the title in `[data-test=product-title]`.
+- `[data-test=view-orders]` links to `/sales/orders` with `productId`, `paidFrom` and `paidTo` in the query.
+- If the product sold nothing, `[data-test=sold-nothing]` appears. With no frozen title, the product id is shown instead.
+- The router's current query keeps `from`, `to` and `interval` in step with the period shown.
 
 ## Relationships
-- **`src/modules/stats/store.ts`** – Imports `useStatsStore`; each test stubs either `loadDashboard` or `loadProductSales` and asserts on the arguments the page passes in.
-- **`src/modules/stats/views/StatsDashboard.vue`** – Component under test in the first `describe` block.
-- **`src/modules/stats/views/StatsProductSales.vue`** – Component under test in the second `describe` block.
-- **`tests/support/unit/fixtures.ts`** – Provides `aProblem` to construct the 500-error object used in the failure-rendering test.
-- **`tests/support/unit/wire-modules.ts`** – `wireModulesIntoCore()` is called once at module scope so that `collectModuleRoutes` (invoked inside `makeRouter`) sees the modules registered.
+- `src/modules/stats/store.ts`: `useStatsStore` is imported, and its `loadDashboard` and `loadProductSales` actions are spied on. The test also sets `productSeries` directly.
+- `src/modules/stats/views/StatsDashboard.vue` and `src/modules/stats/views/StatsProductSales.vue`: the components under test.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time so the module registry is wired before the routes are collected.
+- `tests/support/unit/fixtures.ts`: supplies `aProblem` to build the rejected error.
+- `tests/unit/app/development-panel.spec.ts`: no interaction is visible in this file.
 
 ## Notes
-- `wireModulesIntoCore()` runs at import time (top-level), not inside `beforeEach`; it is a one-shot side-effect that populates the module registry before any router is built.
-- The `SalesOrders` route in `makeRouter` is a placeholder (`component: RouterView`); the stats module only produces a link to it and never renders it, so a real orders component is unnecessary.
-- Store state is reset per test via `setActivePinia(createPinia())` in `beforeEach`, but the spies are created per-test (inside each `it`), not shared.
-- The `SERIES` fixture's single bucket timestamp (`2026-09-30T22:00:00Z`) maps to Oct 1 in `Europe/Rome`, matching the stated `from` date—useful context if bucket-boundary logic is ever asserted more precisely.
+- The tests return promises instead of using `async/await`.
+- The dashboard's default period is checked as a 29-day difference between `to` and `from`, which equals a 30-day inclusive range.
+- Because the router uses the real module routes, the tests depend on the enabled-modules configuration as well as the views.

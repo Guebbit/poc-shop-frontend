@@ -1,43 +1,38 @@
 ---
 source: tests/unit/infrastructure/http/http-validate-responses.spec.ts
-sha256: 993322818eda23ea7ec69f62e2c4568c72bfa11a3a4b3b2781841aded2f78990
-signature: d486b3982b457c4f83951c1c622c0c3aba8893405888afd60282c7aea2e6644b
-generated_at: 2026-11-10T07:58:00.769470+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 4a198bf5490dbd9834198a46f025f8c54893b15ce9ac39e94407095005f221d8
+context_sha256: 34818d25dc6c6cca5b4c3d7fbcb1b2dfb9a7d0ef2ed52379f8fc649069108dcf
+generated_at: 2026-12-14T14:46:06.293006+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/http-validate-responses.spec.ts
 
 ## Purpose
-
-Tests the `orvalMutator` contract-validation layer (gated by `VITE_VALIDATE_RESPONSES`) against a real MSW-intercepted HTTP server, exercising the full interceptor chain that a stubbed axios adapter would bypass. Covers default-on/off behavior by MODE, RFC 9457 problem handling, schema pass/fail, 204/202 short-circuits, blob/text exemptions, error-envelope shape, Faro diagnostic reporting, and the PROD report-only mode.
+Unit tests for `orvalMutator`'s response contract-validation layer (`VITE_VALIDATE_RESPONSES`). The tests run against a real msw-backed HTTP server rather than a stubbed axios adapter, so requests go through the interceptor chain the mutator actually uses. The file is gated with `// requires-module: account`.
 
 ## Key elements
-
-- **`loadHttp()`** — Resets all modules, stubs `VITE_API_URL`, dynamically imports `@/infrastructure/http`, `response-schema-map`, `@/kernel/registry`, and `@/modules`, then awaits `loadResponseSchemas(collectModuleResponseSchemas(enabledModules))` before returning the `httpModule`. Without this wiring, `resolveResponseSchema` returns `undefined` and validation silently no-ops.
-- **`API`** — Constant `'http://api.test'`, the origin all MSW handlers match against.
-- **`beforeEach`** — Activates a fresh Pinia instance so the observability store is isolated per test.
-- **`describe('orvalMutator contract validation')`** — Contains ~13 `it` blocks covering:
-  - Default OFF in Vitest (`MODE === 'test'`), even in DEV.
-  - Default ON outside Vitest (production build), letting stores trust the body.
-  - `Accept: application/problem+json` header is sent; 4xx problem bodies reach the caller as parsed objects.
-  - Text-mode (`responseType: 'text'`) responses are still recognized as problem+json.
-  - 204 and bodiless 202 resolve to `undefined` without triggering a schema check.
-  - Blob downloads skip validation entirely.
-  - Valid schema → resolves; missing required field → rejects with generic `{ code: 'CONTRACT_MISMATCH' }` envelope (status 0).
-  - Undeclared (extra) field → same generic envelope (strict schema).
-  - Full field-level diagnostic is reported to Faro via `useObservabilityStore().captureException`, separate from the caller-facing envelope.
-  - `VITE_VALIDATE_RESPONSES=false` → never validates.
-  - PROD report-only mode (`VITE_CONTRACT_THROW` unset) → strips offending fields and resolves instead of rejecting.
+- `API` — constant origin (`http://api.test`) for the stub API.
+- `loadHttp()` — helper that calls `vi.resetModules()`, stubs `VITE_API_URL`, and dynamically imports `@/infrastructure/http`, `response-schema-map`, `@/kernel/registry` and `@/modules`. It then awaits `loadResponseSchemas(collectModuleResponseSchemas(enabledModules))`, runs `installInterceptors`, and resolves with the fresh http module. This mirrors the boot wiring in `src/main.ts`.
+- `beforeEach` — sets a fresh Pinia (`setActivePinia(createPinia())`).
+- `describe('orvalMutator contract validation')` — the tests, which cover:
+  - **Defaults:** validation is off under Vitest (MODE is `test`) and on when `MODE` is stubbed to `production`.
+  - **Problem responses:** the request sends `Accept: application/problem+json`. Rejections carry the parsed RFC 9457 problem, including for `responseType: 'text'` requests (the 422 `ORDER_EXPORT_TOO_LARGE` case).
+  - **Bodiless and blob responses:** a 204 or 202 resolves to `undefined`. A `blob` response is not validated.
+  - **Flag on:** with `VITE_VALIDATE_RESPONSES=true`, a conforming `/account` response resolves.
+  - **Contract mismatch:** a missing required field, or an undeclared field (strict schema, e.g. `passwordHash`), rejects with a generic envelope (`type: 'about:blank'`, `status: 0`, `CONTRACT_MISMATCH`) instead of the raw diagnostic.
+  - **Faro reporting:** the full `[contract] response for GET /account does not match the OpenAPI schema` message is passed to the observability store's `captureException` (spied on).
+  - **Flag off:** with `VITE_VALIDATE_RESPONSES=false`, no validation runs.
+  - **Report-only (PROD):** an undeclared field is stripped and the call resolves instead of rejecting. This test is partly cut off in the visible content.
 
 ## Relationships
-
-- **`tests/support/unit/msw-server.ts`** — Provides the `server` instance; every test registers one-off `http` handlers on it to simulate API responses.
-- **`tests/support/unit/account-view.ts`** — Imported as `accountView`, a factory that builds a schema-conformant account object for the positive "satisfies its schema" test.
+- `tests/support/unit/install-interceptors.ts` — `installInterceptors` is chained after the schema rows load, to attach the interceptors to the freshly imported http module.
+- `tests/support/unit/msw-server.ts` — provides the shared msw `server`, whose handlers each test overrides per case.
+- `tests/support/unit/account-view.ts` — `accountView()` builds a schema-valid `/account` payload for the passing case.
+- `tests/unit/app/development-panel.spec.ts` — a neighbor in the graph. Nothing in the visible content shows a direct interaction.
 
 ## Notes
-
-- **`loadHttp` is not optional.** Each test must call it (and await the promise) before firing a request. The dynamic-import + `vi.resetModules()` pattern is what mirrors `src/main.ts` boot wiring; skipping it makes `resolveResponseSchema` return `undefined`, causing validation to silently no-op and the two "assert a throw" tests to fail.
-- **MODE determines default, not DEV.** The first test proves that `import.meta.env.DEV === true` in Vitest does *not* enable validation; only MODE ≠ `'test'` does.
-- **Error envelope is intentionally generic.** Call sites never see the raw `[contract] … does not match the OpenAPI schema` string; that diagnostic goes only to Faro. The envelope always carries `type: 'about:blank'`, `status: 0`, and `errors: [{ code: 'CONTRACT_MISMATCH' }]`.
-- **PROD report-only mode** is activated by setting `PROD=true` and clearing `VITE_CONTRACT_THROW`; in that mode a strict-schema violation strips the offending fields and resolves rather than rejecting.
+- The schema wiring in `loadHttp()` is required. After `vi.resetModules()` the `responseSchemaMap` holds only core rows, so without registering module schemas validation silently no-ops and the tests that expect a throw fail.
+- Schema rows load lazily, so every test must await `loadHttp()` before firing a request.
+- The tests return promises (`.then` chains with `resolves`/`rejects`) rather than using `async/await`.
+- A contract mismatch is deliberately hidden from call sites. Callers see only the generic `CONTRACT_MISMATCH` envelope, and the detailed diagnostic goes only to observability.

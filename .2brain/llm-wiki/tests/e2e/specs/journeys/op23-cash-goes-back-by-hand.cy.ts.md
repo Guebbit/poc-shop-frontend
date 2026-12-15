@@ -1,37 +1,33 @@
 ---
 source: tests/e2e/specs/journeys/op23-cash-goes-back-by-hand.cy.ts
-sha256: a8cf8e4dfb598309d67b420a50471e2d1827431c51a0f40d7e8687aa1ad17f0e
-signature: 032934a962ed1505cb5b35bfb187c73a380ea6883522dc38cc6441a752b9c1a3
-generated_at: 2026-11-10T07:14:31.270393+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 48770966d3bc1ea837dd26a145b8b5e9ec6659c3c2590488e41df5064cae752e
+context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
+generated_at: 2026-12-14T14:13:42.944710+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op23-cash-goes-back-by-hand.cy.ts
 
 ## Purpose
-
-End-to-end Cypress test for the "cash refund by hand" journey: a cash-paid order is cancelled with a refund that stays **pending** (no provider to call), then a moderator manually marks the cash as returned. The test also verifies the invoice remains downloadable and a credit note appears after the settlement.
+Cypress end-to-end journey "OP23 · Cash goes back by hand". It verifies that cancelling an order paid in cash with a refund only opens a pending refund, since there is no provider to return the money. A moderator must hand the cash back and press "Mark returned" before the payment reads as refunded by hand, with no provider called. It also checks that the invoice stays downloadable throughout and that a credit note is added. The file declares `// requires-module: account, orders, payments`.
 
 ## Key elements
-
-- **`PaymentLike`** (interface) — the subset of a payment object the test reads: `displayStatus`, `method`, `status`, `amountRefunded`, `refunds[].settledByHand`, and `actions.refund` / `actions.settleByHand`.
-- **`describe('OP23 · Cash goes back by hand')`** — single-suite block; `beforeEach` resets state via `cy.visit('/en')` → `cy.restore()` → `cy.visit('/en')`.
-- **Single `it` block** with four named `cy.step` checkpoints:
-  1. Download invoice (asserts 200 + `application/pdf`).
-  2. Cancel-and-refund → payment enters `refund_pending`, `settledByHand` is `undefined`, `settleByHand` action available.
-  3. "Mark returned" button click → payment flips to `refunded`, `settledByHand` becomes `true`, action list empties.
-  4. Credit note exists; invoice button still present.
+- `PaymentLike` (interface): the slice of a payment the test reads: `displayStatus`, `method`, `status`, `amountRefunded`, `refunds[].settledByHand`, and `actions.refund` / `actions.settleRefundByHand`.
+- `describe('OP23 · Cash goes back by hand')`: holds a single test. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again.
+- The test uses the seeded subject `order.paidOffline` and logs in as `moderator`. It runs these steps:
+  1. Open the order and confirm `payment-offline-detail` is shown. Download the invoice once and assert a 200 response with `application/pdf`.
+  2. On the edit page, click `button-cancel-and-refund`. Poll until `displayStatus` is `refund_pending`, the method is not `card`, `settledByHand` is undefined, and `settleRefundByHand` has one entry. The order page shows `payment-refund-pending` and not `payment-refunded-by-hand`.
+  3. Check that `button-refund-only` is disabled, because the record already holds the refund.
+  4. Click the single `button-mark-returned-*` button and confirm in `app-dialog-confirm`. The button disappears and there is no `order-edit-actions-error`. The payment becomes `refunded`, `settledByHand` is `true`, and `settleRefundByHand` is empty. The order page shows `payment-refunded-by-hand`.
+  5. Check that there is exactly one credit note (`order-credit-note-row`) and that `order-download-invoice` still exists.
 
 ## Relationships
-
-- **`tests/support/e2e/steps.ts`** — provides the three helpers this file imports:
-  - `paymentOfOrder<T>(role, orderId)` — fetches a payment for an order and yields it to a Cypress assertion.
-  - `eventually(fn, predicate)` — polls an API call until the predicate is true (used to wait for `refund_pending`).
-  - `creditNotesOf(role, orderId)` — returns credit notes for an order.
+Imports `creditNotesOf`, `eventually` and `paymentOfOrder` from `tests/support/e2e/steps.ts`.
+- `paymentOfOrder<PaymentLike>('moderator', orderId)` reads the order's payment.
+- `eventually(...)` polls it until `displayStatus` is `refund_pending`.
+- `creditNotesOf('moderator', orderId)` reads the credit notes, whose `items` are asserted to have length 1.
 
 ## Notes
-
-- The test explicitly asserts the payment method is **not** `'card'` to guard against fixture drift.
-- `cy.intercept` on the invoice download is used only to assert the response; the test does not re-download after refund (comment: "one download is enough").
-- The `data-test` attribute `button-mark-returned-*` uses a CSS attribute-starts-with selector (`^=`), implying the button label includes a dynamic suffix (e.g., the amount).
-- Requires fixtures tagged `account`, `orders`, `payments` (see `// requires-module` comment at top).
+- The invoice is downloaded only once, because the invoicing budget is spent per download.
+- The test checks state in two ways: through the API helpers (`paymentOfOrder`, `creditNotesOf`) and through `data-test` selectors in the UI.
+- The refund's `settledByHand` stays `undefined` (not `false`) until an operator confirms it.

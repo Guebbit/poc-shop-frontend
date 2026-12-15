@@ -1,38 +1,66 @@
 ---
 source: tests/unit/kernel/registry.spec.ts
-sha256: 11258c2bbc9e08dc4532fe1f35afa7954aee40b5753719f5df151cd032259069
-signature: 698ee5d77ecf32548e5915a6b55e07e20851ec0a84dd3992015d3c3d5474b8f6
-generated_at: 2026-11-10T08:10:04.081771+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 2325ecf887afa41168c0bed72dd047d90304c164b3c7f4ed2a29232cd27ea15e
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:54:18.929636+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/kernel/registry.spec.ts
 
 ## Purpose
-
-Unit tests for the module registry (`@/kernel/registry`), verifying that route deduplication, navigation ordering/grouping, and per-module aggregation (loading keys, tours, notices) behave correctly and fail loudly at build time rather than producing a blank page at runtime.
+Vitest unit tests for the module registry in `@/kernel/registry`, which decides what a given build consists of. The tests check that the collectors merge per-module contributions correctly and that misconfigurations fail loudly, with the offending name or path in the error message, instead of silently producing a broken app. The header comment says it mirrors a counterpart registry test in the paired backend boilerplate, with the same cases and field names but a different runtime.
 
 ## Key elements
-
-- **`makeRoute` / `makeModule` / `withNav` / `tourStep`** — local factories that produce minimal `RouteRecordRaw`, `AppModule`, and tour-step fixtures for the test cases.
-- **`STUB_ICON`** — a one-off `{ template: '<svg />' }` object satisfying the required `AppNavigationEntry.icon` field without pulling in real icon components.
-- **`collectModuleRoutes` suite** — asserts concatenation order and that duplicate route names throw.
-- **`assertUniqueRoutes` suite** — asserts pass-through on unique routes, rejection on duplicate names, rejection on duplicate normalised paths (e.g. `cart` vs `/cart/`), and sibling-path collision detection for nested routes.
-- **`collectModuleNavigation` suite** — asserts flattening, skipping modules with no navigation, and returning `[]` for an empty module list.
-- **`sortNavigation` suite** — asserts `order`-based ranking, unranked entries sorted last, and non-mutation of the input array.
-- **`groupNavigation` suite** — asserts section bucketing (default → `main`), that all three sections (`main`, `account`, `admin`) are always present (even empty), per-section ordering, and non-mutation.
-- **`collectModuleLoadingKeys` suite** — asserts flattening of opt-in `loadingKeys` prefixes and skipping modules without them.
-- **`collectModuleTours` suite** — asserts concatenation of tour steps and empty-array return for no modules.
-- **`collectModuleNotices` suite** — asserts merging by code key, rejection of duplicate notice codes (naming the offender), and empty-object return for no modules.
+- **Helpers**
+  - `makeRoute(name)` builds a `RouteRecordRaw` whose name and path are both `name`.
+  - `makeModule(name)` builds an `AppModule` with one route.
+  - `withNav(name, navigation)` builds a module with one route plus navigation entries.
+  - `STUB_ICON` is a placeholder for the required `icon` field.
+  - `tourStep(tour, id)` builds a tour step with throwaway copy.
+- **`collectModuleRoutes`**
+  - Concatenates routes across modules.
+  - Throws `Two routes declare the same name: "cart".` on a duplicate name.
+- **`assertUniqueRoutes`**
+  - Throws on a duplicate name, even when the paths differ.
+  - Throws on a duplicate path (`Two routes declare the same path: ...`), even when the names differ.
+  - Compares paths after normalisation, so `/cart/` clashes with `cart`.
+  - Checks nested routes by full path, e.g. `account/profile`.
+- **`collectModuleNavigation`**
+  - Concatenates navigation entries.
+  - Skips modules that have none.
+  - Returns `[]` for no modules.
+- **`sortNavigation`**
+  - Sorts by `order`.
+  - Entries without `order` go last.
+  - Does not mutate its input.
+- **`groupNavigation`**
+  - Buckets entries into `main`, `account` and `admin`, with `main` as the default section.
+  - Always returns all three keys, even when empty.
+  - Sorts within each section.
+  - Does not mutate its input.
+- **`collectModuleLoadingKeys`**
+  - Flattens the `loadingKeys` of modules that opt in.
+- **`collectModuleTours`**
+  - Concatenates tour steps.
+  - Returns `[]` for no modules.
+- **`collectModuleTourDefinitions`**
+  - Merges `tourDefinitions` by id.
+  - Throws `Tour "checkout" is declared by more than one module.` on a duplicate.
+- **`collectModuleAuditTargets`**
+  - Merges `auditTargets` by target type.
+  - Throws `Audit target type "user" is declared by more than one module.` on a duplicate.
+- **`collectModuleAuditFlags`**
+  - Collects `auditFlags` in module order.
+  - Returns `[]` when no module declares any.
+  - Throws `Audit flag "ownOrder" is declared by more than one module.` on a duplicate.
+- Also imported, with tests beyond the visible portion of the file: `collectModuleEventTargets`, `collectModuleLocaleOverrides`, `collectModuleSession`. The `SessionCredential` type comes from `@/infrastructure/session`.
 
 ## Relationships
-
-Imports every public function and the `AppModule` / `AppNavigationEntry` types from `@/kernel/registry` (the module under test) and the `RouteRecordRaw` type from `vue-router`. No other files are referenced.
+No graph neighbors. The file imports only from `vitest`, `vue-router` (types), `@/kernel/registry`, and `@/infrastructure/session` (a type import).
 
 ## Notes
-
-- The file header states it mirrors `tests/unit/kernel/registry.test.ts` from a backend boilerplate — same cases and field names, different runtime. Keep the two in sync when adding or changing cases.
-- `groupNavigation` always returns keys `main`, `account`, and `admin` even when empty; consumers can index without a guard.
-- `sortNavigation` and `groupNavigation` are both tested for non-mutation — if a refactor introduces in-place sorting, both tests will catch it.
-- `assertUniqueRoutes` compares **normalised** paths (trailing slashes stripped), so `cart` and `/cart/` are treated as the same route.
-- The `order` field on `AppNavigationEntry` is optional; entries lacking it are ranked after all ranked entries.
+- Duplicate checks reject conflicts outright. The route-name test comment says vue-router would otherwise keep only the later route, silently.
+- The "no modules at all" cases cover the end state where every domain module has been removed and the shell still renders its own menu.
+- Collectors treat a module's optional contribution fields (`navigation`, `loadingKeys`, `tours`, `tourDefinitions`, `auditTargets`, `auditFlags`) as skippable when absent.
+- Unranked navigation entries sort last so that a module with no `order` cannot jump ahead in the menu.

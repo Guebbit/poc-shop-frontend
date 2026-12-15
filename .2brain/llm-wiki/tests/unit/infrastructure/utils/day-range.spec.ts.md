@@ -1,30 +1,32 @@
 ---
 source: tests/unit/infrastructure/utils/day-range.spec.ts
-sha256: 2d3ef907d20dcafca68c67f08acb6900f5a1087977c2b489b31afff69bb5e63a
-signature: 2d3ef907d20dcafca68c67f08acb6900f5a1087977c2b489b31afff69bb5e63a
-generated_at: 2026-11-10T08:04:32.062528+00:00
-model: ollama:qwen3.8:27b
+generated_at: 2026-12-14T14:49:56.012323+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/day-range.spec.ts
 
 ## Purpose
-
-Vitest spec that pins down the contract of `startOfDayInstant` / `endOfDayInstant`: a valid ISO date string maps to the first and last local instant of that calendar day, and any string that does not represent a real day yields `undefined` (meaning "no filter applied").
+Vitest spec for `startOfDayInstant` and `endOfDayInstant`, imported through the `@/` path alias from `infrastructure/utils/day-range.ts`. These helpers back the date filters on the staff lists. A calendar day string is turned into its first and last instant, and text that is not a real day yields no filter (`undefined`).
 
 ## Key elements
-
-- **`startOfDayInstant` (imported)** — expected to return the local-midnight epoch-ms for a given day.
-- **`endOfDayInstant` (imported)** — expected to return `23:59:59.999` local time, still on the same calendar date.
-- **Leap-day case** — asserts `2024-02-29` is handled correctly by `endOfDayInstant`.
-- **Invalid-input matrix** (`describe.each` + `it.each`) — both functions must return `undefined` for: `undefined`, `''`, non-date text, impossible dates (`2026-02-30`, `2025-02-29`), out-of-range month (`2026-13-01`), and a non-zero-padded month (`2026-3-5`).
+- **`describe('startOfDayInstant')`**: asserts that `'2026-03-05'` gives local midnight (`new Date(2026, 2, 5, 0, 0, 0, 0)`).
+- **`describe('endOfDayInstant')`**:
+  - Asserts that `'2026-03-05'` gives the last local millisecond of the day (23:59:59.999), and that its date is still the 5th.
+  - Asserts that the leap day `'2024-02-29'` is kept (date is 29).
+- **`describe.each` over `start` and `end`** ("the %s of a day that does not exist"): for both functions, each of these inputs returns `undefined`:
+  - `undefined`
+  - `''`
+  - `'abc'`
+  - `'2026-02-30'`
+  - `'2025-02-29'`
+  - `'2026-13-01'`
+  - `'2026-3-5'`
 
 ## Relationships
-
-None — the dependency graph lists no neighbors for this file.
+The dependency graph lists no neighbors for this file. The only import besides Vitest is the unit under test, the `day-range.ts` module reached through the `@/infrastructure/utils/day-range.ts` alias.
 
 ## Notes
-
-- The SUT functions return `number | undefined`; callers use the nullish `?? ''` guard before constructing a `Date`. Tests treat `undefined` as the "no filter" sentinel, so the production code must not return `0` or `NaN` for invalid input.
-- All expectations are against **local** time (constructor arguments without a UTC flag), not UTC. The assertions compare two `Date` objects built the same way, so they are timezone-stable.
-- The non-padded form `'2026-3-5'` is explicitly rejected — the parser does not accept single-digit month/day.
+- Expected values are built with the local-time `Date` constructor (month is 0-based, so `2` means March). The tests therefore compare against local time, not UTC.
+- The functions' return values are wrapped as `new Date(x ?? '')` before comparison. This implies they return something `Date` can parse, or `undefined`. The spec does not say what type it is.
+- Invalid-input cases cover missing, empty, non-date text, impossible calendar dates (including a non-leap Feb 29), an out-of-range month, and a non-zero-padded date.

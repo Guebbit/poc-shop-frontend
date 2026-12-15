@@ -1,39 +1,36 @@
 ---
 source: tests/e2e/specs/journeys/lp1-a-parcel-is-lost.cy.ts
-sha256: 5e0351bca751555e7139e79cfcaa6cf1c21bbae63fa42391c9488cba644982ca
-signature: 4877b8e5c6518e17fc45eda24eae8c06b25bd9aaf3e074b8dc0e5a03d1379efe
-generated_at: 2026-11-10T07:10:29.829913+00:00
-model: ollama:qwen3.8:27b
+source_sha256: e2ec49ede68f80605534238ed1cdc7d1c540e7f498be44db090cd421931b0034
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-14T14:09:31.669357+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/lp1-a-parcel-is-lost.cy.ts
 
 ## Purpose
-
-End-to-end Cypress test covering the **LP1 "A parcel is lost"** journey. It verifies the full lifecycle when a warehouse reports a shipped parcel lost: the order reverts to *processing*, the buyer receives a public message (but never the internal note), the units can be re-shipped, or alternatively the buyer can cancel and be refunded with the order settling as *canceled* (not *delivered*).
+A Cypress end-to-end "journey" spec for the story "LP1 · A parcel is lost". It covers the warehouse reporting a shipped parcel as lost (with an internal note and a buyer-facing message), what the warehouse and buyer then see, and the two ways the order can end: the units are shipped again, or the buyer takes the refund. It declares `// requires-module: account, delivery, orders`.
 
 ## Key elements
-
-- **`OrderLike`** — minimal interface (`status: string`) used to type the `cy.apiAs` response for order-status assertions.
-- **`MESSAGE` / `NOTE`** — constants holding the buyer-facing message and the internal carrier-claim note, asserted against both the DOM and (in the cancellation path) the timeline copy.
-- **Test 1 — "reopens the units … ships again, and tells the buyer without the note"**
-  - Warehouse reports the parcel lost (reason "Lost by the carrier", note, message).
-  - Asserts shipment status reads *Lost in transit*, the order is back to `processing`, and the ship button is visible.
-  - Buyer views the message but the note element is absent; the report-lost trigger is also absent for the buyer.
-  - Warehouse re-ships the same units; order returns to `shipped`.
-- **Test 2 — "settles the order as canceled … when the buyer takes the refund"**
-  - Warehouse reports the lost parcel (no note/message this time).
-  - Buyer opens and confirms the "cancel remainder" action.
-  - Asserts order status is `canceled`, `withdrawUntil` is `undefined`, timeline shows *Lost in transit, refunded*, and no *delivered* entry exists.
+- `OrderLike` – minimal interface (`status: string`) for the slice of an order the test reads through the API.
+- `MESSAGE` / `NOTE` – constants for the buyer-visible message and the colleague-only note typed into the report form.
+- Test 1, *reopens the units on the same order, ships again, and tells the buyer without the note*:
+  - The warehouse opens the report-lost dialog and checks the submit button is disabled until the form is filled. It picks the reason "Lost by the carrier", types the note and message, and submits.
+  - The shipment status reads "Lost in transit", the message and note are shown, and `open-ship` is back. The API reports the order as `processing`.
+  - The buyer sees the message but no note, and has no report-lost button.
+  - The warehouse ships the same units again and the order status returns to `shipped`.
+- Test 2, *settles the order as canceled, not delivered, when the buyer takes the refund*:
+  - The warehouse reports the parcel lost with a reason only (no note or message).
+  - The buyer uses the cancel-remainder flow (open, then confirm).
+  - The buyer's API view of the order has status `canceled` and no `withdrawUntil`.
+  - The timeline has a `canceled` entry containing "Lost in transit, refunded" and no `delivered` entry.
 
 ## Relationships
-
-No graph neighbors are recorded for this file.
+No graph neighbors; the file is self-contained and imports nothing.
 
 ## Notes
-
-- **Fixture dependency:** `// requires-module: account, delivery, orders` signals that the test suite expects those modules' fixtures (especially a pre-shipped order) to be seeded before the spec runs.
-- **`cy.restore()` in `beforeEach`:** resets DB state between tests; both specs start from a clean `order.shipped` fixture.
-- **User-switching pattern:** `cy.switchUser('user')` / `cy.switchUser('warehouse')` toggles the authenticated actor mid-spec; the buyer assertions run under the `user` role.
-- **API-level assertions:** order `status` is verified via `cy.apiAs` (GET `/orders/:id`) rather than DOM text alone, ensuring the backend state matches the UI.
-- **`data-test` selectors:** all DOM interactions target `[data-test=…]` attributes; the lost-report flow uses a dialog (`[data-test=report-lost-dialog]`) that is expected to be gone after submit.
+- `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again. This resets state before each test.
+- The spec uses custom Cypress commands that are not defined in this file (`cy.restore`, `cy.subjectId`, `cy.step`, `cy.loginAs`, `cy.switchUser`, `cy.apiAs`). It also relies on seeded data: an `order.shipped` subject and the `warehouse` and `user` roles.
+- Both tests start from the `order.shipped` subject, so they depend on that fixture being a single-parcel shipped order. Test 2 says "the only parcel".
+- Elements are selected by `data-test` attributes. The reason dropdown is chosen by `[role=listbox] [role=option]` text.
+- The assertions are written to separate the note (staff-only) from the message (buyer-visible) and to show that a lost-then-refunded order ends as canceled rather than delivered.

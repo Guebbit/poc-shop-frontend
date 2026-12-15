@@ -1,35 +1,36 @@
 ---
 source: src/modules/stats/components/OperationsSection.vue
-sha256: 85df9059b129ef7d640e20aceec31fd44393da6b0f2fb64cda0ed21122c7be60
-signature: a174fa695d391c1218ef246b66c553498771880977b8e48ef4758e1992ab1e8c
-generated_at: 2026-11-10T05:46:24.177273+00:00
-model: ollama:qwen3.8:27b
+source_sha256: 32749eae4f8fe55bc9d7aec69cb1468e862bae8e398561079a4f498cc4fe35ee
+context_sha256: d89d70be1a348f99d0f0e1b8af72fbd770d254cfc14b4bd214531712d788622a
+generated_at: 2026-12-14T12:49:44.516249+00:00
+model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/components/OperationsSection.vue
 
 ## Purpose
-
-Presentational section of the stats dashboard that words and formats operational API data: payment mix (per-currency pie charts), cancellation/return/refund rates, new-vs-returning customer counts, and pipeline status (awaiting transfers, paid-not-shipped). It performs no fetching or mutation — every number arrives via props.
+Renders the "Operations" block of the stats dashboard: cancellation, return and refund rates, customer counts (new vs. returning), awaiting-transfer and paid-not-shipped figures, and payment-mix pie charts. It only words and formats API data; it computes no statistics itself.
 
 ## Key elements
-
-- **`OperationsSection`** (named export) — stable component name for `<KeepAlive>` and DevTools; required because `<script setup>` cannot declare one.
-- **Props** — four optional objects (`paymentMix`, `operations`, `customers`, `pipeline`), each corresponding to a `GET /stats/*` endpoint response.
-- **`mixCharts`** (computed) — groups `paymentMix.rows` by currency (via `Set`), producing one `ChartModel` per currency with a single bar series of payment counts and labels of `method · provider`.
-- **Template** — renders a grid of `CardMaterialStat` widgets (cancellation, returns, per-currency refunds, customer counts, returning rate, awaiting transfers, paid-not-shipped) followed by one `ChartWithTable` (kind `"pie"`) per `mixCharts` entry. Falls back to a `no-data` paragraph when both `paymentMix` and `operations` are absent.
+- **Named script block**: a plain `<script>` exporting `name: 'OperationsSection'` (for devtools and `<KeepAlive>`), alongside `<script setup>`.
+- **Props** (all optional): `paymentMix` (`GET /stats/payments`), `operations` (`/stats/operations`), `customers` (`/stats/customers`), `pipeline` (`/stats/pipeline`).
+- **`mixCharts`** (computed): groups `paymentMix.rows` by currency and builds one `ChartModel` per currency. Each model has a title, labels of the form "method / provider" (both translated) and a single `bar`-kind series of payment counts.
+- **Template cards** (`CardMaterialStat`), each rendered only if its data prop is present:
+  - From `operations`: cancellation rate, returns rate, and one refund-rate card per currency.
+  - From `customers`: total customers, and returning rate.
+  - From `pipeline`: one awaiting-transfer card per currency, and paid-not-shipped.
+- **Awaiting card subtitle**: shows count plus the nearest pay-by date when `nearestPayBy` is set, otherwise just the count. Both use pluralization by `count`.
+- **Charts**: `ChartWithTable` is rendered per `mixCharts` entry with `kind="pie"` and `file-name="payments-mix"`.
+- **Empty and footer text**: a `data-test="operations-empty"` message shows when neither `paymentMix` nor `operations` is provided. A footnote (`note-operations`) is always shown.
 
 ## Relationships
-
-- **src/modules/stats/views/StatsDashboard.vue** (parent) — renders `<OperationsSection>` and passes the four API response objects as props.
-- **src/modules/stats/components/ChartWithTable.vue** — child component; receives each `ChartModel` from `mixCharts` and renders the pie chart + accompanying table.
-- **src/modules/stats/domain/chart.ts** — source of the `ChartModel` type that `mixCharts` produces and `ChartWithTable` consumes.
-- **src/modules/stats/domain/index.ts** — barrel re-export of `domain/chart.ts` through which `ChartModel` is imported.
-- **src/modules/stats/tests/sections.spec.ts** — unit-test suite covering this component's rendering and `mixCharts` logic.
+- Uses `src/modules/stats/components/ChartWithTable.vue` to render each payment-mix chart and its table.
+- Imports the `ChartModel` type from the `src/modules/stats/domain/index.ts` barrel, and `src/modules/stats/domain/chart.ts` defines the chart model shape.
+- Rendered by `src/modules/stats/views/StatsDashboard.vue`, which supplies the four data props. It is presumably exported through `src/modules/stats/index.ts`.
+- Covered by `src/modules/stats/tests/sections.spec.ts`. The `data-test` attributes (`stats-operations`, `card-*`, `operations-empty`) are the hooks for it.
+- Also depends on `CardMaterialStat` from `@/ui/organisms`, the formatters `formatCurrency`, `formatDate` and `formatPercent`, and the API types from `@types`.
 
 ## Notes
-
-- All four props are optional; the component gracefully degrades (individual `v-if` guards per group, plus an explicit empty-state paragraph when the two primary props are both missing).
-- `mixCharts` relies on `Set` to deduplicate currencies — row order within a currency group is preserved, but cross-currency order follows first-appearance.
-- `v-for` loops on `operations.refunds` and `pipeline.awaitingTransfers` are keyed by `currency`, so the API must not return duplicate currency entries in those arrays.
-- Every user-visible string goes through `t()` (vue-i18n); there are no hardcoded labels.
+- Every card block is guarded independently, so partial data yields partial cards. The empty message checks only `paymentMix` and `operations`, so `customers` or `pipeline` alone still shows it.
+- Chart `:key` is the chart title, which includes the currency.
+- All text goes through vue-i18n under the `stats-page.*` keys, including dynamic ones such as `method-${method}`.
