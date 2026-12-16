@@ -102,6 +102,10 @@ describe('OP45 · A counter sale comes back in part', () => {
                         .and('contain.text', 'Refund owed by hand');
                     cy.get('[data-test=task-status]').should('contain.text', 'New');
                     cy.visit('/en/sales/payments?tab=attention');
+                    cy.pickOption(
+                        '[data-test=attention-kind-picker]',
+                        'Money to hand back outside the system'
+                    );
                     cy.contains('[data-test=attention-row]', orderId)
                         .find('[data-test=attention-kind]')
                         .should('contain.text', 'Money to hand back outside the system');
@@ -137,6 +141,10 @@ describe('OP45 · A counter sale comes back in part', () => {
                         .and('contain.text', 'Refund owed by hand');
                     cy.get('[data-test=task-status]').should('contain.text', 'Resolved');
                     cy.visit('/en/sales/payments?tab=attention');
+                    cy.pickOption(
+                        '[data-test=attention-kind-picker]',
+                        'Money to hand back outside the system'
+                    );
                     cy.get('[data-test=attention-reload]').click();
                     cy.contains('[data-test=attention-row]', orderId).should('not.exist');
 

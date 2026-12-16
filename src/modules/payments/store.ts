@@ -25,13 +25,17 @@ import {
     listPaymentMethods,
     searchPayments,
     listRefunds,
-    listPaymentAttention
+    listPaymentAttention,
+    countPaymentAttention,
+    reconcilePayment as reconcilePaymentRequest
 } from '@api';
 import type {
     ListRefundsParams,
     Payment,
     PaidOutside,
+    PaymentAttentionCount,
     PaymentAttentionItem,
+    PaymentAttentionKind,
     PaymentMethodOption,
     RecordOfflinePaymentRequest,
     RefundListItem,
@@ -500,9 +504,20 @@ export const usePaymentsStore = defineStore('payments', () => {
     const refundsTotal = ref(0);
 
     /**
-     * Problems still recorded on a document, oldest first — what "Needs attention" lists.
+     * One page of one kind of problem still recorded on a document, oldest first — what "Needs
+     * attention" lists.
      */
     const attention = ref<PaymentAttentionItem[]>([]);
+
+    /**
+     * How many rows the shown kind has, across every page.
+     */
+    const attentionTotal = ref(0);
+
+    /**
+     * Every kind's total, a zero sent as zero: the kind picker's numbers.
+     */
+    const attentionCounts = ref<PaymentAttentionCount[]>([]);
 
     /**
      * Loads a page of the staff payments list (`POST /payments/search`). Needs `display:Payment`.
@@ -570,19 +585,54 @@ export const usePaymentsStore = defineStore('payments', () => {
         });
 
     /**
-     * Loads what needs a person (`GET /payments/attention`). Unpaged: each source is capped
-     * server-side, and a fixed problem disappears on the next read.
+     * Loads one page of one kind of what needs a person (`GET /payments/attention`), oldest first.
+     * A fixed problem disappears on the next read.
      *
-     * @returns A promise resolving with the items.
+     * @param kind - Which problem to list.
+     * @param page - 1-based page.
+     * @param pageSize - Rows per page.
+     * @returns A promise resolving with the page's items.
      */
-    const fetchAttention = () =>
+    const fetchAttention = (kind: PaymentAttentionKind, page: number, pageSize: number) =>
         fetchAny(() => {
             const claim = tickets.take();
-            return listPaymentAttention().then((response) => {
-                if (claim.isSameEra()) attention.value = response.items;
+            return listPaymentAttention({ kind, page, pageSize }).then((response) => {
+                if (claim.isSameEra()) {
+                    attention.value = response.items;
+                    attentionTotal.value = response.meta.totalItems;
+                }
                 return response.items;
             });
         });
+
+    /**
+     * Loads every kind's total (`GET /payments/attention/counts`).
+     *
+     * @returns A promise resolving with one row per kind.
+     */
+    const fetchAttentionCounts = () =>
+        fetchAny(() => {
+            const claim = tickets.take();
+            return countPaymentAttention().then((response) => {
+                if (claim.isSameEra()) attentionCounts.value = response.items;
+                return response.items;
+            });
+        });
+
+    /**
+     * Marks a payment refunded past what was paid as reconciled, with the staff member's reason,
+     * then reads the counts again: the row has left its list. Moves no money.
+     *
+     * @param paymentId - The payment to mark.
+     * @param reason - Why, for the audit row; required by the API.
+     * @returns A promise resolving with the payment as it now stands.
+     */
+    const reconcilePayment = (paymentId: string, reason: string) =>
+        fetchAny(() =>
+            reconcilePaymentRequest(paymentId, { reason }).then((response) =>
+                fetchAttentionCounts().then(() => response)
+            )
+        );
 
     /**
      * Forgets the previous person's payments and any answer still on the wire for them. Not
@@ -597,6 +647,8 @@ export const usePaymentsStore = defineStore('payments', () => {
         refundsPage.value = [];
         refundsTotal.value = 0;
         attention.value = [];
+        attentionTotal.value = 0;
+        attentionCounts.value = [];
         tickets.reset();
     });
 
@@ -608,6 +660,8 @@ export const usePaymentsStore = defineStore('payments', () => {
         refundsPage,
         refundsTotal,
         attention,
+        attentionTotal,
+        attentionCounts,
         awaitingPage,
         awaitingTotal,
         readPayment,
@@ -615,6 +669,8 @@ export const usePaymentsStore = defineStore('payments', () => {
         fetchAwaitingPage,
         fetchRefundsPage,
         fetchAttention,
+        fetchAttentionCounts,
+        reconcilePayment,
         methods,
         fetchMethods,
         fetchPaymentForOrder,

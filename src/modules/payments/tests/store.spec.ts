@@ -444,6 +444,7 @@ describe('refundPayment', () => {
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: [],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             }
         };
@@ -469,6 +470,7 @@ describe('refundPayment', () => {
                 settleRefundByHand: [],
                 cancelRefund: [],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             }
         };
@@ -515,6 +517,7 @@ describe('settleRefundByHand', () => {
             settleRefundByHand: [],
             cancelRefund: [],
             syncRefunds: false,
+            reconcile: false,
             recordLateTransfer: false
         }
     };
@@ -532,6 +535,7 @@ describe('settleRefundByHand', () => {
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: [],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             }
         });
@@ -623,6 +627,7 @@ describe('cancelRefund', () => {
             settleRefundByHand: [],
             cancelRefund: [],
             syncRefunds: false,
+            reconcile: false,
             recordLateTransfer: false
         }
     };
@@ -640,6 +645,7 @@ describe('cancelRefund', () => {
                 settleRefundByHand: ['refund-1'],
                 cancelRefund: ['refund-1'],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             }
         });
@@ -889,7 +895,7 @@ describe('the staff lists', () => {
         });
     });
 
-    it('reads what needs attention, unpaged', () => {
+    it("reads one kind of what needs attention, a page at a time, with that kind's total", () => {
         responses['GET /payments/attention'] = {
             items: [
                 {
@@ -901,17 +907,81 @@ describe('the staff lists', () => {
                     currency: 'EUR',
                     since: '2026-03-04T10:00:00Z'
                 }
-            ]
+            ],
+            meta: { page: 2, pageSize: 10, totalItems: 11, totalPages: 2 }
         };
         const store = usePaymentsStore();
-        return store.fetchAttention().then(() => {
+        return store.fetchAttention('manual_refund_owed', 2, 10).then(() => {
             expect(store.attention.map(({ kind }) => kind)).toEqual(['manual_refund_owed']);
+            expect(store.attentionTotal).toBe(11);
+            expect(bodyOf('GET /payments/attention')).toMatchObject({
+                params: { kind: 'manual_refund_owed', page: 2, pageSize: 10 }
+            });
         });
     });
 
     it('lets a failed read reach the caller', () => {
         const store = usePaymentsStore();
-        return expect(store.fetchAttention()).rejects.toMatchObject({ status: 404 });
+        return expect(store.fetchAttention('stale_refund', 1, 10)).rejects.toMatchObject({
+            status: 404
+        });
+    });
+
+    it("reads every kind's count", () => {
+        responses['GET /payments/attention/counts'] = {
+            items: [
+                { kind: 'stale_refund', count: 0 },
+                { kind: 'over_refunded', count: 3 }
+            ]
+        };
+        const store = usePaymentsStore();
+        return store.fetchAttentionCounts().then(() => {
+            expect(store.attentionCounts).toEqual([
+                { kind: 'stale_refund', count: 0 },
+                { kind: 'over_refunded', count: 3 }
+            ]);
+        });
+    });
+
+    it('marks a payment reconciled with the reason, then reads the counts again', () => {
+        responses['POST /payments/payment-1/reconcile'] = { ...PAYMENT, status: 'succeeded' };
+        responses['GET /payments/attention/counts'] = {
+            items: [{ kind: 'over_refunded', count: 0 }]
+        };
+        const store = usePaymentsStore();
+        return store.reconcilePayment('payment-1', 'refunded in the dashboard').then((payment) => {
+            expect(payment?.id).toBe('payment-1');
+            expect(bodyOf('POST /payments/payment-1/reconcile')).toMatchObject({
+                data: { reason: 'refunded in the dashboard' }
+            });
+            expect(requestedUrls()).toEqual([
+                '/payments/payment-1/reconcile',
+                '/payments/attention/counts'
+            ]);
+            expect(store.attentionCounts).toEqual([{ kind: 'over_refunded', count: 0 }]);
+        });
+    });
+
+    it('does not read the counts when the reconcile was refused', () => {
+        responses['POST /payments/payment-1/reconcile'] = {
+            status: 409,
+            code: 'PAYMENT_NOT_RECONCILABLE',
+            message: 'already reconciled'
+        };
+        const store = usePaymentsStore();
+        return store
+            .reconcilePayment('payment-1', 'again')
+            .then(
+                () => {
+                    throw new Error('expected a refusal');
+                },
+                (error: unknown) => {
+                    expect(error).toMatchObject({ status: 409 });
+                }
+            )
+            .then(() => {
+                expect(requestedUrls()).toEqual(['/payments/payment-1/reconcile']);
+            });
     });
 });
 

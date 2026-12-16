@@ -53,6 +53,7 @@ const FULL: Payment = aPayment({
         settleRefundByHand: [],
         cancelRefund: [],
         syncRefunds: false,
+        reconcile: false,
         recordLateTransfer: false
     },
     refunds: [
@@ -247,6 +248,7 @@ describe('PaymentDrawer', () => {
                     settleRefundByHand: [],
                     cancelRefund: [],
                     syncRefunds: false,
+                    reconcile: false,
                     recordLateTransfer: false
                 }
             })
@@ -360,6 +362,7 @@ describe('PaymentDrawer', () => {
                 settleRefundByHand: ['r-owed'],
                 cancelRefund: [],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             },
             refunds: [
@@ -443,6 +446,7 @@ describe('PaymentDrawer', () => {
                 settleRefundByHand: [],
                 cancelRefund: [],
                 syncRefunds: true,
+                reconcile: false,
                 recordLateTransfer: false
             }
         });
@@ -498,6 +502,7 @@ describe('PaymentDrawer', () => {
                 settleRefundByHand: ['r-owed'],
                 cancelRefund: ['r-owed'],
                 syncRefunds: false,
+                reconcile: false,
                 recordLateTransfer: false
             },
             refunds: [

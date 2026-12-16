@@ -54,6 +54,7 @@ const payment = (refund: boolean, owed: string[] = [], recordLateTransfer = fals
             settleRefundByHand: owed,
             cancelRefund: [],
             syncRefunds: false,
+            reconcile: false,
             recordLateTransfer
         }
     });
