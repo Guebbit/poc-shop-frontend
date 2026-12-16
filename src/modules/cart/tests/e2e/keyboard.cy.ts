@@ -10,6 +10,11 @@
 const SHOWN_TOOLTIP = '.v-tooltip.v-overlay--active .v-overlay__content';
 
 describe('cart keyboard', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
     /**
      * A pinned entry — the one kind of icon-only control left on the bar — shows its name as a
      * tooltip on focus, not only on hover (WCAG 1.4.13), and the tooltip says what the reader

@@ -7,6 +7,11 @@
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 
 describe('notifications touch', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
     it('opens the notifications panel by a tap at tablet width', () => {
         cy.loginAs('user');
         cy.visit('/en');
