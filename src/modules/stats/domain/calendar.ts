@@ -1,9 +1,10 @@
 /**
  * @module
  * Calendar days as plain `YYYY-MM-DD` strings — the shape a date input holds and the stats API's
- * `from`/`to` take — and their arithmetic. Pure functions over
- * the browser's own zone: the shop's zone is the server's business, and where the two differ the
- * server's reading of a day wins (the stats answer carries it as `timeZone`).
+ * `from`/`to` take — and their arithmetic. Pure functions over plain days, computed in the
+ * browser's zone, which makes no difference to a day's neighbours. Which day is "today" is not
+ * decided here: the caller passes the shop's (see `shopToday`), and the stats answer carries the
+ * zone it used as `timeZone`.
  */
 
 /**

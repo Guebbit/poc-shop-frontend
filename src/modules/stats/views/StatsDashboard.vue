@@ -20,6 +20,7 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { useStatsStore } from '../store.ts';
+import { loadShop, shopTimeZone, shopToday } from '@/modules/shop';
 import { periodFromQuery } from '../domain';
 import type { StatsPeriodChoice } from '../domain';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -46,9 +47,14 @@ const { sales, products, categories, paymentMix, operations, customers, pipeline
     storeToRefs(stats);
 
 /**
- * The period the blocks currently show.
+ * The route, whose query may carry the period.
  */
-const period = ref<StatsPeriodChoice>(periodFromQuery(useRoute().query, new Date()));
+const route = useRoute();
+
+/**
+ * The period the blocks currently show; unset until the shop has said which day "today" is.
+ */
+const period = ref<StatsPeriodChoice>();
 
 /**
  * The load's own blocked state: the page is unusable without its numbers, so a failure is one
@@ -57,53 +63,50 @@ const period = ref<StatsPeriodChoice>(periodFromQuery(useRoute().query, new Date
 const { message: loadError, report: reportLoadError, clear: clearLoadError } = useBlockingError();
 
 /**
- * Loads every block for the current period.
+ * Shows a period and loads every block for it.
  *
+ * @param next - The period to show.
  * @returns A promise settling once the blocks have answered or the failure is shown.
  */
-const load = () => {
-    clearLoadError();
-    return stats.loadDashboard(period.value).catch((error: unknown) => reportLoadError(error));
-};
-
-/**
- * Applies a new period and reloads.
- *
- * @param next - The period the form accepted.
- */
-const applyPeriod = (next: StatsPeriodChoice) => {
+const load = (next: StatsPeriodChoice) => {
     period.value = next;
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
-    void load();
+    clearLoadError();
+    return stats.loadDashboard(next).catch((error: unknown) => reportLoadError(error));
 };
 
 onMounted(() => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
-    void load();
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadShop never rejects and load records or toasts its own failure
+    void loadShop().then(() =>
+        load(periodFromQuery(route.query, shopToday(new Date(), shopTimeZone.value)))
+    );
 });
 </script>
 
 <template>
     <div id="stats-dashboard-page">
-        <StatsPeriodForm :model-value="period" :limits="stats.limits" @apply="applyPeriod" />
+        <v-progress-linear v-if="!period" indeterminate class="mb-4" />
 
-        <InlineErrorAlert :message="loadError" class="mb-4" data-test="stats-load-error" />
+        <template v-if="period">
+            <StatsPeriodForm :model-value="period" :limits="stats.limits" @apply="load" />
 
-        <p v-if="sales" class="mb-4 text-sm opacity-75" data-test="stats-time-zone">
-            {{ t('stats-page.label-time-zone', { timeZone: sales.period.timeZone }) }}
-        </p>
-        <v-progress-linear v-if="loading" indeterminate class="mb-4" />
+            <InlineErrorAlert :message="loadError" class="mb-4" data-test="stats-load-error" />
 
-        <SalesSection :sales="sales" />
-        <ProductsSection :products="products" :categories="categories" :period="period" />
-        <OperationsSection
-            :payment-mix="paymentMix"
-            :operations="operations"
-            :customers="customers"
-            :pipeline="pipeline"
-        />
-        <p class="mb-8 text-sm opacity-75" data-test="stats-limits">
-            {{ t('stats-page.note-limits') }}
-        </p>
+            <p v-if="sales" class="mb-4 text-sm opacity-75" data-test="stats-time-zone">
+                {{ t('stats-page.label-time-zone', { timeZone: sales.period.timeZone }) }}
+            </p>
+            <v-progress-linear v-if="loading" indeterminate class="mb-4" />
+
+            <SalesSection :sales="sales" />
+            <ProductsSection :products="products" :categories="categories" :period="period" />
+            <OperationsSection
+                :payment-mix="paymentMix"
+                :operations="operations"
+                :customers="customers"
+                :pipeline="pipeline"
+            />
+            <p class="mb-8 text-sm opacity-75" data-test="stats-limits">
+                {{ t('stats-page.note-limits') }}
+            </p>
+        </template>
     </div>
 </template>

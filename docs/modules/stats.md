@@ -8,7 +8,7 @@ group: supporting
 
 ::: tip At a glance
 **Owns** — the sales dashboard and one product's sales page: headline cards, charts, tables, a "show as table" toggle and a client-side CSV for every block.
-**Depends on** — nothing. It reads eight backend GETs and links to other pages by route name.
+**Depends on** — `shop`, for the shop's time zone. It reads eight backend GETs and links to other pages by route name.
 **Breaks if you change** — nothing outside this folder. No module depends on it.
 :::
 
@@ -18,7 +18,7 @@ group: supporting
 
 ## Its neighbourhood
 
-`stats` imports no sibling. The one link out, from a product's page to the staff orders list
+`stats` imports one sibling, `shop`, through its barrel: `loadShop`, `shopTimeZone` and `shopToday`, so "today" is the shop's. The one link out, from a product's page to the staff orders list
 (filtered by product and paid days), is resolved with `linkIfRouted`: a build with no `orders`
 module renders no button instead of a dead one.
 
@@ -50,6 +50,10 @@ sequenceDiagram
 - **Days are the shop's.** `from` and `to` are calendar days (`YYYY-MM-DD`) and the answer reports
   the zone it used (`period.timeZone`). A bucket's start is read back in that zone, never the
   browser's: a 00:00 Rome bucket would otherwise label as the evening before in London.
+- **The presets follow the shop's zone.** "Last 30 days" and "this year" end on today _in the
+  shop's time zone_, not the browser's, so the page and the API agree on which day it is. The
+  pages wait for `loadShop`, then ask `shopToday` for the day and pass it to the pure period rules in
+  `domain/period.ts`, which never read a clock or the shop.
 - **The form refuses what the API refuses.** At most two years and 400 buckets
   (`domain/period.ts`), so the visitor reads why instead of a 422. The bucket size follows the
   range until the visitor picks one.

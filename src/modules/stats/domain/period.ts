@@ -6,7 +6,7 @@
  */
 import { StatsInterval } from './enums.ts';
 import type { StatsLimits } from '@types';
-import { addCalendarDays, daysInRange, isCalendarDay, toCalendarDay } from './calendar.ts';
+import { addCalendarDays, daysInRange, isCalendarDay } from './calendar.ts';
 
 /**
  * What a stats page holds as its question.
@@ -97,15 +97,14 @@ export const periodProblem = (
  * The period a preset names, ending today.
  *
  * @param preset - Which quick choice.
- * @param today - The current instant, injected so the result is testable.
+ * @param today - Today as `YYYY-MM-DD`, in the shop's zone, injected so the result is testable.
  * @returns The period, with the bucket size {@link autoInterval} picks for it.
  */
-export const presetPeriod = (preset: PeriodPreset, today: Date): StatsPeriodChoice => {
-    const to = toCalendarDay(today);
+export const presetPeriod = (preset: PeriodPreset, today: string): StatsPeriodChoice => {
     const days = { 'last-7': 7, 'last-30': 30, 'last-90': 90, 'this-year': 0 }[preset];
     const from =
-        preset === 'this-year' ? `${today.getFullYear()}-01-01` : addCalendarDays(to, 1 - days);
-    return { from, to, interval: autoInterval(from, to) };
+        preset === 'this-year' ? `${today.slice(0, 4)}-01-01` : addCalendarDays(today, 1 - days);
+    return { from, to: today, interval: autoInterval(from, today) };
 };
 
 /**
@@ -113,10 +112,13 @@ export const presetPeriod = (preset: PeriodPreset, today: Date): StatsPeriodChoi
  * A link from the dashboard to a product's page carries the period this way.
  *
  * @param query - `from`, `to` and `interval` as they sit in `route.query`; anything else ignored.
- * @param today - The current instant.
+ * @param today - Today as `YYYY-MM-DD`, in the shop's zone.
  * @returns A period the API will accept.
  */
-export const periodFromQuery = (query: Record<string, unknown>, today: Date): StatsPeriodChoice => {
+export const periodFromQuery = (
+    query: Record<string, unknown>,
+    today: string
+): StatsPeriodChoice => {
     const fallback = presetPeriod('last-30', today);
     const { from, to, interval } = query;
     if (typeof from !== 'string' || typeof to !== 'string') return fallback;

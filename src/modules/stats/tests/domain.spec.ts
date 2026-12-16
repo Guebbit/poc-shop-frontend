@@ -25,7 +25,7 @@ import type { ChartModel } from '../domain';
 const LIMITS = { maxRangeDays: 731, maxBuckets: 400 };
 
 /** A fixed "today" so every preset is a known range. */
-const TODAY = new Date(2026, 9, 12);
+const TODAY = '2026-10-12';
 
 describe('periodProblem', () => {
     it('accepts a month of days', () => {
@@ -100,6 +100,21 @@ describe('presetPeriod', () => {
         expect(presetPeriod('this-year', TODAY)).toMatchObject({
             from: '2026-01-01',
             to: '2026-10-12'
+        });
+    });
+
+    it('ends on the day it is given, whatever the browser thinks', () => {
+        expect(presetPeriod('last-7', '2026-12-16')).toMatchObject({
+            from: '2026-12-10',
+            to: '2026-12-16'
+        });
+    });
+
+    it('is one day long on the first morning of the year', () => {
+        expect(presetPeriod('this-year', '2027-01-01')).toEqual({
+            from: '2027-01-01',
+            to: '2027-01-01',
+            interval: 'day'
         });
     });
 });
