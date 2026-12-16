@@ -128,6 +128,9 @@ tags:
   - name: Tasks
     x-family: Core
     description: Situations someone must take and close — what visitors tell the team, and what the system opens for staff.
+  - name: TaxRule
+    description: Dated, add-only VAT rates and VAT country rules (an admin's screen).
+    x-family: Shop
   - name: Users
     x-family: Core
     description: Administration of user accounts and their roles.
@@ -3923,6 +3926,7 @@ paths:
           - CART_OPEN_ORDER_LIMIT_REACHED
           - CART_PAYMENT_METHOD_NOT_AVAILABLE
           - CART_PURCHASE_HOLD
+          - CART_TAX_RATE_MISSING
           - CART_TOTAL_CHANGED
           - IDEMPOTENCY_IN_FLIGHT
           - CART_PRODUCT_UNAVAILABLE
@@ -9080,6 +9084,7 @@ paths:
           - ORDER_BUYER_UNAVAILABLE
           - ORDER_INSUFFICIENT_STOCK
           - ORDER_PRODUCT_UNAVAILABLE
+          - ORDER_TAX_RATE_MISSING
         "422":
           - IDEMPOTENCY_KEY_MISMATCH
           - ORDER_LINE_LIMIT_EXCEEDED
@@ -14467,6 +14472,375 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailableReplayable"
       x-module: tasks
+  /tax-rules/rates:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - TaxRule
+      summary: List VAT rates
+      description: "A page of the VAT rate entries, newest first: one row per class and start day, past and future alike. What is in force on a day is the newest entry of that class whose `validFrom` is on or before it."
+      operationId: listTaxRates
+      security:
+        - bearerAuth:
+            - read:TaxRule
+        - apiKeyAuth:
+            - read:TaxRule
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: A page of entries, newest first (a log, so no `sort`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRatesResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+    post:
+      tags:
+        - TaxRule
+      summary: Add VAT rate
+      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`).
+      operationId: createTaxRate
+      security:
+        - bearerAuth:
+            - create:TaxRule
+        - apiKeyAuth:
+            - create:TaxRule
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaxRateRequest"
+      responses:
+        "201":
+          description: The added entry
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /tax-rules/exemption-reasons:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - TaxRule
+      summary: List exemption reasons
+      description: "A page of the exemption-reason entries, newest first: why a line may be VAT-free, with its codes and legal reference. In force on a day: the newest entry of each `key` whose `validFrom` is on or before it."
+      operationId: listExemptionReasons
+      security:
+        - bearerAuth:
+            - read:TaxRule
+        - apiKeyAuth:
+            - read:TaxRule
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: A page of entries, newest first (a log, so no `sort`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExemptionReasonsResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+    post:
+      tags:
+        - TaxRule
+      summary: Add exemption reason
+      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`).
+      operationId: createExemptionReason
+      security:
+        - bearerAuth:
+            - create:TaxRule
+        - apiKeyAuth:
+            - create:TaxRule
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExemptionReasonRequest"
+      responses:
+        "201":
+          description: The added entry
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExemptionReason"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /tax-rules/country-settings:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - TaxRule
+      summary: List country settings
+      description: "A page of the country-setting entries, newest first: the VAT categories the shop's country allows and its stamp-duty rule. In force on a day: the newest entry whose `validFrom` is on or before it."
+      operationId: listCountrySettings
+      security:
+        - bearerAuth:
+            - read:TaxRule
+        - apiKeyAuth:
+            - read:TaxRule
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: A page of entries, newest first (a log, so no `sort`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountrySettingsResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+    post:
+      tags:
+        - TaxRule
+      summary: Add country setting
+      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`).
+      operationId: createCountrySetting
+      security:
+        - bearerAuth:
+            - create:TaxRule
+        - apiKeyAuth:
+            - create:TaxRule
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCountrySettingRequest"
+      responses:
+        "201":
+          description: The added entry
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CountrySetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: tax-rules
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
   /users:
     x-versioned:
       - post
@@ -21173,6 +21547,7 @@ components:
         - consent_due
         - refund_unrecorded
         - return_refund_short
+        - tax_rate_missing
     TaskLinkType:
       type: string
       enum:
@@ -21184,6 +21559,7 @@ components:
         - dispute
         - fulfillment_order
         - return
+        - tax_class
     TaskLink:
       type: object
       additionalProperties: false
@@ -25745,9 +26121,12 @@ components:
     TaxClass:
       type: string
       enum:
+        - standard
         - reduced
+        - second_reduced
+        - super_reduced
         - zero
-      description: A category of goods taxed below the shop's standard VAT rate — books, food, medicine and similar, depending on the deployment's own jurisdiction. Absent means the standard rate.
+      description: "The VAT class of a product: `standard`, the Directive's `reduced`, `second_reduced` and `super_reduced`, or `zero`. What each charges is the shop's own dated rate for the class. Absent means `standard`."
     RestockDate:
       type: string
       format: date
@@ -27836,6 +28215,252 @@ components:
           type: string
           minLength: 1
           maxLength: 5000
+    RatedTaxClass:
+      type: string
+      enum:
+        - standard
+        - reduced
+        - second_reduced
+        - super_reduced
+      description: A tax class whose rate is a dated entry. `zero` is always 0 and takes none.
+    ValidFrom:
+      type: string
+      format: date
+      description: The first day the entry applies, a day on the shop's calendar (`Shop.timeZone`) as `YYYY-MM-DD`. Not before today.
+    TaxRate:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - taxClass
+        - rate
+        - validFrom
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        taxClass:
+          $ref: "#/components/schemas/RatedTaxClass"
+        rate:
+          type: number
+          minimum: 0
+          exclusiveMaximum: 1
+          description: The decimal rate, `0.22` for 22 %.
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          maxLength: 64
+          description: Who added it — a user id, or `system` for the starting values.
+    TaxRatesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxRate"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+    CreateTaxRateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - taxClass
+        - rate
+        - validFrom
+      properties:
+        taxClass:
+          $ref: "#/components/schemas/RatedTaxClass"
+        rate:
+          type: number
+          minimum: 0
+          exclusiveMaximum: 1
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
+    ExemptionReason:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - key
+        - text
+        - naturaCode
+        - legalReference
+        - validFrom
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        key:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9_]+$
+          description: The reason's stable name. A product points at it; entries with the same key replace one another from their `validFrom`.
+        vatex:
+          type: string
+          maxLength: 32
+          description: The EN 16931 VATEX code, when the reason has one.
+        text:
+          type: string
+          maxLength: 500
+          description: The wording printed on the document.
+        naturaCode:
+          type: string
+          maxLength: 16
+          description: The Italian Natura code the e-invoice carries.
+        legalReference:
+          type: string
+          maxLength: 500
+          description: The legal reference printed with the wording.
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          maxLength: 64
+    ExemptionReasonsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExemptionReason"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+    CreateExemptionReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - text
+        - naturaCode
+        - legalReference
+        - validFrom
+      properties:
+        key:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9_]+$
+        vatex:
+          type: string
+          minLength: 1
+          maxLength: 32
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+        naturaCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        legalReference:
+          type: string
+          minLength: 1
+          maxLength: 500
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
+    VatCategory:
+      type: string
+      enum:
+        - S
+        - Z
+        - E
+    StampRule:
+      type: object
+      additionalProperties: false
+      required:
+        - threshold
+        - amount
+        - naturaCodes
+      description: The stamp duty on a document, in the shop's currency.
+      properties:
+        threshold:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+        amount:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+        naturaCodes:
+          type: array
+          minItems: 1
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 16
+          description: The Natura codes whose VAT-free amount counts toward the threshold.
+    CountrySetting:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - allowedCategories
+        - validFrom
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        allowedCategories:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/VatCategory"
+          description: The VAT categories a product may carry in this country.
+        stamp:
+          $ref: "#/components/schemas/StampRule"
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          maxLength: 64
+    CountrySettingsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CountrySetting"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+    CreateCountrySettingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - allowedCategories
+        - validFrom
+      properties:
+        allowedCategories:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/VatCategory"
+        stamp:
+          $ref: "#/components/schemas/StampRule"
+        validFrom:
+          $ref: "#/components/schemas/ValidFrom"
     UserSort:
       type: array
       minItems: 1
@@ -29574,6 +30199,9 @@ x-error-codes:
   CART_SHIP_TO_COUNTRY_NOT_SUPPORTED:
     status: 422
     description: The address's country is outside this deployment's configured ship-to list.
+  CART_TAX_RATE_MISSING:
+    status: 409
+    description: The shop has no VAT rate in force for the tax class of one or more lines, so they cannot be sold right now — see `errors[].details.lines`, one entry per refused line with its `productId`, `title` and `taxClass`. The shop's staff are told; the buyer can remove those lines and buy the rest.
   CART_TOTAL_CHANGED:
     status: 409
     description: The total the buyer was shown is not the total this checkout would charge — a price, a shipping cost or the cart itself changed. `errors[].details` carries `expected` (what the request named) and `actual` (what the order would cost now), each `{ amount, currency }` with the amount as a decimal string; show the new total and let the buyer confirm.
@@ -29808,6 +30436,9 @@ x-error-codes:
   ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED:
     status: 422
     description: The corrected shipping address names a country outside the shop's ship-to list (`Shop.shipToCountries`), the list checkout refuses by; VAT is charged at the shop's own rates.
+  ORDER_TAX_RATE_MISSING:
+    status: 409
+    description: "The shop has no VAT rate in force for the tax class of one or more lines, so the order cannot be placed — `errors[].details.lines` names each refused line with its `productId`, `title` and `taxClass`. The shop's staff are told: add the rate, then place the order again."
   PAYMENT_CARD_NOT_AVAILABLE:
     status: 409
     description: This deployment has no card payment provider, so a card payment cannot be started.
@@ -30058,3 +30689,6 @@ x-tagGroups:
     tags:
       - Shop
       - Stats
+  - name: Shop
+    tags:
+      - TaxRule

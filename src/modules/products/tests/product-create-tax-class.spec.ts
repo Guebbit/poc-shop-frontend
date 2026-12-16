@@ -5,6 +5,7 @@
  * The create also travels under an `Idempotency-Key`, so a retry never makes a second product.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { VSelect } from 'vuetify/components';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
@@ -100,6 +101,31 @@ describe('ProductCreate — taxClass', () => {
                  * on the wire; this asserts the value that makes that happen.
                  */
                 expect(lastPost().data.taxClass).toBeUndefined();
+            });
+    });
+});
+
+describe('ProductCreate — the tax class choices', () => {
+    it('offers the shop default and every class the contract names but standard', () => {
+        const wrapper = mountCreate();
+        return flushPromises()
+            .then(flushPromises)
+            .then(() => {
+                const select = wrapper
+                    .findAllComponents(VSelect)
+                    .find(
+                        (candidate) =>
+                            candidate.attributes('data-test') === 'product-tax-class-field'
+                    );
+                // `as`: the form passes `{ title, value }` options, as the template above spells out.
+                const items = select?.props('items') as { value?: string }[];
+                expect(items.map(({ value }) => value)).toEqual([
+                    undefined,
+                    'reduced',
+                    'second_reduced',
+                    'super_reduced',
+                    'zero'
+                ]);
             });
     });
 });

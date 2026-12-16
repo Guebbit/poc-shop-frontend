@@ -230,6 +230,21 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
                 addMessage(t('cart-page.error-product-unavailable'));
                 return;
             }
+            /**
+             * The buyer is told which products cannot be sold now; the shop's staff get the to-do.
+             * No line is named when only the standard rate is missing (shipping falls back on it):
+             * then the sentence stands alone, with no list to show.
+             */
+            case 'tax-rate-missing': {
+                addMessage(
+                    verdict.lines.length > 0
+                        ? t('cart-page.error-tax-rate-missing', {
+                              titles: verdict.lines.map(({ title }) => title).join(', ')
+                          })
+                        : t('cart-page.error-tax-rate-missing-no-lines')
+                );
+                return;
+            }
             case 'open-order-limit': {
                 openOrderIds.value = verdict.orderIds;
                 addMessage(t('cart-page.error-open-order-limit'));

@@ -44,6 +44,10 @@ const NO_URL_STATE: Readonly<Record<string, string>> = {
         'a panel inside the profile, not a list page: nothing a link could replay',
     'src/modules/locales/views/LocalesDictionary.vue':
         'a client-side filter over a board held in memory: no request, nothing a link could replay',
+    'src/modules/tax-rules/views/TaxRates.vue':
+        'an add-only history in one fixed order, no filter: a page number is all there is',
+    'src/modules/tax-rules/views/TaxCountryRules.vue':
+        'three add-only histories in one fixed order, no filter: a page number is all there is',
     'src/modules/webhooks/components/WebhookDeliveriesFilters.vue':
         'the filter form only; the page that mounts it, WebhookDeliveries.vue, owns the URL state'
 };

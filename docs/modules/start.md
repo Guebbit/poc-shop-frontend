@@ -59,6 +59,7 @@ flowchart LR
         shopTasks["shop-tasks"]
         stats["stats"]
         stockAlerts["stock-alerts"]
+        taxRules["tax-rules"]
         wishlist["wishlist"]
     end
     subgraph GENERIC["generic"]
@@ -102,7 +103,7 @@ flowchart LR
     classDef supporting fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
     class cart,orders,products core;
-    class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,wishlist supporting;
+    class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,taxRules,wishlist supporting;
     class account,antibot,apiKeys,tasks,locales,observability,site,users,webhooks generic;
     style CORE fill:#faf8ff,stroke:#cbd5e1
     style SUPPORTING fill:#f8fafc,stroke:#cbd5e1
@@ -185,6 +186,7 @@ every tier carries it. Every module declares its tier (a `tier:` tag in `tags`) 
 | [`site`](./site.md)                   | `generic`    | `core` |
 | [`stats`](./stats.md)                 | `supporting` | `shop` |
 | [`stock-alerts`](./stock-alerts.md)   | `supporting` | `shop` |
+| [`tax-rules`](./tax-rules.md)         | `supporting` | `shop` |
 | [`users`](./users.md)                 | `generic`    | `core` |
 | [`webhooks`](./webhooks.md)           | `generic`    | `core` |
 | [`wishlist`](./wishlist.md)           | `supporting` | `shop` |

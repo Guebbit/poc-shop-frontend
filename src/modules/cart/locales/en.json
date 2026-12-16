@@ -69,7 +69,9 @@
         "error-checkout-in-flight": "Your order is still being processed. Check your orders in a moment before trying again.",
         "order-placed-after-error": "Your order was placed, but the confirmation did not reach us. Here are your orders.",
         "label-no-withdrawal": "No right of withdrawal",
-        "error-purchase-hold": "Checkout is paused for your account, see the notice above."
+        "error-purchase-hold": "Checkout is paused for your account, see the notice above.",
+        "error-tax-rate-missing": "These products can't be sold right now: {titles}. Remove them to buy the rest.",
+        "error-tax-rate-missing-no-lines": "Some items can't be sold right now. Please try again later."
     },
     "guest-cart-page": {
         "intro": "This cart is saved on this device. Sign in to check out: what is in it is added to your account's cart.",

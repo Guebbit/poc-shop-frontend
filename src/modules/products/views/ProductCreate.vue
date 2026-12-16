@@ -419,6 +419,14 @@ const submitForm = () => {
                 :items="[
                     { title: t('product-create-page.tax-class-standard'), value: undefined },
                     { title: t('product-create-page.tax-class-reduced'), value: 'reduced' },
+                    {
+                        title: t('product-create-page.tax-class-second-reduced'),
+                        value: 'second_reduced'
+                    },
+                    {
+                        title: t('product-create-page.tax-class-super-reduced'),
+                        value: 'super_reduced'
+                    },
                     { title: t('product-create-page.tax-class-zero'), value: 'zero' }
                 ]"
                 data-test="product-tax-class-field"

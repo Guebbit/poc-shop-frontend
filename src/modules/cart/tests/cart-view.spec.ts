@@ -523,6 +523,44 @@ describe('the checkout refusals', () => {
                 });
         }));
 
+    it('names the products CART_TAX_RATE_MISSING lists, and tells the buyer to remove them', () =>
+        mountCart().then(({ wrapper, checkoutSpy }) => {
+            checkoutSpy.mockRejectedValueOnce(
+                checkoutRejection(409, 'CART_TAX_RATE_MISSING', {
+                    lines: [{ productId: 'p1', title: 'Widget', taxClass: 'reduced' }]
+                })
+            );
+
+            return wrapper
+                .get('[data-test=cart-checkout]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(
+                        useNotificationsStore().messages.map(({ message }) => message)
+                    ).toContain(
+                        i18n.global.t('cart-page.error-tax-rate-missing', { titles: 'Widget' })
+                    );
+                });
+        }));
+
+    it('shows the refusal sentence alone when CART_TAX_RATE_MISSING names no product', () =>
+        mountCart().then(({ wrapper, checkoutSpy }) => {
+            checkoutSpy.mockRejectedValueOnce(
+                checkoutRejection(409, 'CART_TAX_RATE_MISSING', { lines: [] })
+            );
+
+            return wrapper
+                .get('[data-test=cart-checkout]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(
+                        useNotificationsStore().messages.map(({ message }) => message)
+                    ).toContain(i18n.global.t('cart-page.error-tax-rate-missing-no-lines'));
+                });
+        }));
+
     it('links every unpaid order CART_OPEN_ORDER_LIMIT_REACHED names, in plain words', () =>
         mountCart().then(({ wrapper, checkoutSpy }) => {
             checkoutSpy.mockRejectedValueOnce(

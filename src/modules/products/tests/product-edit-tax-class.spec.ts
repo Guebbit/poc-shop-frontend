@@ -123,14 +123,17 @@ const mountHydrated = (adminTaxClass: Record<string, unknown>) => {
 };
 
 describe('ProductEdit — taxClass round-trip', () => {
-    it('hydrates a rated product and resends its class unchanged', () => {
-        return mountHydrated({ taxClass: 'reduced' })
-            .then((wrapper) => wrapper.get('form').trigger('submit'))
-            .then(flushPromises)
-            .then(() => {
-                expect(lastPatch().data.taxClass).toBe('reduced');
-            });
-    });
+    it.each(['reduced', 'second_reduced', 'super_reduced', 'zero'])(
+        'hydrates a product of class %s and resends it unchanged',
+        (taxClass) => {
+            return mountHydrated({ taxClass })
+                .then((wrapper) => wrapper.get('form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(lastPatch().data.taxClass).toBe(taxClass);
+                });
+        }
+    );
 
     it('hydrates a product with no class as an explicit shop-default null, and resubmits null', () => {
         return mountHydrated({})

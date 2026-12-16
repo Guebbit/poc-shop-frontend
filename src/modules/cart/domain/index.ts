@@ -32,5 +32,6 @@ export type { GuestCartLine, MergeAttempt } from './guest-cart';
 export type {
     CheckoutErrorVerdict,
     CheckoutShortfallLine,
+    MissingRateCartLine,
     UnavailableCartLine
 } from './checkout-errors';

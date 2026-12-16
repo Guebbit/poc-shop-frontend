@@ -69,7 +69,9 @@
         "error-checkout-in-flight": "Il tuo ordine è ancora in elaborazione. Controlla i tuoi ordini tra un momento prima di riprovare.",
         "order-placed-after-error": "Il tuo ordine è stato effettuato, ma la conferma non ci è arrivata. Ecco i tuoi ordini.",
         "label-no-withdrawal": "Nessun diritto di recesso",
-        "error-purchase-hold": "Il checkout è in pausa per il tuo account, vedi l'avviso qui sopra."
+        "error-purchase-hold": "Il checkout è in pausa per il tuo account, vedi l'avviso qui sopra.",
+        "error-tax-rate-missing": "Questi prodotti non possono essere venduti ora: {titles}. Rimuovili per acquistare il resto.",
+        "error-tax-rate-missing-no-lines": "Alcuni articoli non possono essere venduti in questo momento. Riprova più tardi."
     },
     "guest-cart-page": {
         "intro": "Questo carrello è salvato su questo dispositivo. Accedi per completare l'acquisto: il suo contenuto viene aggiunto al carrello del tuo account.",

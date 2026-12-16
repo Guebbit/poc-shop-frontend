@@ -637,6 +637,14 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                                     title: t('product-edit-page.tax-class-reduced'),
                                     value: 'reduced'
                                 },
+                                {
+                                    title: t('product-edit-page.tax-class-second-reduced'),
+                                    value: 'second_reduced'
+                                },
+                                {
+                                    title: t('product-edit-page.tax-class-super-reduced'),
+                                    value: 'super_reduced'
+                                },
                                 { title: t('product-edit-page.tax-class-zero'), value: 'zero' }
                             ]"
                             data-test="product-tax-class-field"

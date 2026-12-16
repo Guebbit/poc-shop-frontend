@@ -95,8 +95,8 @@ export NODE_PAYMENT_WEBHOOK_SECRET=any-throwaway-secret   # a spec signs a payme
 # The operator's legal identity, printed on invoices, in every order mail's withdrawal notice and on the Terms, Legal and Privacy pages. Boot refuses without it (the phone too, while the shop is present).
 export NODE_LEGAL_NAME='Example S.r.l.' NODE_LEGAL_STREET='Via Roma 1' NODE_LEGAL_CITY=Milano \
        NODE_LEGAL_ZIP=20100 NODE_SUPPORT_EMAIL=support@example.com NODE_LEGAL_PHONE='+39 02 1234567'
-# Its country, the shop's clock, and the VAT pair (`orders` and `products` refuse to boot without them too).
-export NODE_LEGAL_COUNTRY=IT NODE_SHOP_TIMEZONE=Europe/Rome NODE_VAT_RATE_DEFAULT=0.22 NODE_VAT_RATE_REDUCED=0.10
+# Its country and the shop's clock. The VAT rates are not environment: the scenario seed writes the starting rates for the country.
+export NODE_LEGAL_COUNTRY=IT NODE_SHOP_TIMEZONE=Europe/Rome
 
 # Mail into Mailpit. `e2e:live` refuses any SMTP host but localhost, 127.0.0.1, ::1 or mailpit,
 # so a live run cannot send real mail. NODE_MAIL_TRANSPORT=log sends nothing at all, but then

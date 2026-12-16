@@ -75,6 +75,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`tasks`](../modules/tasks.md)                 | `contact`                              | `Contact`                 | `public` | —                            | `views/Contact.vue`                 |
 | [`tasks`](../modules/tasks.md)                 | `tasks`                                | `TaskInbox`               | `auth`   | `read Task`                  | `views/TaskInbox.vue`               |
 | [`tasks`](../modules/tasks.md)                 | `tasks/:id`                            | `TaskDetail`              | `auth`   | `read Task`                  | `views/TaskDetail.vue`              |
+| [`tax-rules`](../modules/tax-rules.md)         | `tax-rules`                            | `TaxRates`                | `auth`   | `read TaxRule`               | `views/TaxRates.vue`                |
+| [`tax-rules`](../modules/tax-rules.md)         | `tax-rules/country`                    | `TaxCountryRules`         | `auth`   | `read TaxRule`               | `views/TaxCountryRules.vue`         |
 | [`users`](../modules/users.md)                 | `users`                                | `UsersList`               | `auth`   | `read User`                  | `views/UsersList.vue`               |
 | [`users`](../modules/users.md)                 | `users/create`                         | `UserCreate`              | `auth`   | `create User`                | `views/UserCreate.vue`              |
 | [`users`](../modules/users.md)                 | `users/:id`                            | `UserTarget`              | `auth`   | `read User`                  | `views/UserTarget.vue`              |
@@ -86,7 +88,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/deliveries`                  | `WebhookDeliveries`       | `auth`   | `read WebhookSubscription`   | `views/WebhookDeliveries.vue`       |
 | [`wishlist`](../modules/wishlist.md)           | `wishlist`                             | `Wishlist`                | `auth`   | —                            | `views/Wishlist.vue`                |
 
-67 screens across 19 modules.
+69 screens across 20 modules.
 
 <!-- sitemap:end -->
 

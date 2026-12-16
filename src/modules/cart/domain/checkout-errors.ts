@@ -32,6 +32,17 @@ export interface UnavailableCartLine {
 }
 
 /**
+ * One line the checkout refused because the shop has no VAT rate for its tax class, as
+ * `CART_TAX_RATE_MISSING`'s `details.lines` carries it. The class is for the shop's staff; the
+ * buyer is told only which product cannot be sold right now.
+ */
+export interface MissingRateCartLine {
+    productId: string;
+    title: string;
+    taxClass: string;
+}
+
+/**
  * What a checkout rejection means for the view, narrowed from the wire error code.
  *
  * `cart-empty` and `in-flight` are what a LOST answer leads to: the order exists, or is being made,
@@ -54,6 +65,7 @@ export type CheckoutErrorVerdict =
     | { kind: 'shipping-method-weight' }
     | { kind: 'ship-to-country-not-supported' }
     | { kind: 'product-unavailable'; lines: UnavailableCartLine[] }
+    | { kind: 'tax-rate-missing'; lines: MissingRateCartLine[] }
     | { kind: 'open-order-limit'; orderIds: string[] }
     | { kind: 'purchase-hold' }
     | { kind: 'cart-empty' }
@@ -94,6 +106,20 @@ const asUnavailableLine = (value: unknown): UnavailableCartLine | undefined => {
     if (typeof productId !== 'string') return undefined;
     if (title !== undefined && typeof title !== 'string') return undefined;
     return { productId, title };
+};
+
+/**
+ * Narrows an unknown value to a `MissingRateCartLine`.
+ *
+ * @param value - One entry of `details.lines`, still unknown.
+ * @returns The line, or `undefined` when the shape does not match.
+ */
+const asMissingRateLine = (value: unknown): MissingRateCartLine | undefined => {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const { productId, title, taxClass } = value as Record<string, unknown>;
+    if (typeof productId !== 'string' || typeof title !== 'string' || typeof taxClass !== 'string')
+        return undefined;
+    return { productId, title, taxClass };
 };
 
 /**
@@ -206,6 +232,13 @@ const VERDICT_BY_CODE: ReadonlyMap<unknown, (details: unknown) => CheckoutErrorV
         (details) => ({
             kind: 'product-unavailable',
             lines: listDetail(details, 'lines', asUnavailableLine)
+        })
+    ],
+    [
+        ERROR_CODES.CART_TAX_RATE_MISSING,
+        (details) => ({
+            kind: 'tax-rate-missing',
+            lines: listDetail(details, 'lines', asMissingRateLine)
         })
     ],
     [

@@ -1,0 +1,83 @@
+{
+    "tax-rules-classes": {
+        "standard": "Standard rate",
+        "reduced": "Reduced rate",
+        "second_reduced": "Second reduced rate",
+        "super_reduced": "Super-reduced rate",
+        "zero": "Zero-rated"
+    },
+    "tax-rules-categories": {
+        "S": "S — standard",
+        "Z": "Z — zero-rated",
+        "E": "E — exempt"
+    },
+    "tax-rules-form": {
+        "class-required": "Choose a class",
+        "rate-invalid": "A rate is from 0 up to, not including, 100 %",
+        "valid-from-required": "Choose the first day it applies",
+        "valid-from-past": "The first day cannot be before today",
+        "text-required": "This field is required",
+        "text-too-long": "This text is too long",
+        "key-invalid": "Use lowercase letters, digits and underscores only, at most 64",
+        "categories-required": "Choose at least one category",
+        "stamp-amount-invalid": "Write a plain number, such as 77.47",
+        "stamp-codes-invalid": "Write the Natura codes separated by commas"
+    },
+    "tax-rates-page": {
+        "page-title": "VAT rates",
+        "form-title": "Add a rate",
+        "form-note": "A rate is never edited or removed. A new one for the same class replaces the older one from the day you choose, and the older one stays in the list.",
+        "label-class": "Class",
+        "label-rate": "Rate",
+        "label-valid-from": "Applies from",
+        "button-add": "Add rate",
+        "success-add": "Rate added.",
+        "table-caption": "VAT rates, newest first",
+        "column-class": "Class",
+        "column-rate": "Rate",
+        "column-valid-from": "Applies from",
+        "column-added-by": "Added by",
+        "column-added-at": "Added on"
+    },
+    "tax-country-page": {
+        "page-title": "Country VAT rules",
+        "settings-title": "Categories and stamp",
+        "reasons-title": "Exemption reasons",
+        "setting-form-title": "Add a setting",
+        "setting-form-note": "Which VAT categories a product may carry, and the stamp duty on a document, from the day you choose. Never edited or removed.",
+        "reason-form-title": "Add an exemption reason",
+        "reason-form-note": "A reason with the same key replaces the older one from the day you choose. A product points at the key.",
+        "label-categories": "Categories a product may carry",
+        "label-stamp-threshold": "Stamp threshold",
+        "label-stamp-amount": "Stamp amount",
+        "label-stamp-codes": "Natura codes that count",
+        "hint-stamp-codes": "Separated by commas. Leave the three stamp fields empty for no stamp.",
+        "label-valid-from": "Applies from",
+        "label-key": "Key",
+        "label-vatex": "VATEX code (optional)",
+        "label-natura": "Natura code",
+        "label-text": "Wording on the document",
+        "label-legal": "Legal reference",
+        "button-add": "Add",
+        "success-add-setting": "Setting added.",
+        "success-add-reason": "Exemption reason added.",
+        "settings-caption": "Country settings, newest first",
+        "reasons-caption": "Exemption reasons, newest first",
+        "settings-pages": "Country settings pages",
+        "reasons-pages": "Exemption reasons pages",
+        "column-valid-from": "Applies from",
+        "column-categories": "Categories",
+        "column-stamp": "Stamp",
+        "column-added-by": "Added by",
+        "column-key": "Key",
+        "column-vatex": "VATEX",
+        "column-natura": "Natura",
+        "column-text": "Wording",
+        "column-legal": "Legal reference",
+        "stamp-summary": "{amount} from {threshold} of VAT-free amount (Natura {codes})"
+    },
+    "navigation": {
+        "label-tax-rates": "VAT rates",
+        "label-tax-country-rules": "Country VAT rules"
+    }
+}

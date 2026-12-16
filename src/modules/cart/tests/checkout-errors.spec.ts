@@ -208,6 +208,39 @@ describe('classifyCheckoutError', () => {
         expect(verdict).toEqual({ kind: 'product-unavailable', lines: [] });
     });
 
+    it('names the lines CART_TAX_RATE_MISSING refused, so the buyer can drop them and buy the rest', () => {
+        const verdict = classifyCheckoutError({
+            status: 409,
+            errors: [
+                {
+                    code: 'CART_TAX_RATE_MISSING',
+                    message: 'x',
+                    details: { lines: [{ productId: 'p1', title: 'Book', taxClass: 'reduced' }] }
+                }
+            ]
+        });
+
+        expect(verdict).toEqual({
+            kind: 'tax-rate-missing',
+            lines: [{ productId: 'p1', title: 'Book', taxClass: 'reduced' }]
+        });
+    });
+
+    it('drops a tax-rate line that lacks a title rather than throwing', () => {
+        const verdict = classifyCheckoutError({
+            status: 409,
+            errors: [
+                {
+                    code: 'CART_TAX_RATE_MISSING',
+                    message: 'x',
+                    details: { lines: [{ productId: 'p1', taxClass: 'reduced' }] }
+                }
+            ]
+        });
+
+        expect(verdict).toEqual({ kind: 'tax-rate-missing', lines: [] });
+    });
+
     it('names the unpaid orders CART_OPEN_ORDER_LIMIT_REACHED lists, dropping anything that is not an id', () => {
         const verdict = classifyCheckoutError({
             status: 409,

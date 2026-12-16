@@ -1,0 +1,83 @@
+{
+    "tax-rules-classes": {
+        "standard": "Aliquota ordinaria",
+        "reduced": "Aliquota ridotta",
+        "second_reduced": "Seconda aliquota ridotta",
+        "super_reduced": "Aliquota super ridotta",
+        "zero": "Aliquota zero"
+    },
+    "tax-rules-categories": {
+        "S": "S — ordinaria",
+        "Z": "Z — aliquota zero",
+        "E": "E — esente"
+    },
+    "tax-rules-form": {
+        "class-required": "Scegli una classe",
+        "rate-invalid": "Un'aliquota va da 0 fino a 100 % escluso",
+        "valid-from-required": "Scegli il primo giorno in cui vale",
+        "valid-from-past": "Il primo giorno non può essere prima di oggi",
+        "text-required": "Questo campo è obbligatorio",
+        "text-too-long": "Questo testo è troppo lungo",
+        "key-invalid": "Solo lettere minuscole, cifre e trattini bassi, al massimo 64",
+        "categories-required": "Scegli almeno una categoria",
+        "stamp-amount-invalid": "Scrivi un numero semplice, come 77.47",
+        "stamp-codes-invalid": "Scrivi i codici Natura separati da virgole"
+    },
+    "tax-rates-page": {
+        "page-title": "Aliquote IVA",
+        "form-title": "Aggiungi un'aliquota",
+        "form-note": "Un'aliquota non si modifica né si toglie. Una nuova per la stessa classe sostituisce la precedente dal giorno scelto, e la precedente resta nell'elenco.",
+        "label-class": "Classe",
+        "label-rate": "Aliquota",
+        "label-valid-from": "Vale dal",
+        "button-add": "Aggiungi aliquota",
+        "success-add": "Aliquota aggiunta.",
+        "table-caption": "Aliquote IVA, dalla più recente",
+        "column-class": "Classe",
+        "column-rate": "Aliquota",
+        "column-valid-from": "Vale dal",
+        "column-added-by": "Aggiunta da",
+        "column-added-at": "Aggiunta il"
+    },
+    "tax-country-page": {
+        "page-title": "Regole IVA del paese",
+        "settings-title": "Categorie e bollo",
+        "reasons-title": "Motivi di esenzione",
+        "setting-form-title": "Aggiungi un'impostazione",
+        "setting-form-note": "Quali categorie IVA può avere un prodotto e l'imposta di bollo su un documento, dal giorno scelto. Non si modifica né si toglie.",
+        "reason-form-title": "Aggiungi un motivo di esenzione",
+        "reason-form-note": "Un motivo con la stessa chiave sostituisce il precedente dal giorno scelto. Un prodotto punta alla chiave.",
+        "label-categories": "Categorie che un prodotto può avere",
+        "label-stamp-threshold": "Soglia del bollo",
+        "label-stamp-amount": "Importo del bollo",
+        "label-stamp-codes": "Codici Natura che contano",
+        "hint-stamp-codes": "Separati da virgole. Lascia vuoti i tre campi del bollo se non c'è bollo.",
+        "label-valid-from": "Vale dal",
+        "label-key": "Chiave",
+        "label-vatex": "Codice VATEX (facoltativo)",
+        "label-natura": "Codice Natura",
+        "label-text": "Dicitura sul documento",
+        "label-legal": "Riferimento normativo",
+        "button-add": "Aggiungi",
+        "success-add-setting": "Impostazione aggiunta.",
+        "success-add-reason": "Motivo di esenzione aggiunto.",
+        "settings-caption": "Impostazioni del paese, dalla più recente",
+        "reasons-caption": "Motivi di esenzione, dal più recente",
+        "settings-pages": "Pagine delle impostazioni del paese",
+        "reasons-pages": "Pagine dei motivi di esenzione",
+        "column-valid-from": "Vale dal",
+        "column-categories": "Categorie",
+        "column-stamp": "Bollo",
+        "column-added-by": "Aggiunta da",
+        "column-key": "Chiave",
+        "column-vatex": "VATEX",
+        "column-natura": "Natura",
+        "column-text": "Dicitura",
+        "column-legal": "Riferimento normativo",
+        "stamp-summary": "{amount} da {threshold} di importo senza IVA (Natura {codes})"
+    },
+    "navigation": {
+        "label-tax-rates": "Aliquote IVA",
+        "label-tax-country-rules": "Regole IVA del paese"
+    }
+}
