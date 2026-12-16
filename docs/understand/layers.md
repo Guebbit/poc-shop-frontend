@@ -75,6 +75,7 @@ flowchart LR
     inventory --> products
     inventory --> delivery
     stock-alerts --> products
+    stats --> shop
     account --> users
 
     api-keys:::leaf
@@ -83,7 +84,6 @@ flowchart LR
     notifications:::leaf
     observability:::leaf
     shop-tasks:::leaf
-    stats:::leaf
     tasks:::leaf
     webhooks:::leaf
 

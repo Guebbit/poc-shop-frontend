@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getShop } from '@api';
-import { loadShop, resetShop, shipToCountries, shopCurrency } from '../shop';
+import { loadShop, resetShop, shipToCountries, shopCurrency, shopToday } from '../shop';
 import shopModule from '../module';
 import { aShop } from './shop-fixtures.ts';
 
@@ -67,5 +67,15 @@ describe('the shop store', () => {
 
         expect(getShop).toHaveBeenCalledOnce();
         expect(shopCurrency.value).toBe('CHF');
+    });
+});
+
+describe('shopToday', () => {
+    it.each([
+        ['2026-12-15T23:30:00Z', 'Europe/Rome', '2026-12-16'],
+        ['2026-12-15T23:30:00Z', 'UTC', '2026-12-15'],
+        ['2026-12-31T23:30:00Z', 'Europe/Rome', '2027-01-01']
+    ])('%s in %s is the day %s', (instant, timeZone, expected) => {
+        expect(shopToday(new Date(instant), timeZone)).toBe(expected);
     });
 });

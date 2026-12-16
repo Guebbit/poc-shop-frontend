@@ -17,6 +17,7 @@ export default {
  */
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { shopTimeZone, shopToday } from '@/modules/shop';
 import { StatsInterval } from '../domain/enums.ts';
 import type { StatsInterval as TStatsInterval, StatsLimits } from '@types';
 import {
@@ -117,7 +118,7 @@ const chooseInterval = (interval: TStatsInterval) => {
  */
 const applyPreset = (preset: PeriodPreset) => {
     intervalChosen.value = false;
-    draft.value = presetPeriod(preset, new Date());
+    draft.value = presetPeriod(preset, shopToday(new Date(), shopTimeZone.value));
     emit('apply', { ...draft.value });
 };
 

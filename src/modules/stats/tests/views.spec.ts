@@ -3,9 +3,10 @@
  * The two stats pages, store-stubbed: when they load, with which period, what a failure looks like
  * and what a product page links to. The blocks they compose have their own specs.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import { getShop } from '@api';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import StatsDashboard from '../views/StatsDashboard.vue';
 import StatsProductSales from '../views/StatsProductSales.vue';
@@ -17,6 +18,13 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import type { ProductSeries } from '@types';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
+import { resetShop } from '@/modules/shop/tests/reset-shop.ts';
+import { aShop } from '@/modules/shop/tests/shop-fixtures.ts';
+
+vi.mock('@api', async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getShop: vi.fn()
+}));
 
 wireModulesIntoCore();
 
@@ -50,7 +58,13 @@ const SERIES: ProductSeries = {
 
 beforeEach(() => {
     setActivePinia(createPinia());
+    resetShop();
+    vi.mocked(getShop).mockResolvedValue(aShop({ timeZone: 'Europe/Rome' }));
     return loadLocale('en');
+});
+
+afterEach(() => {
+    vi.useRealTimers();
 });
 
 /**
@@ -111,6 +125,16 @@ describe('StatsDashboard', () => {
         });
     });
 
+    it('ends the default period on today in the shop zone, not the browser one', () => {
+        // 00:05 on 16 December in Kiritimati (UTC+14) is still the 15th in every other zone.
+        vi.mocked(getShop).mockResolvedValue(aShop({ timeZone: 'Pacific/Kiritimati' }));
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T10:05:00Z') });
+        const load = vi.spyOn(useStatsStore(), 'loadDashboard').mockResolvedValue(undefined);
+        return mountDashboard(makeRouter()).then(() => {
+            expect(load.mock.calls[0][0]).toMatchObject({ from: '2026-11-17', to: '2026-12-16' });
+        });
+    });
+
     it('opens on the period the URL carries', () => {
         const load = vi.spyOn(useStatsStore(), 'loadDashboard').mockResolvedValue(undefined);
         return mountDashboard(
@@ -158,6 +182,15 @@ describe('StatsProductSales', () => {
                 interval: 'week'
             });
             expect(wrapper.get('[data-test=product-title]').text()).toBe('Kibble');
+        });
+    });
+
+    it('ends the default period on today in the shop zone, not the browser one', () => {
+        vi.mocked(getShop).mockResolvedValue(aShop({ timeZone: 'Pacific/Kiritimati' }));
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T10:05:00Z') });
+        const load = answerProductWith(SERIES);
+        return mountProduct(makeRouter(), '/en/sales/stats/products/p1').then(() => {
+            expect(load).toHaveBeenCalledWith('p1', expect.objectContaining({ to: '2026-12-16' }));
         });
     });
 

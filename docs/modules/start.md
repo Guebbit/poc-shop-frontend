@@ -93,6 +93,7 @@ flowchart LR
     orders --> shop
     products --> shop
     returns -.-> payments
+    stats --> shop
     stockAlerts --> products
     wishlist ==> cart
     wishlist --> products

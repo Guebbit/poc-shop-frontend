@@ -59,6 +59,20 @@ export const backorderPromiseDays = computed(() => shop.value?.backorderPromiseD
 export const shopTimeZone = computed(() => shop.value?.timeZone ?? '');
 
 /**
+ * The calendar day an instant falls on in a time zone. `en-CA` formats a date as `YYYY-MM-DD`,
+ * which compares as text like the plain days do; an empty zone (shop not loaded yet) falls back to
+ * the browser's.
+ * https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
+ *
+ * @param instant - Any instant, `new Date()` for today.
+ * @param timeZone - An IANA zone, usually {@link shopTimeZone}.
+ * @returns The day there, `YYYY-MM-DD`.
+ */
+export const shopToday = (instant: Date, timeZone: string): string =>
+    // eslint-disable-next-line no-restricted-properties -- machine format: a YYYY-MM-DD input value to compare against, not display
+    new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || undefined }).format(instant);
+
+/**
  * Loads the shop once. A failure is logged and leaves it empty, and the next call tries again —
  * the endpoint is public, so a failure here is the network's, not a refusal.
  *
