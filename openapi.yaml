@@ -14539,8 +14539,6 @@ paths:
       security:
         - bearerAuth:
             - create:TaxRule
-        - apiKeyAuth:
-            - create:TaxRule
         - cookieAuth: []
       requestBody:
         required: true
@@ -14662,8 +14660,6 @@ paths:
       security:
         - bearerAuth:
             - create:TaxRule
-        - apiKeyAuth:
-            - create:TaxRule
         - cookieAuth: []
       requestBody:
         required: true
@@ -14784,8 +14780,6 @@ paths:
       operationId: createCountrySetting
       security:
         - bearerAuth:
-            - create:TaxRule
-        - apiKeyAuth:
             - create:TaxRule
         - cookieAuth: []
       requestBody:
