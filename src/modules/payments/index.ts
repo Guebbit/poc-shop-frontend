@@ -30,6 +30,7 @@ export { default as PaymentPanel } from './components/PaymentPanel.vue';
 export { default as PaymentStatusChip } from './components/PaymentStatusChip.vue';
 export { default as PaymentsTable } from './components/PaymentsTable.vue';
 export { default as RecordOfflinePaymentForm } from './components/RecordOfflinePaymentForm.vue';
+export { default as ReconcilePaymentForm } from './components/ReconcilePaymentForm.vue';
 export { default as RefundCancelForm } from './components/RefundCancelForm.vue';
 export { default as RefundsTable } from './components/RefundsTable.vue';
 export { default as TestCardPicker } from './components/TestCardPicker.vue';

@@ -91,6 +91,10 @@ describe('OP41 · A buyer disputes the payment', () => {
                 cy.step('Needs attention lists the dispute with the days left to answer');
                 cy.loginAs('moderator');
                 cy.visit('/en/sales/payments?tab=attention');
+                cy.pickOption(
+                    '[data-test=attention-kind-picker]',
+                    "Dispute to answer in the provider's dashboard"
+                );
                 cy.contains('[data-test=attention-row]', orderId).within(() => {
                     cy.get('[data-test=attention-kind]').should(
                         'contain.text',

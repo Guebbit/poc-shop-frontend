@@ -51,11 +51,11 @@ actionTable('payments', [
         route: '/en/sales/payments?tab=attention',
         intercept: {
             method: 'GET',
-            url: '**/payments/attention',
+            url: '**/payments/attention?*',
             operation: '/payments/attention'
         },
         kind: 'empty',
-        emptyBody: { items: [] },
+        emptyBody: emptyPage,
         emptySchema: ListPaymentAttentionResponse,
         empty: { copy: '.v-empty-state', rows: '[data-test=list-row]' }
     }

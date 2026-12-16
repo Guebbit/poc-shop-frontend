@@ -12,10 +12,12 @@ export default {
 /**
  * @module
  * The "Needs attention" tab: only problems still recorded on a document, so a fixed one
- * disappears on the next read. It refuses nothing and repairs nothing — it shows, and links to the
- * order where the existing actions live. A refund owed by hand also opens the payment's drawer,
- * where "Mark returned" confirms the money went back. An amount mismatch is deliberately not here: it is an
- * audit row, not stored state, so the tab points at the audit log instead.
+ * disappears on the next read. One kind of problem at a time, picked from a list that shows how many
+ * rows each kind has, and paged by the server. It shows, and links to the order where the existing
+ * actions live. A refund owed by hand also opens the payment's drawer, where "Mark returned"
+ * confirms the money went back. A payment refunded past what was paid is marked reconciled here,
+ * with a reason (nothing moves). An amount mismatch is deliberately not here: it is an audit row,
+ * not stored state, so the tab points at the audit log instead.
  */
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -28,11 +30,17 @@ import { useOrderLink } from '@/kernel/order-link.ts';
 import { linkIfRouted } from '@/kernel/route-link.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
 import { formatCurrency, formatDateTime } from '@/infrastructure/utils/formatters.ts';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
 import DataTable from '@/ui/organisms/DataTable.vue';
+import ListPagination from '@/ui/molecules/ListPagination.vue';
 import type { CoreDataTableHeader } from '@/ui/organisms/data-table-headers.ts';
-import type { Payment } from '@types';
+import type { Payment, PaymentAttentionKind as TPaymentAttentionKind } from '@types';
+import { PaymentAttentionKind } from '../enums.ts';
 import { usePaymentsStore } from '../store.ts';
+import { usePagedTable } from '../composables/use-paged-table.ts';
 import PaymentDrawer from './PaymentDrawer.vue';
+import ReconcilePaymentForm from './ReconcilePaymentForm.vue';
 
 /**
  * Translation function and toast dispatcher.
@@ -50,26 +58,132 @@ const { addMessage } = useNotificationsStore();
 const router = useRouter();
 
 /**
- * The store: the items and the loading flag.
+ * The store: the page, its total, every kind's count and the loading flag.
  */
 const store = usePaymentsStore();
 
 /**
  * The reactive slice of the store this list renders.
  */
-const { attention, loading } = storeToRefs(store);
+const { attention, attentionTotal, attentionCounts, loading } = storeToRefs(store);
 
 /**
- * Loads the items, oldest first as the API answers them.
+ * The session, asked whether the viewer may mark a payment reconciled (`update:Payment`).
+ */
+const session = useSessionStore();
+
+/**
+ * Every kind the picker offers, in the contract's order.
+ */
+const KINDS = Object.values(PaymentAttentionKind);
+
+/**
+ * The kind shown.
+ */
+const kind = ref<TPaymentAttentionKind>(KINDS[0]);
+
+/**
+ * Whether the staff member chose the kind: a count that arrives later must not move their choice.
+ */
+const chosen = ref(false);
+
+/**
+ * The page shown, its count and the read of the page the current kind names; it runs on mount and
+ * on every page change.
+ */
+const {
+    page,
+    pageTotal,
+    load: loadPage
+} = usePagedTable(attentionTotal, (pageNumber, pageSize) =>
+    store.fetchAttention(kind.value, pageNumber, pageSize)
+);
+
+/**
+ * The kind as the URL helper sees it: a kind read from the URL is the staff member's choice, so a
+ * count that arrives later must not move it.
+ */
+const filters = computed({
+    get: (): { kind?: TPaymentAttentionKind } => ({ kind: kind.value }),
+    set: (next: { kind?: TPaymentAttentionKind }) => {
+        if (!next.kind) return;
+        kind.value = next.kind;
+        chosen.value = true;
+    }
+});
+
+/**
+ * The kind and page in the URL, under the `attention-` prefix because the payments tabs keep their
+ * own state in the same query string.
+ */
+const { sync: syncUrl } = useListUrlState({
+    filters,
+    page,
+    prefix: 'attention',
+    params: { kind: KINDS }
+});
+
+/**
+ * Reads every kind's count; a failed read is toasted.
  *
  * @returns A promise settling once the read finished or the failure was toasted.
  */
-const load = () =>
-    store.fetchAttention().catch((error: unknown) => notifyErrorMessages(addMessage, error));
+const loadCounts = () =>
+    store.fetchAttentionCounts().catch((error: unknown) => notifyErrorMessages(addMessage, error));
+
+/**
+ * Reads the page and the counts again.
+ *
+ * @returns A promise settling once both reads finished.
+ */
+const load = () => Promise.all([loadPage(), loadCounts()]);
+
+/**
+ * Shows another kind, from its first page.
+ *
+ * @param next - The kind to show.
+ * @returns A promise settling once the page was read.
+ */
+const selectKind = (next: TPaymentAttentionKind) => {
+    kind.value = next;
+    if (page.value === 1) return loadPage();
+    // The page watch reads it.
+    page.value = 1;
+    return Promise.resolve();
+};
+
+/**
+ * The picker's model: choosing a kind shows it.
+ */
+const kindChoice = computed({
+    get: () => kind.value,
+    set: (next: TPaymentAttentionKind) => {
+        chosen.value = true;
+        // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadPage records or toasts its own failure
+        void selectKind(next);
+        syncUrl();
+    }
+});
+
+/**
+ * The picker's options: each kind with how many rows it has, once the counts are known.
+ */
+const kindOptions = computed(() =>
+    KINDS.map((option) => {
+        const count = attentionCounts.value.find((row) => row.kind === option)?.count;
+        const title = t(`payments-list-page.attention-kind-${option}`);
+        return { value: option, title: count === undefined ? title : `${title} (${count})` };
+    })
+);
 
 onMounted(() => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- load records or toasts its own failure
-    void load();
+    // Land on the first kind that has rows, unless the staff member already chose one.
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- loadCounts records or toasts its own failure
+    void loadCounts().then(() => {
+        const busy = attentionCounts.value.find((row) => row.count > 0);
+        if (!chosen.value && busy && busy.kind !== kind.value) return selectKind(busy.kind);
+        return undefined;
+    });
 });
 
 /**
@@ -92,6 +206,48 @@ const drawerOpen = ref(false);
 const handleChanged = (payment?: Payment) => {
     if (payment) picked.value = payment;
     return load();
+};
+
+/**
+ * The payment whose reconcile form is open.
+ */
+const reconciling = ref<string>();
+
+/**
+ * Whether a reconcile request is out, to block a second submit.
+ */
+const reconcileBusy = ref(false);
+
+/**
+ * Whether the viewer may mark a payment reconciled.
+ */
+const canReconcile = computed(() => session.can('update', 'Payment'));
+
+/**
+ * Marks a payment reconciled with the staff member's reason, then reads the list again whatever the
+ * answer was: the row has left, or someone else got there first. A page left empty steps back one.
+ *
+ * @param paymentId - The payment the row names.
+ * @param reason - Why, as validated by the form.
+ * @returns A promise settling once the list was read again.
+ */
+const handleReconcile = (paymentId: string, reason: string) => {
+    if (reconcileBusy.value) return Promise.resolve();
+    reconcileBusy.value = true;
+    return store
+        .reconcilePayment(paymentId, reason)
+        .then(() => {
+            addMessage(t('payments-list-page.reconcile-done'));
+            reconciling.value = undefined;
+        })
+        .catch((error: unknown) => notifyErrorMessages(addMessage, error))
+        .finally(() => {
+            reconcileBusy.value = false;
+        })
+        .then(() => load())
+        .then(() => {
+            if (attention.value.length === 0 && page.value > 1) page.value -= 1;
+        });
 };
 
 /**
@@ -180,6 +336,17 @@ const auditLink = computed(() => {
         <div class="mb-4 flex flex-wrap items-center gap-3">
             <p class="text-sm opacity-75">{{ t('payments-list-page.attention-hint') }}</p>
             <v-spacer />
+            <v-select
+                v-model="kindChoice"
+                :label="t('payments-list-page.attention-picker-label')"
+                :items="kindOptions"
+                item-title="title"
+                item-value="value"
+                density="compact"
+                hide-details
+                class="min-w-72 max-w-xl"
+                data-test="attention-kind-picker"
+            />
             <v-btn
                 size="small"
                 variant="tonal"
@@ -227,6 +394,25 @@ const auditLink = computed(() => {
                 >
                     {{ t('payments-list-page.button-open-payment') }}
                 </v-btn>
+                <v-btn
+                    v-if="item.kind === PaymentAttentionKind.over_refunded && canReconcile"
+                    class="ml-1 mt-1"
+                    size="small"
+                    variant="tonal"
+                    data-test="attention-reconcile"
+                    @click="reconciling = item.paymentId"
+                >
+                    {{ t('payments-list-page.button-reconcile') }}
+                </v-btn>
+                <ReconcilePaymentForm
+                    v-if="
+                        reconciling === item.paymentId &&
+                        item.kind === PaymentAttentionKind.over_refunded
+                    "
+                    :busy="reconcileBusy"
+                    @submit="(reason: string) => handleReconcile(item.paymentId, reason)"
+                    @dismiss="reconciling = undefined"
+                />
             </template>
             <template #[`item.since`]="{ item }">
                 {{ formatDateTime(item.since) }}
@@ -287,6 +473,7 @@ const auditLink = computed(() => {
                 <span v-else>{{ item.orderId }}</span>
             </template>
         </DataTable>
+        <ListPagination v-model="page" :length="pageTotal" />
 
         <PaymentDrawer v-model="drawerOpen" :payment="picked" @changed="handleChanged" />
 

@@ -22,7 +22,10 @@ import { enabledModules } from '@/modules';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 import { aPayment } from './payment-fixtures.ts';
-import type { PaymentAttentionItem, RefundListItem } from '@types';
+import type { PaymentAttentionCount, PaymentAttentionItem, RefundListItem } from '@types';
+import { useSessionStore } from '@/infrastructure/session.ts';
+import { emitOn } from '../../../../tests/support/unit/mounted-vm.ts';
+import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
@@ -78,11 +81,25 @@ const answerRefundsWith = (items: RefundListItem[]) => {
     });
 };
 
-/** Stubs the attention read. */
-const answerAttentionWith = (items: PaymentAttentionItem[]) => {
+/** Stubs every kind's count, and returns the spy. */
+const answerCountsWith = (counts: PaymentAttentionCount[] = []) => {
     const store = usePaymentsStore();
+    return vi.spyOn(store, 'fetchAttentionCounts').mockImplementation(() => {
+        store.attentionCounts = counts;
+        return Promise.resolve(counts);
+    });
+};
+
+/**
+ * Stubs the attention page read, and the counts read beside it (no row of counts unless the case
+ * gives them). The total is `total`, or the page's own length.
+ */
+const answerAttentionWith = (items: PaymentAttentionItem[], total = items.length) => {
+    const store = usePaymentsStore();
+    answerCountsWith();
     return vi.spyOn(store, 'fetchAttention').mockImplementation(() => {
         store.attention = items;
+        store.attentionTotal = total;
         return Promise.resolve(items);
     });
 };
@@ -720,11 +737,154 @@ describe('AttentionList', () => {
         const read = answerAttentionWith([]);
         const wrapper = mount(AttentionList, { global: GLOBAL });
         await flushPromises();
-        expect(wrapper.text()).toContain('Nothing needs attention');
+        expect(wrapper.text()).toContain('Nothing of this kind needs attention');
 
         await wrapper.get('[data-test="attention-reload"]').trigger('click');
 
         expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks for the first page of the first kind, and for the counts', async () => {
+        const read = answerAttentionWith([]);
+        const counts = vi.spyOn(usePaymentsStore(), 'fetchAttentionCounts');
+        mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledWith('stale_refund', 1, 10);
+        expect(counts).toHaveBeenCalled();
+    });
+
+    it('shows each kind with its count, and lands on the first kind that has rows', async () => {
+        const read = answerAttentionWith(ITEMS);
+        answerCountsWith([
+            { kind: 'stale_refund', count: 0 },
+            { kind: 'refused_refund', count: 4 },
+            { kind: 'dispute_needs_response', count: 0 }
+        ]);
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        expect(read).toHaveBeenLastCalledWith('refused_refund', 1, 10);
+        const picker = wrapper.findComponent({ name: 'VSelect' });
+        expect(picker.props('items')).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    value: 'refused_refund',
+                    title: expect.stringContaining('(4)') as string
+                }),
+                expect.objectContaining({
+                    value: 'stale_refund',
+                    title: expect.stringContaining('(0)') as string
+                })
+            ])
+        );
+    });
+
+    it('reads the first page of another kind when the staff member picks it', async () => {
+        const read = answerAttentionWith([], 31);
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        emitOn(wrapper.findComponent({ name: 'VSelect' }), 'update:modelValue', 'over_refunded');
+        await flushPromises();
+
+        expect(read).toHaveBeenLastCalledWith('over_refunded', 1, 10);
+    });
+
+    it('keeps a kind the staff member picked when the counts arrive after', async () => {
+        const read = answerAttentionWith([]);
+        const late = Promise.withResolvers<PaymentAttentionCount[]>();
+        vi.spyOn(usePaymentsStore(), 'fetchAttentionCounts').mockReturnValue(late.promise);
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        emitOn(wrapper.findComponent({ name: 'VSelect' }), 'update:modelValue', 'over_refunded');
+        await flushPromises();
+        const rows: PaymentAttentionCount[] = [{ kind: 'refused_refund', count: 4 }];
+        usePaymentsStore().attentionCounts = rows;
+        late.resolve(rows);
+        await flushPromises();
+
+        expect(read).toHaveBeenLastCalledWith('over_refunded', 1, 10);
+    });
+
+    it('pages on the server: the second page is asked for, not sliced from the first', async () => {
+        const read = answerAttentionWith(ITEMS, 25);
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        const pager = wrapper.findComponent({ name: 'ListPagination' });
+        expect(pager.props('length')).toBe(3);
+        emitOn(pager, 'update:modelValue', 2);
+        await flushPromises();
+
+        expect(read).toHaveBeenLastCalledWith('stale_refund', 2, 10);
+    });
+
+    it('offers Mark reconciled on over-refunded rows only, and only to someone who may', async () => {
+        const overRefunded: PaymentAttentionItem = {
+            kind: 'over_refunded',
+            orderId: 'o9',
+            paymentId: 'pay-9',
+            amount: '55.00',
+            currency: 'EUR',
+            exceedsBy: '5.00',
+            since: '2026-03-09T10:00:00Z'
+        };
+        answerAttentionWith([overRefunded, ITEMS[0]]);
+
+        const without = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+        expect(without.find('[data-test="attention-reconcile"]').exists()).toBe(false);
+
+        const session = useSessionStore();
+        signInForTest();
+        session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
+        session.setAbilities({ tenant: [['update', 'Payment']], platform: [] });
+        const allowed = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        const rows = allowed.findAll('[data-test="attention-row"]');
+        expect(rows[0]?.find('[data-test="attention-reconcile"]').exists()).toBe(true);
+        expect(rows[1]?.find('[data-test="attention-reconcile"]').exists()).toBe(false);
+    });
+
+    it('asks for a reason, marks the payment reconciled with it, and reads the list again', async () => {
+        const read = answerAttentionWith([
+            {
+                kind: 'over_refunded',
+                orderId: 'o9',
+                paymentId: 'pay-9',
+                amount: '55.00',
+                currency: 'EUR',
+                exceedsBy: '5.00',
+                since: '2026-03-09T10:00:00Z'
+            }
+        ]);
+        const reconcile = vi
+            .spyOn(usePaymentsStore(), 'reconcilePayment')
+            .mockResolvedValue(aPayment());
+        const session = useSessionStore();
+        signInForTest();
+        session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
+        session.setAbilities({ tenant: [['update', 'Payment']], platform: [] });
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+        await wrapper.get('[data-test="attention-reconcile"]').trigger('click');
+
+        await wrapper.get('[data-test="reconcile-form"]').trigger('submit');
+        await flushPromises();
+        expect(reconcile).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-test="reconcile-reason"] input')
+            .setValue('refunded in the dashboard');
+        await wrapper.get('[data-test="reconcile-form"]').trigger('submit');
+        await flushPromises();
+
+        expect(reconcile).toHaveBeenCalledWith('pay-9', 'refunded in the dashboard');
+        expect(read).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test="reconcile-form"]').exists()).toBe(false);
     });
 
     it('opens the payment’s drawer from any row', async () => {
@@ -763,5 +923,38 @@ describe('list state in the URL', () => {
 
         expect(read).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
         expect(read).not.toHaveBeenCalledWith(expect.objectContaining({ provider: 'stripe' }));
+    });
+
+    it('opens the attention tab on the kind and page its link names, whatever the counts say', async () => {
+        const read = answerAttentionWith([], 31);
+        answerCountsWith([{ kind: 'refused_refund', count: 4 }]);
+        await router.push('/en/sales/payments?attention-kind=over_refunded&attention-page=2');
+        mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        expect(read).toHaveBeenCalledWith('over_refunded', 2, 10);
+        expect(read).not.toHaveBeenCalledWith(
+            'refused_refund',
+            expect.anything(),
+            expect.anything()
+        );
+    });
+
+    it('writes the kind the staff member picked into the link, under its own prefix', async () => {
+        answerAttentionWith([], 3);
+        await router.push('/en/sales/payments?payments-provider=stripe');
+        const wrapper = mount(AttentionList, { global: GLOBAL });
+        await flushPromises();
+
+        emitOn(wrapper.findComponent({ name: 'VSelect' }), 'update:modelValue', 'over_refunded');
+        await flushPromises();
+
+        // The replace is a navigation: it settles after the page's own promises.
+        await vi.waitFor(() =>
+            expect(router.currentRoute.value.query).toEqual({
+                'payments-provider': 'stripe',
+                'attention-kind': 'over_refunded'
+            })
+        );
     });
 });

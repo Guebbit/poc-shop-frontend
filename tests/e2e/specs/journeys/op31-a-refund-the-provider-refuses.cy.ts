@@ -68,6 +68,7 @@ describe('OP31 · A refund the provider refuses', () => {
             cy.travel(61 * 60_000);
             cy.loginAs('moderator');
             cy.visit('/en/sales/payments?tab=attention');
+            cy.pickOption('[data-test=attention-kind-picker]', "Waiting for the provider's answer");
             cy.contains('[data-test=attention-row]', orderId).within(() => {
                 cy.get('[data-test=attention-kind]').should(
                     'contain.text',

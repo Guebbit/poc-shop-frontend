@@ -100,6 +100,10 @@ describe('CU32 · My transfer was never paid', () => {
             cy.step('and the payments page lists it as money to hand back');
             cy.visit('/en/sales/payments');
             cy.get('[data-test=payments-tab-attention]').click();
+            cy.pickOption(
+                '[data-test=attention-kind-picker]',
+                'Money to hand back outside the system'
+            );
             cy.contains('Money to hand back outside the system').should('exist');
             cy.apiAs<OrderLike>('admin', 'GET', `/orders/${orderId}`)
                 .its('status')

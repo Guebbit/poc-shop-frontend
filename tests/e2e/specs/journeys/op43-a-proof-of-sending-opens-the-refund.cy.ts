@@ -124,6 +124,10 @@ describe('OP43 · A proof of sending opens the refund', () => {
                     cy.travel(61 * 60_000);
                     cy.switchUser('moderator');
                     cy.visit('/en/sales/payments?tab=attention');
+                    cy.pickOption(
+                        '[data-test=attention-kind-picker]',
+                        "Waiting for the provider's answer"
+                    );
                     cy.contains('[data-test=attention-row]', orderId).within(() => {
                         cy.get('[data-test=attention-rule]').should(
                             'contain.text',

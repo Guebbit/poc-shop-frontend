@@ -38,6 +38,7 @@ const ROW = aPayment({
         settleRefundByHand: [],
         cancelRefund: [],
         syncRefunds: false,
+        reconcile: false,
         recordLateTransfer: false
     }
 });
