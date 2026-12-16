@@ -883,6 +883,9 @@ Cypress.Commands.add('payWith', (label: string) => {
 Cypress.Commands.add('logout', () => {
     cy.get(MENU_ACTIVATOR.account).click();
     cy.get('[role=menu] [data-test=logout]').should('be.visible').click();
+    // Logout always ends on Home. Wait for it, or `switchUser` clicks "Log in" on the old route and
+    // carries its `?continue=`; `#home-page` alone would pass at once when logout starts on Home.
+    cy.location('pathname').should('match', /^\/[a-z]{2}\/?$/);
 });
 
 /** The prefix the demo outbox spells a mailed 2FA code with, in its `lines` array. */

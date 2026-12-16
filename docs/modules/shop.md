@@ -8,8 +8,8 @@ group: supporting
 
 ::: tip At a glance
 **Owns** — the shop's commerce settings, read once from `GET /shop`: currency, decimal places, ship-to countries, backorder promise and time zone. Also the storefront landing on the Home page, and the About and FAQ pages with their menu entry.
-**Depends on** — nothing. `cart`, `delivery`, `orders` and `products` read it through the barrel.
-**Breaks if you change** — the barrel's readers (`shopCurrency`, `shipToCountries`, `backorderPromiseDays`, `loadShop`). Four modules import them.
+**Depends on** — nothing. `cart`, `delivery`, `orders`, `products` and `stats` read it through the barrel.
+**Breaks if you change** — the barrel's readers (`shopCurrency`, `shipToCountries`, `backorderPromiseDays`, `shopToday`, `loadShop`). Five modules import them.
 :::
 
 | Fact          | This module               |

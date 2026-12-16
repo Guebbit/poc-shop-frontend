@@ -12,6 +12,11 @@ import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
 const SHOWN_TOOLTIP = '.v-tooltip.v-overlay--active .v-overlay__content';
 
 describe('cart touch', () => {
+    beforeEach(() => {
+        cy.visit('/en');
+        cy.restore();
+    });
+
     it('goes to the cart by a tap on the pinned entry and leaves no tooltip behind', () => {
         cy.loginAs('user');
         cy.visit('/en');

@@ -139,6 +139,10 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
     build it there and merge it up.
   - If it stays shop-only, put it in a shop-only file where you can, and write the reason in
     `tier-parity.yaml`.
+- **Edge cases: tell the staff, don't automate.** A rare case, especially one about money, stock or
+  a legal document, is not handled by the code on its own. The app notices it, opens a to-do for
+  the staff who can act, says what happened and what to do, and gives them the tool to do it.
+  Automate a case only once it is frequent and its handling is known.
 
 ## Async and error handling
 

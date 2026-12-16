@@ -56,7 +56,7 @@ import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { imageUploadSchema } from '@/infrastructure/utils/uploads.ts';
 import { useAxiosUploadProgress } from '@/ui/composables/use-axios-upload-progress.ts';
-import { backorderPromiseDays, shopTimeZone } from '@/modules/shop';
+import { backorderPromiseDays, shopTimeZone, shopToday } from '@/modules/shop';
 import { toFormTranslations, toPatchFields } from '../translations-body.ts';
 import { dayChange } from '../release-date.ts';
 import { useReleaseDateConfirm } from '../composables/use-release-date-confirm.ts';
@@ -142,14 +142,7 @@ const isPreorderNow = computed(() => {
     const { releaseDate, active, purchasable } = adminProduct.value ?? {};
     // Hidden or off sale: nothing is sold ahead of the date (absent flags read as `true`).
     if (!releaseDate || active === false || purchasable === false) return false;
-    // `en-CA` formats a date as `YYYY-MM-DD`, which compares as text like the plain days do; an
-    // empty zone (shop not loaded yet) falls back to the browser's.
-    // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
-    // eslint-disable-next-line no-restricted-properties -- machine format: a YYYY-MM-DD input value to compare against, not display
-    const today = new Intl.DateTimeFormat('en-CA', {
-        timeZone: shopTimeZone.value || undefined
-    }).format(new Date());
-    return releaseDate > today;
+    return releaseDate > shopToday(new Date(), shopTimeZone.value);
 });
 
 /**
