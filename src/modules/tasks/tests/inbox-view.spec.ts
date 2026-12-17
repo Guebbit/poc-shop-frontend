@@ -190,6 +190,10 @@ describe('TaskInbox take', () => {
             .then(flushPromises)
             .then(() => {
                 expect(assignBodies).toEqual([{ userId: 'staff-1' }]);
+                // The list reloads after the assignment; waiting for that search keeps it from landing in the next case's count.
+                return vi.waitFor(() => {
+                    expect(searchBodies).toHaveLength(2);
+                });
             });
     });
 });
