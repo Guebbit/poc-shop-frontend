@@ -23,6 +23,7 @@ Artifacts describe commit `d80f8749cb7d9c4b072fdde51ae798daba3fbff8`. Before rel
 
 ## Most-used code
 Change these with care — widely depended on:
+<<<<<<< HEAD
 - `wireModulesIntoCore()` (233 edges)
 - `asStub()` (148 edges)
 - `error()` (142 edges)
@@ -33,6 +34,18 @@ Change these with care — widely depended on:
 - `scripts` (61 edges)
 - `eventually()` (54 edges)
 - `contractBody()` (45 edges)
+=======
+- `wireModulesIntoCore()` (101 edges)
+- `error()` (85 edges)
+- `asStub()` (80 edges)
+- `scripts` (68 edges)
+- `file()` (60 edges)
+- `aProblem()` (51 edges)
+- `orvalMutator()` (50 edges)
+- `parseOrvalFixture()` (47 edges)
+- `useAccountProfileStore` (34 edges)
+- `key()` (31 edges)
+>>>>>>> core
 
 ## Cross-cutting flows
 - Scheduled workflows reporting via notify-failure
@@ -58,10 +71,17 @@ Change these with care — widely depended on:
 - Copy terms merged from shared and module YAML
 
 ## Index Metadata
+<<<<<<< HEAD
 - Provider: `ollama`
 - Model: `qwen3.8:27b`
 - Index revision: `4fdef094a53307f8cfff95e2846cb271403a4f4187948ad8edc1024ac6288b7b`
 - Indexed chunks: `11532`
+=======
+- Provider: `claude-code`
+- Model: `claude-sonnet-5-5`
+- Index revision: `641271a49ed6331d3104091d9f0b325a47e6308f3c71954228fa7ddac556a8dd`
+- Indexed chunks: `7517`
+>>>>>>> core
 - Memory entries: `0`
 
 ## Query

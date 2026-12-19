@@ -42,12 +42,23 @@ Read `shop.md` first. It most likely gives the overall picture of the applicatio
 ```mermaid
 flowchart LR
     m_docs_modules["docs/modules/"]
+<<<<<<< HEAD
     m_docs["docs/<br/>25 files"]
     m_docs_modules --- m_docs
     style m_docs_modules stroke-width:3px
 ```
 
 [[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs|docs/]]
+=======
+    m_docs_reference["docs/reference/<br/>15 files"]
+    m_docs_understand["docs/understand/<br/>31 files"]
+    m_docs_modules --- m_docs_reference
+    m_docs_modules --- m_docs_understand
+    style m_docs_modules stroke-width:3px
+```
+
+[[target-repo_ROOT|/ (repository root)]] · [[target-repo_docs_reference|docs/reference/]] · [[target-repo_docs_understand|docs/understand/]]
+>>>>>>> core
 
 ## Files
 - `docs/modules/account.md` — type: concept
