@@ -1,30 +1,29 @@
 ---
 source: src/ui/composables/use-return-focus.ts
 source_sha256: 7f639687f10b6c31ebd180112453958ed7e302d2f2fc6d4c3bb4d1cb93ec92d5
-context_sha256: 059aebf2d5371d08cd16ec9d74720498d8f3171b5facdd2e235ec3375f4584f1
-generated_at: 2026-12-14T13:26:07.268349+00:00
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T11:56:00.156770+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/composables/use-return-focus.ts
 
 ## Purpose
-A Vue composable that returns keyboard focus to the element that held it before a dialog opened, once the dialog closes. It exists for dialogs with no `activator`: Vuetify has nothing to hand focus back to, so closing with Escape would drop focus to the page body and send keyboard users back to the top of the page.
+A Vue composable that returns keyboard focus to the element that was focused when a dialog opened, once the dialog closes. It exists for dialogs with no `activator`: Vuetify has nothing to hand focus back to, so closing with Escape would drop focus to the page body and send keyboard users back to the top of the page.
 
 ## Key elements
 - `useReturnFocus(isOpen: () => boolean): void`: the only export. `isOpen` is a getter, so it works with a model, a computed or a store flag.
-  - Remembers the focused element (the "opener") when the dialog opens.
-  - Refocuses the opener after the dialog closes.
-- `focusedControl()` (internal): returns `document.activeElement` if it is an `HTMLElement` and not `body`. Otherwise it returns `undefined`.
-- `watch(isOpen, ...)`: on open, it records the opener. On close, it clears the opener and, after `nextTick`, calls `focus({ preventScroll: true })` on it.
-- `onScopeDispose(...)`: does the same refocus when the owning scope is destroyed.
+- `opener`: closure variable holding the element that had focus when the dialog opened.
+- `focusedControl()`: returns `document.activeElement` if it is an `HTMLElement` other than `body`, otherwise `undefined`.
+- Initial check: if `isOpen()` is already true at setup (a dialog mounted with `v-if` already open), `opener` is captured immediately, because the watcher would never see that change.
+- `watch(isOpen, ...)`: on open, captures the opener. On close, clears `opener` and calls `focus({ preventScroll: true })` on it inside `nextTick`, but only if `target.isConnected`.
+- `onScopeDispose(...)`: does the same restore when the scope is destroyed. This covers a `v-if` dialog that is destroyed in the same update that closes it, which the watcher never sees.
 
 ## Relationships
-- `src/ui/organisms/DialogHost.vue` is the neighbor in the dependency graph. The file itself shows no code that references it. It is presumably a consumer of this composable.
+None. The file has no dependency-graph neighbors. Its only import is `nextTick`, `onScopeDispose` and `watch` from `vue`.
 
 ## Notes
-- **Initial state:** if the dialog is already open when the composable runs (for example, mounted with `v-if`), the opener is captured immediately. The watcher would never fire for that case.
-- **`v-if` teardown:** a dialog mounted with `v-if` is destroyed in the same update that closes it, so the watcher never sees the close. The `onScopeDispose` hook covers that case.
-- **Timing:** the default `watch` flush runs before the DOM update. On open, `activeElement` is therefore still the opener, because Vuetify hasn't moved focus yet. On close, `nextTick` ensures the closing dialog no longer owns focus.
-- **No-op cases:** nothing happens if nothing was focused when the dialog opened, or if the opener is no longer connected (`isConnected`).
-- The `no-floating-promises` ESLint rule is disabled on both `nextTick` calls, with the reason that the callback cannot throw.
+- It does nothing if nothing was focused when the dialog opened (for example a timer or a redirect opened it), or if the opener has left the page by close time.
+- The `watch` uses Vue's default flush timing, which runs before the DOM update. On open, Vuetify has not yet moved focus into the dialog, so `activeElement` is still the opener.
+- The restore is deferred with `nextTick` so the closing dialog no longer owns focus when it is handed back.
+- The `no-floating-promises` ESLint rule is disabled on both `nextTick` calls. The file's comments say `nextTick` rejects only if its callback throws, and these callbacks cannot.

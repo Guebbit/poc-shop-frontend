@@ -1,45 +1,55 @@
 ---
 source: src/modules/payments/tests/payments-tables.spec.ts
-source_sha256: 67fbbff38410ce59ea5aedc0463ce44080fadf9d020553643886ed4c7af3458c
-context_sha256: 9fb4d4ebf767d263845a004b72e557144e94c5900884d7c6c83789d62b4a9f8d
-generated_at: 2026-12-14T12:16:49.932404+00:00
+source_sha256: d55ce3a66b242671a1bab91e0229f6e4dec9bdf39c80e48e83d924db7ca4c32b
+context_sha256: 9e23610ff598b617be0578259d72e6840aa43b0d2a4dea49f071969bd4e8b643
+generated_at: 2026-12-19T11:38:00.314019+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/payments-tables.spec.ts
 
 ## Purpose
-Vitest component suite for the three tab bodies of the staff payments page: all payments, refunds, and needs attention. The suite also covers the awaiting-transfers table. The store's read actions are stubbed, so each test checks what a table asks the API for and what it renders from the answer. Provider references and failure reasons are rendered when present but never requested, because the server sends them to staff only.
+Vitest component suite for the tab bodies of the staff payments page: the all-payments table, the refunds table, and the needs-attention list, plus the awaiting-transfers table. The store's read actions are stubbed. Each test checks what a table asks the API for and what it renders from the answer. Provider references and failure reasons are rendered when present but never requested, because the server sends them to staff only.
 
 ## Key elements
-- `router`: a memory-history router built from the real module route tree (`collectModuleRoutes(enabledModules)` under `/:locale`), so order links resolve to real hrefs.
-- `GLOBAL`: shared mount options. It installs the router, vuetify and i18n, and stubs `VNavigationDrawer` to a slot-only `<aside>`. The attention list embeds the payment drawer, which needs a `v-layout` this suite doesn't render.
-- `beforeEach`: sets a fresh Pinia, navigates to `/en/sales/payments`, and loads the `en` locale.
-- `answerPaymentsWith`, `answerAwaitingWith`, `answerRefundsWith`, `answerAttentionWith`: spy on `fetchPaymentsPage`, `fetchAwaitingPage`, `fetchRefundsPage` and `fetchAttention`. Each writes the given items (and totals, where the store has them) into the store and resolves with them. Each returns the spy for call assertions.
-- `describe('AwaitingTransfersTable')`:
-  - Requests page 1 with size 10 (`toHaveBeenCalledWith(1, 10)`).
-  - Rows show the reference, order number and amount, plus an order link.
-  - The empty state reads "No bank transfer is owed".
-  - A rejected read shows a distinct load-failed state instead of the empty message, and Retry reads again.
-  - Clicking a row emits `select` with that payment.
-- `describe('PaymentsTable')`, in the part of the file shown:
-  - Row content: status label, amounts, method, provider, customer email, and an order link to `/orders/o1`.
-  - The default query is page 1, size 10, with no filters.
-  - All filters are sent on submit. Dates become instants: start of the day for "from" and 23:59:59.999 for "to". Amounts are sent as typed.
-  - The `disputed` filter is `true` only when ticked, otherwise `undefined`.
-  - Invalid amounts such as `-5` are dropped instead of sent as NaN.
-  - Reset clears the filters and reloads.
-  - Clicking the Amount header sorts by `['amount']` from page 1.
-  - A column the API can't sort by is not sortable.
+- `wireModulesIntoCore()`: called at module load to register the modules before any mount.
+- `router`: a memory-history router built from `collectModuleRoutes(enabledModules)` under `/:locale`, so order links resolve to real hrefs.
+- `GLOBAL`: shared mount options (router, vuetify, i18n). It stubs `VNavigationDrawer` to a slot-only `<aside>`, since the attention list embeds the payment drawer and the suite renders no `v-layout`.
+- `beforeEach`: sets a fresh Pinia, pushes `/en/sales/payments`, and loads the `en` locale.
+- Stub helpers, each a `vi.spyOn` on a store read that writes the answer into store state and returns the spy:
+  - `answerPaymentsWith` stubs `fetchPaymentsPage`.
+  - `answerAwaitingWith` stubs `fetchAwaitingPage`.
+  - `answerRefundsWith` stubs `fetchRefundsPage`.
+  - `answerCountsWith` stubs `fetchAttentionCounts`.
+  - `answerAttentionWith` stubs `fetchAttention`, and also stubs the counts read with an empty answer. Its total defaults to the page length.
+- `describe('AwaitingTransfersTable')` covers:
+  - the first-page call `(1, 10)`;
+  - the deadline, reference, amount and order cells, and the order link;
+  - the empty state, "No bank transfer is owed";
+  - a distinct load-failed state with a Retry that reads again;
+  - a `select` event carrying the clicked row's payment.
+- `describe('PaymentsTable')` covers:
+  - the row cells (status label, amounts, method, provider, customer, order link);
+  - the default query of page 1, 10 per page, and no filters;
+  - the full filter set: provider (trimmed), order id, reference, created and received date ranges sent as instants, and amount min/max sent as typed;
+  - the `disputed` filter, sent only when ticked;
+  - a non-numeric or negative amount being dropped instead of sent as NaN;
+  - Reset clearing the filters and reloading;
+  - sorting by amount from the header, restarting from the first page. The visible content cuts off partway through this test.
 
 ## Relationships
-- Mounts `AwaitingTransfersTable.vue`, `PaymentsTable.vue`, `RefundsTable.vue` and `AttentionList.vue`. The refunds and attention tests lie beyond the portion of the file shown.
-- Uses `usePaymentsStore` from `src/modules/payments/store.ts` and replaces its fetch actions with spies. It also assigns store state directly (`paymentsPage`, `paymentsTotal`, `awaitingPage`, `awaitingTotal`, `refundsPage`, `refundsTotal`, `attention`).
-- Builds test data with `aPayment` from `src/modules/payments/tests/payment-fixtures.ts`.
-- Imports `aProblem` from `tests/support/unit/fixtures.ts`, and calls `wireModulesIntoCore()` from `tests/support/unit/wire-modules.ts` at load time.
-- Also imports the app's `i18n`/`loadLocale`, the `vuetify` instance, `collectModuleRoutes` and `enabledModules`, and `useNotificationsStore` from `@guebbit/vue-toolkit`.
+- Mounts `PaymentsTable.vue`, `RefundsTable.vue`, `AwaitingTransfersTable.vue` and `AttentionList.vue`. Only the first two and the awaiting table are exercised in the visible part. The other two are imported for the rest of the suite.
+- Spies on the payments store (`src/modules/payments/store.ts`): its fetch actions, and the `paymentsPage`, `awaitingPage`, `refundsPage`, `attention` and count state fields.
+- Uses `aPayment` from `src/modules/payments/tests/payment-fixtures.ts` to build payment rows.
+- Uses shared unit-test support from `tests/support/unit/`:
+  - `wire-modules.ts` provides `wireModulesIntoCore`.
+  - `fixtures.ts` provides `aProblem`.
+  - `mounted-vm.ts` provides `emitOn`.
+  - `fake-session.ts` provides `signInForTest`.
+  - The app's `useSessionStore` is also imported.
 
 ## Notes
-- The tests assume English strings, for example "Partially refunded", "Card", "No bank transfer is owed" and the `€50.00` format.
-- Selectors use `data-test` attributes, for example `payment-row`, `filter-*` and `payments-search-submit`.
-- Date filter assertions use local-time `Date` constructors, so they are meant to hold in whatever timezone the tests run in.
+- The tests assert on `data-test` attributes (`awaiting-row`, `payment-row`, `filter-*`, `payments-search-submit` and similar). Renaming these in the components breaks the suite.
+- Date filters are asserted as local-time instants: the start of the "from" day, and 23:59:59.999 on the "to" day.
+- Amount filters are strings, not numbers.
+- Assertions use English strings, so the `en` locale must be loaded in `beforeEach`.

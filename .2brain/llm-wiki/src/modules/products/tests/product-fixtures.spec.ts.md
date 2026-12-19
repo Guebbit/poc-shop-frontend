@@ -1,21 +1,23 @@
 ---
 source: src/modules/products/tests/product-fixtures.spec.ts
-generated_at: 2026-12-14T12:28:05.493250+00:00
+source_sha256: ef7b9d2c84b33720eb0641dcae338a01ba0a9a5ea7ab288aface1d08dda34143
+context_sha256: 4a52323caa55612f734f062eb03ef40b773b9f43aa7598e242dd07fc18a3cbfd
+generated_at: 2026-12-19T11:40:48.041536+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-fixtures.spec.ts
 
 ## Purpose
-A Vitest spec that checks the `aProduct` fixture factory. The header comment states the design intent. The factory proves what it builds against the generated schema, but it returns the object the test wrote, not Zod's parse of it. This spec guards that behavior.
+A Vitest spec that checks one behavior of the `aProduct` fixture factory: it returns the object the test wrote, not Zod's parsed version of it. The header comment says the factory validates what it builds against the generated schema but does not hand back the parsed result, so schema defaults are not added.
 
 ## Key elements
 - `describe('aProduct', ...)`: the only test suite in the file.
-- Test "hands back what the test wrote, with no schema default filled in": calls `aProduct()` with no arguments and asserts that `Object.keys(...)` does not contain `requiresShipping`. If the factory returned the parsed output, a schema default would add that key.
+- One test, "hands back what the test wrote, with no schema default filled in". It asserts that `Object.keys(aProduct())` does not contain `requiresShipping`.
 
 ## Relationships
-- Imports `aProduct` from `./product-fixtures.ts` (`src/modules/products/tests/product-fixtures.ts`), the factory under test and this file's graph neighbor. It is the only dependency besides `vitest` (`describe`, `expect`, `it`).
+- Imports `aProduct` from `src/modules/products/tests/product-fixtures.ts`, the fixture factory under test. This is the only dependency besides `vitest`.
 
 ## Notes
-- The test assumes `requiresShipping` is a field with a schema default. The spec doesn't show this. Only the assertion and the header comment suggest it.
-- The import uses the explicit `.ts` extension.
+- The test treats `requiresShipping` as a field that the schema would default if the parse result were returned. This spec doesn't show where that default is defined. The file only shows that the key must be absent from the factory's output.
+- If the factory switched to returning the parsed object, this test would fail.

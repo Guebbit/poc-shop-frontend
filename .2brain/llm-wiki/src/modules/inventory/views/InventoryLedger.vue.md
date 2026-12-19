@@ -1,31 +1,33 @@
 ---
 source: src/modules/inventory/views/InventoryLedger.vue
-generated_at: 2026-12-14T11:22:03.751607+00:00
+source_sha256: 9d321142aea27e822eb48691a9fe6bd5c2058a6bebfdd201d408faae43ef19d7
+context_sha256: e8de803e7fb88d86752cb0e82137f361bfef45f4beba53b97896f80ebdd3d712
+generated_at: 2026-12-19T11:26:42.828190+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/views/InventoryLedger.vue
 
 ## Purpose
-Admin-side inventory page that puts the stock board and the movement ledger on one screen (no tabs). The point is that a write, such as receiving a delivery, shows up in both places at once. The board rises while the row explaining it appears in the ledger. The page does no arithmetic of its own, because `available` is derived server-side.
+Admin-side inventory page that puts the stock board and the movement ledger on one screen, with the receipt and adjustment forms above them when the user is allowed to record movements. Keeping them together is deliberate: a write (e.g. receiving a delivery) shows up in the board's numbers and as a new ledger row at the same time. The page does no calculation of its own, because `available` is derived server-side.
 
 ## Key elements
-- **`export default { name: 'InventoryLedgerPage' }`**: a separate `<script>` block that gives the SFC a stable name for devtools and `<KeepAlive>`. `<script setup>` can't declare a name itself.
-- **`movementLedger` ref**: a template ref to the `MovementLedger` instance. It lets the page call the ledger's exposed `focusProduct`.
-- **`session`**: from `useSessionStore()`. It is used to check `session.can('create', 'StockMovement')`.
-- **Template**: a root `#inventory-page` containing:
-  - a `TourButton` for the `stock-board` tour;
-  - a two-column grid with two `StockMovementForm`s (`mode="receipt"` and `mode="adjust"`), rendered only if the session can create `StockMovement`;
-  - `StockBoard`;
-  - `MovementLedger`.
-  - The form grid and the board and ledger wrappers carry `data-tour` attributes (`stock-forms`, `stock-board`, `stock-ledger`).
+- **Named script block**: a plain `<script>` exporting `name: 'InventoryLedgerPage'`. It gives the component a stable name for devtools and `<KeepAlive>`, because `<script setup>` can't declare one.
+- **`movementLedger` ref**: a template ref to the `MovementLedger` instance, used to call its exposed `focusProduct`.
+- **`session`**: from `useSessionStore()`. `session.can('create', 'StockMovement')` controls whether the forms render. The manager role, which can read stock, lacks this permission.
+- **Template layout** (root `#inventory-page`):
+  - A `TourButton` for the `stock-board` tour.
+  - Two `StockMovementForm`s, `mode="receipt"` and `mode="adjust"`, in a two-column grid on `lg` screens (`data-tour="stock-forms"`). Both are shown only to users who can create stock movements.
+  - `StockBoard` (`data-tour="stock-board"`).
+  - `MovementLedger` (`data-tour="stock-ledger"`).
 
 ## Relationships
-- **`StockBoard`** (`../components/StockBoard.vue`): its `history` event passes a `productId`, and the page forwards it to `movementLedger?.focusProduct(productId)`. This is the only wiring the page owns.
-- **`MovementLedger`** (`../components/MovementLedger.vue`): rendered with `ref="movementLedger"`, and its exposed `focusProduct` is called from the board's emit.
-- **`StockMovementForm`** (`../components/StockMovementForm.vue`): rendered twice, in `receipt` and `adjust` modes, and only for sessions allowed to create stock movements.
-- `StockBoard` and `MovementLedger` both read `useInventoryStore()` directly. A write is therefore reflected in both without any code in this page.
+- **`StockBoard.vue`**: this page handles its `history` event, which carries a `productId`, by calling `movementLedger?.focusProduct(productId)`.
+- **`MovementLedger.vue`**: rendered with `ref="movementLedger"`. The page depends on its exposed `focusProduct` method.
+- **`StockMovementForm.vue`**: rendered twice, once per `mode` (`receipt` and `adjust`).
+- **Shared store**: `StockBoard` and `MovementLedger` both read `useInventoryStore()` directly. A write therefore updates both children with no wiring in this page. The page's only own wiring is the `history` → `focusProduct` link.
 
 ## Notes
-- The forms are hidden for accounts without `create:StockMovement`. The comment names the manager role as one that can read stock but lacks this permission, so it sees the board and ledger only.
-- The `data-tour` attributes are anchors for the `stock-board` guided tour.
+- The page passes no props or data to the children. Don't add state-syncing code here, because the shared store already does that.
+- The `data-tour` attributes (`stock-forms`, `stock-board`, `stock-ledger`) are the anchors for the `stock-board` guided tour. Renaming them would likely break the tour.
+- The forms are hidden with `v-if` on the permission check. Users without `create:StockMovement` still see the board and ledger.

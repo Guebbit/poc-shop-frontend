@@ -1,35 +1,38 @@
 ---
 source: tests/unit/docker/robots-entrypoint.spec.ts
-generated_at: 2026-12-14T14:41:46.010023+00:00
+source_sha256: fbd7708151ad6ff0112f83964a5f1faacd2d75627f9bec7ae84dbb648fd2f640
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T12:17:00.323516+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/docker/robots-entrypoint.spec.ts
 
 ## Purpose
-Vitest spec for the container's robots handling. It checks that the `42-generate-robots.sh` entrypoint script writes the right robots file and nginx `map`, and that the nginx server config applies the result everywhere. The site is non-indexable by default and indexable only when explicitly enabled.
+Unit tests for the container entrypoint script `42-generate-robots.sh` and for the nginx server config that consumes its output. They check that the site is not indexed by default (`noindex` on every response, crawling allowed) and that indexing is enabled only for an explicit `true`. They also check that no nginx location drops the `X-Robots-Tag` header.
 
 ## Key elements
-- `script`, `nginxConfig`: path to the entrypoint script, and the text of the nginx server config read once at load.
-- `root`, `configDirectory`: scratch directories created in `beforeEach` (`NGINX_HTML_ROOT` and `NGINX_CONF_DIR`) and removed in `afterEach`.
-- `run(environment)`: runs the script with `sh`. The environment contains only `PATH`, the two scratch dirs and the given variables. It asserts exit status 0.
-- `robotsTxt()`, `robotsMap()`: read the generated robots file and `00-robots-tag.conf`.
+- `script`, `nginxConfig`: the resolved path to the shell script, and the text of the nginx config read once at load.
+- `root`, `configDirectory`: temp directories used as the web root (`NGINX_HTML_ROOT`) and the nginx include folder (`NGINX_CONF_DIR`). They are created in `beforeEach` and removed in `afterEach`.
+- `run(environment)`: runs the script with `sh`. The environment holds only `PATH`, the two temp-dir variables, and the given overrides. It asserts exit status 0.
+- `robotsTxt()`: reads the generated robots text file from the web root.
+- `robotsMap()`: reads the generated `00-robots-tag.conf`, an nginx `map` that sets `$robots_tag`.
 - `countOf(header)`: counts occurrences of a string in the nginx config.
-- `describe('42-generate-robots.sh')` cases:
-  - Default: the map has `default "noindex, nofollow";` and the robots file is `User-agent: *\nAllow: /\n` with no sitemap, even if `VITE_SITEMAP_URL` is set.
-  - Off values: `false`, `FALSE`, `0`, `no`, `maybe` and the empty string all count as off.
-  - On values: `true`, `TRUE`, `1`, `yes`, `on` give `default "";` and add a `Sitemap:` line.
-  - `VITE_SITEMAP_URL` is written as given. With indexing on but no `VITE_SITEMAP_URL`, no sitemap is named, even if `VITE_API_URL` is set.
-  - Re-running without `VITE_ROBOTS_INDEX` reverts to noindex.
-  - A newline in the sitemap URL cannot inject a `Disallow` rule.
-- `describe('nginx.conf and the robots header')` cases:
-  - `add_header X-Robots-Tag $robots_tag always;` appears as often as the `X-Content-Type-Options "nosniff"` security header, which must appear at least 6 times.
-  - The `location = /robots.txt` block serves `text/plain` with `try_files $uri =404;`, never the SPA fallback.
+- `describe('42-generate-robots.sh')` covers:
+  - **Default (off):** the map has `default "noindex, nofollow";`, and the robots output is `User-agent: *\nAllow: /\n` with no sitemap, even if `VITE_SITEMAP_URL` is set.
+  - **Off values:** `false`, `FALSE`, `0`, `no`, `maybe` and empty all count as off.
+  - **On values:** `true`, `TRUE`, `1`, `yes` and `on` all count as on. The map then has `default "";` and the robots output adds a `Sitemap:` line.
+  - **Sitemap URL:** `VITE_SITEMAP_URL` is written as given. With indexing on but no `VITE_SITEMAP_URL`, no sitemap is named, even if `VITE_API_URL` is set.
+  - **Reset:** running again without `VITE_ROBOTS_INDEX` returns the output to off.
+  - **Injection:** a newline in the sitemap URL cannot add a `Disallow` rule.
+- `describe('nginx.conf and the robots header')` covers:
+  - **Header parity:** `add_header X-Robots-Tag $robots_tag always;` appears as many times as the `X-Content-Type-Options "nosniff"` security header, and that count is at least 6.
+  - **Robots location:** the exact-match robots location serves `text/plain` with `try_files $uri =404;`, so it never falls through to the SPA fallback.
 
 ## Relationships
-No graph neighbors. It reads two files directly from disk: the entrypoint script (executed) and the nginx config (text-matched).
+No graph neighbors. The file reads the entrypoint script and the nginx config directly by relative path, and spawns the script in a subprocess.
 
 ## Notes
-- The script runs in a minimal environment, so only variables passed to `run` reach it.
-- The nginx checks are text-based, not a real nginx run. Because `add_header` does not inherit across levels, each block that sets security headers must also set `X-Robots-Tag`; the equal-count assertion enforces this.
-- The robots location check slices the config up to the first `}` after `location = /robots.txt`, so it depends on that block's formatting.
+- The tests accept `true`, `TRUE`, `1`, `yes` and `on` as on, but the entrypoint script itself isn't shown here. The header comment describes this as "only for an explicit `true`", so check the script for the exact rule.
+- The header-count test is there because `add_header` doesn't inherit across nginx levels. The server and every location with its own headers must repeat the full set, or some responses lose `X-Robots-Tag`.
+- The robots location check slices the config text up to the first `}`. It is a text match, not an nginx parse.

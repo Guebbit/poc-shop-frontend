@@ -1,43 +1,37 @@
 ---
 source: src/modules/orders/composables/use-order-documents.ts
-generated_at: 2026-12-14T11:52:45.051064+00:00
+generated_at: 2026-12-19T11:33:01.007073+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/composables/use-order-documents.ts
 
 ## Purpose
-A Vue composable that bundles an order's downloadable documents, the invoice and its credit notes. It works out which documents exist from the order's `actions` and the credit-note list. It runs the requests that fetch the PDFs and tracks loading and blocked state for each action. The page only renders what it returns.
+A Vue composable that bundles an order's downloadable documents (the invoice and its credit notes) into one API. It works out which documents exist, makes the requests that fetch the PDFs, and tracks loading and blocked state for each action. The page only renders what it returns.
 
 ## Key elements
-- **`useOrderDocuments(currentOrder, targetId)`** is the only export. `currentOrder` is a `Ref<Order | OrderListItem | undefined>`. `targetId` is a getter for the routed order id. It returns the refs and handlers listed below.
-- **`invoiceAvailable`** is a computed that is true when `currentOrder.actions.invoice === true`. It reads the server's flag instead of re-deriving it, so the UI doesn't offer a download the API would refuse with 404.
-- **`invoiceLoading`** is a local flag for invoice requests. It is separate from the store's shared `loading`.
-- **`invoiceError`** is the blocked-state message from `useBlockingError`. One state covers both invoice buttons.
-- **`downloadInvoice()`** fetches the invoice PDF and passes it to `saveDownload`.
-- **`viewInvoice()`** fetches the same PDF and opens it in a new tab through an object URL. The URL is revoked when the tab loads, or immediately if the popup was blocked.
-- **`creditNotes`** is a `CreditNoteSummary[]` listing the order's credit notes, oldest first.
-- **`creditNoteLoadingId`** is the id of the note being downloaded, so only that row spins. It is `undefined` when no download is running.
-- **`creditNoteError`** is a separate blocked state for credit-note downloads.
-- **`downloadCreditNote(note)`** fetches one note's PDF and saves it.
+- `useOrderDocuments(currentOrder, targetId)` is the only export. `currentOrder` is a `Ref<Order | OrderListItem | undefined>`. `targetId` is a getter for the routed order id.
+- `invoiceAvailable` is a computed that is true only when `currentOrder.actions.invoice === true`. It trusts the server's flag and does not re-derive the state.
+- `invoiceLoading` is a ref for in-flight invoice requests. It is separate from the store's shared `loading`.
+- `invoiceError` is the blocked state shared by both invoice buttons. It comes from `useBlockingError`.
+- `withInvoice(action)` is internal. It fetches the invoice blob and passes it to `action`. A missing id or an empty response is a no-op, and a failure is reported through the invoice error.
+- `downloadInvoice` calls `withInvoice(saveDownload)`.
+- `viewInvoice` opens the invoice in a new tab through an object URL. The URL is revoked when the tab loads, or immediately if the popup was blocked.
+- `creditNotes` is a ref holding a `CreditNoteSummary[]`, oldest first.
+- `loadCreditNotes` is internal. It refetches the list only when an id exists and the invoice is available. Otherwise, or on any fetch failure, it sets the list to empty.
+- `creditNoteLoadingId` is the id of the note being downloaded, so only that row spins.
+- `creditNoteError` is the credit-note download's blocked state, separate from the invoice's.
+- `downloadCreditNote(note)` fetches one note's PDF and saves it.
 
 ## Relationships
-- **`src/infrastructure/http/download.ts`**: `saveDownload` writes the fetched blob to a file. It is used for both invoice and credit-note downloads.
-- **`src/modules/orders/store.ts`**: `useOrdersStore()` supplies `fetchInvoice`, `fetchCreditNotes` and `fetchCreditNote`. It also supplies `documentsRevision`, which is watched.
-- **`src/infrastructure/utils/logger.ts`, `src/modules/orders/index.ts` and `src/modules/orders/views/OrderTarget.vue`**: these are graph neighbors, but this file doesn't import or call any of them. `OrderTarget.vue` is presumably the page that renders the returned state. This file only describes itself as "the page" and doesn't name it.
-- **`useBlockingError`** (imported from `@/infrastructure/utils/use-blocking-error.ts`, which is not among the listed neighbors) provides the `message`, `report` and `clear` triple. It is called twice, once for invoice errors and once for credit-note errors.
+- `src/modules/orders/store.ts`: uses `useOrdersStore()` for `fetchInvoice`, `fetchCreditNotes` and `fetchCreditNote`. It also reads the store's `documentsRevision` so the note list reloads after an invoice correction.
+- `src/infrastructure/http/download.ts`: `saveDownload(blob)` triggers the file download for both invoice and credit-note PDFs.
+- `src/modules/orders/views/OrderTarget.vue`: the page that consumes the returned state and actions and renders them.
+- `src/modules/orders/index.ts` and `src/infrastructure/utils/logger.ts` are graph neighbors. This file shows no direct use of either.
+- The file also imports `useBlockingError` from `@/infrastructure/utils/use-blocking-error.ts`, which supplies the `message`, `report` and `clear` helpers for the two blocked states.
 
 ## Notes
-- A watcher with `immediate: true` calls `loadCreditNotes` whenever any of these change:
-  - the target id
-  - `invoiceAvailable`
-  - the order's `status`
-  - the order's `paymentStatus`
-  - `ordersStore.documentsRevision`
-- The revision bump covers a correction that reissues the invoice after its response.
-- A refund path writes the credit note after its response, which is why the reload follows the order's state. A click doesn't trigger it.
-- `loadCreditNotes` clears the list when there is no id or no invoice, and also when the fetch fails. Credit-note list errors are swallowed silently, since the section is supplementary.
-- Download errors are not swallowed. Each one goes to its own blocking-error state.
-- `withInvoice` and `downloadCreditNote` both return early without doing anything when there is no id.
-- Both also ignore an empty blob response.
-- Each credit-note download is deliberately one note per click. The source says each download counts against the invoicing rate limit.
+- A watcher with `immediate: true` reloads credit notes when any of these change: the target id, `invoiceAvailable`, the order's `status`, its `paymentStatus`, or the store's `documentsRevision`. The comments say a refund writes its note after the response, so the list follows the order changing rather than a click.
+- Credit-note load failures are swallowed on purpose. The section is supplementary, so the order stays usable.
+- Each credit-note download counts against the invoicing rate limit, so the file downloads one note per click.
+- Invoice loading state is local, so paging through or cancelling an order does not spin the invoice buttons.

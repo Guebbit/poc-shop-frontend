@@ -1,31 +1,28 @@
 ---
 source: src/infrastructure/theme-preference.ts
-generated_at: 2026-12-14T10:01:56.293173+00:00
+source_sha256: 7f5ebd680d53f5abbcd9efa12e3a61ab5f0536e34e14914edecef914a92450d6
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T11:04:45.998313+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/theme-preference.ts
 
 ## Purpose
-Persists the visitor's explicit light/dark theme override in a first-party cookie. It uses `getCookie`/`setCookie` from `@guebbit/js-toolkit`, the same mechanism `analytics-consent.ts` uses for consent, instead of `localStorage` or a new dependency. The boot theme is read once by `src/ui/vuetify/index.ts` before first paint, and the choice is written back by the toggle in `AppNavigation.vue`.
+Persists the visitor's explicit light/dark theme override in a first-party cookie. It uses `getCookie`/`setCookie` from `@guebbit/js-toolkit` rather than `localStorage`. The module doc says the boot theme is picked from it before first paint.
 
 ## Key elements
-- `ThemePreference` (type): `'light' | 'dark'`. Vuetify's `'system'` state is never stored. It is represented by the absence of the cookie.
-- `readThemePreference()`: reads the cookie. Returns `'light'` or `'dark'`, or `undefined` if no cookie exists or its value is anything else.
-- `writeThemePreference(theme)`: writes the cookie with these options:
-  - lifetime of 365 days
-  - `path: '/'`
-  - `sameSite: 'Lax'`
-  - `secure` only when `location.protocol === 'https:'`
-- `COOKIE_NAME` (private): taken from `BROWSER_STORAGE_NAME.themePreference`.
-- `COOKIE_DAYS` (private): 365.
+- `ThemePreference` – type `'light' | 'dark'`. `'system'` is never stored. It is represented by the absence of a cookie.
+- `readThemePreference()` – returns the stored theme, or `undefined` if no cookie exists or its value isn't exactly `'light'` or `'dark'`.
+- `writeThemePreference(theme)` – writes the cookie with a 365-day lifetime, `path: '/'`, `sameSite: 'Lax'`, and `secure` set only when `location.protocol === 'https:'`.
+- `COOKIE_NAME` (private) – taken from `BROWSER_STORAGE_NAME.themePreference`.
+- `COOKIE_DAYS` (private) – set to `365`.
 
 ## Relationships
-- No dependency-graph neighbors are recorded for this file.
-- Imports `getCookie` and `setCookie` from the external package `@guebbit/js-toolkit`, and `BROWSER_STORAGE_NAME` (for the cookie name) from `@/infrastructure/browser-storage.ts`. That module is not a recorded graph neighbor.
-- Per its doc comments, it is read at boot by `src/ui/vuetify/index.ts` and written by the toggle in `AppNavigation.vue`. It follows the conventions of `analytics-consent.ts` and `session.ts` (the `Secure` handling). None of these is a recorded graph neighbor.
+- Imports `getCookie` and `setCookie` from the external package `@guebbit/js-toolkit`.
+- It has no dependency-graph neighbors. The cookie name comes from `BROWSER_STORAGE_NAME`, which the file imports from a browser-storage module.
 
 ## Notes
-- There is no "clear" function. Returning to the system theme means the cookie must be absent, and this module exposes no way to remove it.
-- `writeThemePreference` reads `location` directly, so it only works in a browser context.
-- Unrecognised cookie values, for example from a build with a different vocabulary, are treated as no preference.
+- There is no function to clear the preference. Returning to "system" would need the cookie removed elsewhere, since this file only reads and writes.
+- `writeThemePreference` reads `location.protocol`, so it needs a browser environment.
+- Unrecognised cookie values, for example from a build with a different vocabulary, are treated as unset.

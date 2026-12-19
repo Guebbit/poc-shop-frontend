@@ -1,36 +1,34 @@
 ---
 source: src/app/guards/locale-choice.ts
-source_sha256: 99252d90991800f2b0caf409efe3bbe79b69f23ac78a317dfa0c23cae0a3508c
-context_sha256: 74a5676983be575b10ee0058f51a82714a0455520262107f9cf2813b28aca292
-generated_at: 2026-12-14T09:52:27.816580+00:00
+generated_at: 2026-12-19T10:59:19.155979+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/guards/locale-choice.ts
 
 ## Purpose
-Vue Router guard that keeps the active i18n locale in sync with the `:locale` route param. On first use of a locale it loads the bundled dictionary plus any remote overrides, and it redirects when the param is missing, unsupported, or a supported tag in the wrong casing (`/pt-br/` → `/pt-BR/`). Caches keyed on the active locale (`dependsOn` in the store) need no cleanup on a switch.
+Router guard that keeps the active i18n locale in sync with the `:locale` route param. On first use of a locale it loads the bundled dictionary plus any remote overrides. It redirects when the param is missing, unsupported, or a supported tag in the wrong casing (`/pt-br/` goes to `/pt-BR/`). Caches that hold server text are keyed on the active locale (`dependsOn` in the store), so a switch here needs no cleanup of its own.
 
 ## Key elements
-- **`localeChoice(to)`** (exported): the guard, meant for `beforeResolve`. It returns a promise of `true` (proceed) or a redirect location.
-  - Missing param: redirect to the default locale.
-  - Supported tag in other casing: redirect to the canonical spelling.
-  - Already loaded: activate it if it isn't current, then proceed.
-  - Supported but not loaded: fetch, register via `updateLocale`, activate, then proceed.
-  - Anything else: redirect to the default locale.
-- **`fetchLanguageApi(locale)`** (exported): builds a locale's dictionary and resolves to `[locale, dictionary]`.
-  - Returns an empty dictionary immediately for locales not in `supportedLanguages`.
-  - Dynamically imports `@/locales/<locale>.json`, then merges overrides via `withLocaleOverrides`.
-  - **Always resolves, never rejects.** A failed import or an unreachable API degrades to an empty dictionary and fallback copy.
-- **`canonicalTag` / `supportedSpellingOf`** (internal): case-insensitive matching of a URL segment to a supported language using `Intl.getCanonicalLocales`. A malformed tag is returned as written.
-- **`latestRequestedLocale` / `activateIfLatest`** (internal): module-level race protection. A chain only calls `changeLanguage` if its locale is still the most recently requested.
-- **`redirectTo(to, locale)`** (internal): the same route name, params and query with `locale` replaced.
+- **`localeChoice(to)`** (exported): the guard, registered on `beforeResolve`. It returns a `Promise<true | RouteLocationRaw>`. `true` lets the navigation proceed, and a route location redirects. Its flow:
+  1. If the locale param is missing, redirect to the default locale.
+  2. If the param is a supported tag in another casing, redirect to the canonical spelling.
+  3. Record the locale as the latest requested.
+  4. If the locale is already loaded, activate it when it isn't current, then proceed.
+  5. If it is supported but not loaded, fetch it, call `updateLocale`, activate it, then proceed.
+  6. Otherwise redirect to the default locale.
+- **`fetchLanguageApi(locale)`** (exported): builds a `[locale, dictionary]` tuple. It returns an empty dictionary straight away for unsupported locales. Otherwise it dynamically imports `@/locales/${locale}.json` and merges overrides via `withLocaleOverrides`. It always resolves and never rejects.
+- **`canonicalTag(tag)`**: canonicalizes a tag with `Intl.getCanonicalLocales`. It returns the tag unchanged if that throws on a malformed tag.
+- **`supportedSpellingOf(tag)`**: finds the entry in `supportedLanguages` that matches the tag case-insensitively, by comparing canonical forms.
+- **`latestRequestedLocale`** (module-level variable) and **`activateIfLatest(locale)`**: guard against races between concurrent navigations. A chain calls `changeLanguage` only if its locale is still the last one requested.
+- **`redirectTo(to, locale)`**: builds a redirect to the same route name, params and query with a different `locale` param.
 
 ## Relationships
-- `src/infrastructure/locale-overrides.ts`: provides `withLocaleOverrides(locale, ownMessages)`, which merges the remotely edited strings, per key, over the bundled dictionary.
-- `src/infrastructure/utils/logger.ts`: provides the logger used to warn when a bundled dictionary fails to load.
+- **`src/infrastructure/utils/logger.ts`**: `fetchLanguageApi` imports `logger` from it and calls `logger.warn` when a locale listed in `bundledLocales` fails to import.
 
 ## Notes
-- A missing bundled file is not an error for locales outside `bundledLocales`. Their overrides alone become the whole dictionary, falling back per key. The warning is logged only when a bundled locale fails to load.
-- `latestRequestedLocale` is set before any async work, so a slower earlier navigation can't activate a language the visitor has already left.
-- The Stryker mutation-testing disable comment on the dynamic import is deliberate. Mutating the template to `""` would break Vite's transform for the whole suite.
+- A failed import is only logged if the locale is in `bundledLocales`. A locale with no bundled file silently becomes overrides-only, which is intended behavior and not an error.
+- `fetchLanguageApi` never rejects, because its callers have no `.catch`. A failed load therefore degrades to empty or fallback copy instead of blocking navigation.
+- A superseded navigation chain still resolves `true`. It simply skips `changeLanguage`.
+- The `canonicalTag` try/catch carries an ESLint disable (`no-restricted-syntax`) because `Intl.getCanonicalLocales` has no non-throwing form.
+- The dynamic import line carries a Stryker mutation-testing disable. Mutating the template string to `""` would break Vite's transform for the whole module.

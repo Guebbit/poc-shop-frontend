@@ -1,40 +1,41 @@
 ---
 source: src/modules/inventory/module.ts
 source_sha256: 3f64c86ede1fd3796ca0e3e4e6c095c04e1e389ad096c4e9bdbab6fca295d9f4
-context_sha256: d6f85a244a3304110aeb2fb6b271b99700541ad45cda0cf4517fc6586d001a57
-generated_at: 2026-12-14T11:16:58.252534+00:00
+context_sha256: fd04a5ef0e6d31d48d04e721eff543e0c5644febb6864468cd55c85e1b4559f2
+generated_at: 2026-12-19T11:25:47.777198+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/module.ts
 
 ## Purpose
-Module manifest for the inventory domain. It is the default export, typed with `satisfies AppModule`, and registers the domain with the kernel registry. It bundles routes, navigation entries, onboarding tours, response-schema validation, locale loaders and component slot contributions. The module covers the admin-side stock ledger and the preorder board.
+Module manifest for the `inventory` domain. It default-exports an object that `satisfies AppModule` and registers the module with the kernel's registry. The object bundles the module's routes, admin navigation entries, guided tours, response-schema validation, locale loaders, and component slot contributions. The module is the stock ledger and the admin-side preorder board. A doc comment calls it a ledger that explains stock without owning it.
 
 ## Key elements
-- **Default export (`AppModule` object)**
-  - `name: 'inventory'` and `loadingKeys: ['inventory']`.
-  - `routes` is imported from `./routes`.
+- **`name: 'inventory'`** and **`loadingKeys: ['inventory']`** identify the module and its loading key.
+- **`routes`** are imported from `./routes`.
 - **`navigation`** has two admin entries:
-  - `InventoryLedger` (order 47, `Warehouse` icon) has a badge from `useWorkCount('inventory')`.
-  - `PreordersBoard` (order 58, `CalendarClock` icon, group `navigation.group-sales`) has a badge from `useWorkCount('salesPreorders')`.
-- **`tourDefinitions` / `tours`**: a `stock-board` tour at version 1 with three steps, `forms` (order 10), `board` (20) and `ledger` (30). Each step targets `stock-forms`, `stock-board` or `stock-ledger` and uses `inventory-tour.*` i18n keys.
-- **`responseSchemas`**: lazily imports `inventoryResponseSchemas` from `./response-schemas`.
-- **`locales`**: lazy `en` and `it` JSON loaders, wrapped with `dictionary` from `@/kernel/registry`.
-- **`slots`**: lazy components (`defineAsyncComponent`) injected into other modules' extension points:
-  - `product-create-extras`: `OpeningStockField.vue`.
-  - `availability-watch`: `AvailabilityWatcher.vue`.
-  - `terms-sections`: `InventoryTermsItem.vue`.
-- **`devBlocks`**: a "Stock" block that points to `docs/modules/inventory.md`. It is only set when `import.meta.env.DEV` is true, and is `undefined` otherwise.
+  - `InventoryLedger`: order 47, `Warehouse` icon, badge from `useWorkCount('inventory')`. The badge counts levels at or under the low-stock threshold.
+  - `PreordersBoard`: order 58, `CalendarClock` icon, group `navigation.group-sales`, badge from `useWorkCount('salesPreorders')`. The badge counts late fulfillment orders.
+- **`tourDefinitions` / `tours`** define a `stock-board` tour at version 1. It has three steps, ordered 10, 20 and 30, targeting `stock-forms`, `stock-board` and `stock-ledger`. Their text keys come from `inventory-tour.*`.
+- **`responseSchemas`** lazily imports `inventoryResponseSchemas` from `./response-schemas`.
+- **`locales`** lazily loads `en` and `it` JSON dictionaries, wrapped with the kernel's `dictionary` helper.
+- **`slots`** register lazy components (`defineAsyncComponent`) into three slots:
+  - `product-create-extras`: `OpeningStockField.vue`
+  - `availability-watch`: `AvailabilityWatcher.vue`
+  - `terms-sections`: `InventoryTermsItem.vue`
+- **`devBlocks`** is development-only (set only when `import.meta.env.DEV` is true). It holds a "Stock" block pointing to `docs/modules/inventory.md`, with three lines linking to the `InventoryLedger`, `PreordersBoard` and `ProductsList` routes. The `ProductsList` line sets `routeOf: 'products'`.
 
 ## Relationships
-- **`./routes`**: supplies the `routes` array. The navigation entries use the route names `InventoryLedger` and `PreordersBoard`, which are also used in `devBlocks`.
+- **`src/modules/inventory/routes.ts`**: supplies the `routes` array (imported as `./routes`). The navigation entries and dev-block lines use the route names `InventoryLedger` and `PreordersBoard`.
 - **`src/modules/delivery/module.ts`**: the doc comment says the preorder board mounts `delivery`'s second tab.
-- **`src/modules/products/module.ts`**: inventory contributes the `product-create-extras` and `availability-watch` slot components to the product views. A dev block links to `products`' `ProductsList` route (`routeOf: 'products'`). The comments say `products` never imports the opening-stock field.
-- **`src/modules/orders/module.ts`**: no interaction is visible in this file. The `salesPreorders` work count behind the preorder badge is described as late fulfillment orders.
-- **`@/kernel`**: uses `dictionary` from the registry and `useWorkCount` from `work-counts`.
+- **`src/modules/products/module.ts`**: inventory contributes the `product-create-extras` and `availability-watch` slots to the product views, and `products` never imports the opening-stock component. The dev block's `ProductsList` line (`routeOf: 'products'`) refers to the products module's route.
+- **`src/modules/orders/module.ts`**: the file's own text does not show a direct interaction.
+- **`scripts/audit/spec-gaps/SKILL.md`**: the file's own text does not show a direct interaction.
+- **`@/kernel/registry` and `@/kernel/work-counts`**: provide the `AppModule` type, the `dictionary` helper and `useWorkCount`.
 
 ## Notes
-- The doc comment says deleting this module removes the boards and the ledger, but shelf counts stay correct. It describes inventory as a ledger that explains stock without owning it. Its subdomain is `supporting`.
-- Dev-block text is guarded by `import.meta.env.DEV`. Vite folds this to false in a build, so none of that text reaches production.
-- Contributions that add UI to other modules (the slots) and the schemas and locales are all lazy, so they load on demand.
+- The `devBlocks` text is dropped from production builds. Vite folds `import.meta.env.DEV` to false, so the value becomes `undefined`.
+- The response schemas, locales and slot components are all loaded lazily and are not in the main bundle.
+- The doc comment says that deleting this module removes the boards and the ledger behind them. Shelf counts stay correct, but the reasons behind them go unrecorded.
+- The doc comment classifies the module's subdomain as `supporting`.

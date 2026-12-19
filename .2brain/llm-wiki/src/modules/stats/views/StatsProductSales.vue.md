@@ -1,38 +1,43 @@
 ---
 source: src/modules/stats/views/StatsProductSales.vue
-source_sha256: 3ed2d1d593ce96ebc131dc1250f8bb3e2c1aa9897d97ebc3953715fc37c04430
+source_sha256: 7a2bbb5c38d4ed171ea42dee2b94e4477108ebe1b8d9fa84e17a97f3f4221236
 context_sha256: a7e66e8616590322c57acdd5430af56edd07510c252d1c8311b7adfcc19c30f4
-generated_at: 2026-12-14T12:55:37.949131+00:00
+generated_at: 2026-12-19T11:47:44.088467+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/stats/views/StatsProductSales.vue
 
 ## Purpose
-Page showing one product's sales over time: units ordered (bars) and units reversed (line) per time bucket, with a link to the staff orders list filtered to that product and period. The period comes from the URL query (via `periodFromQuery`, defaulting per that helper) and is written back to the URL on each load, so reloads and shared links reproduce the same view.
+A page that shows one product's sales over time. For each time bucket it plots units ordered (bars) and units reversed (a line), with a link to the staff orders list filtered to that product and period. The period comes from the URL query, which the dashboard supplies. Otherwise it defaults to the shop's last 30 days.
 
 ## Key elements
-- **Two script blocks**: a plain `<script>` exporting `name: 'StatsProductSalesPage'`, plus `<script setup>` for the logic.
-- **`props.productId`**: product id from the route path.
-- **`period`**: `ref<StatsPeriodChoice>` initialised from `periodFromQuery(route.query, new Date())`.
-- **`load()`**: clears the previous error, calls `router.replace({ query: { ...period.value } })`, then `stats.loadProductSales(productId, period)`. Failures go to `reportLoadError`.
-- **`applyPeriod(next)`**: sets `period` and calls `load()`. It is the handler for the form's `apply` event.
-- **`productTitle`**: `productSeries.title`, falling back to the product id when there is no series title.
-- **`chart`**: computed `ChartModel`. It has a bar series for ordered units and a line series for reversed units. Labels come from `formatBucketStart`, using the series' time zone and interval (falling back to `UTC` and the current period's interval).
-- **`soldNothing`**: true when every bucket has zero ordered and zero reversed units. It controls a "sold nothing" message.
-- **`ordersLink`**: link to the `SalesOrders` route with `productId`, `paidFrom` and `paidTo` query params. It is `undefined` when the route isn't registered.
-- **Template**: back link to `StatsDashboard` (carrying the period), product title, optional "view orders" button, `StatsPeriodForm`, `InlineErrorAlert`, `ChartWithTable`, and a footnote.
+- **Component name block**: a plain `<script>` block that sets `name: 'StatsProductSalesPage'`, because `<script setup>` can't declare a name.
+- **`props.productId`**: the product id from the route path.
+- **`period`**: a `ref<StatsPeriodChoice>` that stays unset until the shop has reported what "today" is. The template shows a progress bar until it is set.
+- **`load(next)`**:
+  - Sets `period` and clears any load error.
+  - Calls `router.replace` to write the period into the query, so reloads and shared links show the same view.
+  - Calls `stats.loadProductSales(productId, next)`, and passes any failure to `reportLoadError`.
+- **`productTitle`**: the series' `title` (the product name as the orders froze it), or the `productId` if the product sold nothing in the period.
+- **`chart`**: a computed `ChartModel`.
+  - Labels come from `formatBucketStart`, using the series' time zone and interval. The fallbacks are `UTC` and `period.interval` (or `day`).
+  - It has two series: `unitsOrdered` as `bar` and `unitsReversed` as `line`.
+  - The titles and series names come from i18n keys.
+- **`soldNothing`**: true when every bucket has zero ordered and zero reversed units. It controls the "sold nothing" message.
+- **`ordersLink`**: uses `linkIfRouted` to build a `SalesOrders` link with `productId`, `paidFrom` and `paidTo`. It is `undefined` when the build has no orders module, and the "view orders" button is then hidden.
+- **`onMounted`**: awaits `loadShop()`, then calls `load(periodFromQuery(route.query, shopToday(new Date(), shopTimeZone.value)))`.
 
 ## Relationships
-- **`src/modules/stats/store.ts`**: `useStatsStore` supplies `productSeries` (via `storeToRefs`), `limits`, and the `loadProductSales` action.
-- **`src/modules/stats/domain/index.ts`, `period.ts`, `chart.ts`**: provide `periodFromQuery` and the `StatsPeriodChoice` and `ChartModel` types.
+- **`src/modules/stats/store.ts`**: `useStatsStore` supplies `loadProductSales`, `productSeries` (read via `storeToRefs`) and the limits passed to the period form.
+- **`src/modules/stats/domain/`** (`index.ts`, `period.ts`, `chart.ts`): `periodFromQuery` parses the period, and the `StatsPeriodChoice` and `ChartModel` types come from here.
 - **`src/modules/stats/bucket-label.ts`**: `formatBucketStart` formats the chart labels.
-- **`src/modules/stats/components/StatsPeriodForm.vue`**: edits the period. It receives `period` and `limits` and emits `apply`.
-- **`src/modules/stats/components/ChartWithTable.vue`**: renders the chart and its table. It is used with `kind="xy"` and `file-name` `product-<id>`.
-- **`src/modules/stats/tests/views.spec.ts`**: covers the view. The `data-test` attributes (`back-to-dashboard`, `product-title`, `view-orders`, `stats-load-error`, `sold-nothing`) are the hooks for that kind of testing.
-- **`src/infrastructure/utils/logger.ts`**: it is a graph neighbor, but this file doesn't import it directly.
+- **`src/modules/stats/components/StatsPeriodForm.vue`**: edits the period. It receives `period` and the store's limits, and its `apply` event calls `load`.
+- **`src/modules/stats/components/ChartWithTable.vue`**: renders the `chart` as an `xy` chart plus a table. The export file name is `product-<productId>`.
+- **`src/modules/stats/tests/views.spec.ts`**: the view's tests. The template has `data-test` hooks such as `back-to-dashboard`, `product-title`, `view-orders`, `stats-load-error` and `sold-nothing`.
+- **`src/infrastructure/utils/logger.ts`**: it is a graph neighbor, but this file doesn't import it.
 
 ## Notes
-- The orders link depends on the orders module being present in the build, so `view-orders` may be absent.
-- The `router.replace` and `load` promises are deliberately discarded with `void`. Navigation errors are reported through `router.onError`, and `load` reports its own failures.
-- The product title is whatever the orders froze, not the live catalogue name.
+- `router.replace` and `loadShop().then(...)` are intentionally fire-and-forget (`void`, with eslint suppressions). The comments say vue-router reports failed navigations through `router.onError`, and that `loadShop` never rejects.
+- The page content is rendered only once `period` is set.
+- The load error is held by `useBlockingError` and shown by `InlineErrorAlert`. The links to `SalesOrders` and back to `StatsDashboard` are built with `linkIfRouted` and `routerLinkI18n`. The back link carries the current period in its query.

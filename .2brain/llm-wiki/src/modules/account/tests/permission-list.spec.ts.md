@@ -1,29 +1,27 @@
 ---
 source: src/modules/account/tests/permission-list.spec.ts
-generated_at: 2026-12-14T10:26:14.416158+00:00
+source_sha256: 91765dbfc90464059fe0125836daee4ad240595dfa40c52bd245a7a59e037dd5
+context_sha256: fc729540caf41e910abeb2cded0895cab255b2a9ae85bedf6722ea196182b32c
+generated_at: 2026-12-19T11:13:21.995002+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/tests/permission-list.spec.ts
 
 ## Purpose
-Vitest spec for `permissionsOf`, which turns a session's permission rules into one line per subject. Each line lists its actions in sorted order, and each action is flagged "own rows only" when every rule for that action carries the `userId` condition and no other.
+Vitest spec for `permissionsOf`, which turns a session's permission rules into one line per subject. Each line lists its actions, sorted, with an "own rows only" flag. The flag is set when every rule for that action carries the `userId` condition and no other condition.
 
 ## Key elements
-- `OWN` — fixture condition `{ userId: '$caller.id' }`, the form the server writes for "the person's own rows".
-- `describe('permissionsOf')` — the single suite. Its cases cover:
+- `OWN`: the condition the server writes for "the person's own rows" (`{ userId: '$caller.id' }`).
+- `describe('permissionsOf')`: the only suite. Its cases cover:
   - Empty input returns `[]`.
-  - Lines are grouped by subject and sorted by subject, then by action.
+  - Output is grouped by subject and sorted by subject, then by action. Each action is `{ action, ownOnly }`.
   - A rule with the `userId` condition gives `ownOnly: true`.
-  - A `tenantId` condition alone gives `ownOnly: false`.
-  - A visibility condition such as `{ active: true }` gives `ownOnly: false`.
-  - If an own rule and an unconditioned rule exist for the same action, the result is `ownOnly: false` in either order.
-  - A rule may name several actions and subjects (arrays), which expand to every combination. For example, 2 actions × 2 subjects gives 2 lines with 2 actions each.
-  - A rule with `inverted: true` is skipped, so the result is `[]`.
+  - A tenant-only condition (`{ tenantId }`) does not count as ownership.
+  - A visibility condition (`{ active: true }`) does not count as ownership.
+  - An own-rows rule plus an unconditioned rule for the same action gives `ownOnly: false`, in either order.
+  - A rule may list several actions and subjects (arrays). `['read','update']` × `['Note','Task']` gives two lines with two actions each.
+  - A rule with `inverted: true` is skipped.
 
 ## Relationships
-- Imports `permissionsOf` and the `PermissionRule` type from `src/modules/account/domain/permission-list.ts` (written `../domain/permission-list.ts` in the import). That file is the only unit under test, and the spec drives it directly with no mocks.
-
-## Notes
-- Result lines have the shape `{ subject, actions: [{ action, ownOnly }] }`.
-- The "wider one wins" rule is checked with both input orders, so the merge must not depend on rule order.
+- Imports `permissionsOf` and the `PermissionRule` type from `src/modules/account/domain/permission-list.ts`. That file holds the implementation under test. This spec is the only contract shown here for its behavior.

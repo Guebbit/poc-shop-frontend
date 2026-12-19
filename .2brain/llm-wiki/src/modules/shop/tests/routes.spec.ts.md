@@ -1,26 +1,26 @@
 ---
 source: src/modules/shop/tests/routes.spec.ts
-generated_at: 2026-12-14T12:45:05.977390+00:00
+generated_at: 2026-12-19T11:43:52.529482+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/tests/routes.spec.ts
 
 ## Purpose
-A Vitest spec that pins the shop module's two static prose pages (About and FAQ) against the module's own route records in `../routes`, not a resolved router. It checks that each page is public, has a title the announcer can read, and uses the route name that `staticPageRouteName` computes. That last check matters because every link to these pages is by name.
+Vitest spec that pins the shop module's two static prose pages (About and FAQ). It checks the module's raw route records directly, not a resolved router. Each page must be public, carry a title for the announcer, and use the route name that `staticPageRouteName` computes, since all links to these pages are by name.
 
 ## Key elements
-- **`it.each` case, `about` → `StaticAbout` and `faq` → `StaticFaq`**: finds the record whose `path` matches, then asserts:
-  - `name` equals the expected literal.
+- **`shop route records` / parameterized test** — `it.each` over `['about', 'StaticAbout']` and `['faq', 'StaticFaq']`. For each, it finds the record by `path` and asserts:
+  - `name` equals the expected literal name.
   - `name` equals `staticPageRouteName(path)`.
   - `meta.title` equals `static-pages.<path>.title`.
-  - `meta` has no `access` property.
-- **`'declares no route this file does not know about'`**: asserts that the names of all route records equal exactly `['StaticAbout', 'StaticFaq']`. Adding a route to the module fails this test until the spec is updated.
+  - `meta` has no `access` property, which makes the page public.
+- **Exhaustiveness test** — asserts that the route names in the table are exactly `['StaticAbout', 'StaticFaq']`, in that order. Adding or removing a route fails the test.
 
 ## Relationships
-- **`src/modules/shop/routes.ts`**: the default-exported route array under test. The spec reads its `path`, `name` and `meta` fields directly.
+- **`../routes` (`src/modules/shop/routes.ts`)** — the default-exported route record array under test. It is read as plain records, with no router instance.
 
 ## Notes
-- Public access is asserted by the absence of `meta.access`, using `not.toHaveProperty('access')`. The route table `satisfies` `RouteRecordRaw[]`, so an undeclared key can't be read directly.
-- Route paths are matched without a leading slash (`about`, `faq`).
-- The expected route names are also compared against `staticPageRouteName`, imported from `@/infrastructure/static-pages.ts`.
+- The `access` check uses `not.toHaveProperty` because the route table `satisfies` `RouteRecordRaw[]`. A key the table doesn't declare isn't readable, so the test treats absence as the assertion.
+- The final test fails when a new shop route is added, so the expected list here must be updated with it.
+- Expected names are cross-checked against `staticPageRouteName` from `@/infrastructure/static-pages.ts`.

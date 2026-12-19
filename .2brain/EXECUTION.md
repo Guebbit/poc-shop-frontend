@@ -128,7 +128,6 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
   - `run: npm run type-check-only`
   - `run: npm run build-only`
 - `.github/workflows/codeql.yml` — CodeQL
-  - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
 - `.github/workflows/e2e-live.yml` — E2E (live backend)
   - `run: if git ls-files -- '*.cy.ts' | grep -q .; then echo "cypress=true" >> "$GITHUB_OUTPUT"; else echo "cypress=false" >> "$GITHUB_OUTPUT"; fi ⏎ # `account` is what makes the cookie session exist: without it jwt is the only mode. ⏎ if git ls-files -- src/modules/account | grep -q .; then echo 'modes="jwt","cookie"' >> "$GITHUB_OUTPUT"; else echo 'modes="jwt"' >> "$GITHUB_OUTPUT"; fi ⏎ if git ls-files -- '*.antibot.cy.ts' | grep -q .; then echo "antibot=true" >> "$GITHUB_OUTPUT"; else echo "antibot=false" >> "$GITHUB_OUTPUT"; fi`
   - `run: url="https://x-access-token:${TOKEN}@github.com/${REPOSITORY}.git" ⏎ # core pairs with the sibling's core and fails when it has none; any other branch with its default branch. ⏎ # `ls-remote <url> HEAD` prints `<sha> HEAD`: the remote's default branch. ⏎ if [ "$TIER_BRANCH" = core ]; then want=refs/heads/core; else want=HEAD; fi ⏎ sha=$(git ls-remote "$url" "$want" | cut -f1 || true) ⏎ test -n "$sha" || { echo "::error::the paired backend (${REPOSITORY}) has no ${want#refs/heads/} branch"; exit 1; } ⏎ echo "sha=${sha}" >> "$GITHUB_OUTPUT"`
@@ -143,7 +142,6 @@ Run pattern: `docker compose -f docker-compose.production.yml run --rm <service>
   - `run: ports="tcp:127.0.0.1:3010 tcp:127.0.0.1:3011" ⏎ # The sink's TLS door exists only where the webhook sink does. ⏎ if [ -n "$WEBHOOK_TESTER_IMAGE" ]; then ports="$ports tcp:127.0.0.1:3070"; fi ⏎ npx wait-on http://127.0.0.1:$E2E_LIVE_BACKEND_PORT $ports --timeout 300000`
   - `run: npx tsx scripts/pairing/check-spec-identity.ts`
 - `.github/workflows/image-scan.yml` — Image scan (SBOM + vulnerabilities)
-  - `run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"`
   - `run: # Unquoted on purpose: it is several flags, not one argument. ⏎ # shellcheck disable=SC2086 ⏎ docker build $BUILD_ARGS -t boilerplate-frontend-${{ matrix.image }}:scan .`
   - `run: image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')" ⏎ echo "image=$image" >> "$GITHUB_OUTPUT" ⏎ if digest=$(docker buildx imagetools inspect "$image:latest" --format '{{.Manifest.Digest}}' 2>err.txt); then ⏎ echo "digest=$digest" >> "$GITHUB_OUTPUT" ⏎ elif grep -qiE 'not found|manifest unknown' err.txt; then ⏎ echo "::notice::$image:latest does not exist yet: nothing has been released, nothing to re-scan" ⏎ else ⏎ cat err.txt >&2 ⏎ exit 1 ⏎ fi`
   - `run: { ⏎ echo "### $REF (fixable findings)" ⏎ echo '```' ⏎ cat grype-report.txt 2>/dev/null || echo 'no report written' ⏎ echo '```' ⏎ } >> "$GITHUB_STEP_SUMMARY"`

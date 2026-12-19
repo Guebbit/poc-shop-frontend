@@ -1,29 +1,31 @@
 ---
 source: src/modules/account/composables/use-post-login-redirect.ts
-generated_at: 2026-12-14T10:13:42.674078+00:00
+generated_at: 2026-12-19T11:09:15.619746+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/composables/use-post-login-redirect.ts
 
 ## Purpose
-Composable that decides where a visitor lands once a session exists. It was extracted so both login steps (the plain form and the 2FA challenge) end the same way instead of each working out the destination themselves. It may switch the locale preference as part of the navigation.
+Shared composable that decides where a visitor goes once a session exists. It was extracted so both login steps (the plain login form and the 2FA challenge) end the same way instead of each working out the destination themselves. It may switch the locale before navigating.
 
 ## Key elements
-- `usePostLoginRedirect()` — the only export. It must be called during component setup, because it uses `useRouter`, `useRoute` and `useI18n`. It returns `{ redirectAfterLogin }`.
-- `redirectAfterLogin()` — returns the `router.push` promise, which resolves once navigation settles. It picks the destination in this order:
-  1. The `?continue=` query value, if `isSameOriginPath` accepts it. It is pushed as a string so the router keeps the query and hash.
-  2. Home in the saved profile's locale. This applies when the profile store's saved `locale` is a string, differs from the current `locale.value`, and is in `supportedLanguages`. The route is built with `routerLinkI18n({ name: 'Home', params: { locale: saved } })`.
-  3. Plain `Home` via `routerLinkI18n({ name: 'Home' })`.
+- `usePostLoginRedirect()`: the only export. It takes no arguments and returns `{ redirectAfterLogin }`. It uses `useRouter`, `useRoute` and `useI18n` (for the current `locale`).
+- `redirectAfterLogin()`: returns the promise from `router.push`. It picks a destination in this order:
+  1. **`?continue=` target.** It is used only if `isSameOriginPath(route.query.continue)` passes, and it is pushed as a plain string so the router parses its query and hash.
+  2. **Saved locale.** It reads `useAccountProfileStore().profile?.locale`. If that value is a string, differs from the current `locale`, and is in `supportedLanguages`, it pushes `Home` with `params: { locale: saved }`.
+  3. **Fallback.** It pushes plain `Home`.
+
+  Both `Home` targets are built with `routerLinkI18n`.
 
 ## Relationships
-- `src/modules/account/stores/profile.ts` — `useAccountProfileStore` supplies the profile's saved `locale` language preference. The store is read at call time, inside `redirectAfterLogin`, not at setup.
-- The neighbor views are `src/modules/account/views/Login.vue` and `src/modules/account/views/TwoFactorChallenge.vue` (the two login steps named in the module docblock), `src/modules/account/views/OAuthCallback.vue`, `src/modules/account/views/Signup.vue` and `src/modules/account/views/AccountRestoreChallenge.vue`. They sit next to this composable in the dependency graph, and the file contents do not show how each one uses it.
-- `src/modules/account/index.ts` — a neighbor in the graph. The file contents show no direct interaction.
+- `src/modules/account/stores/profile.ts`: `useAccountProfileStore` supplies the saved profile and its `locale` preference.
+- `src/modules/account/views/Login.vue` and `src/modules/account/views/TwoFactorChallenge.vue` are the two login steps the file header names as its callers.
+- `src/modules/account/views/AccountRestoreChallenge.vue`, `src/modules/account/views/OAuthCallback.vue`, `src/modules/account/views/Signup.vue` and `src/modules/account/index.ts` are listed as graph neighbors. This file's code does not show how they connect to it.
 
 ## Notes
-- The routing is deliberate and **routing only**. This file never activates the locale. `localeChoice` loads the dictionary (bundle plus any edited overrides) and activates the language from the `:locale` route param. Switching the locale here first would be wrong (see the docblock of `AppLanguageSwitcher.vue`).
-- A `?continue=` deep link keeps its own locale and skips the profile-language logic. It is only honored if `isSameOriginPath` passes.
-- The saved language wins over the current tab's language, because the visitor's record joins the session at this moment.
-- A missing, unsupported or already-active saved locale changes nothing and goes to plain `Home`.
-- Outside helpers used: `supportedLanguages` from `@/i18n`, `routerLinkI18n` from `@/i18n/router-link.ts`, and `isSameOriginPath` from `@/infrastructure/utils/same-origin-path.ts`.
+- The composable only routes. It does not activate the language. `localeChoice` loads the dictionary and activates the locale from the `:locale` route param it navigates to. The code comments point to `AppLanguageSwitcher.vue` for why activating the locale here first would be wrong.
+- A valid `?continue=` deep link keeps the locale of the page it names, so the saved profile locale is not applied to it.
+- The saved profile locale takes precedence over the current tab's locale. A missing or unsupported saved locale changes nothing.
+- The profile store is read when `redirectAfterLogin` is called, not when the composable is set up.
+- Imports from outside the neighbor set: `supportedLanguages` from `@/i18n` (locale validation), `routerLinkI18n` from `@/i18n/router-link.ts` (locale-aware route building) and `isSameOriginPath` from `@/infrastructure/utils/same-origin-path.ts` (guards the `?continue=` target).

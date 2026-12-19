@@ -1,56 +1,54 @@
 ---
 source: src/modules/payments/tests/store.spec.ts
-source_sha256: a0dda684fde45909b36e23f78cfd269ba44202176824ac0cce2b3dabd70a6ddc
+source_sha256: 3a98f12e3c48c4be3afc474958dffc858b760af3a6d7ddf7fe4458c6002e9392
 context_sha256: 59023cd419ddd1b1e7f07e8928fe401880b71b2ee44e1e29ff2ec9f97101aa21
-generated_at: 2026-12-14T12:17:39.936047+00:00
+generated_at: 2026-12-19T11:38:17.276301+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/store.spec.ts
 
 ## Purpose
-Vitest spec for the payments Pinia store (`usePaymentsStore`). The transport is mocked: `orvalMutator` is replaced by a router keyed on `METHOD /url`, while the generated API client and the store are real. It pins the PSP call sequence (create intent, confirm with the provider's method reference, then sync to resolve a challenge). It also pins that "absence is an answer": a 404 on the payment read leaves `undefined`, and any other failure still rejects.
+Vitest spec for the payments Pinia store (`usePaymentsStore`). It mocks only the transport (`orvalMutator`), so the generated API client and the store run for real. It pins the PSP call sequence (create intent, confirm with the provider's method reference, sync to resolve a challenge). It also pins the rule that absence is an answer: a 404 on the read yields `undefined`, while any other failure still rejects.
 
 ## Key elements
-- **`responses`**: a per-test map of `METHOD /url` to a canned response. `beforeEach` resets it to a happy path: create, confirm, sync, list-for-order and get-by-id all return a `succeeded` payment.
-- **`vi.mock('@/infrastructure/http')`**: stubs `orvalMutator` with these rules:
-  - An unknown key rejects with 404.
-  - An `Error` entry rejects with 500.
-  - A `Declined` entry (`{ status, code, message }`) rejects with that status and an `errors[].code`.
+- **`vi.mock('@/infrastructure/http')`**: replaces `orvalMutator` with a router keyed on `"METHOD /url"`, backed by the `responses` map.
+  - A missing key rejects with 404.
+  - An `Error` rejects with 500.
+  - A `Declined` object rejects with its own status, code and message.
   - Anything else resolves through `parseOrvalFixture`.
-- **`rejectWith(status, message, code)`**: builds the rejection with `aProblem`, the envelope `onResponseReject` produces. The store reads `status` off it to tell "no payment yet" from a real failure.
-- **`Declined` / `isDeclined`**: type and guard for stubbed API-level refusals, as opposed to transport errors.
-- **`requestedUrls()`** and **`idempotencyKeyOf(suffix)`**: helpers that read the mock's recorded calls (URL order, and the `Idempotency-Key` header).
-- **`PAYMENT`**: a `requires_confirmation` fixture built with `aPayment`.
-- **Test groups** (the visible part of the file):
-  - `fetchMethods`: mirrors the API's methods, including card only.
-  - `fetchPaymentForOrder`:
-    - mirrors the API's answer;
-    - an empty list gives `undefined`;
-    - a 500 rejects.
+- **`rejectWith` / `aProblem`**: builds the error envelope that `onResponseReject` produces. The store reads `status` off this envelope to tell "no payment yet" from a real failure.
+- **`Declined` / `isDeclined`**: stubs an API-level refusal (`{ status, code, message }`), as opposed to an `Error`, which stubs a transport failure.
+- **`PAYMENT`**: an `aPayment` fixture with status `requires_confirmation`.
+- **`requestedUrls()` / `idempotencyKeyOf(suffix)`**: helpers that read the mock's call log for URLs and the `Idempotency-Key` header.
+- **`beforeEach`**: creates a fresh Pinia, clears mocks, and seeds default happy-path responses for the intent, confirm, sync, order-payments list and payment read.
+- **Test groups visible in the file:**
+  - `fetchMethods`: mirrors the API's methods, including card-only.
+  - `fetchPaymentForOrder`: mirrors the API answer, treats an empty list as `undefined`, and lets a 500 reject.
   - `payForOrder`:
-    - calls `/payments`, then `/payments/payment-1/confirm`;
-    - sends no `Idempotency-Key` on the intent but does on the confirm;
-    - the confirm body is only `{ paymentMethodRef }`, checked with `contractRequest`;
-    - a 409 `PAYMENT_DECLINED` propagates;
-    - a `requires_action` challenge resolves and leaves the payment in flight.
+    - Calls the intent then confirm, in that order.
+    - Sends no `Idempotency-Key` on the intent, but sends one on confirm.
+    - Sends only `paymentMethodRef`, validated with `contractRequest(schemas.ConfirmPaymentBody, …)`.
+    - Lets a `PAYMENT_DECLINED` 409 propagate.
+    - Resolves on `requires_action`.
   - `finishAtProvider`:
-    - calls sync;
-    - a refusal propagates;
-    - on a declined sync it re-reads `/orders/order-1/payments` before rejecting;
-    - on a 429 `RATE_LIMITED` it does not re-read.
-  - `recordOfflinePayment`: starts with a test that sends the method and reference and mirrors the settled payment. The visible part of the file ends before the rest of the group.
+    - Calls the sync endpoint.
+    - Rejects on a 409 refusal.
+    - Re-reads `/orders/order-1/payments` after a declined sync, before rejecting.
+    - Does not re-read on an unrelated refusal such as 429.
+  - `recordOfflinePayment`: the visible portion covers sending the method and reference and mirroring the settled payment.
 
 ## Relationships
-- **`src/infrastructure/http/index.ts`**: `orvalMutator` is replaced wholesale with the router mock. The spec imports it to inspect its recorded calls.
-- **`tests/support/unit/fixtures.ts`**: provides `aProblem`, which builds the rejection envelope.
-- **`tests/support/unit/orval-fixture-schema.ts`**: `parseOrvalFixture` validates canned responses against the contract. `contractRequest` validates the confirm request body against a schema.
-- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called at load time to wire modules into core.
-- **`tests/support/stub.ts`**: imports `asStub`. The visible part of the file doesn't use it.
+- `src/modules/payments/store.ts`: the unit under test (`usePaymentsStore`).
+- `src/infrastructure/http/index.ts`: its `orvalMutator` export is mocked and inspected.
+- `src/modules/payments/tests/payment-fixtures.ts`: supplies `aPayment`.
+- `tests/support/stub.ts`: `asStub` is imported.
+- `tests/support/unit/fixtures.ts`: supplies `aProblem`, used to build reject envelopes.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates canned responses, and `contractRequest` validates request bodies against the generated schemas.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at load time.
 
 ## Notes
-- Canned responses are parsed against the API contract. A fixture that doesn't match the schema fails the test rather than silently passing.
-- A 404 means "no payment yet" only on the read. A 500, or a contract-validation failure, must reach the caller. Swallowing it would render the pay form for an order that may already be paid.
-- A `requires_action` confirm response is not a failure. The store must resolve, and the caller then runs the sync.
-- The intent request deliberately carries no `Idempotency-Key`, because a stored replay would leak a secret. The confirm request does carry one.
-- The test is written to catch a payload containing anything card-like. With a live provider the card is tokenised in the provider's iframe.
+- Canned responses are parsed against the Orval contract, so a fixture that breaks the schema fails the test.
+- Only 404 counts as "no payment"; the spec says swallowing other errors could show the pay form for an already-paid order.
+- A 3-D Secure challenge resolves rather than rejects. The caller then runs the sync instead of showing an error toast.
+- Mock call-log helpers rely on `vi.clearAllMocks()` in `beforeEach` to reset between tests.

@@ -1,35 +1,40 @@
 ---
 source: src/modules/inventory/tests/use-watch-availability.spec.ts
-generated_at: 2026-12-14T11:21:52.517318+00:00
+source_sha256: 8a2a63086f406a904321b7f36121cc51cc05651f2ddd9baecbd5f0f02d9e189f
+context_sha256: 9b4b25940c26988b6e2eec83e9298353127d5703723cc19aebb7ce7ef2e273be
+generated_at: 2026-12-19T11:26:29.316834+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/tests/use-watch-availability.spec.ts
 
 ## Purpose
-Vitest spec for the `useWatchAvailability` composable. It checks that availability is read when the ids on screen change and when the shopper returns to the tab. It also checks that listening stops with the host component, that a failed read neither throws nor wipes what is already shown, and that a change of viewer resets the cached answers.
+Vitest spec for the `useWatchAvailability` composable. It checks that availability is read when the ids on screen change and when the shopper returns to the tab. It also checks that listening stops when the host component unmounts, and that a failed read neither throws nor clears what is on screen.
 
 ## Key elements
-- **`vi.mock('@api', ...)`**: keeps the real `@api` exports and replaces `listProductAvailability` with a mock.
-- **`shown` / `shownIds`**: a reactive `ref<string[]>` holding the ids on screen, and the getter passed to the composable. Tests change `shown.value` to simulate a page change.
-- **`mountHost(staleTime)`**: mounts a minimal component that calls `useWatchAvailability(shownIds, staleTime)` and renders an empty `div`. It returns the wrapper so tests can unmount it.
-- **`beforeEach`**: sets up a fresh Pinia, calls `clearAvailability()`, resets `shown` to `['a']`, and resets the mock. The default mock answers every requested id as `in_stock`.
-- **Test cases** (in `describe('useWatchAvailability')`):
-  - Reads the ids on screen at mount.
-  - Reads the new ids when `shown` changes.
-  - Reads again on window `focus` when `staleTime` is 0.
-  - Reads again on `visibilitychange` only when the state is `visible`, not `hidden`.
-  - Skips the read on focus when `staleTime` is 30,000 and the answer is fresh.
-  - Stops reacting to focus after the host unmounts.
-  - Keeps the stored availability when a read rejects (`network down`), without throwing.
-  - On a viewer change in the session store, clears the old answers and reads again.
+- **`vi.mock('@api', ...)`**: keeps the real `@api` exports and replaces `listProductAvailability` with a `vi.fn()`.
+- **`shown` / `shownIds`**: a module-level `ref<string[]>` holding the ids on screen, and the getter passed to the composable. Cases change `shown.value` to simulate a page change.
+- **`mountHost(staleTime)`**: mounts a minimal component whose `setup()` calls `useWatchAvailability(shownIds, staleTime)` and renders an empty `div`. It returns the wrapper.
+- **`beforeEach`**:
+  - sets a fresh Pinia;
+  - calls `clearAvailability()`;
+  - resets `shown` to `['a']`;
+  - makes the mock resolve each requested id as `in_stock`.
+- **Test cases**:
+  - reads the ids on mount;
+  - reads the new ids when `shown` changes;
+  - reads again on window `focus` when `staleTime` is 0;
+  - reads on `visibilitychange` only when the state is `visible`, not `hidden`;
+  - skips the focus read when `staleTime` is 30,000 and the answer is fresh;
+  - makes no reads after unmount;
+  - keeps the existing availability when a read rejects, without throwing;
+  - when the session viewer changes, drops the previous answer and reads again.
 
 ## Relationships
-- Tests `useWatchAvailability` from `../composables/use-watch-availability`, the only graph neighbor, through a host component.
-- Also imports `availabilityOf` and `clearAvailability` from `@/modules/products` to inspect and reset the stored availability, `useSessionStore` from `@/infrastructure/session.ts` to switch the viewer, and mocks `listProductAvailability` from `@api`. These are not graph neighbors.
+- Tests `useWatchAvailability` from `../composables/use-watch-availability`, calling it through the host component.
 
 ## Notes
-- Most cases use `staleTime = 0`, so a focus or visibility event always triggers a read. One case uses `30_000` to show that fresh data is left alone.
-- Tests call `mockClear()` after mounting so the call counts cover only the event under test.
-- In the viewer-change test, the mock returns `{ items: [] }` for the new viewer. The test expects `availabilityOf('a')` to be `undefined`, so the previous viewer's answer is dropped instead of being kept.
-- The visibility test uses `vi.spyOn(document, 'visibilityState', 'get')` to control the tab state.
+- The tests assert on calls to the mocked `listProductAvailability`, such as `{ id: ['a'] }`.
+- Focus and visibility are triggered by dispatching real DOM events: `dispatchEvent(new Event('focus'))` on the window, and `visibilitychange` on `document` with `visibilityState` spied via `vi.spyOn(document, 'visibilityState', 'get')`.
+- The `staleTime` argument decides whether a refocus triggers a read. 0 allows no age, so every refocus reads, and 30,000 leaves a fresh answer alone.
+- In the viewer-switch test, the mock then returns `{ items: [] }`. The expected result is that `availabilityOf('a')` is `undefined`, because the earlier answer is forgotten and not kept.

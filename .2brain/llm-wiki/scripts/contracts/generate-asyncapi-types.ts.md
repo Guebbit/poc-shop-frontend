@@ -1,38 +1,39 @@
 ---
 source: scripts/contracts/generate-asyncapi-types.ts
 source_sha256: 7543d5a0d9097c21e736dec2da7225fe27a981b29340012647666bd24caaa878
-context_sha256: cafe6b307f9108f7acb7893ca9c41baefd70cbf42130ca50698a99a1c24e3002
-generated_at: 2026-12-14T09:29:55.878737+00:00
+context_sha256: 5b37ca15d3adc7a396ba3cfad0afa5b87b4b17b5b33f1e1182abb20d5de0a1db
+generated_at: 2026-12-19T10:48:16.466511+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/contracts/generate-asyncapi-types.ts
 
 ## Purpose
-A `tsx` script that reads the bundled root contract `asyncapi.yaml` and generates TypeScript realtime contract types into the file given by the required `--out` argument. It is a copy of a generator shared with a sibling backend repo. This copy also emits an inlined-JSON-Schema map for runtime validation of SSE frames, while the backend copy emits queue-payload Zod validators instead. The header says shared logic (input format, channel/message naming) must be kept in step across both copies by hand.
+A CLI script (`tsx`) that reads the bundled root `asyncapi.yaml` and generates TypeScript realtime contract types into the file given by the required `--out` argument. This copy is the frontend/SSE-client variant of a script shared with the backend repo. It also emits a map of inlined JSON Schemas for runtime validation of SSE frames, while the backend copy emits queue-payload Zod validators instead. Only the input format and the channel/message-naming machinery are still shared, and fixes there have to be mirrored by hand.
 
 ## Key elements
-- `AsyncApiChannel`, `AsyncApiMessage`, `JsonSchema`, `AsyncApiDocument`: minimal typings of the parts of the AsyncAPI 3.0 document the script reads. `AsyncApiChannel` includes the `x-transport` vendor extension, where `sse` marks an SSE channel.
-- `ROOT`, `INPUT`, `OUTPUT`: the repo root (derived from `import.meta.url`), the `asyncapi.yaml` path, and the output path from `requiredPath('out', ROOT)`.
-- `toPascalCase` / `refToTypeName`: turn source names and `$ref` values into PascalCase type names.
-- `resolveMessagePayloadType`: returns the payload type name a message resolves to. It returns `'unknown'` if the message is undeclared or has no payload `$ref`. It uses `Object.hasOwn` instead of a nullish check because of the `no-unnecessary-condition` lint rule.
-- `collectChannelMessageEntries`: builds sorted `{channelName, messageType}` entries for the channels a caller-supplied predicate selects. Each channel's first message is resolved to its payload type.
-- `inlineReferences`: recursively replaces `#/components/schemas/...` `$ref`s with their targets. An unknown reference becomes `{}`.
-- `renderPayloadSchemas`: emits an exported `Record<SseEventName, Record<string, unknown>>` of event name to inlined payload JSON Schema. It is typed loosely on purpose, because `as const` would make arrays `readonly`.
-- `renderLiteralArray`: emits a `readonly` `as const` string array.
-- `renderPayloadMap`: emits an interface mapping channel name to message type.
-- `toConstantKey`: turns a channel name into a SCREAMING_SNAKE key by stripping the namespace prefix.
+- `AsyncApiChannel`, `AsyncApiMessage`, `JsonSchema`, `AsyncApiDocument`: minimal typings of the parts of an AsyncAPI 3.0 document the script reads. `x-transport: sse` is the vendor extension that marks SSE channels.
+- `ROOT`, `INPUT`, `OUTPUT`: the repo root (derived from `import.meta.url`), the `asyncapi.yaml` input, and the output path from `requiredPath('out', ROOT)`.
+- `toPascalCase` / `refToTypeName`: sanitize names and turn `#/components/...` refs into generated type names.
+- `resolveMessagePayloadType`: returns the payload type name a message resolves to, or `'unknown'` if the message isn't declared. It uses `Object.hasOwn` rather than a nullish check to satisfy `no-unnecessary-condition`.
+- `collectChannelMessageEntries`: builds sorted `{channelName, messageType}` entries for the channels a predicate selects. It takes the first message of each channel.
+- `inlineReferences`: recursively replaces `$ref`s to `components.schemas` with their targets. An unknown ref becomes `{}`.
+- `renderPayloadSchemas`: emits the `Record<SseEventName, Record<string, unknown>>` constant of inlined payload schemas.
+- `renderLiteralArray`: emits a readonly `as const` string array.
+- `renderPayloadMap`: emits an event-name to payload-type interface.
+- `toConstantKey`: turns a channel name into a SCREAMING_SNAKE key with the namespace prefix stripped.
 - `renderChannelNamespace`: emits a per-namespace channel-name constant object plus its union type. Namespaces are discovered from the contract.
-- Imports from `@asyncapi/modelina` (`TypeScriptGenerator`, `typeScriptDefaultModelNameConstraints`) for payload interface generation, and `yaml` for parsing.
+- The script also imports Modelina's `TypeScriptGenerator` and `typeScriptDefaultModelNameConstraints`, and `parse` from `yaml`. These are used further down, in part of the file not shown here.
 
-Other elements mentioned in the header and comments (`messageTypeBlocks`, the SSE event name/payload maps, and the REST-model import handling) are not visible in the portion of the file shown here.
+Per the header comment, the output covers payload interfaces, message aliases, per-namespace channel constants and unions, SSE event name/payload maps, and the inlined-schema map.
 
 ## Relationships
-- `scripts/cli.ts`: supplies `requiredPath`, which parses the `--out` argument.
+- `scripts/cli.ts`: supplies `requiredPath`, which resolves the mandatory `--out` argument.
+- `scripts/lighthouse/evaluate.ts` and `tests/cross-cutting/module-map.spec.ts`: they are graph neighbors, but this file shows no direct interaction with either.
 
 ## Notes
-- Usage: `tsx scripts/contracts/generate-asyncapi-types.ts --out <path>`.
-- SSE channels are selected by their declared `x-transport: sse`, not by the `observability.` name prefix.
-- Schemas that carry `x-openapi-schema: <Name>` are imported from the REST models instead of being redeclared; only that marker decides.
-- This repo generates from the public subset of the contract, so queue payloads appear only in the backend's output.
-- Unused exports are harmless: they are tree-shaken or type-only.
+- Usage: `tsx scripts/contracts/generate-asyncapi-types.ts --out <path>`. The header comment says the caller points `--out` next to the generated REST client.
+- A schema carrying `x-openapi-schema: <Name>` was copied in from the REST contract. It is imported from the REST models instead of being declared again, and only that marker decides.
+- SSE channels are identified by the `x-transport` extension, not by a name prefix such as `observability.`.
+- The input here is the public subset of the contract. The backend generates from the whole contract, so only its output includes queue payloads.
+- The inlined JSON Schema map is deliberately typed loosely, because `as const` would make arrays `readonly`, which JSON Schema consumers' parameter types reject.

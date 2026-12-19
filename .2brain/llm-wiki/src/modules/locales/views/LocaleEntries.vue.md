@@ -1,97 +1,50 @@
 ---
 source: src/modules/locales/views/LocaleEntries.vue
-<<<<<<< HEAD
-generated_at: 2026-12-14T11:31:14.470740+00:00
-=======
 source_sha256: 1e6a5e1e1635a2d5f910da1c0a0709a6f045e6791ee9d8b29419700aa67227b7
-context_sha256: 71ca6067449a3cb5e7c3fe7d000b0de8336e3fca71afede13f84c6c9652d98cc
-generated_at: 2026-12-19T06:20:25.810812+00:00
->>>>>>> core
+context_sha256: 3dd6eb99a85ab2ee446764558cf9ddb90435c0d37e6d9cb7a9424d9df4cb9a3a
+generated_at: 2026-12-19T11:29:39.341657+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/views/LocaleEntries.vue
 
 ## Purpose
-<<<<<<< HEAD
-Route view for `/locales/:tag`. It shows one language's translation entries as a paginated, searchable table with inline value editing. It also supports adding entries and importing them. Every successful write refreshes the running app's own dictionary for that language, so an admin sees their edit without reloading.
+Route view for `/locales/:tag`. It shows one language's translation entries as a paginated, searchable table with inline editing. It also lets the user add and import entries. After each successful write it refreshes the running app's own dictionary for that language, so an edit shows up without a reload.
 
 ## Key elements
-- **Named component block**: a plain `<script>` block sets `name: 'LocaleEntriesPage'`, which `<script setup>` can't declare. Devtools and `<KeepAlive>` use it.
-- **`tag`**: a computed from `route.params.tag`. A watcher on it resets the page to 1, clears `drafts` and the `rows` map, and re-runs the search. A second watcher fetches that language through `localesStore.fetchLanguage`.
-- **Store slice** (`storeToRefs(useLocalesStore())`): `capabilities`, `apps`, `filters`, `pageItemList`, `pageCurrent`, `entriesPageTotal` and `loading`. The tag is written into `filters.tag` so the search cache keys on it.
-- **`capability`**: this language's manifest row, used for the header.
-- **`historyTo`** (`useHistoryLink`): a link to the audit log filtered on this language.
-- **`search` / `searchError`**: from `localesStore.watchSearchEntries`, which toasts failures through `notifyErrorMessages`.
-- **`loadFailed`**: true when the search failed and no rows are showing. The page then says so instead of "no entries yet".
-- **`appFilterOptions` / `appChoice`**: the app select. It uses `''` (`ANY_APP`) as the "every app" value on screen and `undefined` (no filter) in the store.
-- **`useListUrlState`** (`syncUrl`): keeps the `text` and `app` filters and the page in the URL. `handleSearch` resets to page 1, syncs the URL and searches.
-- **`entryFormOpen` / `entryDialog` / `handleAdd`**: the add-entry flow. On success it closes the dialog, toasts, then runs `search(true)` and `refreshRunningLocale(tag)` together. A server error that names a field goes to the dialog's `applyServerErrors`. Anything else goes to `reportAddError`, which blocks the dialog in place.
-- **`importOpen`** and its `useBlockingError` state: the state for `EntriesImportDialog`.
-- **`drafts`, `rows`, `savedRows`**: the local per-row edit drafts, the last known version of each row typed into, and the ids whose last save just landed (they get a check mark).
-- **`saves`** (`useCellSaves`): serializes writes to one row at a time.
-- **`session`**: the session store. A forced sign-out is not a leave the person chose, so it never asks.
-- **`tableHeaders`**: localized columns: app, key, value (40% width), updatedAt, and a synthetic `actions` column rendered through a slot.
-- **`rowActionError`** (`useBlockingError`): one alert above the table for inline edit and delete failures.
-- **`rowActionSize`** (`useTouchFriendlySize`): a larger row-action button size below the `sm` breakpoint.
-- **`onAmbientError`** (`useAmbientError`): toasts failures from background reads.
-
-## Relationships
-- **`src/modules/locales/store.ts`**: `useLocalesStore` supplies the state and the `watchSearchEntries`, `fetchLanguage`, `fetchApps` and `addEntry` actions.
-- **`src/modules/locales/dictionaries.ts`**: `expandEntries` and the `DictionaryRow` type are imported.
-- **`src/modules/locales/composables/use-cell-saves.ts`**: per-row write serialization.
-- **`src/modules/locales/components/EntryFormDialog.vue`** and **`src/modules/locales/components/EntriesImportDialog.vue`**: the add and import dialogs the view hosts.
-- **`src/infrastructure/utils/logger.ts`**: a graph neighbor. The visible part of the file doesn't show how it's used.
-- **`src/kernel/registry.ts`**: a graph neighbor. The visible part of the file doesn't show how it's used.
-- **`src/modules/inventory/views/PreordersBoard.vue`**: a graph neighbor. The visible part of the file doesn't show how it's used.
-- **Specs** in `src/modules/locales/tests/`: `confirm-once.spec.ts`, `locale-entries-history.spec.ts`, `locale-entries-url.spec.ts` and `locale-entries-view.spec.ts` cover this view.
-
-## Notes
-- Keys are shown disabled because the key is the row's identity. Changing one would be a delete plus an add, which the API refuses.
-- `useListUrlState` must run before the tag is written into `filters`, because a URL link that names a filter replaces the whole filter object.
-- The app select uses an empty string instead of `undefined` for "every app". Vuetify treats an item with no value as "use the title", and the page was sending the title to the API.
-- Add-dialog and import-dialog errors are cleared when the dialog reopens, so a failure from a canceled attempt doesn't greet the next open.
-- List-search failures are toasts (ambient errors). Row write failures use a single inline alert above the table.
-- `refreshRunningLocale` (from `@/infrastructure/locale-overrides.ts`) re-merges the language into the running app after writes.
-=======
-Route view for `/locales/:tag`. It shows one language's translation entries as a paginated, searchable table with inline value editing. It also adds and imports entries through dialogs. After each successful write it refreshes the running app's own dictionary for that language (`refreshRunningLocale`), so an admin sees their edit take effect without a reload.
-
-## Key elements
-- **Named component block**: a plain `<script>` sets `name: 'LocaleEntriesPage'` for devtools and `<KeepAlive>`. `<script setup>` can't declare a name.
-- **`tag`**: a computed from `route.params.tag`. It is copied into `filters.value.tag` so the search cache keys on it. A watcher on `tag` resets the page to 1 and clears drafts and the `rows` map, then re-runs the search.
-- **`historyTo`**: from `useHistoryLink(tag)`. It links to the audit log filtered on this language. The file's comment says it is hidden without `read:AuditLog` or on builds with no audit log.
-- **`capability`**: this language's manifest row, used for the header.
+- **Named component block**: a plain `<script>` block sets `name: 'LocaleEntriesPage'`. `<script setup>` can't declare a name, so this gives devtools and `<KeepAlive>` a stable one.
+- **`tag`**: computed from `route.params.tag`. It is seeded into `filters.value.tag` so the search cache keys on it. A watch on `tag` updates the filter, resets `pageCurrent` to 1, clears `drafts` and `rows`, and re-runs `search()`.
+- **`capability`**: this language's manifest row, found in `capabilities`, used for the header.
+- **`historyTo`**: from `useHistoryLink(tag)`. It links to the audit log filtered on this language. It is hidden without `read:AuditLog` or on builds with no audit log.
 - **Filters**:
-  - `appFilterOptions` is an "every app" option (empty-string value `ANY_APP`) plus the app registry.
-  - `appChoice` maps `ANY_APP` to `undefined` (no filter) in the store.
-  - `useListUrlState` keeps the `text` and `app` filters and the page in the URL.
-  - `handleSearch` resets to page 1, syncs the URL and searches.
-- **Search**: `localesStore.watchSearchEntries({ onError })` returns `search` and `searchError`. `loadFailed` is true only when the search failed and no rows are on screen. In that case the page says so instead of "no entries yet".
-- **Add flow**: `entryFormOpen`, `entryDialog` and `handleAdd`. `handleAdd` calls `addEntry(tag, app, entry)`, then closes the dialog, toasts, and runs `search(true)` together with `refreshRunningLocale`. On failure it calls the dialog's `applyServerErrors`, and anything it can't map goes to `reportAddError`, which blocks the dialog in place.
-- **Import flow**: `importOpen` with its own `useBlockingError` state (`importError`, `importErrorType`).
-- **Row editing state**:
-  - `drafts` holds a local value per row id.
-  - `rows` is a non-reactive `Map` of `LocaleEntry` for rows typed into, so they can still be saved after leaving the page.
-  - `saves` (`useCellSaves`) allows one write per row at a time and queues later ones.
-  - `savedRows` marks rows whose save just landed, for the check mark.
-  - `rowActionError` is a single alert above the table for inline-edit and delete failures.
-- **`tableHeaders`**: localized columns for app, key, value (40% width), updated-at and a synthetic `actions` column.
-- **`rowActionSize`**: from `useTouchFriendlySize`, so row buttons get larger on touch/small screens.
-- **`session`**, **`useLeaveGuard`**, **`singleFlight`**, **`useDialogStore`**, **`downloadBlob`** and **`expandEntries`** are imported. The visible part of the file shows no use of them. Their roles (leave prompts, import/export) are in the part not shown.
+  - `appFilterOptions` offers an "every app" choice (`ANY_APP = ''`) plus the app registry. The choice is a real empty string, because Vuetify treats an item with no value as "use the title".
+  - `appChoice` maps that sentinel to `undefined` (no filter) in the store.
+  - `handleSearch` resets to page 1, calls `syncUrl()` and runs `search()`.
+- **`useListUrlState`**: keeps the text and app filters and the page in the URL. It is called before the tag is written into the filters, because a link that names a filter replaces the whole filter object.
+- **`localesStore.watchSearchEntries`**: returns `search` and `searchError`. Its `onError` toasts through `notifyErrorMessages`. `loadFailed` is true when the search failed, nothing is loading and there are no rows, so the page can show a failure instead of "no entries yet".
+- **`handleAdd`**: calls `localesStore.addEntry(tag, app, entry)`. On success it closes the dialog, toasts, and runs `search(true)` together with `refreshRunningLocale(tag)`. On failure it calls the dialog's `applyServerErrors`, which maps a field error (for example a duplicate key) onto the form. Anything unmapped goes to `reportAddError`.
+- **`useBlockingError` instances**: one for the add dialog, one for the import dialog (which also exposes `type`) and one for row writes (`rowActionError`). The add and import errors are cleared whenever their dialog opens. Row writes, inline value edits and confirmed deletes alike, share one alert above the table.
+- **`drafts`, `rows`, `savedRows`, `saves`**:
+  - `drafts` holds the local draft per row id, so a blur can tell "changed" from "clicked through".
+  - `rows` is a non-reactive `Map` of rows that were typed into, so they can still be saved after leaving the page.
+  - `savedRows` drives the check mark beside a field after a save.
+  - `saves` is `useCellSaves()`, which allows one write per row at a time and runs a save asked for meanwhile after it.
+- **`tableHeaders`**: computed, localized columns for app, key, value (40% wide), updated-at and a synthetic `actions` column.
+- **`rowActionSize`**: from `useTouchFriendlySize`. It uses `small` on desktop and a larger size below `sm` for touch targets.
+- **Other imports**: `useSessionStore` (a forced sign-out is not a leave the person chose, so it never asks), `useLeaveGuard`, `useDialogStore`, `singleFlight`, `expandEntries`, `downloadBlob` and `formatDateTime`. The visible part of the file does not show how these are used.
 
 ## Relationships
-- `src/modules/locales/store.ts` (`useLocalesStore`): supplies `capabilities`, `apps`, `filters`, `pageItemList`, `pageCurrent`, `entriesPageTotal` and `loading`. Its actions are `watchSearchEntries`, `fetchLanguage`, `fetchApps` and `addEntry`.
-- `src/modules/locales/composables/use-cell-saves.ts`: provides the per-row write serialization.
-- `src/modules/locales/dictionaries.ts`: provides `expandEntries` and the `DictionaryRow` type.
-- `src/modules/locales/components/EntryFormDialog.vue`: the add-entry dialog. The view reaches its `applyServerErrors` through a ref.
-- `src/modules/locales/components/EntriesImportDialog.vue`: the import dialog.
-- `src/kernel/registry.ts` and `src/infrastructure/utils/logger.ts` are listed as graph neighbors. The visible part of the file doesn't import them directly.
-- Tests: `locale-entries-view.spec.ts`, `locale-entries-url.spec.ts`, `locale-entries-history.spec.ts` and `confirm-once.spec.ts` (all under `src/modules/locales/tests/`) cover this view or behavior it relies on.
+- **`src/modules/locales/store.ts`**: `useLocalesStore` supplies state (`capabilities`, `apps`, `filters`, `pageItemList`, `pageCurrent`, `entriesPageTotal`, `loading`) and the actions `watchSearchEntries`, `addEntry`, `fetchLanguage` and `fetchApps`.
+- **`src/modules/locales/components/EntryFormDialog.vue`**: the add-entry dialog. The view reaches its `applyServerErrors` through a ref and shows blocking errors in its `error` slot.
+- **`src/modules/locales/components/EntriesImportDialog.vue`**: the import dialog, with its own blocking-error state.
+- **`src/modules/locales/composables/use-cell-saves.ts`**: serializes per-row writes.
+- **`src/modules/locales/dictionaries.ts`**: supplies `expandEntries` and the `DictionaryRow` type.
+- **`src/infrastructure/utils/logger.ts`, `src/kernel/registry.ts`, `src/modules/inventory/views/PreordersBoard.vue`**: graph neighbors, but the visible part of the file shows no direct use of them.
+- **Tests** `src/modules/locales/tests/confirm-once.spec.ts`, `src/modules/locales/tests/locale-entries-history.spec.ts`, `src/modules/locales/tests/locale-entries-url.spec.ts` and `src/modules/locales/tests/locale-entries-view.spec.ts` cover this view's behavior.
 
 ## Notes
-- Keys render disabled because a key is identity. Changing one is a delete plus an add, and the API refuses that shortcut.
-- The tag is seeded into `filters` synchronously, after `useListUrlState` is set up and before `watchSearchEntries`. The first search therefore can't fire without the tag. The `useListUrlState` call comes first because a URL link that names a filter replaces the whole filter object.
-- `ANY_APP` is a real empty string, not `undefined`. Vuetify treats an item with no value as "use the title", which once sent the title to the API.
-- Search failures are toasts (ambient errors). Write failures are inline blocking errors. Stale dialog errors are cleared each time a dialog opens.
-- `fetchApps` runs only if the registry is empty.
->>>>>>> core
+- The tag is seeded into `filters` synchronously, before the first search, so no search runs without it. An ESLint disable comment marks this line as an intentional seed that the `tag` watch keeps current.
+- Keys render disabled because they are the entry's identity. Changing one would be a delete plus an add, and the API refuses that shortcut.
+- A failed search keeps any rows already on screen and toasts. Only an empty page falls back to the load-failed state.
+- Background reads (`fetchLanguage`, `fetchApps`) report through `useAmbientError` toasts, because they have no form to host an inline error. The list search is likewise a toast, not an inline alert.
+- The component works with flat, dotted rows exactly as stored. The nested tree stays the server's concern.

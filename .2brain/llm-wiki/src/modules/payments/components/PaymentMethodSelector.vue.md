@@ -1,31 +1,35 @@
 ---
 source: src/modules/payments/components/PaymentMethodSelector.vue
-generated_at: 2026-12-14T12:07:46.699642+00:00
+source_sha256: 61857a0d41f543b7ff2817d00bc3668587ce5bd9ea9cadfe3476c8ccba018b72
+context_sha256: 06827389cef8b78a954b3475785586ac35f9a9e9be9c0ac9ad88a6f7cb1a1888
+generated_at: 2026-12-19T11:35:02.906158+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/components/PaymentMethodSelector.vue
 
 ## Purpose
-A Vue single-file component that lets the user pick a payment method through a radio group. It reads the available methods from the payments store, fetches them once on mount if the list is empty, and renders nothing unless more than one method is offered, since a single option (`card`) is not a choice.
+A Vue single-file component that lets the user choose a payment method with a radio group. It reads the available methods from the payments store, fetches them once on mount if the list is empty, and binds the selection to a `v-model`. It renders nothing unless more than one method is offered.
 
 ## Key elements
-- **Named script block**: a plain `<script lang="ts">` that exports `name: 'PaymentMethodSelector'`. This gives the component a stable name for devtools and `<KeepAlive>`. `<script setup>` cannot declare a name itself.
-- **`methodId`**: a `defineModel<PaymentMethodId | undefined>()` bound to the radio group (`v-model`). It is `undefined` while nothing is selected. The checkout defaults to `card` server-side when no method is sent.
-- **`methods`**: taken from `usePaymentsStore()` through `storeToRefs`.
-- **`onMounted`**: if `methods` is empty, calls `paymentsStore.fetchMethods()` and sends any failure to `onAmbientError`.
-- **`onAmbientError`**: from `useAmbientError()`. It shows a toast on failure, because these background reads have no form to host an inline error.
-- **`titleId`**: from `useId()`. The `<h3>` heading uses it, and the radio group references it with `aria-labelledby`.
-- **Template**: a `v-radio-group` with one `v-radio` per method. Labels are translated with `t('payment-method-selector.method-<id>')`.
-  - A secondary hold-hours line appears only when `method.holdHours` is defined.
-  - Test hooks are `data-test="payment-method-selector"`, `payment-method-<id>` and `payment-method-hold-hours`.
+- **Named script block** (`export default { name: 'PaymentMethodSelector' }`): gives the component a stable `name` for devtools and `<KeepAlive>`. `<script setup>` can't declare a name itself.
+- **`methodId`** (`defineModel<PaymentMethodId | undefined>()`): the selected method id. It is `undefined` while nothing is selected. A comment says checkout then defaults to `card` server-side.
+- **`methods`**: obtained with `storeToRefs(usePaymentsStore())`. The template iterates over it.
+- **`onMounted` hook**: calls `paymentsStore.fetchMethods()` if `methods` is empty. Failures go to `onAmbientError`, which comes from `useAmbientError()` and shows a toast.
+- **`titleId`** (`useId()`): the `<h3>` heading's id. The radio group references it through `aria-labelledby`, so the heading names the group.
+- **Template**:
+  - The root `<div data-test="payment-method-selector">` only renders when `methods.length > 1`.
+  - Each method is a `v-radio` with `data-test="payment-method-<id>"`.
+  - Labels come from the i18n keys `payment-method-selector.method-<id>`, with `payment-method-selector.title` for the heading.
+  - A method with `holdHours` defined also shows `payment-method-selector.hold-hours` (`data-test="payment-method-hold-hours"`).
 
 ## Relationships
-- **`src/modules/payments/store.ts`**: imports `usePaymentsStore` (as `../store.ts`) and uses its `methods` state and `fetchMethods()` action.
-- **`src/modules/payments/index.ts`**: the module entry point. This file does not import it.
+- **`src/modules/payments/store.ts`**: imports `usePaymentsStore` and uses its `methods` state and `fetchMethods()` action.
+- **`src/modules/payments/index.ts`**: the module entry point. Nothing in this file's content shows how it interacts with the component.
+- Also uses `vue-i18n` (`useI18n`), `pinia` (`storeToRefs`), the `PaymentMethodId` type from `@types`, and Vuetify's `v-radio-group` and `v-radio`.
 
 ## Notes
-- `holdHours` is present on `bank_transfer` only. It is how long checkout reserves stock for that method. It is shown before the choice so it can inform it, and it is distinct from the post-checkout `payBy` deadline.
-- The hold-hours text deliberately has no `opacity-*` class. Inside a radio label it failed axe's 4.5:1 colour-contrast check on the cart.
-- Labels and the hold-hours text come from vue-i18n keys under `payment-method-selector.*`. A new method id needs a matching `method-<id>` key.
-- The fetch runs only when the list is empty on mount. If the store later has exactly one method, the component renders nothing.
+- If the list has one entry (such as only `card`) or is empty, the component renders nothing, because a single option isn't a choice.
+- `holdHours` is present only on `bank_transfer`. It is the time checkout reserves stock, shown before the choice is made. It is separate from the post-checkout `payBy` deadline.
+- Don't add `opacity-*` classes to the hold-hours label. Inside a radio label this failed axe's 4.5:1 colour-contrast check on the cart.
+- Fetch errors are toasted via `useAmbientError()` rather than shown inline, since these background reads have no form to host an inline error.

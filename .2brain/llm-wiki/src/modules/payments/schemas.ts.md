@@ -1,29 +1,29 @@
 ---
 source: src/modules/payments/schemas.ts
-source_sha256: 05efa815505fa9bd4366222c86e1c9ffbe4b7122e1e0397d6956566bdca4b378
-context_sha256: 86e4e1b21ab8f3e726ac95f8c3ae87a99d390ae98caa53bd2eaeaf436399f604
-generated_at: 2026-12-14T12:12:24.927664+00:00
+source_sha256: 93fe4251ec57289aaebf78a7a605932dd25849bd075d3f9532bc7fe34ef00776
+context_sha256: f686e42c23e4cd204c493b9b63ff68e1ee60f4e872c09ce1434bfcc564e72478
+generated_at: 2026-12-19T11:36:16.958295+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/schemas.ts
 
 ## Purpose
-Holds the validation bounds and Zod schema for the payments forms. It re-exports contract limits from `@api/schemas` under form-friendly names, because components don't import `@api/schemas` directly. It also defines the schema for the note on a voided refund.
+Holds the Zod validation schemas for the payments forms. It also re-exports the API contract's maximum-length bounds under form-specific names. Components don't import `@api/schemas` directly, so they get the bounds from here.
 
 ## Key elements
-- `offlineReferenceMax`: re-export of `recordOrderPaymentBodyReferenceMax`. It is the maximum length of the reference on an offline payment.
-- `cancelRefundNoteMax`: re-export of `cancelRefundBodyNoteMax`. It is the maximum length of the note on a voided refund.
-- `cancelRefundNoteSchema`: a Zod string schema for the staff note on a voided refund.
-  - It trims the input.
-  - It requires at least 1 character. The error message is `refund-cancel-form.error-note-required`.
-  - It enforces a maximum of `cancelRefundBodyNoteMax`. The error message is `refund-cancel-form.error-note-too-long`, with `{ max }` interpolated.
+- `cancelRefundNoteSchema`: a trimmed string for the staff note on a voided refund. It is required (min 1) and capped at `cancelRefundBodyNoteMax`. Both error messages come from `translate()` (`refund-cancel-form.error-note-required` and `refund-cancel-form.error-note-too-long`, which receives `{ max }`).
+- `reconcileReasonSchema`: a trimmed string for the reason a payment is marked reconciled after an over-refund. It is required and capped at `reconcilePaymentBodyReasonMax`. Its messages use `reconcile-payment-form.error-reason-required` and `reconcile-payment-form.error-reason-too-long`, which also receives `{ max }`.
+- `offlineReferenceMax`: re-export of `recordOrderPaymentBodyReferenceMax`, the longest reference on an offline payment.
+- `cancelRefundNoteMax`: re-export of `cancelRefundBodyNoteMax`.
+- `reconcileReasonMax`: re-export of `reconcilePaymentBodyReasonMax`.
 
 ## Relationships
-- Imports `z` from `zod`, `translate` from `@/i18n`, and `cancelRefundBodyNoteMax` from `@api/schemas`.
-- The graph neighbors are `RecordOfflinePaymentForm.vue` and `RefundCancelForm.vue`. They are the payments form components this module serves. The file's doc comment says components get the offline-reference and refund-note limits through this module rather than `@api/schemas`. By name, `offlineReferenceMax` pairs with the offline payment form and `cancelRefundNoteMax` and `cancelRefundNoteSchema` pair with the refund cancel form. The file doesn't show which symbols each component actually imports.
+- Imports `z` from `zod`, `translate` from `@/i18n`, and the max-length constants from `@api/schemas`.
+- `RefundCancelForm.vue` and `ReconcilePaymentForm.vue` correspond to the cancel-refund note and reconcile-reason schemas and bounds. This is inferred from the matching i18n key prefixes (`refund-cancel-form`, `reconcile-payment-form`).
+- `RecordOfflinePaymentForm.vue` corresponds to `offlineReferenceMax`, which bounds the offline payment reference. No schema for it is defined in this file.
 
 ## Notes
-- Error messages are lazy callbacks (`error: () => translate(...)`). They are translated when validation fails, not when the module loads.
-- The note is required because the audit must record why the refund was voided.
-- Trimming happens before the length checks, so whitespace-only input fails as "required".
+- Error messages are lazy callbacks (`error: () => translate(...)`). They are resolved when validation fails, not when the module loads.
+- The inputs are trimmed before the length checks, so whitespace-only input fails the required check.
+- The cap values live in the API contract, not here, so the form limits stay in step with the backend.

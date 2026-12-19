@@ -1,44 +1,17 @@
 ---
 source: tests/unit/infrastructure/utils/same-origin-path.spec.ts
-<<<<<<< HEAD
-generated_at: 2026-12-14T14:51:39.728732+00:00
-=======
-generated_at: 2026-12-19T06:41:03.825419+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:23:30.820525+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/same-origin-path.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-Unit tests for `isSameOriginPath`, the check that decides whether a `?continue=` value is safe for a sign-in screen to redirect to. The suite documents the input shapes an attacker might use to build an open-redirect or phishing link, and asserts that only genuine same-origin paths are accepted.
+Unit tests for `isSameOriginPath`, the check applied to a `?continue=` value to decide whether a sign-in screen may redirect to it. The file lists the path shapes that must be accepted and the open-redirect or phishing shapes that must be refused.
 
 ## Key elements
-- **`describe('isSameOriginPath')`**: the only suite. It imports `isSameOriginPath` from `src/infrastructure/utils/same-origin-path.ts` (via the `@/` alias) and uses Vitest's `it.each` for table-driven cases.
-- **Accepted cases** (expect `true`): plain paths (`/en/notes`, `/`), paths with query and/or hash (`/en/notes?page=2#top`, `/products#top`), a query containing an apostrophe (`/products?q=o'neil`), and a path whose query contains `//` (`/en/notes?next=//x`).
-- **Refused cases** (expect `false`), each labelled by attack shape:
-  - A repeated param (an array of values) and a missing value (`undefined`).
-  - A protocol-relative URL (`//evil.example`), an absolute URL, and a path with no leading slash.
-  - A backslash that browsers treat as a slash (`/\evil.example`).
-  - Dot segments that resolve to a protocol-relative URL (`/..//evil.example`, `/a/../..//evil.example`), including percent-encoded (`/%2e%2e//evil.example`) and backslash-after-dot-segment (`/.\/evil.example`) forms.
-  - A tab or newline that browsers strip (`/\t/evil.example`, `/\n/evil.example`).
-  - Dot segments that only change the path (`/a/../b`).
-
-## Relationships
-The only dependency is the function under test, `isSameOriginPath`, in `src/infrastructure/utils/same-origin-path.ts`. There are no other graph neighbors.
-
-## Notes
-- The input type is not just a string: the function receives arrays and `undefined`, matching raw query-param values.
-- `/a/../b` is refused even though it stays on the same origin. That case is labelled "dot segments that only change the path", so any normalization or traversal is rejected rather than resolved.
-- `//` inside a query string is accepted, but not in the path.
-- Backslash cases use `String.raw` so the backslash reaches the function literally.
-=======
-Unit tests for `isSameOriginPath`, the check applied to a `?continue=` value to decide whether a sign-in screen may redirect to it. The tests list the path shapes that are allowed and the forms an attacker might use to build an open-redirect (phishing) link.
-
-## Key elements
-- **`describe('isSameOriginPath')`** has two table-driven `it.each` blocks.
-- **Accepted paths** (must return `true`):
+- **`describe('isSameOriginPath')`** is the only suite. It has two table-driven `it.each` blocks.
+- **Accepted paths** must return `true`:
   - `/en/notes`
   - `/en/notes?page=2#top`
   - `/`
@@ -46,23 +19,19 @@ Unit tests for `isSameOriginPath`, the check applied to a `?continue=` value to 
   - `/products?q=o'neil`
   - `/products#top`
   - `/en/notes?next=//x`. A `//` inside the query string is allowed.
-- **Refused values** (must return `false`):
-  - An array, which stands in for a repeated query param.
-  - A protocol-relative URL: `//evil.example`.
-  - A backslash that browsers read as a slash: `/\evil.example`.
-  - An absolute URL: `https://evil.example/phish`.
-  - `undefined`.
-  - A path with no leading slash: `en/notes`.
-  - Dot segments that resolve to a protocol-relative URL: `/..//evil.example`, `/a/../..//evil.example`, and the percent-encoded `/%2e%2e//evil.example`.
-  - A backslash after a dot segment: `/.\/evil.example`.
-  - Tab or newline characters, which browsers strip: `/\t/evil.example` and `/\n/evil.example`.
-  - Dot segments that only change the path: `/a/../b`.
+- **Refused values** must return `false`:
+  - An array, which is what a repeated query param gives, and `undefined`.
+  - A protocol-relative URL (`//evil.example`) and an absolute URL (`https://evil.example/phish`).
+  - A path with no leading slash (`en/notes`).
+  - Backslashes that a browser reads as slashes, including one after a dot segment (`/.\/evil.example`).
+  - Dot segments that resolve to `//evil.example`, such as `/..//evil.example` and `/a/../..//evil.example`, and the percent-encoded form `/%2e%2e//evil.example`.
+  - A tab or newline that a browser strips (`/\t/evil.example`, `/\n/evil.example`).
+  - `/a/../b`. Dot segments that only change the path are still refused.
 
 ## Relationships
-This file has no graph neighbors. It tests `isSameOriginPath` (imported from `@/infrastructure/utils/same-origin-path.ts`) and uses Vitest (`describe`, `it`, `expect`).
+The graph lists no neighbors for this file. It imports `isSameOriginPath` from `@/infrastructure/utils/same-origin-path.ts`, which is the only module it tests.
 
 ## Notes
-- The function takes an unknown-typed input, since the tests pass arrays and `undefined`. It returns a plain boolean.
-- `/a/../b` is refused even though it stays on the same origin. Any path whose dot segments change it is rejected, not normalized.
-- The backslash cases use `String.raw`, so the backslash reaches the function as a literal character.
->>>>>>> core
+- The function takes an unknown-typed value (the tests pass arrays and `undefined`), so it has to handle non-string input itself.
+- The refuse cases are named after the attack technique, so a new bypass should be added as a new named row.
+- `/a/../b` shows that the check refuses any path containing dot segments, not only ones that escape the origin. It does not normalize the path and then accept it.

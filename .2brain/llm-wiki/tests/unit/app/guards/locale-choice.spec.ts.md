@@ -1,45 +1,45 @@
 ---
 source: tests/unit/app/guards/locale-choice.spec.ts
-generated_at: 2026-12-14T14:37:59.316068+00:00
+source_sha256: d2fee6a32abf9056777fd820a2ef5e55f21bbab2632802f37fcb5b3982570d99
+context_sha256: d0d68ae92c570d7275295832451cb2a69a8ca323ca0c42f22d88ea12baf30ddd
+generated_at: 2026-12-19T12:14:40.182620+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/guards/locale-choice.spec.ts
 
 ## Purpose
-Vitest unit suite for the locale router guard (`src/app/guards/locale-choice.ts`) and the `fetchLanguageApi` function it builds on. The guard runs on every navigation and decides whether to proceed (`true`), load a language first, or redirect to inject or canonicalise a locale. The suite pins the dangerous cases: returning a redirect where `true` is expected causes an infinite navigation loop, and `fetchLanguageApi` must always resolve and never reject.
+Vitest unit suite for the locale router guard in `src/app/guards/locale-choice.ts`. It covers `localeChoice`, which on each navigation proceeds, loads a language, or redirects to inject or canonicalize a locale. It also covers `fetchLanguageApi`, the simulated server call that loads a locale's dictionary. The file is marked `// requires-module: locales`. Its main concerns are preventing infinite redirect loops and the contract that `fetchLanguageApi` always resolves and never rejects.
 
 ## Key elements
-- **`i18nState`**: mutable object (`supportedLanguages`, `loadedLanguages`, `currentLocale`, `defaultLocale`). It is reset in `beforeEach` and drives the mocked `@/i18n` module, so the tests don't depend on which files exist in `src/locales/`.
-- **`vi.mock('@/i18n', ...)`**: spreads the original module, then overrides `supportedLanguages` and `loadedLanguages` (getters), `getCurrentLocale`, `getDefaultLocale`, `changeLanguage` and `updateLocale`.
-- **`changeLanguageMock` / `updateLocaleMock`**: spies on the i18n runtime's language switch and message registration.
-- **`getLocalesMock` / `getLocaleMessagesMock`**: stand in for the API's locale endpoints. They return schema-validated fixtures built with `contractResponse(schemas.ListLocalesResponse | GetLocaleMessagesResponse, ...)`.
-- **`registerLocaleOverrides(...)`**: called with `listLocales` and `getLocaleMessages` adapters over those mocks. The real `withLocaleOverrides` merge therefore still runs, and the mock sits at the network boundary.
-- **`routeTo(overrides)`**: builds a minimal `RouteLocationNormalized` stub (name, params, query) with `asStub`.
+- **`i18nState`**: a mutable object holding `supportedLanguages`, `loadedLanguages`, `currentLocale` and `defaultLocale`. Tests change it to control the mocked i18n module. `beforeEach` resets it to supported `['en','it','es']`, nothing loaded, and `en` as current and default.
+- **`vi.mock('@/i18n')`**: keeps the original module and overrides the supported and loaded language getters, `getCurrentLocale`, `getDefaultLocale`, `changeLanguage` and `updateLocale`. The last two delegate to `changeLanguageMock` and `updateLocaleMock`. This keeps the suite independent of which files exist in `src/locales/`.
+- **`getLocalesMock` / `getLocaleMessagesMock`**: stand in for the API's locale endpoints. They return schema-checked fixtures built with `contractResponse` from `schemas.ListLocalesResponse` and `schemas.GetLocaleMessagesResponse`. The default messages are `{ greeting: 'from-the-database' }`.
+- **`registerLocaleOverrides(...)`**: registers those mocks as the override source. They are mocked at the network boundary, so the real `withLocaleOverrides` merge still runs.
+- **`routeTo(overrides)`**: builds a minimal route stub with `asStub<RouteLocationNormalized>`. The guard only reads name, params and query.
 - **`describe('fetchLanguageApi')`**:
-  - An unsupported locale resolves `[locale, {}]` and fetches nothing.
-  - A supported locale returns a non-empty bundled dictionary.
-  - A locale with no bundled file (`es`) resolves to the overrides alone, with no warning logged.
-  - A failed override fetch still resolves, with the bundled half intact.
-  - An override wins over the bundled string without dropping sibling keys (deep merge, not assign).
+  - An unsupported locale resolves `['kl', {}]` and nothing is fetched.
+  - A supported locale (`en`) returns a non-empty bundled dictionary.
+  - A locale with no bundled file (`es`) resolves to the overrides alone, with no `logger.warn`.
+  - A failed override fetch still resolves with the bundled dictionary.
+  - An override replaces one key without dropping its sibling keys (a deep merge, not an assign).
 - **`describe('localeChoice')`**:
-  - Already loaded and active: returns the literal `true`, with no `changeLanguage` call.
-  - Loaded but not active: calls `changeLanguage` only, with no re-download.
-  - Supported but unloaded: calls `updateLocale` with the messages, then `changeLanguage`.
-  - Unsupported locale: redirects to the default locale, preserving route name, params and query.
-  - Supported tag in another casing (`pt-br`): redirects to the canonical spelling (`pt-BR`) rather than the default, with no `changeLanguage` call.
-  - Canonical spelling: returns `true`, so the redirect cannot loop.
-  - A further case, "redirects when the route carries no locale at all", sets `defaultLocale` to `it`. The rest of the file is not shown here.
+  - A locale that is already loaded and active returns the literal `true` and does not call `changeLanguage`.
+  - A loaded locale that is not the current one calls `changeLanguage` and does not call `updateLocale`.
+  - A supported but unloaded locale calls `updateLocale` and then `changeLanguage`.
+  - An unsupported locale redirects to the default locale and keeps the route name, other params and query.
+  - A supported locale in the wrong casing (`pt-br`) redirects to the canonical `pt-BR`, not to the default, and does not call `changeLanguage`.
+  - The canonical spelling returns `true`, so the redirect cannot loop.
+  - A route with no locale also redirects to the default (a further case, `redirects when the route carries no locale at all`, begins with `defaultLocale = 'it'`; the rest of that test and any later tests are not shown).
 
 ## Relationships
-- `tests/support/stub.ts`: supplies `asStub`, used to cast the partial route object to `RouteLocationNormalized`.
-- `tests/support/unit/orval-fixture-schema.ts`: supplies `contractResponse`, which builds the API response fixtures checked against the `@api/schemas` schemas.
+- `tests/support/stub.ts`: supplies `asStub`, which types the partial route objects as `RouteLocationNormalized`.
+- `tests/support/unit/orval-fixture-schema.ts`: supplies `contractResponse`, which checks mock API responses against the generated `@api/schemas` Orval schemas. It returns `unknown`, so the file casts the results where it needs types.
+- The file also exercises `@/app/guards/locale-choice` and `@/infrastructure/locale-overrides` (`registerLocaleOverrides`). It spies on `@/infrastructure/utils/logger`.
 
 ## Notes
-- The file starts with a `// requires-module: locales` marker.
 - The guard and override modules are loaded with top-level `await import(...)` after `vi.mock` and the mock definitions, so the mocks are in place first.
-- The `_locale` and `_messages` parameters on the mock functions are deliberate. Without them `vi.fn` infers a zero-arity signature, and the call sites and `toHaveBeenCalledWith` would not type-check.
-- The "supported locale" and "never rejects" tests use the real `src/locales` files (`en`, `it`). `es` is deliberately unbundled. These tests therefore depend on those files existing, while the supported-language list does not.
-- `contractResponse` returns `unknown`, so the adapters cast fixtures to `never`.
-- `localStorage` is cleared and `vi.useRealTimers()` is run after each test.
-- The "no warning" test spies on `logger.warn` (from `@/infrastructure/utils/logger.ts`) to assert that a missing bundled file is not logged as a fault.
+- Assertions on the guard's return value use `toBe(true)` on purpose. A redirect object is also truthy, and returning one in that case causes a navigation loop.
+- Some tests rely on real files in `src/locales/`. `en` and `it` must exist and have content, and `es` must have no bundled JSON. The `it` tests also need a `navigation` namespace with several keys, including `error-already-logged`.
+- `beforeEach` runs `vi.clearAllMocks()` and `localStorage.clear()`. `afterEach` restores real timers.
+- The mock functions declare unused parameters so that `toHaveBeenCalledWith` type-checks.

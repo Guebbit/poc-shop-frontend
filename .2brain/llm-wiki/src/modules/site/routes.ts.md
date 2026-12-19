@@ -1,24 +1,26 @@
 ---
 source: src/modules/site/routes.ts
-generated_at: 2026-12-14T12:47:21.209617+00:00
+source_sha256: 8346fedee2e18c17f52d79f9cbfa0f9c9f844f12745182f15bc741a76bd505da
+context_sha256: 217220c9a86d2ddfe8f933f8a9e484d91b9616da59d31b2d47cb9d3f02ba5b5d
+generated_at: 2026-12-19T11:44:48.740663+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/routes.ts
 
 ## Purpose
-Defines the site module's route table: two prose pages, the privacy page and the legal notice. They say who runs the site and what it leaves in a visitor's browser.
+Defines the route table for the site module. It contributes two prose pages: the privacy page and the legal notice. The module doc comment describes them as the pages that say who runs the site and what it leaves in a visitor's browser.
 
 ## Key elements
-- **Default export**: an array of `RouteRecordRaw` entries (checked with `satisfies RouteRecordRaw[]`). It has two routes:
-  - `privacy`: named `staticPageRouteName('privacy')`, title key `static-pages.privacy.title`, lazy-loads `src/modules/site/views/PrivacyPage.vue`.
-  - `legal`: named `staticPageRouteName('legal')`, title key `static-pages.legal.title`, lazy-loads `src/modules/site/views/LegalPage.vue`.
+- **Default export**: an array of `RouteRecordRaw` entries, checked with `satisfies RouteRecordRaw[]`. It holds every route the module contributes.
+  - `privacy` route: path `privacy`, name `staticPageRouteName('privacy')`, `meta.title` set to the i18n key `static-pages.privacy.title`. It lazy-loads `src/modules/site/views/PrivacyPage.vue`.
+  - `legal` route: path `legal`, name `staticPageRouteName('legal')`, `meta.title` set to `static-pages.legal.title`. It lazy-loads `src/modules/site/views/LegalPage.vue`.
+- **`staticPageRouteName`**: imported from `src/infrastructure/static-pages.ts`. It generates the route names.
 
 ## Relationships
-- Its neighbor `src/modules/site/module.ts` belongs to the same module. This file only exports the routes and doesn't register them itself.
+- `src/modules/site/module.ts` is the module's neighbor in the dependency graph. This file's default export is the module's route contribution, so `module.ts` most likely registers it. This file does not import `module.ts`.
 
 ## Notes
-- Route names come from `staticPageRouteName`, imported from `@/infrastructure/static-pages.ts`.
-- Paths are relative (`privacy`, `legal`, with no leading slash). Whatever mounts these routes decides the final URL prefix.
-- Titles are i18n keys in `meta.title`, not literal strings.
-- Views are loaded with dynamic `import()`, so each page is code-split.
+- Paths are relative (no leading `/`), so they resolve against whatever parent route the module's routes are mounted under.
+- The `meta.title` values are translation keys, not literal text.
+- Both views are code-split through dynamic imports.

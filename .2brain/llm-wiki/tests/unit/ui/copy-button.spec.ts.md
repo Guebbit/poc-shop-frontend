@@ -1,58 +1,34 @@
 ---
 source: tests/unit/ui/copy-button.spec.ts
-<<<<<<< HEAD
-generated_at: 2026-12-14T15:08:03.064276+00:00
-=======
-generated_at: 2026-12-19T06:46:37.427520+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:31:28.947596+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/copy-button.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-Vitest unit spec for the `CopyButton.vue` molecule (`src/ui/molecules/CopyButton.vue`), an icon button that copies a single text. The clipboard is mocked, so the tests only check the button's own contract: a glyph is always rendered, the accessible name comes from the caller, and a click copies exactly the given text.
+Vitest unit spec for the `CopyButton.vue` molecule (`src/ui/molecules/CopyButton.vue`), an icon button that copies a single text. The clipboard is mocked, so the tests check only the button's own contract. A glyph is always present, the accessible name comes from the caller, and a click copies exactly the given text.
 
 ## Key elements
-- `copyToClipboardMock`: a `vi.hoisted` mock that replaces `copyToClipboard` from `@guebbit/js-toolkit`. The rest of the toolkit is kept via `importOriginal`.
+- `copyToClipboardMock`: a `vi.hoisted` mock. `vi.mock('@guebbit/js-toolkit', ...)` uses it to replace `copyToClipboard` and keeps the rest of the toolkit through `importOriginal`.
 - `beforeAll`: calls `loadLocale('en')` so i18n is ready.
-- `beforeEach`: sets a fresh Pinia, resets the mock, and makes it resolve `true`.
-- `mountButton()`: mounts `CopyButton` with these inputs:
-  - props `text` (`'IT60X0542811101000000123456'`), `label` (`'Copy the IBAN'`) and `failureKey` (`'generic.secret-reveal-copy-failed'`)
-  - attr `data-test="copy-iban"`
-  - plugins `vuetify` and `i18n`
-- Test "renders an icon, named by the caller, with the caller's test hook": checks that an `svg` exists, that the `button` has `aria-label` equal to the label, and that the wrapper carries the `data-test` attribute.
-- Test "copies exactly the given text on click": clicks the button, then asserts `copyToClipboardMock` was called with the IBAN text.
+- `beforeEach`: sets up a fresh Pinia, resets the mock, and makes it resolve `true`.
+- `mountButton()`: mounts `CopyButton` with these props:
+  - `text`: `'IT60X0542811101000000123456'`
+  - `label`: `'Copy the IBAN'`
+  - `failureKey`: `'generic.secret-reveal-copy-failed'`
+  - It also passes the attribute `data-test="copy-iban"` and installs the `vuetify` and `i18n` plugins.
+- Test 1: checks that an `svg` icon exists, that the `button` has `aria-label` "Copy the IBAN", and that the root carries the caller's `data-test`.
+- Test 2: clicks the button and asserts `copyToClipboard` was called with the exact text.
 
 ## Relationships
-No graph neighbors. The spec is self-contained apart from its direct imports, which are not tracked as graph neighbors:
-- `@/ui/molecules/CopyButton.vue`: the component under test.
-- `@/ui/vuetify`: the Vuetify plugin.
-- `@/i18n`: provides `i18n` and `loadLocale`.
-- `@guebbit/js-toolkit`: partially mocked.
+The graph lists no neighbors, so no graph-based interactions are documented. The file imports these modules directly:
+- `@/ui/molecules/CopyButton.vue`, the component under test.
+- `@/ui/vuetify`, the Vuetify plugin.
+- `@/i18n`, which provides `i18n` and `loadLocale`.
+- `@guebbit/js-toolkit`, partly mocked.
+- `pinia`.
 
 ## Notes
-- Only the success path is tested. The `failureKey` prop is passed, but no test makes the mock reject or return `false`, so failure handling is not covered.
-- The click test returns the promise chain from `trigger('click')` rather than using `async`/`await`.
-=======
-Unit tests for the `CopyButton.vue` molecule (imported via the alias `@/ui/molecules/CopyButton.vue`), the icon button that copies a single text. The clipboard is mocked, so the tests check only the button's own contract. A glyph is always rendered, the accessible name comes from the caller, and a click copies exactly the given text.
-
-## Key elements
-- `copyToClipboardMock`: a `vi.hoisted` mock that replaces `copyToClipboard` from `@guebbit/js-toolkit`. The rest of the toolkit is kept through `importOriginal`. It is reset before each test and resolves `true`.
-- `mountButton()`: mounts `CopyButton` with props `text` (an IBAN string), `label` (`'Copy the IBAN'`) and `failureKey` (`'generic.secret-reveal-copy-failed'`). It also passes a `data-test="copy-iban"` attribute and installs the `vuetify` and `i18n` plugins.
-- Test "renders an icon, named by the caller, with the caller's test hook": checks that an `svg` exists, that the `button` has `aria-label` equal to `label`, and that the wrapper carries the `data-test` attribute.
-- Test "copies exactly the given text on click": triggers a click on the `button` and asserts that `copyToClipboardMock` was called with the `text` prop.
-
-## Relationships
-No graph neighbors are listed. The file imports these modules directly through aliases or packages:
-- `@/ui/vuetify` provides the Vuetify plugin.
-- `@/i18n` provides `i18n` and `loadLocale`.
-- `@guebbit/js-toolkit` is partially mocked.
-- `pinia` supplies a fresh active Pinia before each test.
-
-## Notes
-- `beforeAll` loads the `en` locale, so the labels and messages are resolved in English.
-- The `failureKey` prop is passed in but never asserted. Failure handling is not covered here.
-- The click test returns the promise chain from `trigger('click')` instead of using `async`/`await`.
->>>>>>> core
+- The mocked resolved value is `true`. The failure path (`failureKey`) is passed as a prop but is not exercised.
+- The second test returns a promise instead of using `async`/`await`.

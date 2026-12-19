@@ -1,57 +1,30 @@
 ---
 source: src/app/components/AppAnalyticsConsentBanner.vue
-source_sha256: b4a3faf4f83d39c7994aa616840b4da714fcb6e8e404bd8b19b966a6c4845868
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-<<<<<<< HEAD
-generated_at: 2026-12-14T09:49:25.529970+00:00
-=======
-generated_at: 2026-12-19T06:07:45.631908+00:00
->>>>>>> core
+generated_at: 2026-12-19T10:57:59.460763+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/components/AppAnalyticsConsentBanner.vue
 
 ## Purpose
-<<<<<<< HEAD
-A guest analytics-consent banner pinned to the bottom of the viewport. It asks visitors to accept or decline analytics. One answer covers usage statistics and, when Faro is configured, crash reports and page speed. The banner appears while the consent choice is `unknown`, or after the footer's "privacy choices" link reopens it. It only appears when Umami or Faro is configured.
+A guest analytics-consent banner pinned to the bottom edge of the viewport. It appears while the consent choice is `unknown`, or after the footer's "privacy choices" link reopens it, and only when Umami or Faro is configured. One answer covers all analytics types, so the text names usage statistics always, and crash reports and page speed when Faro is configured.
 
 ## Key elements
-- `useI18n()` supplies `t`, which translates every user-facing string under the `analytics-consent.*` keys.
-- `consent` is the `useAnalyticsConsentStore()` instance. The template reads `consent.promptOpen` to decide visibility. It is deliberately not wrapped in `storeToRefs`.
-- Outer `<div>` is rendered only when `isAnalyticsConsentEnabled() && consent.promptOpen`. It uses an opaque `bg-surface` background, `elevation-8`, fixed positioning at the bottom (`fixed inset-x-0 bottom-0`) and the `z-banner` layer.
-- `<v-alert>` is a compact, tonal, tile-style info alert with `role="region"` and an aria-label from `analytics-consent.banner-label`. Its text is `analytics-consent.message` plus `analytics-consent.usage`, which always shows. `analytics-consent.crash-reports` is added only when `readFaroConfig() !== undefined`.
-- The `#append` slot holds two identically styled tonal `v-btn`s:
-  - Decline calls `consent.deny()`.
-  - Accept calls `consent.grant()`.
-- `data-test` hooks: `analytics-consent-banner`, `analytics-consent-decline` and `analytics-consent-accept`.
+- `<script setup>` with `useI18n()`: provides `t` for all banner strings under the `analytics-consent.*` keys.
+- `consent` (`useAnalyticsConsentStore()`): the guest consent store. The template reads `consent.promptOpen` directly, without `storeToRefs`.
+- `isAnalyticsConsentEnabled()`: together with `consent.promptOpen`, gates the whole banner with `v-if`.
+- `readFaroConfig()`: when it returns something other than `undefined`, the template adds the `crash-reports` sentence.
+- Wrapper `div`: `bg-surface elevation-8 fixed inset-x-0 bottom-0 z-banner`.
+- `v-alert`: `info`, `tonal`, `compact`, `tile`, with `role="region"` and an aria-label from `analytics-consent.banner-label`. Its text is `message` plus `usage`, and optionally `crash-reports`.
+- Decline and Accept `v-btn`s in the alert's `#append` slot call `consent.deny()` and `consent.grant()`. Their test hooks are `data-test="analytics-consent-decline"` and `data-test="analytics-consent-accept"`. The banner has `data-test="analytics-consent-banner"`.
 
 ## Relationships
-This file has no graph neighbors. It does not interact with other files in the dependency graph.
+No dependency-graph neighbors are listed for this file. From the file's own imports and comments:
+- It imports `useAnalyticsConsentStore` and `isAnalyticsConsentEnabled` from `@/infrastructure/analytics-consent.ts`. Accept and Decline persist through the store. According to the file's comments, the http layer's `onRequest` interceptor reads the same store to decide whether an anonymous request carries the `Analytics-Consent` header.
+- It imports `readFaroConfig` from `@/infrastructure/observability/config.ts`, which decides whether the crash-report and page-speed text is shown.
+- The footer's "privacy choices" link reopens the banner. This is described in the file's comments, and the link is not imported here.
 
 ## Notes
-- The banner is fixed to the viewport instead of sitting in the page flow. A `v-alert` in the flow slides under the fixed app bar, and the footer link must reveal the banner wherever the visitor clicked it.
-- Accept and Decline share the same visual style on purpose. A visibly weaker refusal would not count as freely given consent (CNIL and EDPB cookie-banner taskforce).
-- The usage-statistics sentence is always shown because a "yes" also reaches the server, whose own statistics this page cannot see.
-=======
-A guest analytics-consent banner pinned to the bottom of the viewport. It appears while the consent choice is `unknown`, or after the footer's "privacy choices" link reopens it, and only when Umami or Faro is configured. A single answer covers all analytics, so the text names usage statistics always, and crash reports and page speed when Faro is configured.
-
-## Key elements
-- `<script setup>`:
-  - `t` from `useI18n()` supplies all banner text.
-  - `consent = useAnalyticsConsentStore()` is read directly, without `storeToRefs`. Only `promptOpen` is read.
-- Root `div` is shown with `v-if="isAnalyticsConsentEnabled() && consent.promptOpen"`. It uses fixed bottom positioning (`fixed inset-x-0 bottom-0 z-banner`) with `bg-surface elevation-8`.
-- `v-alert` (info, tonal, compact, tile) has `role="region"` and an `aria-label` from `analytics-consent.banner-label`. Its content:
-  - `analytics-consent.message`
-  - `analytics-consent.usage`, always shown
-  - `analytics-consent.crash-reports`, shown only when `readFaroConfig() !== undefined`
-- Decline and Accept buttons sit in the alert's `#append` slot. They call `consent.deny()` and `consent.grant()`. They carry `data-test` attributes: `analytics-consent-decline`, `analytics-consent-accept`, and `analytics-consent-banner` on the alert.
-
-## Relationships
-This file has no graph neighbors. It imports `useAnalyticsConsentStore`, `isAnalyticsConsentEnabled` and `readFaroConfig` from infrastructure modules, but none of those are tracked as dependency-graph relationships here. Per the file's comment, the http layer's `onRequest` interceptor reads the consent store to decide whether anonymous requests carry the `Analytics-Consent` header. The footer's "privacy choices" link, which reopens the banner, is outside this file and is mentioned only in comments.
-
-## Notes
-- The banner is fixed to the bottom edge, not placed in the page flow. A `v-alert` in the flow would slide under the fixed app bar, and the footer link must show the banner wherever the visitor clicked it. The opaque `bg-surface` wrapper keeps the tonal alert readable over scrolling content.
-- Accept and Decline deliberately use the same button style (`tonal`, `small`). A visibly weaker refusal would not be freely given consent (CNIL and EDPB cookie-banner guidance, per the in-file comment).
-- The usage-statistics sentence always shows because the "yes" also reaches the server, whose statistics this page cannot see.
->>>>>>> core
+- The banner is `fixed` rather than in the page flow, for two reasons. A `v-alert` in the flow slides under the fixed app bar. The footer link must also show the banner wherever the visitor clicked it. The opaque `bg-surface` wrapper keeps the tonal alert readable over scrolling content.
+- Accept and Decline deliberately share the same look (`variant="tonal"`, `size="small"`). A visibly weaker refusal would not be freely given consent, per the CNIL and EDPB cookie-banner taskforce guidance cited in a template comment.
+- The `usage` sentence always shows because consent also reaches the server, whose statistics the page cannot see.

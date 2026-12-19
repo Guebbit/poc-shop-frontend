@@ -1,26 +1,25 @@
 ---
 source: src/ui/molecules/TourButton.vue
-generated_at: 2026-12-14T13:30:04.363726+00:00
+generated_at: 2026-12-19T11:57:17.169693+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/ui/molecules/TourButton.vue
 
 ## Purpose
-A small "?" help button that a page with a guided tour displays. It contains no tour logic. Clicking it adds `?tour=<id>` to the current route's query, the same entry point the account menu and docs links use. The app shell's `AppTourHost` then opens the tour. The button is hidden when the deployment has tours turned off.
+The "?" help button that a page with a guided tour displays. It contains no tour logic. Clicking it adds `?tour=<id>` to the current route's query. The app shell's `AppTourHost` handles that query, as do the account menu and docs links. The button is hidden when the deployment has tours turned off.
 
 ## Key elements
-- **`tour` prop** (required string): the catalogue id of the tour the page offers.
-- **`enabled`**: the result of `readToursEnabled()` from `src/infrastructure/runtime-config.ts`. It is read once at setup and gates the button with `v-if`.
-- **`open()`**: calls `router.push({ query: { ...route.query, tour: props.tour } })`. Existing query values are kept.
-- **Template**: a text-variant, small `v-btn` with a `CircleHelp` icon (lucide, 18px, `aria-hidden`) and a label from i18n `tours.button-text`. Its `aria-label` is `tours.button-label`, and its `data-test` is `tour-<tour>`.
+- **Prop `tour: string`**: the catalogue id of the tour this page offers.
+- **`enabled`**: the result of `readToursEnabled()`, read once when the component is set up. It gates rendering through `v-if`.
+- **`open()`**: calls `router.push({ query: { ...route.query, tour: props.tour } })`. Existing query values are kept, and the call does not await the navigation.
+- **Template**: a small text-variant `v-btn` with a `CircleHelp` icon (lucide, size 18, `aria-hidden`) and the label `t('tours.button-text')`. Its `aria-label` is `t('tours.button-label')`, and its `data-test` is `tour-<tour>`.
 
 ## Relationships
-- The dependency graph lists no neighbors.
-- `src/infrastructure/runtime-config.ts` is imported directly and supplies `readToursEnabled()`, which decides whether the button renders.
-- `AppTourHost` (app shell, not an explicit import): reacts to the `tour` query parameter this component sets.
-- `vue-router`, `vue-i18n` and `lucide-vue-next`: provide navigation, translations and the icon.
+- **`AppTourHost`** (app shell, not imported here): picks up the `tour` query parameter and starts the tour. This is the only link to it, and it goes through the URL.
+- **`@/infrastructure/runtime-config.ts`, vue-router, vue-i18n, lucide-vue-next**: imported dependencies. `readToursEnabled` decides whether the button renders, and the others provide navigation, label translation and the icon. This file has no graph neighbors.
 
 ## Notes
-- The `router.push` promise is deliberately not awaited, and the file disables the floating-promises lint rule on that line. The comment says failed navigations are reported through `router.onError` (`src/app/router/index.ts`).
+- The `no-floating-promises` ESLint rule is disabled on `open`. Per the inline comment, vue-router reports failed navigations through `router.onError` (`src/app/router/index.ts`).
 - `enabled` is not reactive. It is evaluated once per component instance.
+- The i18n keys `tours.button-label` and `tours.button-text` must exist in the locale files.

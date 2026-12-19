@@ -1,40 +1,39 @@
 ---
 source: tests/e2e/specs/journeys/op36-the-payments-pages-two-doors.cy.ts
-generated_at: 2026-12-14T14:16:21.800830+00:00
+generated_at: 2026-12-19T12:07:34.486974+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op36-the-payments-pages-two-doors.cy.ts
 
 ## Purpose
-A Cypress end-to-end journey (OP36) covering two ways a moderator works the payments page. First, the Awaiting tab: a row for an unpaid bank transfer opens the payment drawer, the drawer links to the order, the transfer is recorded there, the row disappears from the tab, and the buyer is emailed. Second, a card payment is refunded from its drawer, where answering No writes nothing and answering Yes refunds the remainder. The buyer ends up with a refund and a credit note. The file declares `// requires-module: account, orders, payments`.
+Cypress end-to-end journey "OP36" covering two ways a moderator works from the payments page. First, the Awaiting tab: a bank-transfer row opens the payment drawer, the drawer links to the order, and recording the offline payment there removes the row and emails the buyer. Second, a card payment is refunded from its drawer, where answering No changes nothing and answering Yes refunds the remainder. The file is tagged `// requires-module: account, orders, payments`.
 
 ## Key elements
-- `PaymentLike`: local interface with only `amountRefunded: string`, the part of a payment this story reads.
-- `NOTHING_REFUNDED` (`'0.00'`): expected refunded amount for an untouched payment, as decimal text with two places.
-- `beforeEach`: visits `/en`, restores state, then visits `/en` again.
-- The single `it` runs in two parts, each wrapped in a subject-id lookup:
-  - **Transfer part** (`order.awaitingTransfer`):
-    - Logs in as `moderator` and opens `/en/sales/payments?tab=awaiting`.
-    - Clicks the awaiting row whose order link matches the order id.
-    - Clicks `drawer-open-order` and checks the URL ends in `/orders/<id>/edit`.
-    - Submits `record-offline-submit`, then asserts there is no `record-offline-payment-error`.
-    - Asserts through the API that the order status is `paid`.
-    - Reloads the Awaiting tab and checks the row is gone.
-    - Looks up the `user` account's email and expects a `payments.payment-received` email to it.
-  - **Card refund part** (`order.paidExpress`):
-    - Searches payments by order id and opens the single matching row.
-    - Clicks refund, then cancels the dialog, and checks `amountRefunded` is still `0.00`.
-    - Clicks refund again and confirms, and checks the drawer closes.
-    - Opens the Refunds tab, filters by order id, and expects one `refund-order-link`.
-    - As `user`, asserts `amountRefunded > 0` and that `/orders/<id>/credit-notes` has at least one item.
+- `PaymentLike` is a local interface with only `amountRefunded: string`, the part of a payment this test reads.
+- `NOTHING_REFUNDED` is the constant `'0.00'`, the expected refunded amount of an untouched payment.
+- `describe('OP36 · …')` has a `beforeEach` that visits `/en`, restores state, then visits `/en` again.
+- A single `it` runs two phases, each marked with a step label:
+  1. **Transfer phase**, using the `order.awaitingTransfer` subject:
+     - Log in as `moderator` and open `/en/sales/payments?tab=awaiting`.
+     - Click the row whose order link matches the transfer ID. This opens `payment-drawer`.
+     - Click `drawer-open-order` and expect the URL to match `/orders/<id>/edit`.
+     - Click `record-offline-submit`, expect no `record-offline-payment-error`, and expect the order's API status to be `paid`.
+     - Revisit the Awaiting tab and expect the row to be gone.
+     - Expect an email to the `user` account with template `payments.payment-received`.
+  2. **Card refund phase**, using the `order.paidExpress` subject:
+     - Filter payments by order ID and open the single resulting row.
+     - Click `drawer-refund`, then cancel in the dialog. Expect `amountRefunded` to still be `'0.00'`.
+     - Click refund again and confirm. The drawer should close.
+     - Open the Refunds tab, filter by order ID, and expect one `refund-order-link`.
+     - As `user`, expect `amountRefunded` to be above 0 and `/orders/<id>/credit-notes` to return at least one item.
 
 ## Relationships
-- `tests/support/e2e/steps.ts`: provides `paymentOfOrder`, which is called with a role and an order id and returns the payment so `amountRefunded` can be asserted.
-- `scripts/e2e/mail-filters.ts`: provides `byTemplate`, used to build the email matcher for `payments.payment-received`.
+- `tests/support/e2e/steps.ts` provides `paymentOfOrder<T>(role, orderId)`. The test uses it to read a payment's `amountRefunded` as `moderator` and as `user`.
+- `scripts/e2e/mail-filters.ts` provides `byTemplate(...)`. The test passes it to the email assertion to match the `payments.payment-received` email.
 
 ## Notes
-- The test is one long `it` with step markers rather than several small tests.
-- Selectors rely on `data-test` attributes.
-- The second `cy.visit('/en')` after the restore appears to reload the app against the restored data.
-- The refund assertions read the payment through different roles: `moderator` before the refund and `user` afterwards.
+- Both phases share one `it`, so a failure in the transfer phase prevents the refund phase from running.
+- The test also relies on custom Cypress commands that are not defined in this file, for example for restoring state, resolving subject IDs, logging in, calling the API as a role, looking up an account, and checking sent email.
+- Selectors use `data-test` attributes throughout. The Awaiting row is found through its order link's `href*=<id>`, then `.closest('[data-test=awaiting-row]')`.
+- `amountRefunded` is compared as a decimal string for the zero case. For the refunded case it is converted with `Number` and checked to be greater than 0.

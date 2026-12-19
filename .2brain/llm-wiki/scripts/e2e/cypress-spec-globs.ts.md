@@ -1,53 +1,31 @@
 ---
 source: scripts/e2e/cypress-spec-globs.ts
-<<<<<<< HEAD
-generated_at: 2026-12-14T09:35:16.827564+00:00
-=======
-generated_at: 2026-12-19T06:01:42.674957+00:00
->>>>>>> core
+generated_at: 2026-12-19T10:50:28.880597+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/e2e/cypress-spec-globs.ts
 
 ## Purpose
-<<<<<<< HEAD
-Single source of truth for where Cypress specs live. Several consumers must agree on the spec set but cannot import from each other's world, so this file exports the glob constants they share. A mismatch fails silently. Cypress intersects `--spec` with `specPattern`, so a spec outside the pattern can't be run even when named explicitly. A glob that is too shallow just schedules fewer specs while the run stays green.
+Single source of truth for where Cypress spec files live. Several consumers need to agree on the spec set but can't share each other's code. This file defines the globs once, so a mismatch can't silently schedule fewer specs than intended or leave a spec outside Cypress's `specPattern`.
 
 ## Key elements
-- `FUNCTIONAL_SPEC_GLOBS`: the specs the default gate runs (`npm run test:e2e` and its serial and live siblings). It covers `tests/e2e/specs/**` and `src/modules/*/tests/e2e/**`. It excludes antibot specs everywhere, and visual specs in module folders.
-- `VISUAL_SPEC_GLOBS`: `src/modules/*/tests/e2e/**/*.visual.cy.ts`. This is the pixel-diff suite. It is a report, not a gate, and sits outside `npm run complete`.
-- `ANTIBOT_SPEC_GLOBS`: antibot specs under both homes. They need a backend booted with a human-challenge provider, so they run in their own shard against `antibot-backend.ts`.
-- `ALL_SPEC_GLOBS`: the union of the three lists above. `specPattern` uses this one, so that `test:e2e:visual`'s `--spec` doesn't match nothing.
+- `FUNCTIONAL_SPEC_GLOBS`: the specs the default gate runs (`npm run test:e2e` and its serial and live siblings). It covers `tests/e2e/specs/**` and `src/modules/*/tests/e2e/**`, and it excludes antibot specs (`*.antibot` suffix). In module folders it also excludes `*.visual`.
+- `VISUAL_SPEC_GLOBS`: `src/modules/*/tests/e2e/**/*.visual.cy.ts`. This is the pixel-diff suite. It sits outside `npm run complete` because screenshots depend on the machine that recorded them, so it works as a report and not a gate.
+- `ANTIBOT_SPEC_GLOBS`: `*.antibot.cy.ts` specs in both the central and per-module locations. They need a backend booted with a human-challenge provider.
+- `ALL_SPEC_GLOBS`: the union of the three lists above. It is the pattern for every spec Cypress may run.
 
 ## Relationships
-- `cypress.config.ts`, `eslint.config.ts` and `scripts/e2e/run-shards.ts` read these constants. Cypress uses them for `specPattern`, ESLint to decide which parser claims a file, and the shard runner to decide what the default gate schedules.
-- `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` asserts that the `--spec` strings in `package.json`, which can't import these constants, resolve to the same files.
-- `scripts/e2e/print-live-shard.ts` and `scripts/e2e/write-spec-seconds.ts`, together with `live-shard.spec.ts` and `spec-durations.spec.ts`, are graph neighbors. The file content doesn't show how they use these globs.
-- `docs/reference/root.md` is a documentation neighbor of this file.
+- `cypress.config.ts` uses the constants for `specPattern`, which should be `ALL_SPEC_GLOBS`.
+- `eslint.config.ts` uses them to decide which parser claims a file.
+- `scripts/e2e/run-shards.ts` uses them for what the default gate schedules.
+- `scripts/e2e/print-live-shard.ts`, `touched-specs.ts` and `write-spec-seconds.ts` sit next to it in the e2e scripts. The header comment only names `run-shards.ts` as a reader, so don't assume they import the constants.
+- `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` is the unit spec for these constants. `live-shard.spec.ts` and `spec-durations.spec.ts` are the other unit specs in the same folder.
 
 ## Notes
-- Visual specs sit beside functional ones, so they are excluded by suffix (`!(*.visual|*.antibot)`) rather than by directory. Otherwise the gate would pick up screenshot comparisons, and a font update would look like an application regression.
-- Only TypeScript specs are matched. The repo is TypeScript-only and `lint` enforces that, so a JavaScript spec is treated as an anomaly to fail on, not a case to support.
-- The two homes are deliberate. The cross-cutting suite is central, and each domain's specs live inside the module so that deleting the folder removes them too.
-- Changing a glob here also means keeping the `package.json` `--spec` strings in step, because they are duplicated by hand and only the unit spec guards them.
-=======
-Single source of truth for where Cypress specs live. The spec set is needed in several places that can't import from each other, and a wrong glob fails silently: a spec outside `specPattern` can't be run even when named with `--spec`, and a glob that is too shallow schedules fewer specs while the run still passes. The file defines the globs once, as constants.
-
-## Key elements
-- `FUNCTIONAL_SPEC_GLOBS`: the specs the default gate runs (`npm run test:e2e` and its serial and live siblings). It covers `tests/e2e/specs/**` and `src/modules/*/tests/e2e/**`. It excludes `*.antibot.cy.ts` everywhere, and `*.visual.cy.ts` in module folders.
-- `VISUAL_SPEC_GLOBS`: `src/modules/*/tests/e2e/**/*.visual.cy.ts`. This is the pixel-diff suite. It sits outside `npm run complete` because screenshots depend on the machine that recorded them, so it is a report, not a gate.
-- `ANTIBOT_SPEC_GLOBS`: `*.antibot.cy.ts` specs in both the central and module locations. They need a backend booted with a human-challenge provider (`antibot-backend.ts`), so they run in their own shard.
-- `ALL_SPEC_GLOBS`: the union of the three lists above. `specPattern` uses this one, not the functional half, so that `test:e2e:visual`'s `--spec` still matches.
-
-## Relationships
-- `cypress.config.ts`, `eslint.config.ts` and `scripts/e2e/run-shards.ts` are named in the header as consumers of these constants. Cypress uses them for `specPattern`, ESLint for deciding which parser claims a file, and `run-shards.ts` for what the default gate schedules.
-- The `--spec` strings in `package.json` can't import the constants. `tests/unit/scripts/e2e/cypress-spec-globs.spec.ts` checks that they resolve to the same files.
-- `print-live-shard.ts`, `touched-specs.ts` and `write-spec-seconds.ts` are graph neighbors of this file, as are `live-shard.spec.ts` and `spec-durations.spec.ts`. The file itself doesn't say how they use it.
-
-## Notes
-- Visual specs live next to the functional ones (`<name>.visual.cy.ts`), so they are excluded by suffix and not by directory. Without that exclusion the gate would pick up screenshot comparisons, and a font update would look like an application regression.
-- Only TypeScript specs ending in `.cy.ts` are matched. The repo is TypeScript-only and `lint` enforces that, so a `.cy.js` file is meant to fail rather than be supported.
-- Specs live in two places on purpose: cross-cutting specs in `tests/e2e/specs`, and each domain's specs inside its module, so deleting the module removes its specs too.
-- Cypress intersects `--spec` with `specPattern`, so any new category of spec must also be added to `ALL_SPEC_GLOBS`.
->>>>>>> core
+- Cypress intersects `--spec` with `specPattern`. A spec outside the pattern can't be run even when named explicitly. A glob that is too shallow schedules fewer specs while the run still shows green.
+- The `--spec` arguments in `package.json` can't import anything, so they are duplicated by hand. According to the header comment, the cypress-spec-globs unit spec asserts that those strings resolve to the same files as these constants.
+- Visual specs sit beside the functional ones so each module owns its baselines. They are excluded by suffix, not by directory. Without the exclusion, a font update would look like an application regression.
+- Antibot specs run in their own shard against their own backend (`antibot-backend.ts`). The challenge provider changes what every signup and login asks for, so the plain specs can't share it.
+- Only TypeScript Cypress specs (the `.cy.ts` suffix) are matched. The repo is TypeScript-only and lint enforces that, so a JavaScript spec file is treated as an anomaly.
+- There are two homes on purpose. The cross-cutting suite lives centrally, and each domain's specs live inside the domain so that deleting the folder removes them too.

@@ -1,79 +1,38 @@
 ---
 source: tests/unit/infrastructure/analytics-consent.spec.ts
-source_sha256: cc562b58944c2c0a03af8faf7b6fe861408e0c342161a70df5a125a424827d54
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-<<<<<<< HEAD
-generated_at: 2026-12-14T14:43:12.786361+00:00
-=======
-generated_at: 2026-12-19T06:36:14.767561+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:18:11.491032+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/analytics-consent.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-Vitest unit spec for the guest analytics-consent store in `src/infrastructure/analytics-consent.ts`. It covers the three consent states, the cookie round-trip via `@guebbit/js-toolkit`'s `setCookie`/`getCookie`/`deleteCookie`, the Umami tracker loading, the Faro switch, and the build-time flag that gates the feature.
+Vitest unit spec for the guest analytics consent store (`useAnalyticsConsentStore`) and the build-time flag `isAnalyticsConsentEnabled`, both imported from the `analytics-consent.ts` module in `src/infrastructure/`. It checks the three consent states, the cookie round-trip, the interplay with a signed-in account's answer, and what loads or is sent to Umami and Faro as a result.
 
 ## Key elements
-- **`cookieJar()`**: helper that parses `document.cookie` into a plain object for assertions.
-- **Dynamic import**: `useAnalyticsConsentStore` and `isAnalyticsConsentEnabled` are loaded with top-level `await import(...)` after setup.
-- **`beforeEach`**: deletes the `analyticsConsent` cookie (jsdom keeps cookies for the whole file) and installs a fresh Pinia.
-- **`useAnalyticsConsentStore`** suite: initial `choice` is `'unknown'`. `grant()`/`deny()` write state and cookie. A new store instance restores the choice from the cookie. An unrecognised cookie value reads as `'unknown'`.
-- **`promptOpen, reopen and the Umami tracker`** suite (stubs `VITE_UMAMI_WEBSITE_ID`/`VITE_UMAMI_SRC`, clears `localStorage` and `document.head`):
-  - `promptOpen` is true while unknown and after `reopen()`, and false once answered.
-  - An account answer set through `setAccountChoice` suppresses the prompt and outranks the cookie (`effective`, `effectiveAnswer`).
-  - `syncTracker()` injects a `script[data-website-id]` only after a grant and otherwise sets `localStorage['umami.disabled']='1'`.
-  - With `VITE_UMAMI_REQUIRE_CONSENT=false`, a never-asked visitor gets the tracker, but a denial still keeps it off.
-- **`spiedObservability()`**: helper that spies `setFaroConsent` on `useObservabilityStore`.
-- **`syncTracker while a signed-in account answer is still on its way`** suite: while the `isAuth` hint cookie is present and no account answer has arrived, a stale guest grant starts no tracker and Faro gets `false`. This holds even when `VITE_UMAMI_REQUIRE_CONSENT=false`. Once `setAccountChoice(true)` is called, the tracker follows the account. For a guest the cookie answer applies immediately.
-- **`trackUmamiEvent()`**: helper that spies and stubs the observability store's `trackUmamiEvent`.
-- **`trackBrowsing`** suite: nothing is sent before an answer, after a denial, or after a withdrawal. Events from before consent are not replayed. After a grant, the event and its data are sent exactly once.
-- **`isAnalyticsConsentEnabled`** suite: false when neither `VITE_UMAMI_WEBSITE_ID` nor `VITE_FARO_URL` is set. True if either is set.
-
-## Relationships
-No graph neighbors are listed, so no file-level interactions are documented here. The spec's imports are `pinia`, `@guebbit/js-toolkit` cookie helpers, and the modules under test, which it loads through path aliases.
-
-## Notes
-- Cookies persist across tests within the file, so cleanup goes through `deleteCookie`. The `isAuth` cookie is removed in an `afterEach` in the account-answer suite.
-- Env flags are set with `vi.stubEnv`. Nothing in this file unstubs them, so any restoration depends on Vitest config (not visible here).
-- The observability store is imported lazily inside the helpers.
-=======
-Vitest unit spec for the guest analytics consent store (`src/infrastructure/analytics-consent.ts`). It covers the three consent states, the cookie round-trip, how an account-level answer interacts with the guest one, Umami tracker loading, event tracking, and the build-time flag that gates the feature.
-
-## Key elements
-- **`cookieJar()`**: helper that parses `document.cookie` into a plain key/value map.
-- **Dynamic import**: `useAnalyticsConsentStore` and `isAnalyticsConsentEnabled` are loaded with top-level `await import(...)`.
-- **`spiedObservability()`**: imports the observability store and returns a spy on `setFaroConsent`.
-- **`trackUmamiEvent()`**: spies on the observability store's `trackUmamiEvent` (stubbed to a no-op) so tests can count sends.
-- **`useAnalyticsConsentStore`** (describe):
-  - The initial `choice` is `'unknown'`.
-  - `grant()` and `deny()` set state and the `analyticsConsent` cookie.
+- **`cookieJar()`**: helper that parses `document.cookie` into a plain object.
+- **Dynamic import of the module under test**: the store and flag are imported with top-level `await import(...)`, after the helper definitions.
+- **`spiedObservability()`**: imports `useObservabilityStore` from the observability `store.ts` (under `src/infrastructure/observability/`) and spies on `setFaroConsent`.
+- **`trackUmamiEvent()`**: spies on the observability store's `trackUmamiEvent` and stubs it out, so specs can count sends.
+- **`describe('useAnalyticsConsentStore')`**:
+  - The initial choice is `unknown`.
+  - `grant()` and `deny()` write both state and the `analyticsConsent` cookie.
   - A fresh Pinia instance restores the choice from the cookie.
-  - An unrecognised cookie value reads as `'unknown'`.
-- **`promptOpen, reopen and the Umami tracker`** (describe):
-  - `promptOpen` is true while the choice is unknown and false once answered. `reopen()` opens it again.
-  - `setAccountChoice` makes `effective` and `effectiveAnswer` follow the account answer over the cookie, and keeps the prompt closed.
-  - `syncTracker()` loads the Umami script (`script[data-website-id]`) only after a grant. Otherwise it sets `localStorage['umami.disabled'] = '1'`.
-  - With `VITE_UMAMI_REQUIRE_CONSENT=false`, the tracker loads for visitors who were never asked. An explicit denial still keeps it off.
-- **`syncTracker while a signed-in account answer is still on its way`** (describe):
-  - While the `isAuth` hint cookie is present and no account answer has arrived, a stale guest grant is ignored.
-  - In that state `setFaroConsent(false)` is called, and Umami stays off even with `VITE_UMAMI_REQUIRE_CONSENT=false`.
-  - Once `setAccountChoice(true)` is pushed, the tracker follows the account.
-  - A guest with no `isAuth` cookie applies the cookie answer at once.
-- **`trackBrowsing`** (describe): `trackBrowsing(event, data)` forwards to `trackUmamiEvent` only after a grant. It sends nothing before an answer, after a denial or after a withdrawal, and it never replays events from before consent.
-- **`isAnalyticsConsentEnabled`** (describe): false when neither Umami (`VITE_UMAMI_WEBSITE_ID`) nor Faro (`VITE_FARO_URL`) is configured. True when either one is.
+  - An unrecognised cookie value reads as `unknown`.
+- **`describe('promptOpen, reopen and the Umami tracker')`**:
+  - `promptOpen` is true while unknown. It closes once the visitor answers, and `reopen()` opens it again.
+  - `setAccountChoice()` and `effective` give an account answer priority over the cookie. The prompt stays closed while the account holds an answer.
+  - `syncTracker()` injects a `script[data-website-id]` tag only when allowed, and otherwise sets `localStorage['umami.disabled']` to `'1'`.
+  - With `VITE_UMAMI_REQUIRE_CONSENT=false`, the tracker loads for a visitor who was never asked. It stays off after an explicit denial.
+- **`describe('syncTracker while a signed-in account answer is still on its way')`**: with the `isAuth` cookie present, a stale guest grant is not honoured. Faro gets `false`, no Umami script loads, and Umami is held back even when consent is not required. Once `setAccountChoice(true)` is called, the tracker follows the account. A guest (no `isAuth`) applies the cookie answer immediately.
+- **`describe('trackBrowsing')`**: events are sent only after a grant. Nothing is sent before an answer, after a denial or after a withdrawal. Events from before consent are not replayed. The call is `trackBrowsing(name, data?)`.
+- **`describe('isAnalyticsConsentEnabled')`**: false when neither `VITE_UMAMI_WEBSITE_ID` nor `VITE_FARO_URL` is set. True when either one is set.
 
 ## Relationships
-- The dependency graph lists no neighbors for this file.
-- By its imports, it exercises the consent store module and the observability store module (spying on `setFaroConsent` and `trackUmamiEvent`). Neither is a graph neighbor.
-- Uses `setCookie`/`deleteCookie` from `@guebbit/js-toolkit`, the same toolkit the store uses for its cookie.
-- Uses Pinia (`createPinia`/`setActivePinia`) for store isolation.
+No graph neighbors are listed. From its imports, the spec uses `@guebbit/js-toolkit` (`setCookie`, `deleteCookie`), `pinia` and `vitest`. It also exercises the `analytics-consent.ts` module and the observability store, both under `src/infrastructure/`.
 
 ## Notes
-- jsdom keeps cookies across the whole file, so `beforeEach` clears `analyticsConsent` through `deleteCookie`. It does not assign to `document.cookie` directly.
-- The `isAuth` cookie is cleaned up in an `afterEach`.
-- Env flags are set with `vi.stubEnv`. The file never calls `vi.unstubAllEnvs`, so cleanup depends on the Vitest config (for example `unstubEnvs`).
-- The header comment mentions mocks being "in place", but the file contains no `vi.mock` calls. It only uses spies and env stubs.
->>>>>>> core
+- jsdom keeps cookies for the whole file, so `beforeEach` clears `analyticsConsent` with the toolkit's `deleteCookie`. This matches production code instead of a raw `document.cookie` assignment.
+- Environment values are set with `vi.stubEnv`. The `isAuth` cookie is removed in an `afterEach`.
+- The `promptOpen`/tracker and `syncTracker` suites reset `localStorage` and `document.head` in `beforeEach`.
+- The `trackBrowsing` suite does not clear `localStorage` or `document.head`.

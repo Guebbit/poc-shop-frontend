@@ -23,65 +23,191 @@ Artifacts describe commit `d80f8749cb7d9c4b072fdde51ae798daba3fbff8`. Before rel
 
 ## Most-used code
 Change these with care — widely depended on:
-<<<<<<< HEAD
-- `wireModulesIntoCore()` (233 edges)
+- `wireModulesIntoCore()` (236 edges)
+- `error()` (148 edges)
 - `asStub()` (148 edges)
-- `error()` (142 edges)
-- `signInForTest()` (105 edges)
+- `signInForTest()` (110 edges)
 - `orvalMutator()` (97 edges)
 - `parseOrvalFixture()` (95 edges)
 - `aProblem()` (79 edges)
-- `scripts` (61 edges)
-- `eventually()` (54 edges)
-- `contractBody()` (45 edges)
-=======
-- `wireModulesIntoCore()` (101 edges)
-- `error()` (85 edges)
-- `asStub()` (80 edges)
 - `scripts` (68 edges)
-- `file()` (60 edges)
-- `aProblem()` (51 edges)
-- `orvalMutator()` (50 edges)
-- `parseOrvalFixture()` (47 edges)
-- `useAccountProfileStore` (34 edges)
-- `key()` (31 edges)
->>>>>>> core
+- `file()` (61 edges)
+- `eventually()` (54 edges)
 
 ## Cross-cutting flows
-- Scheduled workflows reporting via notify-failure
+- Workflows reporting red streaks through notify-failure
 - Workflows that check out the paired backend
 - Backend-owned contract synced into this repo
-- Modules that contribute to shell or sibling slots instead of importing
-- Session credential, cookies and step-up flow
+- Visual regression workflow job flow
+- Pinned image shared by compare and re-record jobs
+- Account setup page before/after polish screenshots across viewports and themes
+- Account restore page before/after polish screenshots across viewports
+- Confirm email change page after polish across themes and viewports
+- Account pages polish: centered heading, card tight below, themed footer links
+- Account pages after polish: centered title with card directly beneath and amber footer links
+- Account pages before polish: left-aligned title, card separated by a gap, blue footer links
+- Account auth page screenshots after polish (centered title and tight card layout)
+- Password reset page before/after polish captures across viewports and themes
+- Profile page and enrolment dialog polish captures
+- Sign up page before/after polish screenshots across themes and widths
+- Terms of service page before/after polish screenshots across themes and widths
+- Verify email page before/after polish across viewports and themes
+- New API key page and secret dialog before/after polish across viewports and themes
+- API keys polish: after screenshots across states and viewports
+- API keys polish: before screenshots across states and viewports
+- API keys polish before/after screenshots
+- Locales dictionary board polish before/after screenshots
+- Languages board captured across breakpoints and themes, before and after polish
+- Locales error-state screenshots (failed registration and failed delete)
+- Locales translation entries before/after polish screenshots
+- Observability admin dashboard before/after polish screenshots
+- Observability pages captured before/after the fe-polish-core pass
+- Create product form screenshot variants across breakpoints, themes and validation state
+- Edit product page screenshot variants across breakpoints, themes and language tabs
+- Products list and detail screenshot variants across breakpoints and themes
+- Shell 404 page before/after screenshots across viewports and themes
+- Products failed create, edit and delete keep state and show an error banner
+- Products list staff table across breakpoints and themes
+- About page before/after polish screenshots across viewports
+- Error page before/after polish screenshots across themes and viewports
+- FAQ page before/after polish screenshots across themes and viewports
+- Shell polish before/after screenshot pairs
+- fe-polish-core before/after screenshot pairs
+- Shell home page across 390, 1024 and 1280 widths
+- Legal notice page across 390, 1024 and 1280 widths
+- Users module failed create, edit and delete error-state screenshots
+- Privacy page before and after screenshots across 390, 1024 and 1280 widths
+- Create user form before/after screenshots across 390, 1024 and 1280 widths
+- User detail page before/after screenshots across themes and breakpoints
+- Edit user page before/after screenshots across 390, 1024 and 1280px
+- Users list before/after screenshots across viewports and themes
+- Webhook secret-reveal dialog screenshots at 390 and 1280px
+- Delivery log before/after polish screenshots across viewports and themes
+- Failed create and edit form-error before/after polish screenshots
+- Webhook create form polish screenshots across viewports and themes
+- Webhook failed-action states (failed edit, failed delete) after polish
+- Webhook subscription detail screen captures across 390/1024/1280 widths
+- Webhook subscription edit screen captures across themes and widths
+- Webhook subscriptions list captures across themes and widths
+- Account export download screenshots across states and viewports
+- Token-based account flows sharing one card layout (restore, setup, email change confirm)
+- Account login flow screens
+- Account email change token screens
+- User Profile screenshots across viewports and themes
+- Password reset screenshots across viewports and themes
+- Confirm password reset screenshots across viewports and themes
+- Account module pages captured in the polish after-screenshots
+- API key create flow states (blank, validation errors, failed mint, secret reveal)
+- API keys list screen states (empty, with credential, failed revoke)
+- Dictionary board phone dark scroll tiles
+- Dictionary board phone light scroll tiles
+- Dictionary board desktop light scroll tiles
+- Languages board screenshots across viewports and themes
+- Entity translations screenshots across viewports and themes
+- Failed registration and failed delete error-state screenshots
+- Translations page across desktop, tablet and phone and light and dark themes
+- Admin dashboard Overview across desktop, tablet and phone and light and dark themes
+- Audit trail desktop light screenshot tiles
+- Audit trail phone dark screenshot tiles
+- Audit log phone light full-page screenshot tiles
+- Audit log tablet light full-page screenshot tiles
+- Realtime playground across desktop, tablet and phone viewports and themes
+- Create product form across desktop, tablet and phone viewports and themes
+- Create product empty-submit validation state with error field and toast
+- Product detail page across desktop, tablet and phone in light and dark themes
+- Product edit page across desktop, tablet and phone in light and dark themes
+- Product edit screen screenshots across breakpoints and language tab
+- Products list screenshots across breakpoints and themes
+- Staff products table on phone in light and dark themes
+- Public products list screenshots across phone and tablet
+- Failed create, edit and delete flows keeping state and showing an inline error
+- Products staff list rendered as tablet table, desktop table and phone card rows
+- Shell 404 page across viewports and themes
+- Shell About page screenshot tiles across viewports and themes
+- Shell error page screenshots across viewports and themes
+- Shell FAQ screenshots across viewports and themes
+- Shell home screenshots across viewports and themes
+- Shell home Italian-locale screenshots
+- Privacy page desktop light full-page tile sequence
+- Privacy page phone dark full-page tile sequence
+- Legal notice page across desktop, tablet and phone, light and dark
+- Privacy page cookies and storage table across phone and tablet tiles
+- Users module failed create, edit and delete showing an inline error alert while keeping state
+- User detail page captures across desktop, tablet and phone viewports and light/dark themes
+- Create user form captures across desktop, tablet and phone viewports and light/dark themes
+- Edit user screen captures across phone/tablet and light/dark
+- Users list screen captures across desktop/tablet/phone and light/dark
+- Webhook delivery log across desktop, tablet and phone in light and dark themes
+- Webhook delivery log empty filtered-by-subscription state across viewports and themes
+- Webhooks failed create/edit/delete keeps state and shows inline error alert
+- Webhook subscription create form across viewports and themes
+- Webhook subscription list, detail and edit screens across breakpoints and themes (after polish)
+- Token-based account landing pages (restore, setup, email confirm, email undo)
+- Login page captured across desktop, tablet and phone viewports and themes
+- OAuth callback error page captured across viewports and themes
+- Undo email change page captured across viewports and themes
+- Account profile page screenshots across viewports and themes
+- Password reset confirm screenshots across viewports and themes
+- Account signup flow pages
+- API key create flow screens (empty form, validation errors, failed mint, secret reveal)
+- API key list states (empty, with credential, failed revoke)
+- Dictionary board desktop light screenshot tiles
+- Dictionary board phone dark screenshot tiles
+- Dictionary board phone light screenshot tiles
+- Languages board captured across desktop, tablet and phone in light and dark
+- Entity translations captured across desktop, tablet and phone in light and dark
+- Failed-action error states (registration dialog and delete) showing INTERNAL_SERVER_ERROR alerts
+- Translations entries page captured across desktop, tablet and phone viewports and themes
+- Admin Dashboard overview captured across desktop, tablet and phone viewports and themes
+- Audit Log tab captures with duplicated or blank content, likely a capture artefact
+- Audit log desktop light screenshot tile set
+- Audit log phone dark screenshot tile set
+- Audit trail phone light-theme full-page screenshot tiles
+- Audit trail tablet light-theme screenshot tiles
+- Shell 404 captures across viewports and themes
+- Shell About captures across viewports and themes
+- Realtime playground captures across viewports and themes
+- Error page screenshots across viewports and themes
+- FAQ page screenshot tiles across viewports and themes
+- Home page screenshots across viewports and themes
+- Shell header menus with clipped first row and overlapping tooltip
+- Privacy page cookies and storage table across scroll tiles
+- Legal notice page across phone, tablet and desktop in light and dark
+- Privacy page phone light capture tiles
+- Privacy page phone dark capture tiles
+- Privacy page tablet light capture tiles
+- Create user page captured across desktop, tablet and phone, light and dark
+- Failed-delete users list on phone, tiles 1 to 5 forming one scrolling page capture
+- Users module screens captured for the pre-polish baseline
+- Users list before-polish screenshots across phone and tablet viewports
+- Webhooks delivery log before-polish screenshots across desktop and phone viewports and themes
+- Webhooks failed create/edit/delete screenshots keeping state and showing an error
+- Delivery log captures across phone, tablet and desktop viewports
+- Webhook subscription create, detail and edit pages
+- Session credential and cookie flow
 - Cart write and checkout integrity mechanisms
-- Components the order page mounts from sibling modules
+- Webhook subscriptions list across breakpoints and themes
+- Notice registry: modules register codes, bell words and links them
 - Modules contributing buttons to the product-actions slot
-- Consent-gated telemetry documentation
-- Contract-first codegen pipeline (backend specs to regenerate to generated clients)
-- HTTP transport: interceptors, single-flight, step-up and reauth prompt
-- Sharded e2e runner (run-shards, balancer, process, verdict, durations)
-- Browser storage inventory sources
-- Module system core concepts
-- Session and route access control flow
+- Components the order page mounts from sibling modules
+- HTTP transport pipeline (single axios instance with interceptors, step-up, validation)
+- Sharded e2e runner (run-shards, balancer, process, verdict)
+- Module registration and boot chain
+- Docs describing the module system contract
+- Request path docs: view to store to client to interceptors
+- Design system and review docs
 - Guebbit favicon and brand icon set
 - Audit skills governed by RULES.md
-- Open web-defence findings on this frontend
+- Strategic DDD ideas kept on the client
 - Audit skills governed by shared RULES.md
 - Browser storage declarations joined by regenerate
 - Copy terms merged from shared and module YAML
 
 ## Index Metadata
-<<<<<<< HEAD
-- Provider: `ollama`
-- Model: `qwen3.8:27b`
-- Index revision: `4fdef094a53307f8cfff95e2846cb271403a4f4187948ad8edc1024ac6288b7b`
-- Indexed chunks: `11532`
-=======
 - Provider: `claude-code`
 - Model: `claude-sonnet-5-5`
-- Index revision: `641271a49ed6331d3104091d9f0b325a47e6308f3c71954228fa7ddac556a8dd`
-- Indexed chunks: `7517`
->>>>>>> core
+- Index revision: `2b1f975e07da208bb2441994a65c8bb9d5c22fac4b8dfe445f493f87266b4402`
+- Indexed chunks: `11741`
 - Memory entries: `0`
 
 ## Query

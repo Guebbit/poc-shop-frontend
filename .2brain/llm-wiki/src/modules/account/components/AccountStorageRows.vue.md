@@ -1,33 +1,34 @@
 ---
 source: src/modules/account/components/AccountStorageRows.vue
-generated_at: 2026-12-14T10:07:52.706918+00:00
+generated_at: 2026-12-19T11:07:42.064236+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/account/components/AccountStorageRows.vue
 
 ## Purpose
-A Vue single-file component that renders the account module's cookies-and-storage rows as one `<tbody>`. It covers what keeps a visitor signed in (`session`, `isAuth`, `rememberMe`, the device marker) and the OAuth hand-off keys. It is contributed to the `privacy-storage` slot, so a build without the `account` module lists none of these rows.
+A Vue component that renders the account module's cookie and browser-storage rows for the privacy page. These are the entries that keep a visitor signed in (`session`, `isAuth`, `rememberMe`, the device marker) and the OAuth hand-off keys. It outputs a single `<tbody>`, which the module contributes to the `privacy-storage` slot. A build without `account` therefore lists none of these rows.
 
 ## Key elements
-- `items`: `BROWSER_STORAGE_ITEMS` filtered to entries whose `owner` is `'account'` or `'backend'`. The `'backend'` entries are the session and sign-in cookies the backend sets.
-- `lifetimes`: a ref taken from `useCredentialStore()` via `storeToRefs`. It holds the deployment's stated session lifetimes.
-- `onMounted` hook: calls `loadSessionMode()` on the credential store. The call is fire-and-forget (`void`) and the lint rule is disabled for it, because `loadSessionMode` never rejects. A failed read is dropped and retried, and the lifetimes stay blank.
-- `lifetimeOf(item)`: returns the text for a row's lifetime cell.
+- **`items`**: `BROWSER_STORAGE_ITEMS` filtered to entries whose `owner` is `'account'` or `'backend'`. The `'account'` entries come from the module's own `browser-storage.yaml`. The `'backend'` entries are every cookie the backend sets, meaning the session and sign-in cookies.
+- **`lifetimes`**: a ref taken from `useCredentialStore()` via `storeToRefs`. It holds the deployment's stated session lifetimes from its public config.
+- **`onMounted` hook**: calls `loadSessionMode()` on the credential store, fire-and-forget. The comment says this method never rejects. A failed read is dropped and retried, and the lifetimes stay blank.
+- **`lifetimeOf(item)`**: computes the lifetime cell override for a row.
   - It returns `undefined` for any row other than `session` or `rememberMe`, so those rows keep their own text.
   - It returns `'—'` until `lifetimes` has loaded.
-  - Otherwise it computes `days` as `ceil(lifetimeSeconds.long / 86400)`.
-  - For `session`, when `staffLifetimeSeconds` is defined, it uses the i18n key `browser-storage.rows.session.lifetimeStaff` with `days` and `hours` (`ceil(staffSeconds / 3600)`).
-  - In every other case it uses `browser-storage.rows.<id>.lifetime` with `days`.
-- Template: a `<tbody>` with one `BrowserStorageRow` per item, passing `item` and the computed `lifetime`.
+  - It computes `days = ceil(lifetimeSeconds.long / 86400)`.
+  - For `session`, when `staffLifetimeSeconds` is defined, it uses the i18n key `browser-storage.rows.session.lifetimeStaff` with `days` and `hours = ceil(staffSeconds / 3600)`.
+  - Otherwise it uses `browser-storage.rows.<id>.lifetime` with `days`.
+- **Template**: one `BrowserStorageRow` per item, keyed by `item.id`, with `:item` and `:lifetime="lifetimeOf(item)"`.
 
 ## Relationships
-- `src/modules/account/stores/credential.ts`: provides `useCredentialStore`, including the `lifetimes` state and the `loadSessionMode()` action.
-- `src/modules/account/index.ts`: the module entry. Going by the file's header comment, it contributes this component to the `privacy-storage` slot.
-- `src/modules/account/tests/account-storage-rows.spec.ts`: the spec file for this component.
+- **`src/modules/account/stores/credential.ts`**: supplies `useCredentialStore`, which provides the reactive `lifetimes` and the `loadSessionMode()` action.
+- **`src/modules/account/index.ts`**: the module entry. The file header says this component is contributed to the `privacy-storage` slot, and the module entry is the likely place for that wiring. The file itself does not show it.
+- **`src/modules/account/tests/account-storage-rows.spec.ts`**: the spec for this component.
+- The file also imports `BROWSER_STORAGE_ITEMS` and the `BrowserStorageItem` type from `@/infrastructure/browser-storage.ts`. It imports the `BrowserStorageRow` component from `@/ui/molecules/BrowserStorageRow.vue`, which draws each individual row.
 
 ## Notes
-- The lifetime shown for `session` and `rememberMe` comes from the server's "remember me" (long) tier. It is not hardcoded in the page.
-- Lifetimes are rounded up (`Math.ceil`) to whole days, and to whole hours for the staff variant.
-- The page shows a dash, not a number of its own, until the session config has answered.
-- Row data comes from `BROWSER_STORAGE_ITEMS` (`@/infrastructure/browser-storage.ts`) and each row is drawn by the `BrowserStorageRow` molecule (`@/ui/molecules/BrowserStorageRow.vue`).
+- Lifetime text comes from the server-stated config, not hardcoded page text. Until it loads, the two affected rows show a dash.
+- Only the `session` row has a staff variant, shown when a staff lifetime is present. The `rememberMe` row always uses its plain `lifetime` key.
+- `days` is derived from the `long` ("remember me") lifetime tier.
+- `loadSessionMode()` is called inside `onMounted`. It is not awaited, and an ESLint floating-promise rule is disabled on that line.

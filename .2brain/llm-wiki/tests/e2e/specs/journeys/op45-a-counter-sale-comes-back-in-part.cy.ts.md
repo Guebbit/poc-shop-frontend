@@ -1,36 +1,40 @@
 ---
 source: tests/e2e/specs/journeys/op45-a-counter-sale-comes-back-in-part.cy.ts
-source_sha256: 4a517b25e255f7c6219792e09a7b5772e30eb54bdcc03170131b29a66eb34271
+source_sha256: 11df0eeeabf1632898dba892ee0bc76af50ea2623c8909894063b48e032b09cb
 context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
-generated_at: 2026-12-14T14:18:12.038077+00:00
+generated_at: 2026-12-19T12:08:32.657335+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op45-a-counter-sale-comes-back-in-part.cy.ts
 
 ## Purpose
-A Cypress end-to-end journey (OP45) covering a partial return of a cash counter sale. A walk-in buys two units for cash. Staff later open a goodwill return (reason "Other") for one unit, and the warehouse receives it. Because the sale was cash, the refund cannot be sent back automatically, so it stays owed by hand. The journey checks that a to-do and a Needs-attention row appear. It then checks that nothing closes until the moderator hands over the cash and presses "Mark returned". The refund must equal exactly one unit, not the whole sale.
+Cypress end-to-end journey "OP45": a walk-in buyer pays cash at the counter for two units of a product, and later one unit is returned as a goodwill return (reason "Other"). Because the sale was cash, the refund can't be sent back electronically. It stays owed by hand, surfaced as a to-do and a Needs-attention row, until a moderator hands over the cash and presses "Mark returned". The test checks that only the one returned unit is refunded, not the whole sale.
 
 ## Key elements
-- `GOODWILL_REASON` (`'Other'`): the label chosen in the reason picker.
-- `ReturnLike`, `PaymentLike`, `TaskListLike`: minimal local interfaces for the slice of each API response the test reads.
-- `refundTasks()`: calls `cy.apiAs('admin', 'POST', '/tasks/search', { kind: 'manual_refund_owed' })` to fetch the "refund owed by hand" to-dos.
-- The single `it` test, which runs these steps:
-  1. Create a product with `onHand: 5`, log in as admin, and make a two-unit cash `counterSale`.
-  2. Call `openStaffReturn` for quantity 1. The API shows the return as `approved`.
-  3. As warehouse, click `return-receive`. The return becomes `received` (not closed), with one line and a `refundAmount` equal to one unit price in cents.
-  4. Poll until exactly one non-resolved `manual_refund_owed` task exists. As admin, check the task list ("Refund owed by hand", status "New") and the payments `?tab=attention` row ("Money to hand back outside the system").
-  5. As moderator, open the order edit page, click `button-mark-returned-*`, and confirm the dialog.
-  6. Poll until the return is `closed` and the task is `resolved`. Check that the task list shows "Resolved" and the attention row is gone after reload.
-  7. Check via `paymentOfOrder` that `refunds[0].settledByHand` is true, `displayStatus` is not `refund_pending`, and `amountRefunded` equals one unit.
+- `GOODWILL_REASON` – the label `'Other'` picked in the reason picker.
+- `ReturnLike`, `PaymentLike`, `TaskListLike` – minimal local types for the API responses the test reads.
+- `refundTasks()` – calls `POST /tasks/search` as admin, filtered to kind `manual_refund_owed`.
+- Single `it` inside `describe('OP45 · …')`. `beforeEach` visits `/en`, calls `cy.restore()`, then visits `/en` again. The test runs these steps:
+  1. Create a product with `onHand: 5`, log in as admin, and make a cash counter sale of 2.
+  2. Open a staff return for 1 unit. Assert its status is `approved`.
+  3. As warehouse, receive the return in the UI. Assert status `received`, line quantity 1, and `refundAmount` equal to one unit's price in cents.
+  4. Poll until exactly one non-resolved "Refund owed by hand" task exists. Check it on `/en/tasks` (status "New") and as a row in the Payments Needs-attention tab, filtered to "Money to hand back outside the system".
+  5. As moderator, open the order edit page and click `button-mark-returned-*`, then confirm in the dialog.
+  6. Poll until the return is `closed` and the task is `resolved`. Confirm the task shows "Resolved" in the UI and the attention row is gone.
+  7. Assert the payment's first refund has `settledByHand === true`. Also assert `displayStatus` is not `refund_pending` and `amountRefunded` equals one unit.
 
 ## Relationships
-Imports `counterSale`, `eventually`, `openStaffReturn` and `paymentOfOrder` from `tests/support/e2e/steps.ts`. These helpers do the sale creation, return opening, polling and payment lookup. The spec itself only drives the receive, task, attention and mark-returned UI.
+All flow helpers come from `tests/support/e2e/steps.ts`:
+- `counterSale` – creates the cash counter sale and yields the order id.
+- `openStaffReturn` – opens the staff return and yields the return id.
+- `eventually` – polls an API call until a predicate holds.
+- `paymentOfOrder` – fetches the payment for an order as a given role.
 
 ## Notes
-- The file header declares `requires-module: account, delivery, inventory, orders, payments, products, returns, shop-tasks, tasks`.
-- The spec also relies on custom Cypress commands (`cy.restore`, `cy.createProduct`, `cy.loginAs`, `cy.switchUser`, `cy.apiAs`, `cy.step`), which are not defined in this file.
-- The `beforeEach` hook visits `/en`, calls `cy.restore()`, then visits `/en` again.
-- Several backend checks use `eventually(...)` polling, because the task state updates asynchronously.
-- The refund amount is compared in integer cents (`Math.round(Number(price) * 100)`) to avoid float errors.
-- The test switches between admin, warehouse and moderator users within a single `it`.
+- The header comment `requires-module:` lists the app modules the story needs: account, delivery, inventory, orders, payments, products, returns, shop-tasks, tasks.
+- The test switches between the admin, warehouse and moderator roles to match each step's permissions.
+- The product title includes `Date.now()`, so each run uses unique data.
+- Money is compared in integer cents (`Math.round(Number(x) * 100)`) to avoid float errors.
+- The refund is expected to stay unsettled (return `received`, not `closed`) until the moderator marks it returned.
+- The test also relies on custom Cypress commands (`cy.apiAs`, `cy.loginAs`, `cy.switchUser`, `cy.createProduct`, `cy.restore`, `cy.step`, `cy.pickOption`). They are not defined in this file.

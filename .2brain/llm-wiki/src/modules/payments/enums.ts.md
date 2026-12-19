@@ -1,19 +1,19 @@
 ---
 source: src/modules/payments/enums.ts
 source_sha256: e14e094e01b348c0b44b92b6340b31edc945c81a0d8e7a4b3844e57113bdbdfa
-context_sha256: 3b8dc459305d95d195ff819df43e43610958fb70c6170f413b233dfd16f36904
-generated_at: 2026-12-14T12:11:12.639122+00:00
+context_sha256: 1f5e2df00334ee5b02892408f2c5a02fe1c5e12da0e3a99318156fc448ac23ad
+generated_at: 2026-12-19T11:35:44.617520+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/enums.ts
 
 ## Purpose
-Re-exports the runtime enum constants that the payments module's templates branch on, taken from the generated API (`@api`). Per the file's own comment, a `.vue` file may not import `@api` itself, so the enums are re-exported here by name. They cover payment, refund and outside-money vocabulary: the lists' filters and sorts, and the offline-payment form's methods.
+Re-exports the runtime enum constants from the generated API (`@api`) that the payments module's templates branch on. The file's own comment says a `.vue` file may not import `@api` directly, so the enums are re-exported here. They cover payment, refund and outside-money vocabulary: list filters, sorts and the offline-payment form's methods.
 
 ## Key elements
-All exports are re-exports from `@api`. The file defines no logic of its own.
-- `OutsideMoneyMethod`: methods for money paid outside the system.
+All exports are plain re-exports from `@api`. The file defines no logic of its own.
+- `OutsideMoneyMethod`: methods for money received outside the system.
 - `PaymentDisplayStatus`: display status of a payment.
 - `PaymentMethodKind`: kind of payment method.
 - `PaymentSortItem`: sort options for payment lists.
@@ -22,16 +22,12 @@ All exports are re-exports from `@api`. The file defines no logic of its own.
 - `RefundReason`: reason for a refund.
 - `RefundFailureReason`: reason a refund failed.
 
-## Relationships
-- `src/modules/payments/index.ts` publishes these enums through the module barrel. The file's comment says siblings read them from `@/modules/payments`.
-- The graph links these components to this file:
-  - `PaymentsTable.vue`
-  - `RefundsTable.vue`
-  - `RecordOfflinePaymentForm.vue`
-  - `PaidOutsideFields.vue`
+The descriptions above are inferred from the names. The file itself documents only the groupings in the module comment.
 
-  The header comment names filters, sorts and the offline-payment form's methods as the consumers. The file doesn't show which component uses which enum.
+## Relationships
+- `src/modules/payments/index.ts` publishes these enums through the module barrel. Siblings are meant to read them from `@/modules/payments`.
+- The neighbor components are `AttentionList.vue`, `PaidOutsideFields.vue`, `PaymentsTable.vue`, `RecordOfflinePaymentForm.vue` and `RefundsTable.vue`. They are the module's templates, which branch on these constants. The file's comment points them at the barrel instead of `@api`.
 
 ## Notes
-- The enums are runtime values, not just types, because templates branch on them.
-- To add an enum, export it here by name and make sure the barrel re-exports it. Don't import `@api` directly from a `.vue` file.
+- The enums are re-exported one at a time as named exports, so each one is available at runtime and not only as a type.
+- To add an enum, add it to this export list. It then reaches siblings through the barrel.

@@ -1,58 +1,31 @@
 ---
 source: tests/unit/scripts/repo-root-resolution.spec.ts
 source_sha256: fc26a9d808eefb700bf0cabb65fc7192eedb018df9fe7bb4b70d7cff1f8efcfc
-<<<<<<< HEAD
-context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
-generated_at: 2026-12-14T15:06:53.171570+00:00
-=======
 context_sha256: 75908159e6cd46790918ac6fd9aa511b63eded08338206754bbb063897f4d570
-generated_at: 2026-12-19T06:46:01.035382+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:30:53.089486+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/repo-root-resolution.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-A Vitest guard that checks every file under `scripts/` that climbs to the repo root with a hard-coded number of `..` segments actually arrives there. Moving a script one folder deeper would silently retarget the walk. This test resolves each walk for real and requires the result to be the repo root, which holds `package.json`.
+A Vitest guard that checks every file under `scripts/` that climbs to the repo root with a hard-coded number of `..` segments really lands on the root. Moving a script one folder deeper would silently retarget the walk, and this test catches that by resolving each walk and requiring the result to contain `package.json`.
 
 ## Key elements
-- `REPO_ROOT`: the repo root, resolved as three levels above this spec file.
-- `ROOT_WALK`: a regex matching `path.resolve(import.meta.dirname, ...)` and its `path.join` twin. It captures the argument list so the `..` segments can be counted.
-- `RootWalk`: an interface of `{ file, levels }`, one record per walk found in a script.
-- `rootWalks()`: globs `scripts/**/*.ts` from `REPO_ROOT`, normalizes paths to `/`, sorts them, and reads each file as text. It returns one `RootWalk` per regex match, with `levels` counted from the quoted `".."` or `'..'` arguments.
-- Test `finds the walks it is meant to check`: asserts that `rootWalks()` is non-empty. It guards against the regex silently matching nothing, which would make the other tests vacuous.
-- Parameterized test (`it.each(rootWalks())`): for each walk, climbs `levels` times from the script's directory. It asserts that `package.json` exists in the result, with a message naming the file and resolved path. It then asserts the result equals `REPO_ROOT`.
+- `REPO_ROOT`: the repo root, resolved as three levels above this test file.
+- `ROOT_WALK`: a regex matching `path.resolve(import.meta.dirname, ...)` and `path.join(import.meta.dirname, ...)`. It captures the argument list so the `..` segments can be counted.
+- `RootWalk`: an interface holding `file` (repo-relative path) and `levels` (the number of `..` segments).
+- `rootWalks()`: globs `scripts/**/*.ts`, normalises separators to `/`, sorts the paths, and reads each file as text. It returns one `RootWalk` for every regex match, counting quoted `".."` or `'..'` arguments.
+- Sanity test `finds the walks it is meant to check`: asserts that `rootWalks()` finds at least one walk. Without it, a regex that stopped matching would make the per-file tests vacuous.
+- Parameterised test (`it.each(rootWalks())`): for each walk, it resolves the script's directory plus `levels` × `..`. It then asserts that `package.json` exists there (via `globSync`) and that the resolved path equals `REPO_ROOT`.
 
 ## Relationships
-No dependency-graph neighbors. It relies on Node built-ins (`node:fs`, `node:path`, `node:url`) and Vitest. It reads the `scripts/` sources as text and does not import them.
+The only listed neighbour is `tests/unit/scripts/mutation/ci/waves.spec.ts`. It sits in the same `tests/unit/scripts` tree, and this file doesn't import it or otherwise interact with it. This file reads the `scripts/` sources as text and doesn't import any of them.
 
 ## Notes
-- Scripts are read as text instead of imported because they spawn processes and read `.env` at module scope, so importing them would run them.
-- The `package.json` check comes before the `toBe(REPO_ROOT)` check. A short walk that lands on `scripts/` still resolves as a valid path but has no manifest.
-- Detection is regex-based. It only sees `path.resolve`/`path.join` calls whose first argument is `import.meta.dirname`. It counts only quoted `..` literals, and the `[^)]*` capture stops at the first `)`. Other ways of walking up are not covered.
-- `globSync` from `node:fs` is used, so the test needs a Node version that provides it.
-=======
-A Vitest guard that checks every `scripts/**/*.ts` file that climbs to the repo root with a hard-coded number of `..` segments actually ends up at the root. Moving a script one folder deeper would silently retarget the walk. The test resolves each walk for real and requires the result to equal the repo root and contain `package.json`.
-
-## Key elements
-- `REPO_ROOT`: the repo root, resolved as three levels above this spec file.
-- `ROOT_WALK`: a regex matching `path.resolve(import.meta.dirname, ...)` and `path.join(import.meta.dirname, ...)`. It captures the argument list after the directory.
-- `RootWalk`: an interface holding `file` (the script path) and `levels` (the number of `..` segments).
-- `rootWalks()`: globs `scripts/**/*.ts` from `REPO_ROOT`, normalises path separators to `/`, and sorts the paths. It reads each file as text, runs `ROOT_WALK`, and counts the quoted `".."` / `'..'` arguments.
-- Test `finds the walks it is meant to check`: asserts that at least one walk is found. This guards against the regex silently matching nothing, which would make the other tests pass vacuously.
-- Parameterised test (`it.each(rootWalks())`): for each walk, resolves `..` × `levels` from the script's directory. It asserts that the directory holds a `package.json` and that it equals `REPO_ROOT`.
-
-## Relationships
-- `tests/unit/scripts/mutation/ci/waves.spec.ts` is listed as a graph neighbour. This file has no imports from it and no visible interaction with it. Both are unit specs for `scripts/`.
-- It depends on `scripts/**/*.ts` as input data, read as text and never imported.
-
-## Notes
-- The scripts are read as text, not imported, because they spawn processes and read `.env` at module scope. Importing one would run it.
-- The `package.json` check is needed in addition to the `REPO_ROOT` equality check. A walk that is too short can resolve to a valid directory such as `scripts/`, which has no manifest.
-- The regex only recognises walks written as `path.resolve`/`path.join` with `import.meta.dirname`. Other ways of locating the root are not checked.
-- The `..` count only matches quoted `".."` or `'..'` arguments. A segment such as `'../..'` would not be counted.
-- `REPO_ROOT` assumes this file stays exactly three levels below the root, so moving the spec would break it.
-- `globSync` and `toSorted` are used, so a recent Node.js version is required.
->>>>>>> core
+- Scripts are read as text and never imported. They spawn processes and read `.env` at module scope, so importing one would run it.
+- The `package.json` check is separate from the path equality check. A short walk can land on `scripts/`, which resolves cleanly but has no manifest.
+- Only `import.meta.dirname` walks written with `path.resolve` or `path.join` are detected. Other ways of finding the root are not checked.
+- `[^)]*` ends the captured argument list at the first `)`. A nested call inside the arguments would cut the capture short.
+- Test names are generated from the glob results (`$file climbs $levels level(s)...`), so the set of cases changes as scripts are added or removed.
+- `globSync` is imported from `node:fs`, which needs a recent Node version.

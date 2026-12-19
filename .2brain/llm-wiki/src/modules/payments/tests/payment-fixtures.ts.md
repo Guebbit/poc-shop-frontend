@@ -1,30 +1,31 @@
 ---
 source: src/modules/payments/tests/payment-fixtures.ts
-source_sha256: b2bba1bc7b30b4bcc6a10412b3aea6b7de01932c093d8e91f7cdb68556ec60a6
+source_sha256: 6986864331373fbf919950e926ba46fa30e3b9e1ad9b2dd5e522b065d52e626c
 context_sha256: 09f6c0cc2b3e49f6b7724ca97125934907d15888026cb1eaee5157c2e9f68e6b
-generated_at: 2026-12-14T12:15:21.905534+00:00
+generated_at: 2026-12-19T11:37:14.101525+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/payments/tests/payment-fixtures.ts
 
 ## Purpose
-Test-support module that provides a typed factory for building `Payment` objects in the payments module's unit tests. Each payment is validated against the generated `GetPaymentResponse` schema, so fixtures can't drift from the API contract.
+Provides a typed test factory for `Payment` objects used by the payments module's unit tests. It builds each payment through the generated API response schema, so fixtures can't drift from the real contract.
 
 ## Key elements
-- `aPayment(overrides?: Partial<Payment>): Payment` is the only export. It builds a `Payment` through `contractBody<Payment>(GetPaymentResponse, {...})`. The base values are:
-  - `id: 'pay-1'`, `orderId: 'o1'`, `amount: '50.00'`, `currency: 'EUR'`, `amountRefunded: '0.00'`, `refunds: []`
-  - `status` and `displayStatus` both `'succeeded'`, `provider: 'fake'`, `method: 'card'`
-  - `orderNumber: '2026-000001'`, `email: 'ada@example.com'`, `createdAt: '2026-03-04T10:00:00Z'`
-  - an `actions` object with every capability off: `pay`, `sync`, `refund`, `syncRefunds` and `recordLateTransfer` are `false`, and `settleRefundByHand` and `cancelRefund` are `[]`
-- `overrides` are spread last, so a case only sets the fields it cares about.
+- `aPayment(overrides?: Partial<Payment>): Payment` is the only export. It returns a valid payment as `GET /payments` answers it for staff, with `overrides` spread last so a case sets only the fields it cares about.
+- Default values:
+  - Identity and amounts: `id: 'pay-1'`, `orderId: 'o1'`, `amount: '50.00'`, `currency: 'EUR'`, `amountRefunded: '0.00'`, `refunds: []`.
+  - Status and provider: `status` and `displayStatus` are both `'succeeded'`, `provider: 'fake'`, `method: 'card'`.
+  - Customer and order: `orderNumber: '2026-000001'`, `email: 'ada@example.com'`, `createdAt: '2026-03-04T10:00:00Z'`.
+  - `actions`: every flag is `false`, and `settleRefundByHand` and `cancelRefund` are empty arrays. The flags are `pay`, `sync`, `refund`, `syncRefunds`, `reconcile` and `recordLateTransfer`.
 
 ## Relationships
-- It imports `contractBody` from `tests/support/unit/orval-fixture-schema.ts`, which does the schema parsing.
-- It imports `GetPaymentResponse` from `@api/schemas` and the `Payment` type from `@types`.
-- The payments specs in the same `tests/` folder consume it: `dispute-banner`, `payment-drawer`, `payment-panel`, `payments-list-refused-refund`, `payments-list-view`, `payments-tables`, `store`, `use-order-refund` and `use-record-offline-payment`.
+- It imports `contractBody` from `tests/support/unit/orval-fixture-schema.ts`. That helper validates the body against the generated `GetPaymentResponse` schema from `@api/schemas`.
+- The payments specs in the same folder are its consumers. They are `dispute-banner`, `payment-drawer`, `payment-panel`, `payments-list-refused-refund`, `payments-list-view`, `payments-tables`, `store`, `use-order-refund` and `use-record-offline-payment`.
+- The `Payment` type comes from `@types`.
 
 ## Notes
-- The shallow `...overrides` spread replaces nested objects wholesale. Overriding `actions` means supplying the full `actions` object, not just the one flag you want to change.
-- The default is a succeeded, fully non-actionable payment. Specs that need refund, pay or sync behavior must enable those actions explicitly.
-- The header comment says every factory in `tests/support/unit/fixtures.ts` is proven the same way.
+- Overrides are merged into the body before schema validation, because `contractBody` receives the spread result. An override that breaks the schema is therefore rejected rather than silently accepted. The code doesn't show whether `contractBody` throws.
+- The defaults describe a succeeded payment with no actions allowed. Tests that need refund, sync or reconcile behaviour must set the relevant `actions` flags through `overrides`.
+- `overrides` is shallow. Passing `actions` replaces the whole object, not individual flags.
+- The header comment says this follows the convention of the factories in `tests/support/unit/fixtures.ts`.

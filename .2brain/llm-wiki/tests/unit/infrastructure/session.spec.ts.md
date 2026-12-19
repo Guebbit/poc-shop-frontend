@@ -1,30 +1,30 @@
 ---
 source: tests/unit/infrastructure/session.spec.ts
-generated_at: 2026-12-14T14:49:26.240706+00:00
+source_sha256: 6c8a518002c405c2b70c8dc2e419dcac090740ca02f274604b276144201be263
+context_sha256: f3aee53747232d7c18eceecf33421717fe382c64e130385a84bab846c6f174f4
+generated_at: 2026-12-19T12:21:58.965661+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/session.spec.ts
 
 ## Purpose
-Unit tests for the core session store in `src/infrastructure/session.ts`, which tracks who is signed in and what they may do. What actually proves a session belongs to the registered credential (covered by `account`'s own specs), so these tests use a test credential and check that `isAuth` means "a held session AND a viewer".
+Vitest unit spec for the core session store in `src/infrastructure/session.ts`, which tracks who is signed in and what they may do. It doesn't test how a session is proven. That belongs to the registered credential, covered in `account`'s own specs. The spec uses a test credential instead.
 
 ## Key elements
-- `VIEWER`: a sample customer (`id: 'u1'`, `role: 'customer'`) used as the known visitor.
-- `RULES`: packed ability rules in which the customer may `read` `Translation` (tenant scope only; platform is empty).
-- `beforeEach`: installs a fresh Pinia (`setActivePinia(createPinia())`) so each test gets an isolated store.
-- Test group **no credential registered**: with no credential, `setViewer(VIEWER, RULES)` leaves `hasSession` and `isAuth` false, and `can('read', 'Translation')` is false.
-- Test group **credential that holds a session**:
-  - After `signInForTest()`, `isAuth` becomes true only once a viewer is set. `can()` then answers from the published rules: `read` is allowed and `update` is not.
-  - A credential registered after the store was created flips `hasSession` to true. `registerSessionCredential(undefined)` flips it back to false.
+- `VIEWER` is a sample customer viewer (`id: 'u1'`, role `customer`).
+- `RULES` is a packed rule set. The tenant scope allows `read` on `Translation`, and the platform scope is empty.
+- `beforeEach` installs a fresh Pinia with `setActivePinia(createPinia())`, so every test starts with a new store.
+- **No credential registered:** setting a viewer alone leaves `hasSession` and `isAuth` false and `can(...)` false.
+- **Credential holding a session:**
+  - `isAuth` becomes true only once a viewer is set. `can('read', 'Translation')` is then true and `can('update', 'Translation')` is false.
+  - `hasSession` follows a credential registered later. It flips to true after `signInForTest()` and back to false after `registerSessionCredential(undefined)`, with no new store.
   - `setViewer()` with no arguments clears the viewer and its rules together.
-  - `signalExpired()` and `signalAbilitiesChanged()` each bump their counters (`expiredSignal`, `abilitiesSignal`) to 1.
+  - `signalExpired()` and `signalAbilitiesChanged()` bump `expiredSignal` and `abilitiesSignal` to 1. These are the two signals the shell watches.
 
 ## Relationships
-- `tests/support/unit/fake-session.ts` provides `signInForTest()`, which registers the test credential that makes the store hold a session.
+- Imports `signInForTest` from `tests/support/unit/fake-session.ts`. It registers the test credential that makes the store report a held session.
 
 ## Notes
-- The store and `registerSessionCredential` are imported from `@/infrastructure/session.ts`, the code under test.
-- `hasSession` is reactive to credential registration: it changes without recreating the store.
-- Some tests deliberately call `signInForTest()` after the store is created, or not at all, to check both orderings.
-- Credential state is module-level (registered via `registerSessionCredential`) rather than per-Pinia. These tests do not reset it explicitly except in the test that unregisters it. The file does not show whether the support helper handles cleanup between tests.
+- `isAuth` means a held session and a known viewer, whichever module holds the session.
+- Because the store is recreated for each test, a credential registered in one test could leak into the next. The spec doesn't reset it except in the test that calls `registerSessionCredential(undefined)`. The credential registry isn't visibly cleared in `beforeEach`, so check `fake-session.ts` for how that is handled.

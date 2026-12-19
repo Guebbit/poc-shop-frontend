@@ -1,31 +1,31 @@
 ---
 source: src/infrastructure/http/idempotency.ts
-source_sha256: 9e86c9d716d833da3c36e04a1ee4f008a8f55ce5ff4abb2032329d301b7cf5c6
-context_sha256: 881d33ffc737d6f4c1783401a2ca6352dbfc6971ad29144a26fe8764ed52b047
-generated_at: 2026-12-14T09:57:53.634800+00:00
+generated_at: 2026-12-19T11:01:57.137323+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/infrastructure/http/idempotency.ts
 
 ## Purpose
-Client-side helper for sending write requests with a reusable `Idempotency-Key` header, one key per user intent. A key is kept only while the first attempt may still be running or never arrived (lost connection, or `409 IDEMPOTENCY_IN_FLIGHT`). After any answer, including a 5xx, a fresh key is minted, because the API stores every answer and replays it for the same key, so resending a key after a fault would replay the fault.
+Manages one reusable `Idempotency-Key` per user intent for guarded write requests. A UUID is minted up front and reused only while the first attempt may still be running or never arrived (lost connection, or `409 IDEMPOTENCY_IN_FLIGHT`). After any answer, including a 5xx, a fresh key is minted. The API stores and replays every answer for a given key, so resending a key after a fault would replay that fault. It follows the same header-merge shape as `withAntibotToken` (`src/infrastructure/http/antibot.ts`).
 
 ## Key elements
-- `IDEMPOTENCY_KEY_HEADER`: the header name (`'Idempotency-Key'`) that the paired backend's `idempotency` middleware reads.
-- `IdempotencyKeyKeeper`: interface holding one intent's key.
-  - `withKey(options?)`: returns a shallow copy of the axios config with the current key merged into `headers`, keeping any headers already set (e.g. an antibot token).
-  - `settle(error?)`: mints a new key on success (no error) or when `keepsIdempotencyKey(error)` is false. Otherwise it keeps the key.
-- `useIdempotencyKey()`: creates a keeper with a `crypto.randomUUID()` key minted immediately, stored in a Vue `ref`. Use one per distinct intent (a signup, a payment step, a contact-form submission).
-- `IdempotencyKeysBySubject` / `useIdempotencyKeys()`: a lookup with `forSubject(subject)` that lazily creates and caches one keeper per subject string. It is for operations performed on many records, so a key kept for record A is never sent on a call about record B (the API refuses that as a reused key on a different request).
-- `sendKeyed(keeper, call, options?)`: runs `call(keeper.withKey(options))`, then calls `keeper.settle()` on success or `keeper.settle(error)` on failure, and rethrows the error. It returns the call's own promise result.
+- `IDEMPOTENCY_KEY_HEADER`: the header name, `'Idempotency-Key'`, which the backend's `idempotency` middleware reads.
+- `IdempotencyKeyKeeper` (interface): holds one intent's key.
+  - `withKey(options?)` returns a shallow copy of the axios config with the current key added to `headers`. Headers the caller already set, such as an antibot token, are kept.
+  - `settle(error?)` mints a fresh key on success (no error) or when `keepsIdempotencyKey(error)` is false. Otherwise it keeps the key.
+- `useIdempotencyKey()`: creates a keeper with a key minted immediately via `crypto.randomUUID()`, stored in a Vue `ref`. Create one per distinct user intent, and hold it for as long as retries of that intent should share a key.
+- `IdempotencyKeysBySubject` / `useIdempotencyKeys()`: a lookup, `forSubject(subject)`, that lazily creates and caches one keeper per subject string. It is meant for an operation applied to many records.
+- `sendKeyed(keeper, call, options?)`: calls `call(keeper.withKey(options))`, then settles the keeper (`settle()` on success, `settle(error)` on failure). It returns the call's own result and rethrows the original error.
 
 ## Relationships
-- `src/modules/cart/idempotent-calls.ts`: a neighbor in the dependency graph. This file's own code does not reference it, so it is most likely a consumer of the keeper helpers.
-- `src/infrastructure/utils/logger.ts`: a graph neighbor, but this file does not import or use it.
+- Imports `keepsIdempotencyKey` from the errors utilities (`errors.ts` under `infrastructure/utils`) to decide whether a failed attempt keeps its key.
+- Uses the `AxiosRequestConfig` type from axios and `ref` from Vue.
+- Its header merge mirrors `withAntibotToken` and the `orvalMutator`'s header merging.
+- `src/infrastructure/utils/logger.ts` is listed as a graph neighbor, but this file has no visible interaction with it.
 
 ## Notes
-- Keepers are not shared automatically. Callers must hold one for as long as retries of the same intent should reuse the same key.
+- Use one keeper per intent. For an operation on many records, use `useIdempotencyKeys().forSubject(...)`. A single shared keeper could carry record A's kept key into a call about record B, and the API refuses a reused key on a different request.
 - `sendKeyed` is for writes that only need "send, then settle". A write that re-reads after a failure should settle its own keeper instead.
-- `withKey` spreads `options.headers` as a plain object, with an ESLint suppression noting that `orvalMutator` merges headers the same way.
-- The decision to keep a key after a failure is delegated to `keepsIdempotencyKey`, imported from the errors utility module.
+- An `eslint-disable` on the header spread is deliberate: spreading `AxiosHeaders` copies its own enumerable entries, the same way `orvalMutator` does.
+- The module's doc comment points to a backend idempotency design document for the reasoning behind this behavior.

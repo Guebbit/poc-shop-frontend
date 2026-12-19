@@ -1,49 +1,48 @@
 ---
 source: scripts/design-policy.ts
 source_sha256: a7c3a3181cd87ad9ff13cf1687ca0803feec2f69ee5de9f263696a5f9ea41e02
-context_sha256: f1858751691262ef4c799ecde2afdf2ae7033fbc36d0e599d099e3c10e9866ea
-generated_at: 2026-12-14T09:33:35.506530+00:00
+context_sha256: 1270a4e0f537427928c883ae5eaa1792aa6b652597043edf3290cc27bc2028ad
+generated_at: 2026-12-19T10:49:27.791206+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/design-policy.ts
 
 ## Purpose
-The single place for the design lint rules' tunable settings. It is pure data: it imports only the theme's colour maps, so specs can load it without a browser. `eslint.config.ts` reads it (through `scripts/eslint/design-config.ts`), as do the `local/*` design rules and the design specs under `tests/`. The file's header points to `docs/understand/design-system.md` for what each knob means.
+Single source of truth for the design lint rules' tunable settings. It is pure data: it imports only the theme's colour maps from `src/ui/vuetify/theme`, so design specs can load it without a browser. It is consumed by `eslint.config.ts` (via `scripts/eslint/design-config.ts`), the `local/*` design rules, and the specs under `tests/`. The header points to `docs/understand/design-system.md` for what each knob means and how to change it.
 
 ## Key elements
-- **`DesignSeverity`** – type, `'error' | 'off'`. Every check is set to `error`, because CI's `--max-warnings 0` turns warnings into errors anyway.
-- **`themeColorNames()`** – returns the set of colour names a template may use. It is derived from the theme, not listed by hand, and combines:
-  - the light theme's declared keys;
-  - Vuetify's default colours;
-  - `lighten-N` / `darken-N` variants for each family in `VARIATION_FAMILIES`;
-  - an `on-*` variant of each name.
-- **`AmbiguousUtility`** – interface (`pattern`, `restrict`, `message`) for class names that both Vuetify and Tailwind generate with different meanings.
-- **`RestrictedClass`** – interface (`pattern`, `message`) for a refused class pattern.
-- **`DESIGN_POLICY`** – the `as const` config object:
-  - `rootFontSize` (16), used for rem-to-px canonicalisation.
-  - `colorKeywords`: `transparent`, `currentcolor`, `inherit`.
-  - `severity`: one entry per check (canonical, conflicting, deprecated, duplicate, hoverOnly, mobileStrategy, restricted, themeToken, unknown classes).
-  - `vuetifyOwnedClasses`: currently only `elevation-N`.
-  - `ambiguousUtilities`: `w-`/`h-` percentages, `h-screen`, `order-first`/`order-last`, `align-baseline`, `text-wrap`, and `bg-black|white|transparent`. The last one has `restrict: false`.
-  - `restrictedClasses`: ordered refusals for `vh` arbitrary values, `white`/`black` colour utilities, z-index of 100 or more, `hover:`-only cues, `transition-all`, `outline-none`/`outline-0`, and any other arbitrary `[...]` value.
-  - `mobileStrategy`: tag and binding names for `v-dialog` (`fullscreen`), the data-table tags, the single allowed table owner `src/ui/organisms/DataTable.vue`, `v-table`, and the `focusable-scroll` directive.
-  - `cssInvasiveness`: `localZIndexMax` (9) and `disallowedUnits` (`vh`).
+- `DesignSeverity` – type `'error' | 'off'`. Every design check is set to `error`, because CI's `--max-warnings 0` turns warnings into errors anyway.
+- `themeColorNames()` – returns the set of colour names a template may use, derived from the theme. It combines:
+  - the keys of `light.colors` (excluding `on-*`);
+  - `VUETIFY_DEFAULT_COLORS`;
+  - `lighten-N` / `darken-N` variants for each of `VARIATION_FAMILIES`, with step counts taken from `variations`;
+  - an `on-*` colour for each name, plus any `on-*` keys the theme declares.
+- `AmbiguousUtility` / `RestrictedClass` – interfaces for the two kinds of class rules. An ambiguous utility has `pattern`, `restrict` and `message`. A restricted class has `pattern` and `message`.
+- `DESIGN_POLICY` – the `as const` policy object:
+  - `rootFontSize` (16): rem-to-px conversion for the canonicaliser.
+  - `colorKeywords`: `transparent`, `currentcolor` and `inherit`, which the colour-literal check lets through.
+  - `severity`: a level for each check (canonical, conflicting, deprecated, duplicate, hover-only, mobile strategy, restricted, theme token and unknown classes).
+  - `vuetifyOwnedClasses`: currently only `^elevation-\d{1,2}$`.
+  - `ambiguousUtilities`: names that Vuetify and Tailwind both generate with different meanings. Examples are `w-`/`h-` percentages, `h-screen`, `order-first`/`order-last`, `align-baseline`, `text-wrap` and `bg-black|white|transparent`. All are restricted except the `bg-*` entry.
+  - `restrictedClasses`: refused patterns, evaluated first match wins. They cover `vh` arbitrary values, `white`/`black` colours, z-index of 100 or more, touch-unsafe `hover:` cues, `transition-all`, `outline-none`/`outline-0`, and a catch-all for any arbitrary `[` value.
+  - `mobileStrategy`: tag and binding names for `local/mobile-strategy`. It requires `v-dialog` to bind `fullscreen`, restricts data tables to `src/ui/organisms/DataTable.vue`, and requires `v-table` to use the `focusable-scroll` directive.
+  - `cssInvasiveness`: `localZIndexMax` (9) and `disallowedUnits` (`vh`) for the CSS audit.
   - `tailwindEntryPoint`: `src/styles/main.css`.
-  - `colorProps`: Vuetify props that take a theme colour (`color`, `bg-color`, `base-color`, and so on).
-- **`CSS_NAMED_COLORS`** – `ReadonlySet<string>` of the CSS Color Module Level 4 named colours, in lower case. A string that is exactly one of these counts as a colour literal.
+  - `colorProps`: Vuetify props that take a theme colour (`color`, `bg-color`, `base-color`, `active-color`, `slider-color`, `track-color`, `icon-color`).
+- `CSS_NAMED_COLORS` – a `ReadonlySet` of the lower-case CSS Color Level 4 named colours. A string that exactly matches one is treated as a colour literal.
 
 ## Relationships
-- **`src/ui/vuetify/theme.ts`** – the only import. `themeColorNames()` uses `light`, `variations`, `VARIATION_FAMILIES` and `VUETIFY_DEFAULT_COLORS` from it.
-- **`eslint.config.ts`** and **`scripts/eslint/design-config.ts`** – consume the policy to configure the design lint.
-- **`scripts/eslint/index.ts`, `mobile-strategy.ts`, `theme-token.ts`** – the `local/*` rules that read these settings. `mobile-strategy.ts` uses `mobileStrategy`, and `theme-token.ts` is tied to colour names, `colorProps` and colour literals.
-- **`scripts/audit/css-invasive/scan.ts`** – uses the `cssInvasiveness` thresholds.
-- **`tests/cross-cutting/design-tokens.spec.ts`** – compares `themeColorNames()` with the set Vuetify itself computes.
-- **`tests/cross-cutting/utility-collisions.spec.ts`** – checks `ambiguousUtilities` against the real set of colliding utilities.
+- `src/ui/vuetify/theme.ts`: supplies `light`, `variations`, `VARIATION_FAMILIES` and `VUETIFY_DEFAULT_COLORS`, which `themeColorNames()` builds on.
+- `eslint.config.ts` and `scripts/eslint/design-config.ts`: the config reads the policy. `eslint.config.ts` reaches it through `design-config.ts`.
+- `scripts/eslint/mobile-strategy.ts` and `scripts/eslint/theme-token.ts`: the `local/mobile-strategy` and theme-token rules take their settings from `mobileStrategy`, `colorProps`, `CSS_NAMED_COLORS` and `themeColorNames()`.
+- `scripts/audit/css-invasive/scan.ts`: uses the `cssInvasiveness` thresholds.
+- `tests/cross-cutting/design-tokens.spec.ts`: compares `themeColorNames()` with the set Vuetify computes, so a Vuetify upgrade that changes generated colours fails there.
+- `tests/cross-cutting/utility-collisions.spec.ts`: computes the real set of colliding utilities and holds `ambiguousUtilities` to it.
 
 ## Notes
-- In `restrictedClasses`, the first match wins. Specific refusals must come before the catch-all arbitrary-value `\[` pattern.
-- A legitimate one-off class is allowed with `eslint-disable-next-line better-tailwindcss/no-restricted-classes -- <why>`. A recurring value should instead become a token in `@theme` in `src/styles/main.css`.
-- `ambiguousUtilities` reflects the last measurement of Vuetify's utilities against `main.css`. The spec holds it to the real set.
-- Radius names are deliberately not listed. `main.css` gives Tailwind's radius scale Vuetify's values.
-- Tailwind's shadow namespace is wiped, so `elevation-N` is the sanctioned way to a theme-following shadow.
+- The `restrictedClasses` order matters. The first match wins, so the catch-all `\[` entry stays last.
+- A genuine one-off can bypass a restriction with `eslint-disable-next-line better-tailwindcss/no-restricted-classes -- <why>`.
+- Tokens added to `@theme` in `src/styles/main.css` become legitimate classes without changing this file.
+- The radius scale is deliberately absent from `ambiguousUtilities`, because `main.css` gives Tailwind's radius scale Vuetify's values.
+- The file is a sibling of `module-manifest.ts`, which `eslint.config.ts` also imports.

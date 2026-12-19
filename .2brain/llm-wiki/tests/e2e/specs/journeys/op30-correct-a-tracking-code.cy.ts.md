@@ -1,35 +1,38 @@
 ---
 source: tests/e2e/specs/journeys/op30-correct-a-tracking-code.cy.ts
-generated_at: 2026-12-14T14:15:07.967845+00:00
+source_sha256: 0834362860c6b1af0eedaf041fd20934bb55fc45b54d9cd06d90f2866621edb5
+context_sha256: 2005bfd44ba21b74d75809dd077d671c3a7762dc0964821f08822ce4a14ad40e
+generated_at: 2026-12-19T12:07:06.554896+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/op30-correct-a-tracking-code.cy.ts
 
 ## Purpose
-A Cypress end-to-end journey (OP30) covering partial shipping and tracking-code correction. A warehouse user starts a paid two-unit order and exercises the ship dialog: cancelling, invalid quantities, shipping one unit under a typo'd tracking code, correcting that code, and hitting a stale dialog when someone else ships the rest. It then delivers both parcels, corrects a delivered parcel's code, and checks that the buyer sees only the corrected code. The file declares `// requires-module: account, delivery, orders`.
+A Cypress end-to-end journey (OP30) covering partial shipment and tracking-code correction. A warehouse user starts a paid two-unit order and exercises the ship dialog: cancel, invalid quantities, shipping one unit under a typo'd tracking code, correcting that code, and handling a stale dialog when the rest ships elsewhere. After both parcels are delivered, it checks that tracking controls remain and that a delivered parcel's code can still be corrected. Finally it confirms the buyer sees only the corrected code. The file declares `// requires-module: account, delivery, orders`.
 
 ## Key elements
-- `TYPO`, `FIXED`, `SECOND`, `SECOND_FIXED`: the tracking codes used (the typo, its correction, the second parcel's code, and that code's correction after delivery).
-- `FulfillmentLike` / `AuditListLike`: minimal local types for the fulfillment (fulfillment orders and shipments) and audit rows this test reads.
-- `fulfillmentOf(orderId)`: helper that calls the admin API `GET /orders/:id/fulfillment-orders` and `GET /orders/:id/shipments`, then returns both lists. It throws if either read returns nothing.
-- A single `it` in `describe('OP30 · …')`. `beforeEach` visits `/en`, restores state, then visits `/en` again. The `it` is split into steps:
-  - Start the order and open the ship dialog.
-  - Cancel: no shipment is written and the order status stays `processing`.
-  - Quantities of 3 and then 0: `ship-lines-invalid` is shown and `ship-submit` is disabled.
-  - Ship 1 unit with the typo: the order becomes `partially_fulfilled`, and a `delivery.shipment-shipped` email mentioning the typo and "more items will follow" arrives.
-  - Correct the code: the save button stays disabled until the value changes. The shipment shows the new code, an `admin.shipment.tracking_edited` audit row appears, and a "tracking code of your shipment changed" email mentions the fixed code.
-  - Stale dialog: the dialog is opened, the remaining item is shipped through the API, and submitting then shows `ship-items-error` while the dialog stays open and there are 2 shipments.
-  - Mark both parcels delivered, then check that each still has a tracking input.
-  - Correct the delivered second parcel through `PATCH /delivery/shipments/:id` as `warehouse`.
-  - Log in as the buyer and check that every `shipment-tracking` element shows the corrected code and none contains the typo.
+- **`TYPO`, `FIXED`, `SECOND`, `SECOND_FIXED`**: the tracking codes used (`TRK-OP3O`, `TRK-OP30`, `TRK-OP30-B`, `TRK-OP30-C`).
+- **`FulfillmentLike` / `AuditListLike`**: minimal local types for the fulfillment orders, shipments and audit rows the test reads.
+- **`fulfillmentOf(orderId)`**: helper that calls the admin API for `/orders/:id/fulfillment-orders` and `/orders/:id/shipments`. It returns both as one object and throws if either read returns nothing.
+- **The single `it` in `describe('OP30 …')`**: the whole story, split into `cy.step` stages:
+  - Start the order as `warehouse`.
+  - Cancel the dialog and assert no shipment was written and the status is still `processing`.
+  - Enter quantity 3, then 0, and assert `ship-lines-invalid` shows and `ship-submit` is disabled.
+  - Ship 1 unit with `TYPO`. Assert "Partly shipped", one shipment row, `partially_fulfilled`, and an email matched by the `delivery.shipment-shipped` template that mentions the typo and "more items will follow".
+  - Correct the code to `FIXED`. Assert the save button is disabled until the value changes, the API holds the new code, an `admin.shipment.tracking_edited` audit row exists (polled with `eventually`), and the buyer gets a "tracking code of your shipment changed" email.
+  - With the dialog open, ship the remainder via the admin API, then submit. Assert an error shows, the dialog stays open and there are 2 shipments.
+  - Mark both parcels delivered, then assert two tracking inputs remain.
+  - PATCH the delivered second shipment to `SECOND_FIXED` as `warehouse`.
+  - Log in as `user` and assert order-page tracking shows `FIXED` and never `TYPO`.
 
 ## Relationships
-- `tests/support/e2e/steps.ts`: supplies `eventually`, used to poll the audit list until the tracking-edited action appears.
-- `scripts/e2e/mail-filters.ts`: supplies `byTemplate`, which filters mail by the `delivery.shipment-shipped` template.
-- `scripts/e2e/mail-message.ts`: supplies `mailMentions`, which checks mail bodies for the codes and the "more items will follow" text.
+- `tests/support/e2e/steps.ts`: provides `eventually`, used to poll the audit list.
+- `scripts/e2e/mail-filters.ts`: provides `byTemplate`, used to match the shipped email by its template name.
+- `scripts/e2e/mail-message.ts`: provides `mailMentions`, which checks mail bodies for the tracking codes and phrases.
+- It also relies on custom Cypress commands defined elsewhere (`restore`, `subjectId`, `loginAs`, `logout`, `apiAs`, `accountOf`, `emailTo`, `step`).
 
 ## Notes
-- The timeline is deliberately not checked for the typo. It keeps what was true when the parcel left, so only the `shipment-tracking` elements are asserted.
-- The stale-dialog step ships the rest through the admin API while the UI dialog is open. The second parcel therefore gets its code from the API, not from the dialog.
-- The first correction is made through the UI. The delivered-parcel correction is made through the API as `warehouse`, and the test then checks the result with `fulfillmentOf`.
+- The seeded `order.paid` subject is restored in `beforeEach` (`cy.restore()` between two `/en` visits).
+- The final typo check covers only `shipment-tracking` elements, not the timeline. A comment says the timeline keeps what was true when the parcel left.
+- The second shipment is created and corrected through the API, not the UI.

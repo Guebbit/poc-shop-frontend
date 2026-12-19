@@ -6,58 +6,78 @@ tags:
 type: module
 module: src/modules/orders/
 files: 65
-updated: 2026-12-14T15:19:16.043478+00:00
+updated: 2026-12-19T12:40:02.861846+00:00
 ---
 
 # src/modules/orders/
 
 ## Purpose
 
-The `orders` module owns a customer's own order history and the staff/admin screens for viewing and editing orders. It also owns the purchase hold: a pause on a buyer's checkout, which can be placed automatically after repeated cancellations or by staff. Rules that decide an order's status live behind the API, not here. The frontend renders what the server allows, mostly through the order's `actions` flags.
+The `orders` module is the frontend for the order lifecycle. It covers order list and detail pages, the order timeline and notes, and staff corrections to billing and shipping addresses. It also covers invoice and credit-note downloads, reorder, CSV export and cancellation. In addition, it owns purchase holds, which pause a buyer's checkout, whether placed automatically after repeated cancellations or by staff. It includes the staff "held accounts" list and the buyer-facing hold notice. The module declares wiring only. The rules that decide an order's status live behind the API.
 
 ## Key parts
 
-- **Manifest and wiring** (`module.ts`, `routes.ts`, `index.ts`, `response-schemas.ts`): `module.ts` registers routes, nav entries, slot components, audit/event targets, staff tours, schemas and locale loaders. `routes.ts` pairs lazy-loaded views with `meta` access rules. `index.ts` is the public barrel for sibling modules. `response-schemas.ts` also covers the backend `invoicing` operations (invoice and credit-note downloads), since `invoicing` has no frontend module.
-- **Stores** (`store.ts`, `purchase-holds-store.ts`, `own-purchase-hold-store.ts`, `held-accounts-badge-store.ts`): `useOrdersStore` uses the toolkit's CRUD helper for record caching and lists, plus hand-written actions for the timeline, notes and credit notes. The other stores cover the staff held-accounts list with `placeHold` and `liftHold`, the signed-in buyer's own hold (read from `GET /account`), and the nav badge count. The badge count is a separate store because it runs in the shell's entry chunk.
-- **Components** (`components/`):
-  - Staff correction forms: `ShippingAddressForm.vue` and `BillingAddressForm.vue`. The owning page shows each only while the order's `actions` flag allows it.
-  - `OrderTimeline.vue`: the order history, with server-side visibility rules and staff notes.
-  - Purchase-hold UI: `PurchaseHoldNotice.vue` (buyer-facing notice) and `UserPurchaseHoldDialog.vue` (staff input dialog, where the parent page does the write).
-  - Legal and privacy slot contributions: `OrdersPrivacyItem.vue` and `OrdersTermsItem.vue`.
-- **Composables** (`composables/`): `use-address-correction-form.ts` (shared plumbing for the two address forms), `use-order-documents.ts` (invoice and credit-note PDFs), `use-order-hero.ts` (hero texts for order-detail pages), `use-account-picker.ts` (buyer search on the "New order" form), and `use-held-accounts-badge.ts`.
-- **Domain** (`domain/`): pure rules with no Vue, Pinia or axios. They cover timeline-row formatting, interpreting reorder results, classifying export refusals, and a guard that tells an `Order` from an `OrderListItem`. `domain/index.ts` is the entry point.
-- **Helpers** (`enums.ts`, `schemas.ts`): `enums.ts` re-exports generated API enums because `.vue` files may not import `@api`. `schemas.ts` holds the Zod schemas for order and address forms.
-- **Tests** (`tests/`): Vitest specs for stores, forms and the badge. Cypress specs under `tests/e2e/` cover a11y, roles, resilience, keyboard behaviour, held accounts, and visual regression. `tests/lighthouse.ts` holds the module's Lighthouse case.
+- **Manifest and routing**
+  - `module.ts` registers routes, navigation entries, audit/event targets, slot components, staff tours, response schemas and locale loaders with the app's module registry.
+  - `routes.ts` is the route table. It lazy-loads each view and carries `meta` (`access`, optional `can`, `title`) that the router guard enforces.
+  - `index.ts` is the public barrel for sibling modules.
+  - `enums.ts` re-exports generated API enums for `.vue` files, which may not import `@api` directly.
+- **Stores (Pinia)**
+  - `store.ts` defines `useOrdersStore`. It uses the toolkit's `useStructureCrudApi` for record caching, lists and CRUD, and adds hand-written actions for the timeline, notes, credit notes and similar endpoints.
+  - `purchase-holds-store.ts` backs the staff held-accounts list, with `placeHold` and `liftHold`.
+  - `own-purchase-hold-store.ts` holds the signed-in buyer's own `purchaseHold`, which this module adds to `GET /account`.
+  - `held-accounts-badge-store.ts` holds the nav-badge count. It is separate from the list store because the badge runs in the shell's entry chunk and the list store must stay in the orders route chunk.
+- **Components (`components/`)**
+  - `OrderTimeline.vue` shows order history, paged. The server decides which rows each caller may read.
+  - `BillingAddressForm.vue` and `ShippingAddressForm.vue` are staff correction forms. The owning page renders them only when the order's `actions.correctBilling` or `actions.correctAddress` is open.
+  - `PurchaseHoldNotice.vue` is the buyer's checkout-paused banner. `UserPurchaseHoldDialog.vue` collects an end date and note for a hold, and the parent page performs the write.
+  - `OrdersPrivacyItem.vue` and `OrdersTermsItem.vue` contribute entries to the `privacy-sections` and `terms-sections` slots. They describe the legal text the operator must write and are not the text itself.
+- **Composables (`composables/`)**
+  - `use-address-correction-form.ts` is shared plumbing for the two address forms.
+  - `use-order-documents.ts` bundles invoice and credit-note downloads.
+  - `use-order-hero.ts` supplies the hero texts for order-detail pages.
+  - `use-account-picker.ts` powers the buyer picker on the "New order" form.
+  - `use-held-accounts-badge.ts` supplies the held-accounts nav count.
+- **Domain (`domain/`)** is pure rules with no Vue, Pinia or axios, exported through `domain/index.ts`.
+  - `timeline.ts` turns timeline rows into a title and detail line.
+  - `reorder.ts` reads the server's per-line merge results to report which products were not added cleanly.
+  - `export-refusal.ts` classifies a rejected CSV export.
+  - `whole-order.ts` tells a full `Order` from an `OrderListItem`.
+- **Contracts and validation**
+  - `response-schemas.ts` holds contract-validation schemas for the REST operations the route table attributes to the backend `orders` and `invoicing` modules. `invoicing` has no frontend module, so its invoice and credit-note downloads are registered here.
+  - `schemas.ts` holds the Zod schemas for the order edit, order creation and address-correction forms.
+- **Tests (`tests/`)**
+  - Vitest specs cover the stores, forms, the held-accounts view and the badge.
+  - Cypress e2e specs live in `tests/e2e/`: accessibility, failure paths, held accounts, keyboard, roles, resilience, visual regression and general orders flows.
+  - `lighthouse.ts` declares the module's Lighthouse case.
 
 ## How it connects
 
-The dependency graph lists these neighbours. Only some relationships are stated in the evidence:
-
-- **`src/modules/users/`**: `use-account-picker.ts` searches accounts through `POST /users/search` via `searchUsers`.
-- **`src/modules/account/`**: the module adds a `purchaseHold` member to `GET /account`. The account module's profile store drops that member, so `own-purchase-hold-store.ts` reads it.
-- **`src/modules/delivery/`**: the dialogs on the order page are hosted for the delivery module, and `keyboard.cy.ts` tests them.
-- **`src/infrastructure/`**: the module uses the shared toolkit (`useStructureCrudApi`, shared badge refresh triggers) and the shared e2e helpers (`sweepA11y`, `sweepVisual`, `actionTable`).
-- **Privacy and terms pages**: the module contributes items to the `privacy-sections` and `terms-sections` slots, so a build without it lists none of them.
-
-The remaining listed neighbours (`cart`, `inventory`, `payments`, `returns`, `shop`, `scripts/`) are not described in the evidence beyond the reorder rule in `domain/reorder.ts`, which reads the server's per-line merge results.
+- **`src/infrastructure/` and the toolkit:** The stores and manifest build on shared infrastructure. Examples are `useStructureCrudApi`, the `AppModule` registry in `@/kernel/registry`, the generated `@api` client and `orvalMutator`.
+- **`src/modules/account/`:** The orders module adds a `purchaseHold` member to `GET /account`. The account profile store drops such members, so `own-purchase-hold-store.ts` reads it directly.
+- **`src/modules/users/`:** `use-account-picker.ts` searches accounts through `POST /users/search` for the "New order" form.
+- **`src/modules/delivery/`:** The order page hosts dialogs for the delivery module. `tests/e2e/keyboard.cy.ts` covers their keyboard behavior.
+- **`cart`, `payments`, `returns`, `inventory`, `shop`:** These are listed as dependency-graph neighbours. The supplied evidence doesn't describe specific code-level relationships, except that reorder results come from the server as per-line merge results.
+- **`scripts/` and `scripts/audit/`:** These are connected in the graph. The evidence doesn't say how.
+- **Shared test helpers:** The Cypress specs pass case lists to shared runners (`sweepA11y`, `sweepVisual`, `actionTable`). The module keeps its own lists so deleting the module also deletes its coverage.
 
 ## Where to start
 
-- `module.ts`: shows everything the module registers (routes, nav, slots, schemas) in one place.
-- `store.ts`: the core data layer for orders. Read it with `routes.ts` to see how the views reach it.
+- `module.ts` shows everything the module contributes to the app: routes, nav, slots and schemas.
+- `store.ts` is the central data layer for orders. Read it next, then `domain/timeline.ts` for a small example of the pure-rules style.
 
 ## Connected modules
 ```mermaid
 flowchart LR
     m_src_modules_orders["src/modules/orders/"]
-    m_scripts["scripts/<br/>71 files"]
+    m_scripts["scripts/<br/>79 files"]
     m_scripts_audit["scripts/audit/<br/>40 files"]
     m_src_infrastructure["src/infrastructure/<br/>54 files"]
     m_src_modules_account["src/modules/account/<br/>113 files"]
     m_src_modules_cart["src/modules/cart/<br/>89 files"]
     m_src_modules_delivery["src/modules/delivery/<br/>30 files"]
     m_src_modules_inventory["src/modules/inventory/<br/>46 files"]
-    m_src_modules_payments["src/modules/payments/<br/>60 files"]
+    m_src_modules_payments["src/modules/payments/<br/>61 files"]
     m_src_modules_returns["src/modules/returns/<br/>34 files"]
     m_src_modules_shop["src/modules/shop/<br/>22 files"]
     m_src_modules_users["src/modules/users/<br/>34 files"]
@@ -80,15 +100,15 @@ flowchart LR
 ## Files
 - `src/modules/orders/components/BillingAddressForm.vue` — A form that lets staff correct the billing address (name, street, city, zip, country, phone, VAT number) an order is invoiced to. The server cancels and reissues any invoice already issued, so submitting this form is the whole correction. There is no second step. The form doesn't decide when it is available. The owning page renders it only while the order's `actions.correctBilling` is open. If the server still refuses (for example, retention erased the order), the error is shown in place.
 - `src/modules/orders/components/OrderTimeline.vue` — Vue SFC that shows an order's history on the order page: one line per event, newest first, paged with a "show older" button. The server decides which rows the caller may read, so the component does no filtering. Staff get every row with the actor and any note text. Buyers get only buyer-visible rows and never an actor. Staff with `update:Order` can also add staff notes and remove the text of existing notes.
-- `src/modules/orders/components/OrdersPrivacyItem.vue` — A small Vue component that the `orders` module contributes to the `privacy-sections` slot. It adds one list item to the red box on the privacy page. That item covers the purchase hold, which is a pause on a buyer's checkout. The pause is either automatic, after repeated cancellations, or placed by staff. The slot contribution means a build without the `orders` module lists none of it.
+- `src/modules/orders/components/OrdersPrivacyItem.vue` — Supplies the `orders` module's entry for the red box on the privacy page. It covers the purchase hold, which is a pause on a buyer's checkout. The pause is either automatic after repeated cancellations or placed by staff. The component is contributed to the `privacy-sections` slot as a single list item, so a build without the `orders` module shows none of it. It holds a description of the legal text to write, not the legal text itself.
 - `src/modules/orders/components/OrdersTermsItem.vue` — A small Vue single-file component that contributes the orders module's entry to the red box on the terms page. The entry covers the pause on new orders after repeated cancellations. It is meant to be contributed to the `terms-sections` slot as list items, so a build without the `orders` module shows none of it. The file holds only a description of the legal text the operator must write, not the final text.
-- `src/modules/orders/components/PurchaseHoldNotice.vue` — A Vue single-file component that tells the signed-in buyer their checkout is paused. It shows the reason, the end date, any staff note, and a way to contest the hold (the file cites GDPR Art. 22(3)). It renders nothing when no hold is in force. It loads the buyer's own record itself, so host pages need no hold logic.
+- `src/modules/orders/components/PurchaseHoldNotice.vue` — A warning banner telling the signed-in buyer that checkout is paused for their account. It shows the reason, the end date, any staff note, and how to contest the hold (GDPR Art. 22(3)). It renders nothing when no hold is in force. It loads the buyer's own hold record itself, so pages that mount it need no hold logic.
 - `src/modules/orders/components/ShippingAddressForm.vue` — A form that lets staff correct the shipping address of an unshipped order (the form a held `incorrect_address` group needs). The owning page decides when to render it, based on the order's `actions.correctAddress`. If the backend refuses the change anyway, for example because the order shipped in the meantime, the form shows the error in place.
 - `src/modules/orders/components/UserPurchaseHoldDialog.vue` — A `v-model` dialog that collects the details for pausing checkout on a single account: an end date and an optional note. The buyer reads the note along with the refusal, so the note is meant to give the reason and a way to contest it (GDPR Art. 22(3)), and the form says so. The component only collects input. The parent page performs the write.
 - `src/modules/orders/composables/use-account-picker.ts` — Vue composable that powers the buyer picker on the "New order" form. It provides debounced, search-as-you-type account options from `POST /users/search` (via `searchUsers`). Nothing is requested until `search` is called, so only a viewer who may read users should start it.
 - `src/modules/orders/composables/use-address-correction-form.ts` — Shared plumbing for the two staff address-correction forms (shipping and billing). It provides validated form state, country options, a submit handler that saves and reports the outcome, and an in-place "blocked" message for a refusal the page's own `actions` flag didn't prevent. Each form keeps its own fields and its own save call, because shipping and billing use different endpoints and bodies.
 - `src/modules/orders/composables/use-held-accounts-badge.ts` — Provides the composable that supplies the count shown on the held-accounts nav entry. That count is the number of accounts flagged for review that nobody has acted on. It comes from the held-accounts list's own total and is only loaded for a viewer who may read purchase holds. It uses the shared badge refresh triggers.
-- `src/modules/orders/composables/use-order-documents.ts` — A Vue composable that bundles an order's downloadable documents, the invoice and its credit notes. It works out which documents exist from the order's `actions` and the credit-note list. It runs the requests that fetch the PDFs and tracks loading and blocked state for each action. The page only renders what it returns.
+- `src/modules/orders/composables/use-order-documents.ts` — A Vue composable that bundles an order's downloadable documents (the invoice and its credit notes) into one API. It works out which documents exist, makes the requests that fetch the PDFs, and tracks loading and blocked state for each action. The page only renders what it returns.
 - `src/modules/orders/composables/use-order-hero.ts` — Provides the hero texts shown on every order-detail page (heading, subheading and translated status), derived from the store's current order. Each page supplies only its own fallback heading translation key.
 - `src/modules/orders/domain/export-refusal.ts` — A pure helper that classifies a rejected `GET /orders/export` request into one of the two refusals the screen has dedicated wording for. Anything else is left to the generic failure message.
 - `src/modules/orders/domain/index.ts` — Barrel file and public entry point for the Orders domain layer. Its module doc describes the layer as pure rules, lint-guaranteed to be free of Vue, Pinia, axios and every tier. The file contains no logic. It only re-exports functions and types from the sibling domain files, so consumers import from one place.
@@ -98,7 +118,7 @@ flowchart LR
 - `src/modules/orders/enums.ts` — Re-exports the runtime enum constants that the orders module's templates need from the generated API (`@api`). A `.vue` file may not import `@api` directly, so this file exposes the enums for them. They cover order lifecycle and list vocabulary: a status badge's colour, and the list's filter and sort selects.
 - `src/modules/orders/held-accounts-badge-store.ts` — Pinia store that holds the count behind the staff "held accounts" nav badge (accounts flagged for purchase-hold review). It is deliberately separate from the list's store: the badge accessor runs in the shell's entry chunk, while the list's store must stay in the orders route chunk.
 - `src/modules/orders/index.ts` — Public barrel for the Orders module. It lists everything a sibling module may import from Orders. The header comment says unused exports are allowed on purpose, because a missing export makes the next author copy the logic.
-- `src/modules/orders/module.ts` — Module manifest for the `orders` module. It registers the module's routes, navigation entries, slot components, audit/event targets, staff tours, response schemas and locale loaders with the app's module registry. The module covers a customer's own order history and the staff/admin screens that view and edit order status. The doc comment says the invariants that decide a status live behind the API, not here.
+- `src/modules/orders/module.ts` — Module manifest for the `orders` module. It registers the module's routes, navigation entries, audit/event targets, slot components, staff tours, response schemas and locale loaders with the app's module registry (`AppModule` from `@/kernel/registry`). It declares wiring only. Per the file's doc comment, the invariants that decide an order's status live behind the API.
 - `src/modules/orders/own-purchase-hold-store.ts` — A Pinia store holding the signed-in buyer's own purchase hold, which is the `purchaseHold` member that the `orders` module adds to `GET /account`. The account module's profile store keeps only the writable `Account` and drops members added by other modules. This store reads the member itself.
 - `src/modules/orders/purchase-holds-store.ts` — Pinia store backing the staff "held accounts" list. It holds one page of `GET /purchase-holds` results, the two filters, and the two write actions (`placeHold`, `liftHold`). Rows are kept as the API returned them rather than going through the toolkit's CRUD cache, since an account's standing has no id of its own. After a write, the page is reloaded.
 - `src/modules/orders/response-schemas.ts` — Declares the response-envelope schema rows used for contract validation of every REST operation that the generated route table attributes to the backend `orders` or `invoicing` modules. `invoicing` has no frontend module of its own, so its operations (invoice and credit-note downloads) are registered here.
@@ -121,7 +141,7 @@ flowchart LR
 - `src/modules/orders/tests/order-create-view.spec.ts` — Vitest suite that mounts the real `OrderCreate.vue` ("New order") page against a real memory-history router. It covers what the form refuses before sending, the exact payload for walk-in vs. account orders, who sees the account picker, where a successful create navigates, and how email prefill behaves. The store call is spied. The product and account searches are canned, since their own suites cover them.
 - `src/modules/orders/tests/order-edit-view.spec.ts` — Unit spec that mounts the real `OrderEdit.vue` page against a real memory-history router. It checks that the page gets its controls (cancel, refund, and so on) from the order's `actions`. An order that arrives from the list cache already carries `actions`, so the page offers its moves without a second fetch. It uses the same template as `product-view.spec.ts` and `wishlist-view.spec.ts`: a real router over `collectModuleRoutes(enabledModules)`, with the store's watch stubbed.
 - `src/modules/orders/tests/order-fixtures.ts` — Typed test-fixture factory for a row of the orders list, used by the `orders` module specs. It builds an `OrderListItem` shaped exactly as `GET /orders` returns it (only the table's fields), so a spec can't depend on an address or line items that the list never carries.
-- `src/modules/orders/tests/order-timeline.spec.ts` — Vitest unit spec for the `OrderTimeline` component in isolation. It checks what the component renders for staff and for buyers, and that it re-reads the history when the order changes. The store's `fetchTimeline` is stubbed, because that call is covered in `store.spec.ts`. The server does the per-caller filtering. The buyer tests therefore pass the component the rows a buyer would receive and assert that nothing extra is shown or invented.
+- `src/modules/orders/tests/order-timeline.spec.ts` — Vitest component spec for `OrderTimeline.vue` in isolation. It checks what the timeline renders for staff versus buyers, that it re-reads when the order changes, and how the staff-note form and note-withdrawal behave. The store's `fetchTimeline` is stubbed (its own call is covered in `store.spec.ts`). Per-caller filtering is the server's job, so the buyer tests pass in buyer-shaped rows and assert nothing extra is shown or invented.
 - `src/modules/orders/tests/order-view.spec.ts` — Vitest spec that mounts the real order detail page (`OrderTarget.vue`) against a real memory-history router, Vuetify and i18n. It covers the page's invoice buttons, credit-note list and download, and order number. Its header says it is scoped to line pictures coming live from `item.current` rather than a frozen `item.product.imageUrl`, with no picture for a product that has none. The visible part of the file doesn't show those picture cases. `watchOrder` is stubbed, so the store's own fetch never runs, and the order is seeded straight into the store.
 - `src/modules/orders/tests/orders-list-view.spec.ts` — Vitest suite for the `OrdersList` page (`src/modules/orders/views/OrdersList.vue`). It checks what the page decides to render and do: the New order button, the RF-reference lookup (`payments`' `OrderReferenceSearch`), the row delete/restore/permanent-delete controls, and how list rows merge into the orders store. The lookup's own behavior is tested elsewhere (`src/modules/payments/tests/order-reference-search.spec.ts` and `src/modules/payments/tests/store.spec.ts`). This suite only checks that the page mounts it.
 - `src/modules/orders/tests/override-status.spec.ts` — Vitest spec for the orders store's `overrideStatus` action, which is the operator's manual correction path for `shipped`/`delivered`. It mocks `orvalMutator` directly so the tests can inspect the raw request body. It pins two behaviors: `to` and `reason` reach the request body unchanged, and the corrected record replaces the cached one.
@@ -134,15 +154,15 @@ flowchart LR
 - `src/modules/orders/tests/schemas-i18n.spec.ts` — A Vitest spec that checks the orders module's Zod schemas and its Italian locale dictionary agree. It uses the real vue-i18n instance, with modules wired in the way `src/main.ts` does. It parses invalid values through the schemas and asserts that the messages follow the active locale. It doesn't re-prove the thunked-message mechanism. That is covered once, with an invented schema, in `tests/cross-cutting/schemas-i18n.spec.ts`. This file covers only orders-specific facts, so removing the module folder also removes this coverage.
 - `src/modules/orders/tests/schemas.spec.ts` — Vitest spec for `shippingAddressCorrectionSchema`, the staff shipping-address correction form schema in `src/modules/orders/schemas.ts`. It checks that the schema's length limits match the API contract. The limits are imported from `@api/schemas`, not hardcoded, so a contract change moves the tests with it.
 - `src/modules/orders/tests/shipping-address-form.spec.ts` — Vitest spec for the staff "correct the shipping address" form (`ShippingAddressForm`). It checks that the form starts from the order's current address, refuses an empty required field without calling the API, sends the whole address (leaving out the optional phone when empty), and blocks in place when the order's address is locked. The write itself belongs to the store, so the spec spies on it, as the sibling form specs do.
-- `src/modules/orders/tests/store.spec.ts` — Unit tests for `useOrdersStore` (`../store`). The `@api` client module is mocked directly, and the store's actions are exercised against canned responses. The file's own logic under test is `fetchInvoice`, the one call that returns a binary Blob instead of a JSON envelope. Checkout is deliberately not covered here. `POST /cart/checkout` empties the cart, so `useCartStore` owns it and `src/modules/cart/tests/store.spec.ts` tests it.
-- `src/modules/orders/tests/timeline-domain.spec.ts` — Vitest spec for the pure (non-UI) half of the order timeline. It checks the detail line each timeline entry type produces from its `data`, and that the en/it locale dictionaries name every timeline type. It also covers how an export error is mapped to a refusal reason. The tools passed in are fakes that echo their key and arguments, so the tests assert WHAT is said, not the exact wording.
+- `src/modules/orders/tests/store.spec.ts` — Vitest unit tests for `useOrdersStore` (`../store`). The `@api` client module is mocked wholesale, and the store's actions run against canned responses. The file's own doc comment says the one piece of repo-specific logic is `fetchInvoice`, whose payload is a binary Blob rather than a JSON envelope. Checkout is deliberately not covered here. `POST /cart/checkout` empties the cart, so `useCartStore` owns it and `src/modules/cart/tests/store.spec.ts` tests it.
+- `src/modules/orders/tests/timeline-domain.spec.ts` — Vitest spec for the pure (non-UI) half of the order timeline. It checks the detail line each timeline entry type produces from its `data`, and that the English and Italian dictionaries name every timeline type. It also checks how export errors map to a refusal reason. The tools are fakes that echo their key and arguments, so the tests assert what is said, not the exact wording.
 - `src/modules/orders/tests/use-account-picker.spec.ts` — Vitest unit spec for the `useAccountPicker` composable. It pins down the picker's search behavior: the request built from typed text, how a found user is shown in the options list, request debouncing for keystroke bursts, and what the list keeps after failed or empty searches. `@api` is mocked at the client call (`searchUsers`), so assertions are made on the request the composable builds.
 - `src/modules/orders/tests/user-purchase-hold-dialog.spec.ts` — Vitest unit spec for the "pause checkout" form in `UserPurchaseHoldDialog.vue`. It checks that the form offers a day from tomorrow on and emits the end of that day (UTC) with a trimmed note. It also checks that the form refuses a date that is not a future day, and that cancelling emits nothing to confirm.
 - `src/modules/orders/views/HeldAccounts.vue` — Staff page listing "held accounts": accounts whose checkout the shop paused or flagged for review. Staff can filter the list, pause any account's checkout (via a row's "Replace the hold" or a picker above the table), end a pause, or mark a flag reviewed. Ending a pause also counts as the review and restarts the count of cancellations.
 - `src/modules/orders/views/OrderCreate.vue` — Staff-facing "New order" screen for a counter sale, phone order, or money taken outside the app. It is a create form built on `useStructureFormValidation` inside `FormCard`. The buyer defaults to "No account (walk-in)". A viewer who may read users can instead pick an account. Order lines come from the shared product picker. No payment is taken here: the order opens like any other and the cash is recorded on it afterwards.
 - `src/modules/orders/views/OrderEdit.vue` — Order-edit page for operators. It loads one order by route `id` and shows the order. It offers an email-only edit form built on `useStructureFormValidation`. It also offers operator actions: cancel, refund, offline payment recording, address and billing correction, and status override. Each action is gated on the `actions` flags the server attaches to the loaded order. `status` is not a form field. It changes only through the cancel and override actions.
 - `src/modules/orders/views/OrderTarget.vue` — Order detail page (`OrderTargetPage`) shared by the customer and the operator. It loads one order by the route `id`, shows its status, addresses, invoice and credit notes, and a timeline. It offers cancel, reorder, invoice download/view and an audit-history link. Payment, shipment and withdrawal panels are mounted as self-contained components that handle their own work.
-- `src/modules/orders/views/OrdersList.vue` — Orders list/search page for the orders module. One component serves two scopes over the same endpoint: `mine` (the account page, pinned to the signed-in viewer's own orders, no staff controls) and `all` (the staff page at `/sales/orders`, every order, with extra search boxes, date ranges and the transfer queue). It connects the orders store's paginated search to a filter form and a `DataTable`, with per-row actions gated on the signed-in role.
+- `src/modules/orders/views/OrdersList.vue` — Orders list/search page, used in two scopes through the `scope` prop. `mine` is the account page and always lists the viewer's own orders, with no staff controls. `all` is the staff page (`/sales/orders`) and lists every order, with extra search boxes, date ranges and a transfer queue. It connects the orders store's paginated search to a filter form and a `DataTable`. Row actions (view, edit, delete, hard-delete) depend on the signed-in role.
 
 ---
 [[target-repo_INDEX|← target-repo index]]

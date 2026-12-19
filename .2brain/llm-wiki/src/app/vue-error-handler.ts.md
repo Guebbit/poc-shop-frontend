@@ -1,28 +1,29 @@
 ---
 source: src/app/vue-error-handler.ts
 source_sha256: bf26f3dacf9c7a43c147c3de18655f83577cb0019b1bfd10b2c5621dbf9cebe7
-context_sha256: e093a87859ab55ede77ae95f652bd94a7aa44344b83a730a2f2bd16bb5c7963c
-generated_at: 2026-12-14T09:54:54.683050+00:00
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T11:00:54.523699+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/app/vue-error-handler.ts
 
 ## Purpose
-Provides the Vue app's last-resort error handler, intended to be wired as `app.config.errorHandler` in `main.ts`. When a component's render, setup, or watcher throws and nothing downstream catches it, this handler logs the error, reports it to Faro, and shows the visitor a generic error notification instead of leaving a blank page.
+Implements Vue's `app.config.errorHandler`, the last resort for errors thrown by a component's render, setup or watcher that nothing downstream catches. It logs the error, reports it to Faro, and shows the visitor a generic error notification, so the user doesn't get a blank page with only a developer-facing stack trace. Per the file's doc comment, it is wired in from `main.ts`.
 
 ## Key elements
-- **`handleUncaughtVueError(error, instance, info)`** — the only export, matching Vue's `errorHandler` signature.
-  - Logs via `logger.error('[Vue]', info, error)`, where `info` is Vue's description of the lifecycle hook that failed.
-  - Calls `useObservabilityStore().captureException(...)`. A non-`Error` value is wrapped with `new Error(String(error))`.
-  - Calls `useNotificationsStore().addMessage(translate(GENERIC_ERROR_KEY))` to notify the visitor.
-  - `instance` is accepted but unused; Faro receives only the error, not the component.
+- `handleUncaughtVueError(error, instance, info): void` is the only export. It matches Vue's error-handler signature.
+  - `error` is `unknown`, because components can throw anything.
+  - `instance` is unused. Faro gets the error itself, not the component it came from.
+  - `info` is Vue's description of the lifecycle hook (e.g. "render function"). It goes into the log line.
+- The handler's steps:
+  1. Calls `logger.error('[Vue]', info, error)`.
+  2. Calls `useObservabilityStore().captureException(...)`. A non-`Error` value is wrapped with `new Error(String(error))`.
+  3. Calls `useNotificationsStore().addMessage(translate(GENERIC_ERROR_KEY))`.
 
 ## Relationships
-- `scripts/audit/silent-failures/SKILL.md` is a graph neighbor. The file's content shows no direct interaction with it. The link is likely thematic, since this handler surfaces otherwise-silent failures.
+The dependency graph lists no neighbors, so there are no tracked interactions with other files in the graph. The file imports `useNotificationsStore` from `@guebbit/vue-toolkit` and `translate` from `@/i18n`, plus the observability store, logger and error-message key modules, but none of these are graph neighbors.
 
 ## Notes
-- The store calls are wrapped in a `try`/`catch` that deliberately swallows errors. An error thrown during bootstrap, before `setActivePinia` runs, may find the stores uninitialised. Reporting must not throw a second error that masks the original.
-- The log line runs before the `try` block, so the error is logged even when reporting and notification both fail.
-- The `catch` does nothing, so if the stores aren't ready, the visitor sees no notification.
-- The `no-restricted-syntax` ESLint rule is disabled on the `try` with a justification comment.
+- The capture and notify calls sit in a `try/catch` that swallows any failure. The stores may not be initialised yet, for example if an error is thrown during bootstrap before `setActivePinia` runs. Reporting must not throw a second error that replaces the original. The `catch` is empty, and an ESLint `no-restricted-syntax` disable explains why.
+- The `logger.error` call comes before the `try`, so the error is always logged even when reporting fails.

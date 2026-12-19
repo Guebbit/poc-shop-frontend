@@ -1,51 +1,49 @@
 ---
 source: src/modules/locales/composables/use-dictionary-aggregation.ts
-generated_at: 2026-12-14T11:23:40.747603+00:00
+generated_at: 2026-12-19T11:27:02.286642+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/locales/composables/use-dictionary-aggregation.ts
 
 ## Purpose
-A Vue composable that owns the dictionary board's read model. It merges three sources into per-cell lookups: stored entries, the API's deployed baseline, and this build's bundled baseline. A fourth input, "pending" keys added on the page but not yet saved, also feeds the merge. The board and the cell editor read through it instead of touching the sources directly, so each cell has one answer to "what is this cell".
+A Vue composable that owns the dictionary board's read model. It merges four sources into per-cell lookups: stored entries, the API's deployed baseline, this build's bundled baseline, and page-local pending keys. The board and the cell editor read through it instead of touching the sources directly, so "what is this cell" has one answer.
 
 ## Key elements
-- **`useDictionaryAggregation(app: Ref<string>)`** is the only export. The caller owns `app`. Switching it is a page-level action, and this composable does not handle its side effects (page reset, drafts).
+- `useDictionaryAggregation(app: Ref<string>)`: the only export. The caller owns `app`. Switching it is a page-level action with its own side effects (current page, drafts), which this composable doesn't handle.
 - **Derived state**
-  - `appKind` is the selected app's kind, defaulting to `LocaleAppKind.frontend`.
-  - `hasBaseline` is true when the app is `localesStore.ownApp` or a backend app.
-  - `languages` is the capabilities whose `source !== 'static'`, meaning languages that have a dynamic record to write to.
-  - `appOptions` is the options for the app select, titled `label (id)`.
-- **Per-cell lookups**
-  - `entryAt(tag, key)` returns the stored entry for the shown app.
-  - `baselineAt(tag, key)` returns the baseline text. The baseline is the bundled one for the own app, the API one for a backend app, and empty otherwise.
-  - `isMissing(tag, key)` is true when a cell has neither an entry nor a baseline.
-  - `cellState(tag, key)` returns `'entry' | 'baseline' | 'missing'`.
-- **Aggregates**
-  - `allKeys` is the sorted union of pending keys, entry keys and baseline keys across languages.
-  - `missingByTag` is the per-language count of missing keys.
+  - `appKind`: the kind of the shown app. It defaults to `LocaleAppKind.frontend` when the app isn't in the registry.
+  - `hasBaseline`: true for the store's `ownApp` or for backend apps.
+  - `languages`: capabilities whose `source !== 'static'`. These are the writable columns.
+  - `appOptions`: options for the app select, titled `label (id)`.
+  - `allKeys`: the sorted union of pending keys, entry keys and baseline keys for the shown app.
+  - `missingByTag`: per language, the number of keys with neither an entry nor a baseline.
+- **Cell lookups**
+  - `entryAt(tag, key)` returns the stored entry, if any.
+  - `baselineAt(tag, key)` returns the baseline text, if any.
+  - `isMissing(tag, key)` is true when both are absent.
+  - `cellState(tag, key)` returns `'entry' | 'baseline' | 'missing'`. An entry takes precedence over a baseline.
 - **Loading**
-  - `loadBoard()` fetches apps and languages, then loads every writable language column. On failure it sets `loadFailed` and toasts through `notifyErrorMessages`.
-  - `loadLanguage(tag)` fetches entries, the API dictionary and the bundled dictionary for one language.
+  - `loadBoard()` fetches apps and languages, then loads every writable language's column. Failures are toasted via `notifyErrorMessages` and set `loadFailed`.
+  - `loadLanguage(tag)` reloads one column: entries, the API dictionary and the bundled dictionary.
 - **Local writes**
   - `putEntry(tag, entry)` upserts an entry by id.
-  - `dropEntry(tag, id)` removes an entry.
-  - `afterWrite(tag)` reloads the column, refetches the languages manifest and calls `refreshRunningLocale(tag)`.
-- **Pending keys**
-  - `addPendingKey(key)` records a key added on the page.
-  - `resetPendingKeys()` clears all pending keys.
-- It also returns `loading` from the store and the `loadFailed` ref.
+  - `dropEntry(tag, id)` removes an entry by id.
+  - `afterWrite(tag)` reloads the column and the languages manifest, and calls `refreshRunningLocale(tag)`.
+- **Pending keys**: `addPendingKey` and `resetPendingKeys`.
+- `loading` is re-exposed from the store.
 
 ## Relationships
-- **`src/modules/locales/store.ts`** (`useLocalesStore`) supplies `capabilities`, `apps`, `loading`, `ownApp` and the fetchers `fetchApps`, `fetchLanguages`, `fetchAllEntries`, `fetchApiDictionary` and `fetchBundledDictionary`.
-- **`src/modules/locales/views/LocalesDictionary.vue`** is the board view that consumes this composable. It passes the `app` ref and uses the returned lookups and loaders.
-- **`src/infrastructure/utils/logger.ts`** is listed as a graph neighbor, but this file contains no direct use of it.
-- **`src/modules/locales/index.ts`** (module barrel) and **`src/modules/locales/tests/use-dictionary-aggregation.spec.ts`** are neighbors, covering module wiring and tests. **`tests/cross-cutting/module-map.spec.ts`** is a cross-cutting module-structure test. Neither is exercised by anything in this file's contents.
-- Other imports, which are not graph neighbors: `refreshRunningLocale` (`@/infrastructure/locale-overrides.ts`), `notifyErrorMessages` (`@/infrastructure/utils/errors.ts`), `createRequestTickets` (`@/infrastructure/utils/request-ticket.ts`), and `useNotificationsStore` (`@guebbit/vue-toolkit`).
+- `src/modules/locales/store.ts`: uses `useLocalesStore`. It reads `capabilities`, `apps`, `loading` and `ownApp`, and calls `fetchApps`, `fetchLanguages`, `fetchAllEntries`, `fetchApiDictionary` and `fetchBundledDictionary`.
+- `src/modules/locales/views/LocalesDictionary.vue`: the board view that consumes this composable. The module doc names the board and cell editor as the readers. That the view is the consumer is inferred from the graph, not shown in this file.
+- `src/modules/locales/tests/use-dictionary-aggregation.spec.ts`: the spec for this composable (inferred from its name and the graph).
+- `src/modules/locales/index.ts` and `tests/cross-cutting/module-map.spec.ts` are graph neighbors. This file doesn't use either directly.
+- `src/infrastructure/utils/logger.ts` is a graph neighbor, but this file doesn't import a logger.
+- Other imports, not listed as graph neighbors: `@/infrastructure/locale-overrides.ts`, `@/infrastructure/utils/errors.ts`, `@/infrastructure/utils/request-ticket.ts`, `@guebbit/vue-toolkit` (notifications) and `@api` (`LocaleAppKind`).
 
 ## Notes
-- **Stale-read protection:** each language column has its own request-ticket sequence. `loadLanguage` takes a ticket and stores its result only if the ticket is still valid. `putEntry` and `dropEntry` reset the tickets, so a slower read that started before a write cannot overwrite the newer local state.
-- **Entry scope:** `entriesByTag` holds entries for all apps. `entriesIndex` filters them to the shown app, so a key belongs to exactly one app.
-- **Pending keys:** `pendingKeys` is not scoped per app inside this file. The caller must call `resetPendingKeys()` on an app switch.
-- **Fetch fallback:** `loadLanguage` stores `entries ?? []` for entries only. The two baselines are stored as returned.
-- **Write path:** `putEntry` and `dropEntry` update the column immediately. `afterWrite` then reloads it from the server.
+- Baseline selection: the own app uses the bundled baselines, and backend apps use the API baselines. Any other app gets no baseline (`{}`).
+- Stale-read protection: each language column has its own request tickets (`createRequestTickets`). `loadLanguage` stores its result only if its claim is still valid. `putEntry` and `dropEntry` call `reset()` on the column's tickets, which invalidates in-flight reads. A slow old read therefore can't overwrite newer rows or a local write.
+- `entriesByTag` holds entries for all apps. `entriesIndex` filters them to the shown app.
+- Pending keys are never cleared automatically. The caller must call `resetPendingKeys` on an app switch.
+- `loadBoard` clears `loadFailed` when it starts. The `catch` in `loadBoard` swallows the error after toasting, so the returned promise doesn't reject.

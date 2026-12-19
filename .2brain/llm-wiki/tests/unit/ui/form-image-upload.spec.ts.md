@@ -1,48 +1,52 @@
 ---
 source: tests/unit/ui/form-image-upload.spec.ts
-generated_at: 2026-12-14T15:09:28.072244+00:00
+source_sha256: 622ac8d8a92cb0d4f96ae5418b60852e0a866192c2abbb7f56e9bbc45b155dee
+context_sha256: fe7576bfca76f559fac15b25b5a3ac5c9a53752b2b8e7ce4e1d85a3b459ffacc
+generated_at: 2026-12-19T12:32:37.987998+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/ui/form-image-upload.spec.ts
 
 ## Purpose
-Vitest unit spec for `FormImageUpload.vue` (`@/ui/molecules`). The component's main risk is owning a resource: `URL.createObjectURL` pins a picked blob in memory until `revokeObjectURL` is called. The spec asserts those revokes against counted stubs, because a missed revoke is invisible in the UI. It also pins the preview, progress-bar and field behaviours.
+Unit tests for the `FormImageUpload.vue` molecule. The file's main concern is the component's ownership of a browser resource: object URLs from `URL.createObjectURL`, which stay pinned in memory until `revokeObjectURL` is called. A leaked revoke is invisible in the UI and in other assertions, so the specs count creates and revokes through stubs. They also cover the preview, the progress bar, and the field wiring.
 
 ## Key elements
-- `served()` — builds the expected preview `src` for a stored image from `instance.defaults.baseURL` (the axios instance) plus a fixed `/images/existing.png` path used by the tests. This avoids agreeing with a stale `.env`.
-- `created` / `revoked` — arrays that record every object URL minted and revoked. A `beforeEach` resets them and replaces `URL.createObjectURL` and `URL.revokeObjectURL` with `vi.fn` mocks that produce `blob:mock/N`.
-- `makeFile(name)` — builds a tiny `image/png` `File`.
-- `mountUpload(props)` — mounts `FormImageUpload` with the `vuetify` and `i18n` plugins.
-- **Object-URL resource** tests:
-  - exactly one URL is minted per pick;
-  - replacing a pick revokes the old URL;
-  - clearing revokes it;
-  - unmounting revokes it;
-  - nothing is revoked if nothing was ever picked (guards `releaseObjectUrl` against revoking `undefined`).
-- **Preview** tests:
-  - `currentImageUrl` is shown when nothing is picked;
-  - a picked file takes precedence;
-  - no `img` renders when there is neither;
-  - clearing the pick falls back to the existing image.
-- **Progress bar** tests (selected via `[data-testid=upload-progress]`):
-  - hidden when `progress` is `undefined`;
-  - shown at `0` and at `42`;
-  - `aria-valuenow` is rounded (`42.6` gives `'43'`, `42` gives `'42'`).
-- **Field** tests:
-  - the `accept` attribute equals `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE`;
-  - `errorMessages` are rendered;
-  - `disabled` is applied to the file input;
-  - an array model value is collapsed to a single `File` in the last `update:modelValue` emit.
+- **`created` / `revoked`**: arrays that record every object URL minted and revoked. `beforeEach` resets them and replaces `URL.createObjectURL` and `URL.revokeObjectURL` with `vi.fn` stubs that produce `blob:mock/N` URLs.
+- **`served()`**: builds the expected `src` for a stored image as `instance.defaults.baseURL` plus a relative image path. It reads the axios instance so the spec can't agree with a stale `.env`.
+- **`makeFile(name)`**: creates a small `image/png` `File`.
+- **`mountUpload(props)`**: mounts `FormImageUpload` with the `vuetify` and `i18n` plugins.
+- **Object-URL resource suite**: asserts these cases:
+  - Exactly one URL is minted per pick.
+  - The previous URL is revoked when a pick is replaced.
+  - The URL is revoked when the field is cleared.
+  - The URL is revoked on unmount.
+  - Nothing is revoked if nothing was ever picked.
+- **Preview suite**:
+  - The existing image (`currentImageUrl`) shows when nothing is picked.
+  - A picked file takes precedence over the existing image.
+  - No `img` renders when there is neither.
+  - The existing image returns after the pick is cleared.
+- **Progress bar suite**: selected by `[data-testid=upload-progress]`.
+  - The bar is hidden when `progress` is undefined.
+  - `progress: 0` shows the bar.
+  - `progress: 42` shows the bar.
+  - `aria-valuenow` rounds 42.6 to `'43'`.
+  - A whole percentage such as 42 is reported as `'42'`.
+- **Field suite**:
+  - The `accept` attribute equals `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE`.
+  - `errorMessages` are rendered.
+  - `disabled` disables the file input.
+  - An array `modelValue` is collapsed to a single `File` in the last `update:modelValue` emit.
 
 ## Relationships
-- `tests/support/stub.ts` — `asStub<File>([file])` lets the array-selection test feed a `File[]` where a `File` is typed.
-- `tests/support/unit/mounted-vm.ts` — `nextRenderTick(wrapper)` is awaited after prop changes so the DOM has updated before assertions.
-- Also imports the component, `@/ui/vuetify`, `@/i18n`, `ACCEPTED_IMAGE_ACCEPT_ATTRIBUTE` from `@/infrastructure/utils/uploads`, and the axios `instance` from `@/infrastructure/http/client`.
+- `tests/support/stub.ts`: provides `asStub`, used to feed a `File[]` into a prop typed for a single file in the array-collapse test.
+- `tests/support/unit/mounted-vm.ts`: provides `nextRenderTick(wrapper)`, awaited after prop changes so the DOM and watchers settle.
 
 ## Notes
-- Query the progress bar by `data-testid`, not `.v-progress-linear`. Vuetify's `v-file-input` renders its own progress bar, so the class would match even when the component's bar is absent.
-- `progress === 0` must show the bar; only `undefined` hides it. A truthiness check would get this wrong.
-- Progress is asserted through `aria-valuenow`. The visible label is an i18n message whose dictionary loads lazily, so it renders as a raw key in unit tests.
-- The preview expects the API's origin prefixed onto stored image paths, because a relative `/images/…` would resolve against the app's own origin.
-- Array collapsing is needed because Vuetify types the `v-file-input` model as `File | File[] | null`, while every `imageUpload` field in the contract is a single file.
+- The component under test and its other imports (`@/ui/vuetify`, `@/i18n`, `@/infrastructure/utils/uploads`, `@/infrastructure/http/client`) are outside the two support-file neighbors above.
+- Don't select the progress bar by `.v-progress-linear`. Vuetify's `v-file-input` renders its own bar inside the field loader, so that class matches even when the component's bar is absent. The test would then pass in both states and assert nothing.
+- The progress rounding is asserted on `aria-valuenow`, not the visible label. The label is a lazily loaded i18n message and renders as the raw key in unit tests.
+- `progress === 0` (request started, nothing sent) must show the bar, while `undefined` (idle) hides it. A truthiness check would get this wrong.
+- The array-collapse behavior exists because Vuetify types the `v-file-input` model as `File | File[] | null`, while every `imageUpload` field in the contract is a single file.
+- The "revokes nothing" test guards against `releaseObjectUrl` calling revoke with `undefined`.

@@ -1,35 +1,34 @@
 ---
 source: src/modules/cart/domain/index.ts
-source_sha256: 67621b8db6fe876348247e473afcb75928f02e55624cd103d0a4fb52ac080ed8
+source_sha256: 1a2a8e934b2f5db53aa1a27fa47ad1308537f7a384ea44721048d9292bd1d2e6
 context_sha256: e9df2cc3b0cd600f8a78eae58f38e9be97c41c54e17491c8ec1f57a1af340513
-generated_at: 2026-12-14T10:51:12.286854+00:00
+generated_at: 2026-12-19T11:20:53.493683+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/index.ts
 
 ## Purpose
-Public barrel for the cart module's domain layer. It re-exports the pure rules and types so callers import from one place. The module doc says this layer is lint-guaranteed free of Vue, Pinia, axios and every tier (see `docs/understand/domain-layer.md`).
+Public barrel for the cart module's domain layer. It re-exports the pure rules and types from the sibling domain files, so callers import from one entry point. The module doc says this layer is lint-guaranteed free of Vue, Pinia, axios and every tier.
 
 ## Key elements
 - **Quantity rules** (`./quantity`): `MIN_LINE_QUANTITY`, `clampToAvailable`, `steppedQuantity`.
-- **Checkout errors** (`./checkout-errors`): `classifyCheckoutError`, plus the types `CheckoutErrorVerdict`, `CheckoutShortfallLine` and `UnavailableCartLine`.
+- **Checkout errors** (`./checkout-errors`): `classifyCheckoutError`, plus the types `CheckoutErrorVerdict`, `CheckoutShortfallLine`, `MissingRateCartLine` and `UnavailableCartLine`.
 - **Checkout attempt** (`./checkout-attempt`): `checkoutFingerprint`.
 - **Empty cart** (`./empty-cart`): `emptyCart`.
-- **Expected total** (`./expected-total`): type `ExpectedTotal`.
+- **Expected total** (`./expected-total`): the type `ExpectedTotal`.
 - **Guest cart** (`./guest-cart`):
-  - Constants: `MAX_GUEST_LINES`, `MAX_GUEST_LINE_QUANTITY`.
-  - Line operations: `addGuestLine`, `removeGuestLines`, `setGuestLineQuantity`, `subtractGuestLines`.
-  - Quantity: `guestCartQuantity`.
+  - Limits: `MAX_GUEST_LINES`, `MAX_GUEST_LINE_QUANTITY`.
+  - Line operations: `addGuestLine`, `removeGuestLines`, `setGuestLineQuantity`, `subtractGuestLines`, `guestCartQuantity`.
   - Parsers: `parseGuestCart`, `parseStoredGuestCart`, `parseMergeAttempt`.
   - Types: `GuestCartLine`, `MergeAttempt`.
 - **Merge report** (`./merge-report`): `changedMergeLines`, `mergeReportKind`, plus the types `MergeReportKind` and `MergeReportLine`.
 - **Stock poll** (`./stock-poll`): `stockPollIntervalMs`.
 
 ## Relationships
-- Re-exports from the sibling domain files `quantity.ts`, `checkout-errors.ts`, `checkout-attempt.ts`, `empty-cart.ts`, `expected-total.ts`, `guest-cart.ts` and `merge-report.ts`. It also re-exports from `stock-poll`, which is not in the neighbor list.
-- The cart composables, components and storage listed as neighbors are consumers of this barrel. Their names suggest they use the matching rules, for example `use-guest-cart.ts` with the guest-cart functions and `use-cart-stock-poll.ts` with `stockPollIntervalMs`. Only the dependency edges are visible here, not the exact imports.
+- The barrel re-exports from the sibling domain files `quantity`, `checkout-errors`, `checkout-attempt`, `empty-cart`, `expected-total`, `guest-cart` and `merge-report`. It also re-exports from `stock-poll`, which is not in the neighbor list.
+- The other neighbors sit outside the domain layer. They are the components `GuestCart.vue`, `SignedInCart.vue` and `MergeReportAlert.vue`, the composables `use-cart-stock-poll`, `use-checkout-refusals`, `use-guest-cart` and `use-line-quantity`, and `checkout-attempt-storage.ts`. They are linked to this file in the dependency graph. The barrel's own comment says callers import the domain rules from it.
 
 ## Notes
-- The file contains no logic, only re-exports. New domain exports need to be added here to be available from the barrel.
+- The file contains only re-exports and no logic of its own. A new domain rule has to be exported here to be reachable from the barrel.
 - Types are exported with `export type`, so they are erased at runtime.

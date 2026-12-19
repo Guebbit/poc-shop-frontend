@@ -1,48 +1,26 @@
 ---
 source: tests/unit/infrastructure/http/array-parameters.spec.ts
-<<<<<<< HEAD
-generated_at: 2026-12-14T14:44:12.248826+00:00
-=======
-generated_at: 2026-12-19T06:36:42.726286+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:18:41.045609+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/http/array-parameters.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-A unit test that checks an array query parameter is serialized the way the API contract declares it (`?id=a&id=b`, `style: form, explode: true`). The backend rejects any other form as an unknown field (422). axios' default is `?id[]=a&id[]=b`, so a test that mocks the whole transport would pass while the real request fails. The test therefore runs the real generated client and the real axios instance, and replaces only the adapter.
+A Vitest unit test that checks how an array query parameter is serialized when the real generated API client makes a request. The contract declares `style: form, explode: true`, which gives `?id=a&id=b`, and the backend rejects other forms as unknown fields. axios' default is `?id[]=a&id[]=b`. A test that mocks the whole transport would miss this mismatch, and the real request would fail with a 422. The file is tagged `// requires-module: users`.
 
 ## Key elements
-- `originalAdapter` – saved `instance.defaults.adapter`, restored in `afterEach` so the stub doesn't leak between tests.
-- `urlOf(call)` – helper that installs a capturing adapter on the shared instance. The adapter records `instance.getUri(config)` and returns a canned 200 response (`{ items: [] }`). It resolves with the captured URL once `call()` completes.
-- Test `an array query parameter` – calls `listUsers({ id: ['a', 'b'] })` and asserts the URL contains `/users?id=a&id=b` and does not contain `%5B` (an encoded `[`).
+- **`originalAdapter`**: the shared instance's original `defaults.adapter`, saved at module load.
+- **`afterEach`**: restores `instance.defaults.adapter` to `originalAdapter` after each test.
+- **`urlOf(call)`**: a helper that swaps in a fake adapter, runs the given client call, and resolves to the URL that would have been requested. The fake adapter computes the URL with `instance.getUri(config)` and returns a canned 200 response with `{ items: [] }`.
+- **Test "repeats the key, without brackets…"**: calls `listUsers({ id: ['a', 'b'] })`. It expects the URL to contain `/users?id=a&id=b` and not to contain `%5B`, the encoded `[`.
 
 ## Relationships
-This file has no graph neighbors. It imports `listUsers` from `@api` (the real generated client function under test) and the shared axios `instance` from `@/infrastructure/http/client.ts`, whose `adapter` is the only thing swapped out. It also uses vitest (`describe`, `it`, `expect`, `afterEach`) and the `InternalAxiosRequestConfig` type from axios.
+- The dependency graph lists no neighbors for this file, so it has no tracked dependencies on other files in the graph.
+- In the source it imports `listUsers` from `@api` (the generated client, run for real) and `instance` from `@/infrastructure/http/client.ts` (the shared axios instance). The test uses the instance's real defaults, including its parameter serialization, and replaces only the adapter. These are import-level references, not graph edges.
+- `InternalAxiosRequestConfig` is imported from `axios` as a type only.
 
 ## Notes
-- The file starts with a `// requires-module: users` marker, which suggests it depends on the `users` module being present.
-- The assertion reads the URL from the request axios hands the adapter, not from a mock of the client, so it fails if the instance's parameter serialization is changed or misconfigured.
-- The adapter is replaced on `instance.defaults`, which is global state shared by the module. The `afterEach` restore is what keeps other tests isolated.
-=======
-A Vitest unit test checking that an array query parameter is serialized the way the API contract declares it. The contract says `?id=a&id=b` (`style: form, explode: true`), and the backend rejects anything else as an unknown field. axios' default is `?id[]=a&id[]=b`. A client that mocks the whole transport would pass its tests and still produce a 422 against the real backend. This test therefore uses the real generated client and the real axios instance, and replaces only the adapter.
-
-## Key elements
-- `originalAdapter`: the shared instance's `defaults.adapter`, saved at module load.
-- `afterEach` hook: restores `instance.defaults.adapter` to `originalAdapter` after each test.
-- `urlOf(call)`: a helper that installs a capturing adapter on the instance. The adapter records `instance.getUri(config)` and resolves with a stub 200 response (`{ items: [] }`). The helper runs `call()` and resolves with the captured URL.
-- Test `an array query parameter`: calls `listUsers({ id: ['a', 'b'] })` through `urlOf`. It expects the URL to contain `/users?id=a&id=b` and not to contain `%5B`, the encoded `[`.
-
-## Relationships
-- The graph lists no neighbors for this file. It is a standalone test.
-- It imports `listUsers` from `@api`, the generated client, as the real code under test.
-- It imports `instance` from `@/infrastructure/http/client.ts`, the shared axios instance, and temporarily swaps that instance's adapter.
-- It imports `InternalAxiosRequestConfig` as a type from `axios`.
-
-## Notes
-- The first line, `// requires-module: users`, marks the test as depending on the `users` module. The file doesn't say how that marker is consumed.
-- The test captures the URL at the adapter boundary, so no network request is made.
-- Because the adapter is swapped on a shared instance, the `afterEach` restore is needed to avoid leaking the stub into other tests.
->>>>>>> core
+- The only double is the adapter, which captures the request instead of sending it. The generated client, the axios instance and its defaults are all real.
+- The test mutates the shared `instance.defaults.adapter`. The `afterEach` restore keeps that from leaking into other tests.
+- The assertion uses `toContain`, so it matches the path and query string, not the full URL, including host.

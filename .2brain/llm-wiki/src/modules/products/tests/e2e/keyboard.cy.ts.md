@@ -1,26 +1,30 @@
 ---
 source: src/modules/products/tests/e2e/keyboard.cy.ts
-generated_at: 2026-12-14T12:22:42.840420+00:00
+generated_at: 2026-12-19T11:39:31.010205+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/e2e/keyboard.cy.ts
 
 ## Purpose
-Cypress end-to-end spec covering keyboard interaction for the products catalogue. It checks that a facet (category) chip can be toggled with both Enter and Space. It lives in the products module rather than in the central `tests/e2e/specs/keyboard.cy.ts`. A facet chip is a products-list control, and the shell-level spec shouldn't depend on this module being present.
+A Cypress end-to-end spec that checks keyboard operation of the products list's facet chips. It lives in the products module, not in the central `tests/e2e/specs/keyboard.cy.ts`, because a facet chip is a products-list control. This keeps the shell-level spec from depending on the products module being present.
 
 ## Key elements
-- `describe('keyboard')`: the test suite.
-- `beforeEach`: visits `/en`, then calls `cy.restore()`. This is a custom command defined elsewhere in the repo. The file doesn't show what it does.
+- `describe('keyboard')`: the only suite in the file.
+- `beforeEach`: visits `/en`, then calls `cy.restore()`.
 - Test `toggles a facet chip with Enter and with Space`:
   - Visits `/en/products` and asserts that `[data-test=category-chip]` exists.
-  - Focuses the first chip and presses Enter with `realPress`. It expects `aria-pressed="true"`.
-  - Focuses the first chip again and presses Space. It expects `aria-pressed="false"`.
+  - Focuses the first chip and presses `Enter` with `realPress`. It expects `aria-pressed="true"`.
+  - Focuses the first chip again and presses `Space`. It expects `aria-pressed="false"`.
 
 ## Relationships
-No dependency-graph neighbors. The file has no imports. At runtime it depends on things defined outside it: the `cy.restore()` command, `realPress` and the `data-test=category-chip` attribute on the products page.
+The file has no dependency-graph neighbors and no imports. At runtime it depends on things defined elsewhere:
+- The custom Cypress command `cy.restore()`.
+- The `realPress` command, which comes from a real-events plugin.
+- The `data-test=category-chip` attribute on the products page.
+- The `/en` and `/en/products` routes.
 
 ## Notes
-- The test depends on state: the Space press only passes if the Enter press left the chip pressed. The chip's initial state must be unpressed, which is presumably what `cy.restore()` ensures.
-- It uses the `/en` locale path.
-- `realPress` sends real key events rather than synthetic ones, so it exercises native keyboard behavior.
+- Because `Enter` turns the chip on and `Space` turns it off, the test assumes the chip starts unpressed.
+- The first chip is re-queried with `cy.get(...).first()` before each assertion, and it is re-focused before each key press.
+- `realPress` is used instead of `type`. The file doesn't say why.

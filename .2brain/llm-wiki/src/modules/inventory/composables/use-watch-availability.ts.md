@@ -1,38 +1,34 @@
 ---
 source: src/modules/inventory/composables/use-watch-availability.ts
-generated_at: 2026-12-14T11:16:18.551609+00:00
+generated_at: 2026-12-19T11:25:28.112234+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/inventory/composables/use-watch-availability.ts
 
 ## Purpose
-Reads the availability of the products a screen shows and keeps it current. It reads when the product ids change, and again when the shopper returns to the tab (window `focus`, or `visibilitychange` to a non-hidden state). It is not a poll. Results are written to the `products` module's availability store, and `inventory` is the only writer because it owns the backend read.
+Reads product availability for the products a screen shows and keeps it current. It reads when the ids change and again when the shopper returns to the tab (window `focus`, or the tab becoming visible). It is not a poll. Results are written into the `products` module's availability store, and `inventory` is the only writer because it owns the backend read.
 
 ## Key elements
-- `fetchAvailability(productIds, staleTime)` is an exported async helper.
-  - It dedupes the ids and keeps only those with no recorded `availabilityAskedAt`, or whose entry is at least `staleTime` ms old.
-  - It splits the remaining ids into batches of 100 (`AVAILABILITY_BATCH`, the contract's cap on `id`) and calls `listProductAvailability({ id })` once per batch, in parallel.
-  - For every id in a batch it calls `recordAvailability(productId, answeredItem, now)`. An id the server did not return is recorded with `undefined`, meaning it was left out.
-  - The promise rejects if any request fails. Batches that already stored their results keep them.
-- `useWatchAvailability(productIds, staleTime)` is the composable.
+- `fetchAvailability(productIds, staleTime)`: dedupes the ids and skips any whose last read is newer than `staleTime` ms (`staleTime` of 0 reads every time). The remaining ids go out in batches of at most 100 (`AVAILABILITY_BATCH`, the contract's cap on `id`) via `listProductAvailability`. Each requested id is recorded with `recordAvailability`, and an id the server did not answer is recorded as `undefined`, meaning left out. The promise rejects if a request fails, and batches already stored stay.
+- `useWatchAvailability(productIds, staleTime)`: the composable that sets up the watching for the calling scope.
   - `productIds` is a getter, so a new page of results is followed.
-  - It starts a `watch` with `immediate: true`.
-  - It registers `focus` and `visibilitychange` listeners.
-  - It removes both listeners with `onScopeDispose`.
-  - Read failures are caught and logged with `debug('http', ...)`. The screen keeps the answers it already had.
-  - It calls `useResetOnViewerChange` (imported from `@/infrastructure/utils/use-reset-on-viewer-change.ts`). When the viewer changes, it clears the availability store and refreshes.
-- `idBatches` is an internal helper that slices ids into batches.
+  - It runs an immediate `watch` on the ids.
+  - It adds `focus` and `visibilitychange` listeners. The visibility handler refreshes unless the tab is `hidden`.
+  - It calls `useResetOnViewerChange`, which runs `clearAvailability()` and then refreshes.
+  - It removes both listeners in `onScopeDispose`.
+- `idBatches` (internal): splits an id list into slices of `AVAILABILITY_BATCH`.
 
 ## Relationships
-- `src/infrastructure/utils/logger.ts` provides `debug`, used to log failed reads.
-- `@/modules/products` provides `availabilityAskedAt`, `recordAvailability` and `clearAvailability`, the availability store this file writes to.
-- `@api` provides `listProductAvailability`, the `GET /products/availability` call.
-- `src/modules/inventory/components/AvailabilityWatcher.vue` and `src/modules/inventory/index.ts` are neighbors in the dependency graph. The file's content does not show how they use it.
-- `src/modules/inventory/tests/use-watch-availability.spec.ts` and `src/modules/inventory/tests/availability-fetch.spec.ts` are the tests for the composable and for the fetch logic.
+- `src/infrastructure/utils/logger.ts`: `debug('http', ...)` logs a failed read. The failure is swallowed, so the screen keeps the answers it had.
+- `src/modules/inventory/components/AvailabilityWatcher.vue`: its path points to a consumer of this composable. The file itself does not reference it.
+- `src/modules/inventory/index.ts`: its path suggests it is where the module exposes its public API. The file itself does not show this.
+- `src/modules/inventory/tests/use-watch-availability.spec.ts` and `src/modules/inventory/tests/availability-fetch.spec.ts`: these specs cover the composable and `fetchAvailability`, judging by their names.
+- Outside the listed neighbors, it also depends on `@api` (`listProductAvailability`), on `@/modules/products` (`availabilityAskedAt`, `recordAvailability`, `clearAvailability`) and on `use-reset-on-viewer-change.ts` in the infrastructure utils.
 
 ## Notes
-- `staleTime` is chosen by the caller. The doc comments give 0 for a product page, which reads every time, and 30 s for a list.
-- `focus` and `visibilitychange` trigger the same `refresh`, so a single return to the tab can fire two refreshes. Both go through `staleTime` filtering in `fetchAvailability`.
-- The viewer-change reset clears the store because staff see hidden products that a guest does not.
-- The `focus` listener is added on the global `addEventListener`, and `visibilitychange` on `document`. Both must run inside an effect scope for cleanup to happen.
+- Suggested `staleTime` values from the docs: 0 on a product page and 30 s on a list.
+- Availability is cleared when the viewer changes because staff can see hidden products that a guest cannot.
+- `useWatchAvailability` must be called inside an effect scope, such as a component's `setup`, so the cleanup registers.
+- The `focus` and `visibilitychange` handlers call `refresh` directly, and `staleTime` still applies to what they fetch. A list with a 30 s `staleTime` skips ids that are still fresh.
+- The file references `docs/modules/products.md#availability`.

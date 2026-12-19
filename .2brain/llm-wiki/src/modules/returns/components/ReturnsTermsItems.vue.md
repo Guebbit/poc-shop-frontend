@@ -1,26 +1,25 @@
 ---
 source: src/modules/returns/components/ReturnsTermsItems.vue
-generated_at: 2026-12-14T12:34:53.922722+00:00
+generated_at: 2026-12-19T11:41:49.524767+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/components/ReturnsTermsItems.vue
 
 ## Purpose
-Supplies the returns-related entries for the terms page's red box (the legal checklist): the right of withdrawal and the 2-year legal guarantee. It is contributed to the `terms-sections` slot as list items, so a build without the `returns` module lists none of it. Each entry is a description of the text the operator must write, not the legal text itself.
+Contributes the returns-related list items to the terms page's red box: the right of withdrawal and the 2-year legal guarantee. It is supplied to the `terms-sections` slot, so a build without the `returns` module shows none of it. Each item holds only a description of the legal text the operator must write, not the text itself.
 
 ## Key elements
-- `TEXT_1`: a `LegalChecklistText` with `en` and `it` placeholders. It tells the operator to describe the right of withdrawal, with its model form. Both strings start with a "[Legal text needed]" marker (Italian: "[Testo legale necessario]").
-- `TEXT_2`: a `LegalChecklistText` with `en` and `it` placeholders. It tells the operator to describe the 2-year legal guarantee.
-- Template: renders two `LegalChecklistItem` components as sibling root nodes.
-  - The first has `id="terms-withdrawal"` and `TEXT_1`.
-  - The second has `TEXT_2` and no `id`.
+- `TEXT_1`: a `LegalChecklistText` (`en` and `it`) with a "[Legal text needed]" placeholder asking for a description of the right of withdrawal, including its model form.
+- `TEXT_2`: a `LegalChecklistText` (`en` and `it`) with a placeholder asking for a description of the 2-year legal guarantee.
+- Template: renders two `LegalChecklistItem` components in sequence. The first has `id="terms-withdrawal"` and uses `TEXT_1`. The second has no `id` and uses `TEXT_2`.
 
 ## Relationships
-- The graph lists no neighbors for this file, so no dependency-graph interactions are recorded.
-- From the file content alone: it imports `LegalChecklistItem` and the `LegalChecklistText` type from `@/ui/molecules/LegalChecklistItem.vue`, and its module doc says the `terms-sections` slot consumes it. The slot host is not part of this file.
+- It has no graph neighbors.
+- It imports `LegalChecklistItem` and the `LegalChecklistText` type from `@/ui/molecules/LegalChecklistItem.vue`, and renders each item through it.
+- The module doc comment says it is contributed to the `terms-sections` slot. The registration is not in this file.
 
 ## Notes
-- The template has multiple root nodes (a fragment), so the slot host receives two list items.
-- Only the withdrawal item has an `id` (`terms-withdrawal`). It is presumably there so other content can link or anchor to it, but the file does not show this.
-- Text is bilingual (`en`/`it`). Adding a language means extending both constants.
+- The template has two root nodes (a fragment). The items are meant to be inserted as siblings into a list.
+- Only the withdrawal item has an `id` (`terms-withdrawal`). It is presumably an anchor or link target, but this file doesn't confirm that.
+- Both texts are bilingual (English and Italian). Any new text must supply both `en` and `it` keys.

@@ -1,29 +1,31 @@
 ---
 source: tests/unit/infrastructure/utils/use-stale-record.spec.ts
-generated_at: 2026-12-14T14:53:21.837793+00:00
+source_sha256: 43fb0e1fb7ee18316d3b8de1aa4995b1d6ea724b32a56e3d5e80ab72cdf3e707
+context_sha256: 60e89e60e846750cf5595663650392ffbc337b0f4ee259b49ab2b358d76dfdf3
+generated_at: 2026-12-19T12:25:04.840985+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/infrastructure/utils/use-stale-record.spec.ts
 
 ## Purpose
-Vitest unit spec for the `useStaleRecord` composable (`src/infrastructure/utils/use-stale-record.ts`, imported via the `@/infrastructure/utils/use-stale-record.ts` alias). It pins down how an edit form reacts to an HTTP 412 (stale record): recognise it, show a warning, and offer a reload. Any other rejection is left untouched for the caller to handle.
+Unit tests for the `useStaleRecord` composable (`src/infrastructure/utils/use-stale-record.ts`). The composable is what an edit form uses to handle an HTTP 412 (stale record). It recognises the 412, shows a warning, and offers a reload that clears the warning and re-reads the record. It leaves any other error to the caller.
 
 ## Key elements
-- **`vi.mock('@/i18n')`**: stubs `translate` to return `t:<key>`, so the warning copy can be asserted as `t:generic.error-stale-record`.
-- **`rejection(status)`**: builds a reject envelope via `aProblem(status, [{ code: 'STUB_ERROR', message: 'nope' }])`, mimicking what `onResponseReject` produces.
-- **`makeBlocking()`**: a fake blocking-error object with `warn` and `clear` as `vi.fn()` mocks.
-- **Test cases** (all call `useStaleRecord(blocking, reload)`):
-  - A 412 makes `handle()` return `true`, calls `blocking.warn` with the translated message, and sets `isStale.value` to `true`.
-  - Statuses 409, 422, 500 and 0 (via `it.each`) make `handle()` return `false`, with no warning and `isStale` still `false`.
-  - A non-envelope rejection (`Error`, `undefined`) makes `handle()` return `false`.
-  - `reloadLatest()` calls `blocking.clear` first, then the reload function. It resolves with the reload result (`'fresh'`) and leaves `isStale` `false`. The test checks the order with a recorded array.
-  - `clear()` resets `isStale` to `false` without calling reload.
+- **`rejection(status)`**: builds a reject envelope for a status via `aProblem(status, [{ code: 'STUB_ERROR', message: 'nope' }])`. It stands in for what `onResponseReject` produces.
+- **`makeBlocking()`**: a fake blocking-error object with `warn` and `clear` as `vi.fn()` spies.
+- **`vi.mock('@/i18n', ...)`**: replaces `translate` with `key => 't:' + key`, so tests can assert on translated copy.
+- **Test cases** (all in `describe('useStaleRecord')`):
+  - A 412 returns `true` from `handle`, calls `blocking.warn('t:generic.error-stale-record')`, and sets `isStale.value` to `true`.
+  - Statuses 409, 422, 500 and 0 return `false`, never call `warn`, and leave `isStale` `false`.
+  - Non-envelope rejections (`new Error('boom')`, `undefined`) return `false`.
+  - `reloadLatest()` calls `blocking.clear` before the reload callback, resolves with the reload's result (`'fresh'`), and resets `isStale` to `false`.
+  - `clear()` resets `isStale` without calling the reload callback.
 
 ## Relationships
-- Imports `aProblem` from `tests/support/unit/fixtures.ts` to construct the problem/rejection envelopes for each status.
-- Tests `useStaleRecord`, which takes a blocking-error handler and a reload function. It exposes `handle`, `isStale`, `reloadLatest` and `clear`.
+- Imports `aProblem` from `tests/support/unit/fixtures.ts` to build the problem/rejection objects passed to `handle`.
+- The composable's other collaborators are test doubles defined in this file: a hand-made blocking-error spy pair, a reload function that is a trivial promise or a spy, and a mocked `@/i18n`.
 
 ## Notes
-- Status `0` is included among the "not a 412" cases.
-- The ordering assertion matters: the warning must be cleared before the record is re-read.
+- Call order is asserted explicitly. The `order` array records that `clear` runs before `reload`.
+- Status `0` is included in the non-412 cases, presumably covering a failure with no HTTP response. The file does not say what it represents.

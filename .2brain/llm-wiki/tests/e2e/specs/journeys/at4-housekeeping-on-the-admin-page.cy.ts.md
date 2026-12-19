@@ -2,64 +2,33 @@
 source: tests/e2e/specs/journeys/at4-housekeeping-on-the-admin-page.cy.ts
 source_sha256: 4c9eceb2d3cc40fafce785759d576b66d7ab12e56e2290ea9f73554e898ed03f
 context_sha256: fa94525369c4369e29e33a068cea6a8ca56221a1a6f59f3ffeca31726dc84bed
-<<<<<<< HEAD
-generated_at: 2026-12-14T13:50:33.573691+00:00
-=======
-generated_at: 2026-12-19T06:29:32.344020+00:00
->>>>>>> core
+generated_at: 2026-12-19T12:04:57.782811+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/e2e/specs/journeys/at4-housekeeping-on-the-admin-page.cy.ts
 
 ## Purpose
-<<<<<<< HEAD
-Cypress end-to-end journey "AT4 · Housekeeping on the admin page". It covers an administrator who is also the installation's operator (the seeded `root` holds both memberships). The journey refreshes the admin overview, filters the platform audit trail (incidents only), and opens, reads and closes the realtime stream. It needs the operator's platform key and is tagged `// requires-module: account, observability`.
+Cypress end-to-end journey "AT4 · Housekeeping on the admin page". It covers a tenant administrator who is also the installation operator (the seeded `root` holds both memberships). The story refreshes the admin overview, filters the platform audit trail (incidents only), and opens, reads and closes the realtime stream. It requires the operator's platform key and the `account` and `observability` modules (`// requires-module: account, observability`).
 
 ## Key elements
-- `HealthLike`: the slice of `GET /observability/health` the test reads: `queues` (name, parked), `jobs` (name) and `outbox` (pending, dead).
-- `OverviewLike`: the slice of `GET /observability/metrics/overview` the test reads: `figures` (key, value).
-- `beforeEach`: visits `/en`, calls `cy.restore()`, then visits `/en` again.
-- Single test, "refreshes, filters the platform audit trail and drives the stream", split into `cy.step` stages:
-  - **Overview refresh:** intercepts the health and overview calls, clicks `admin-overview-refresh`, and expects HTTP 200. It stores `queues`, `jobs`, `outbox` and `figures` as Cypress aliases.
-  - **Figures:** the `figure-row` count equals `figures.length`, and `users.total` must be among the keys. No row's `dt` may still look like a raw key (`^[a-z-]+\.\w+$`).
-  - **Queues:** the `parked-queue-row` count equals the number of queues sent.
-  - **Jobs:** if none were sent, `jobs-empty` exists and no `job-row` does. Otherwise the `job-row` count equals `jobs.length`.
-  - **Outbox:** `outbox-pending` and `outbox-dead` text matches the API's counts.
-  - **Audit tab:** filters by action `auth.login` (every row must contain it). Then filters by `no.such.action` (no rows), and `search-reset` restores at least one row.
-  - **Realtime:** on `/en/playground/realtime` it connects and expects status `open` and a `snapshot` summary. It expects no raw `pre` entries until the raw-events checkbox is checked, after which the log contains `uptimeSeconds`. It then disconnects and expects status `closed`.
+- `HealthLike` interface: the part of `GET /observability/health` the test reads. It holds each queue's `parked` depth, the scheduled `jobs`, and the outbox's `pending` and `dead` counts.
+- `OverviewLike` interface: the part of `GET /observability/metrics/overview` the test reads. It holds `figures` as `{ key, value }`.
+- `describe('AT4 · …')` with a `beforeEach` that visits `/en`, restores state, then visits `/en` again.
+- A single `it` that runs these steps in order:
+  1. **Refresh:** aliases the health and overview intercepts, visits `/en/admin`, clicks `admin-overview-refresh`, and checks the second health response is 200. It stores `queues`, `jobs`, `outbox` and `figures` as Cypress aliases.
+  2. **Figures:** there is one `figure-row` per figure, and `users.total` must be among the keys. No row's `dt` may still show a raw key such as `users.total`. That would mean a label was renamed in only one repo.
+  3. **Queues:** the `parked-queue-row` count equals the number of queues sent.
+  4. **Jobs:** `job-row` count equals the jobs sent. If none were sent, `jobs-empty` must exist and no `job-row` may.
+  5. **Outbox:** `outbox-pending` and `outbox-dead` show the API's numbers.
+  6. **Audit tab:** opens `admin-tab-audit` and filters by action `auth.login`. Every row must then contain that text. It then filters by `no.such.action`, which must give no rows, and resets, which must bring rows back.
+  7. **Realtime:** visits `/en/playground/realtime`, connects, and expects status `open` and a feed summary containing `snapshot`. Raw `pre` log entries appear only after the raw-events checkbox is checked, and they include `uptimeSeconds`. It then disconnects and expects status `closed`.
 
 ## Relationships
-- Imports `refuseALogin` from `tests/support/e2e/steps.ts`. The test calls it before logging in as admin so the platform audit trail has an incident (a refused login) to list.
+- Imports `refuseALogin` from `tests/support/e2e/steps.ts` and calls it first. This produces a failed login, so the operator's incident-only audit trail has something to show.
 
 ## Notes
-- The audit trail lists incidents only. That is why a refused login is made first, and why the `auth.login` filter finds rows.
-- The test also relies on the custom Cypress commands `cy.restore`, `cy.loginAs` and `cy.step`. This file doesn't show where they are defined.
-- The queue and job assertions compare the page against whatever the API returned. Queues exist only when the broker is enabled (`NODE_RABBITMQ_ENABLED`), which the demo backend and the live recipe leave off. Jobs depend on what has run on the stack, and a demo backend records none.
-- A figure row that still shows its raw key means a label was renamed in only one repo. The backend key and the frontend `figure.<key>` label must change together.
-- The filtered-list check is written as one retried `should` callback, because the list is refetched after the search press and an immediate read could see the old page.
-=======
-Cypress end-to-end journey "AT4 · Housekeeping on the admin page". A tenant administrator who is also the installation's operator (the seeded `root` holds both memberships) refreshes the admin overview, filters the platform audit trail (incidents only), and opens, reads and closes the realtime stream. It needs the operator's platform key and is tagged `// requires-module: account, observability`.
-
-## Key elements
-- `HealthLike` / `OverviewLike`: local interfaces typing the slices of `GET /observability/health` (queues' parked depth, jobs, outbox `pending`/`dead`) and `GET /observability/metrics/overview` (`figures`) that the test reads.
-- `describe('AT4 · ...')` with a `beforeEach` that visits `/en`, calls `cy.restore()`, then visits `/en` again.
-- A single `it` that walks through these `cy.step` stages:
-  1. **Refresh.** It makes a failed login with `refuseALogin()` so the trail has an incident to show, then runs `cy.loginAs('admin')`. It intercepts the health and overview calls, visits `/en/admin` and clicks `admin-overview-refresh`. It asserts both refreshed calls return 200 and stores the queues, jobs, outbox and figures as aliases.
-  2. **Figures.** The `figure-row` count must equal the API's figures and include `users.total`. No row's `dt` may still look like a raw key (`^[a-z-]+\.\w+$`).
-  3. **Queues.** The `parked-queue-row` count must match the API's queues, which may be none.
-  4. **Jobs.** If the API lists no jobs, `jobs-empty` must exist and no `job-row` may. Otherwise the `job-row` count must match.
-  5. **Outbox.** The `outbox-pending` and `outbox-dead` values must equal the API's counts.
-  6. **Audit tab.** It filters by `auth.login`, and every row must contain it. It then filters by `no.such.action`, which must give no rows. `search-reset` must bring rows back.
-  7. **Realtime.** On `/en/playground/realtime` it connects, checks that the status is `open` and the feed summary mentions `snapshot`, and that no raw `pre` entries show. Ticking the raw-events checkbox must reveal `uptimeSeconds`. It then disconnects and checks that the status is `closed`.
-
-## Relationships
-- Imports `refuseALogin` from `tests/support/e2e/steps.ts`, which it uses to create the incident the platform audit trail lists.
-
-## Notes
-- The test also calls the Cypress commands `cy.restore`, `cy.loginAs` and `cy.step`. They are not defined in this file or imported by it.
-- The page must agree with whatever the API sends. Queues exist only when the broker is enabled (`NODE_RABBITMQ_ENABLED`), which the demo backend and live recipe leave off. Jobs depend on what has run on the stack, and a demo backend records none. The tests therefore branch on the response instead of expecting fixed counts.
-- A figure row that still shows its key means a label was renamed in only one repo. The backend key and the frontend `figure.<key>` label must change together.
-- The filtered audit rows are asserted inside one retried `should` callback, because the list refetches after the search press and an immediate read could see the old page.
-- The raw-events checkbox is checked with `force: true`.
->>>>>>> core
+- The page must match whatever the API returns. Queues exist only when the broker is enabled (`NODE_RABBITMQ_ENABLED`), which the demo backend and the live recipe leave off. Jobs depend on what has run on the stack, and a demo backend records none. So the assertions compare against the intercepted responses and don't use fixed counts.
+- After the audit filter is submitted, the list is refetched. The row check is therefore one retried `should` callback, so it can't read the page from before the press.
+- The raw-events checkbox is checked with `{ force: true }`.
+- The file also uses the custom Cypress commands `cy.restore`, `cy.loginAs('admin')` and `cy.step`. They are not defined in this file.

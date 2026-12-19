@@ -1,54 +1,51 @@
 ---
 source: src/modules/cart/domain/checkout-errors.ts
-source_sha256: 92f66bb1d96e89771b998752261a912f61e09e957307919736a462203ca1c352
+source_sha256: 562fafc61b0a794dfc112bc78992642d83f6a4cbc1b1b075771bd621f6dbc59c
 context_sha256: e2424ce639f43d1c1c478826df9972900863e2f3b86a7ba70ebef8b0cca2f351
-generated_at: 2026-12-14T10:50:41.546114+00:00
+generated_at: 2026-12-19T11:20:47.616467+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/domain/checkout-errors.ts
 
 ## Purpose
-Classifies a rejected checkout call into a `CheckoutErrorVerdict`, one of the API's documented refusal shapes. It is pure. It reads `errors[0]` from the rejected value and returns a verdict. It produces no user-facing copy, because the view decides what each verdict says and does. All wire data is treated as untrusted and narrowed field by field.
+Classifies a rejected checkout call into a `CheckoutErrorVerdict`, a discriminated union the view uses to decide what to show. The module is pure. It reads `errors[0]` from the error envelope, validates the untrusted wire data, and returns a verdict. It produces no user-facing copy. The documented API shapes are in `docs/modules/cart-checkout.md`.
 
 ## Key elements
-- `classifyCheckoutError(error)`: the only function exported as a value. It looks up the first error item's `code` in `VERDICT_BY_CODE` and, if found, builds the verdict from `details`. Otherwise a bare `status === 500` gives `server-error`, and anything else gives `other`.
-- `CheckoutErrorVerdict`: a discriminated union on `kind`. Its kinds are:
+- `classifyCheckoutError(error: unknown): CheckoutErrorVerdict` is the only runtime export. It looks up the first error item's `code` in `VERDICT_BY_CODE` and calls that entry's builder with the item's `details`. If there is no match and `error.status === 500`, it returns `server-error`. Otherwise it returns `other`.
+- `CheckoutErrorVerdict` is the union of verdict kinds:
   - `cart-changed`
-  - `total-changed`, which carries `expected` and `actual` as `ExpectedTotal | undefined`
-  - `insufficient-stock`, which carries `lines`
+  - `total-changed` (carries `expected` and `actual` as `ExpectedTotal | undefined`)
+  - `insufficient-stock` (carries `lines`)
   - `address-not-found`
   - `billing-address-required`
   - `shipping-method-weight`
   - `ship-to-country-not-supported`
-  - `product-unavailable`, which carries `lines`
-  - `open-order-limit`, which carries `orderIds`
+  - `product-unavailable` (carries `lines`)
+  - `tax-rate-missing` (carries `lines`)
+  - `open-order-limit` (carries `orderIds`)
   - `purchase-hold`
   - `cart-empty`
   - `in-flight`
   - `server-error`
   - `other`
-- `CheckoutShortfallLine`: a line of `CART_INSUFFICIENT_STOCK`, with `productId`, `title`, `requested` and `quantityAvailable`. A `quantityAvailable` of 0 means sold out or off sale.
-- `UnavailableCartLine`: a line of `CART_PRODUCT_UNAVAILABLE`, with `productId` and an optional `title`. The title is absent for a hard-deleted product.
-- `VERDICT_BY_CODE` (private): a `Map` from `ERROR_CODES.*` to verdict builders.
+- `CheckoutShortfallLine`, `UnavailableCartLine` and `MissingRateCartLine` are the line shapes carried by `details.lines`. `UnavailableCartLine.title` is optional because a hard-deleted product has none.
+- `VERDICT_BY_CODE` is a `ReadonlyMap` from `ERROR_CODES` to verdict builders. It is a `Map` rather than an object, so a wire `code` such as `toString` cannot resolve to a prototype member.
 - Private narrowing helpers:
-  - `asShortfallLine`, `asUnavailableLine`, `asMoney` and `asOrderId` validate individual wire values.
-  - `firstErrorItem` duck-types `errors[0]`.
+  - `asShortfallLine`, `asUnavailableLine`, `asMissingRateLine`, `asMoney` and `asOrderId` validate one value and return `undefined` on a shape mismatch.
+  - `firstErrorItem` safely reads `error.errors[0]`.
   - `detailOf` reads one field of `details`.
-  - `listDetail` parses a list field and drops invalid entries.
+  - `listDetail` maps a list field through a parser and drops invalid entries.
 
 ## Relationships
-- `./expected-total`: supplies the `ExpectedTotal` type used by `total-changed`. `asMoney` returns `{ amount, currency }` strings in that shape.
-- `@api/error-codes`: provides the `ERROR_CODES` constants that key the verdict map.
-- `src/modules/cart/composables/use-checkout-refusals.ts`, `src/modules/cart/components/SignedInCart.vue`, `src/modules/cart/store.ts`, `src/modules/cart/idempotent-calls.ts` and `src/modules/cart/domain/index.ts`: these are graph neighbors, so they are linked to this file by the dependency graph. The file's own comments say the verdict feeds the view and that the error it classifies comes from a checkout call. The neighbors' exact roles are not visible here.
-- `src/modules/cart/tests/checkout-errors.spec.ts`: the spec for this module.
-- `src/modules/locales/tests/use-dictionary-aggregation.spec.ts`: also a graph neighbor. This file shows no direct interaction with it.
+- It imports `ERROR_CODES` from `@api/error-codes` and the `ExpectedTotal` type from `./expected-total`, which it uses for the `total-changed` amounts.
+- `src/modules/cart/tests/checkout-errors.spec.ts` covers the classifier.
+- The view-side neighbors (`SignedInCart.vue`, `use-checkout-refusals.ts`) and `store.ts` are the likely consumers, since the verdict is meant to drive the view and the classifier takes the value a checkout call threw. Likewise, `idempotent-calls.ts` is probably related through the in-flight and server-error cases. These links are not visible in this file.
+- `src/modules/cart/domain/index.ts` is presumably the barrel that re-exports this file.
 
 ## Notes
-- `VERDICT_BY_CODE` is a `Map`, not an object, so a wire-supplied `code` such as `toString` cannot resolve to an inherited property.
-- Malformed detail payloads degrade rather than throw. Invalid lines are dropped, and `total-changed` fields become `undefined`.
-- `cart-empty` and `in-flight` are what a lost answer leads to. The order already exists or is being made, but the page still shows the basket.
-- `server-error` covers a bare 500 and the API's own 503s (`SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`). It may or may not have written an order, so only a fresh cart read can tell.
-- A body-less 502/503/504 from a proxy has no code and so falls to `other`. The comments say such a response still keeps the idempotency key.
-- `other` deliberately covers refusals with no dedicated UI response, such as `CART_SHIPPING_METHOD_NOT_FOUND` and transport failures. The generic toast handles those.
-- `purchase-hold` carries no details. The view shows the reason, date and note from the buyer's own record (`PurchaseHoldNotice`).
+- `cart-empty` and `in-flight` are what a lost answer leads to: the order exists or is being made, and the page still shows the basket.
+- `server-error` covers a bare 500 and the API's own 503s (`SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`). It may or may not have written an order, so only a fresh read of the cart can tell. A body-less 502/503/504 from a proxy has no code, so it falls to `other` and, per the in-file comment, keeps the idempotency key.
+- `other` covers refusals with no dedicated UI response, such as `CART_SHIPPING_METHOD_NOT_FOUND` and transport failures. The generic toast is the intended answer for these.
+- Malformed `details` degrades rather than throws. Invalid list entries are dropped, and an unparseable `expected` or `actual` amount becomes `undefined`.
+- For `purchase-hold`, the reason, date and note are deliberately left out of the verdict. The buyer's own record shows them (`PurchaseHoldNotice`).

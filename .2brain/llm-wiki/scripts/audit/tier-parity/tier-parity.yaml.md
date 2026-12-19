@@ -1,33 +1,35 @@
 ---
 source: scripts/audit/tier-parity/tier-parity.yaml
-source_sha256: d677a9ca11fcbc7d0086b7c92c0e24ae1b07ad9e49219a8414729821016a0fb7
-context_sha256: bf9618bc8517f4e587292ce6eeac8cf49f8e9bbfcb6adc3abf1bdeae4e42c593
-generated_at: 2026-12-14T09:29:15.822460+00:00
+source_sha256: 4f1127732394cd9c62028f5208728268ddb8f6a7fc43aab40f2719f2d3166694
+context_sha256: fba73a00a3132e48345a25a9267bf180bb6855c4eff0afb7ba5290913d457553
+generated_at: 2026-12-19T10:47:33.066523+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # scripts/audit/tier-parity/tier-parity.yaml
 
 ## Purpose
-Configuration for the tier-parity audit, read by `tier-parity.ts`. It defines the three tiers of the project (empty, core, shop) and lists the differences permitted between them. The rule is that files outside `src/modules/` must be identical on every tier, apart from what this file lists.
+Configuration read by `tier-parity.ts`. It defines the three project tiers and lists the differences allowed between them. The rule is that files outside `src/modules/` must be identical on every tier, except for what this file lists. The tool compares the empty tier (`main`), core (`core`) and the shop (`demo-shop`, with `poc-shop-frontend` checked out here).
 
 ## Key elements
-- **`tiers`**: The tiers in merge-forward order, each with a `name` and the `ref` (branch) that holds it in this checkout: `empty` → `main`, `core` → `core`, `shop` → `demo-shop`.
-- **`counted`**: Folders that differ with the modules by design: `docs/`, `tests/`, `public/`, `cypress/`, `.claude/`, `.2brain/`. These are counted in the report but never listed individually.
-- **`allowed`**: Exceptions to the identical-files rule. Each entry has `between` (a pair of tiers), `path`, and `reason`. A path ending in `/` is a folder, and anything else is a single file. The entries are grouped by comment into:
-  - Package and docs files: `package.json`, the lockfile, `README.md`, and `DESIGN.md` (shop only).
-  - Deploy and services (group 1): `.env-example`, `INSTALL.md`, `docker-compose.production.yml`, `docker/` entrypoint and nginx files, and `index.html`.
-  - Generated or assembled from the tier's modules (group 3): `openapi.yaml`, `asyncapi.yaml`, files under `contracts/`, plus the measured or generated tables (the eslint suppressions table, the e2e spec-seconds table, and the mutation baseline table).
-  - Shared register (group 4): `scripts/audit/ui-guidelines/register.yaml`.
-  - Shared files that only a later tier has (group 5): `scripts/e2e/cents.ts`, `src/infrastructure/http/keepalive.ts`, `src/infrastructure/utils/country-codes.ts`, `src/kernel/order-link.ts`, `src/kernel/work-counts.ts`.
-  - Decided per tier (group 6): `CLAUDE.md` (core ↔ shop).
+- **`tiers`**: the tiers in merge-forward order. Each has a `name` and a `ref`, the branch that holds it in this checkout: `empty`→`main`, `core`→`core`, `shop`→`demo-shop`.
+- **`counted`**: paths that differ from the modules by design. These are `docs/`, `tests/`, `public/`, `cypress/`, `.claude/` and `.2brain/`. They are counted in the report but never listed. A path ending in `/` is a folder, and any other path is one file.
+- **`allowed`**: exemptions. Each entry has `between: [tierA, tierB]`, a `path` and a `reason`. An exemption applies only to the pair of tiers it names. The entries are grouped by comment into numbered categories:
+  - Top-level files: `package.json`, `README.md`, and `DESIGN.md` (shop only). Further entries list lockfile and table-style files of the tiers, such as a package lock that follows `package.json`.
+  - Category 1, deploy and services: `.env-example`, `INSTALL.md`, `docker-compose.production.yml`, the docker entrypoint script, `docker/nginx.conf` and `index.html`.
+  - Category 3, generated or assembled files: `openapi.yaml`, `asyncapi.yaml`, several `contracts/*.yaml` files, and measured or generated tables with one entry per module file.
+  - Category 4, a shared register: `scripts/audit/ui-guidelines/register.yaml`.
+  - Category 5, shared files only a later tier has: `scripts/e2e/cents.ts`, `src/infrastructure/http/keepalive.ts`, `src/infrastructure/utils/country-codes.ts`, `src/kernel/order-link.ts` and `src/kernel/work-counts.ts`.
+  - Category 6, decided per tier: `CLAUDE.md`.
+  - Category 7, scheduled days: the `.github/workflows/*.yml` files `e2e-live`, `lighthouse`, `codeql`, `audit`, `image-scan`, `mutation` and `visual`, plus the Dependabot configuration under `.github/`.
 
 ## Relationships
-- `scripts/audit/tier-parity/tier-parity.ts` is the only neighbor. It reads this file, as stated in the header comment.
+- `scripts/audit/tier-parity/tier-parity.ts` reads this file, as the header comment states. It does the comparison.
+- `scripts/audit/spec-gaps/SKILL.md` is a graph neighbor. Nothing in this file's content shows a direct interaction with it.
 
 ## Notes
-- Allowances are per tier pair, so the same path usually appears twice, once for `[empty, core]` and once for `[core, shop]`. Adding an exception for one pair does not cover the other.
-- Not every path is allowed on both pairs. `DESIGN.md`, the mutation baseline table, the `register.yaml` register, the group 5 files, and `CLAUDE.md` are listed only for `[core, shop]`. `contracts/cookies.yaml` is listed only for `[empty, core]`.
-- The group numbering in the comments skips 2.
-- The header says the tool compares `main`, `core`, and `demo-shop`, with `poc-shop-frontend` checked out here as the shop.
-- The `reason` for `README.md` and `CLAUDE.md` is tier-specific prose; the other reasons are repeated verbatim per category.
+- Exemptions are per tier pair, so each path is repeated for `[empty, core]` and `[core, shop]` when both pairs need it. Many files are allowed only between `core` and `shop`.
+- The `empty`↔`core` pair has fewer exemptions than `core`↔`shop`. Examples are `contracts/cookies.yaml`, which is listed only for `[empty, core]`, and the Category 5 and 7 files, which are listed only for `[core, shop]`.
+- The category numbering skips 2. The comments run 1, 3, 4, 5, 6, 7.
+- Reasons are short free text. Some reference internal decision codes such as C124 D, C136.1 and C127.
+- The Dependabot entry's reason says the shop has no npm entry. Its npm updates come in through the merge from core.

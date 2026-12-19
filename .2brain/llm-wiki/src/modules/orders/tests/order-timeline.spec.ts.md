@@ -1,41 +1,44 @@
 ---
 source: src/modules/orders/tests/order-timeline.spec.ts
-generated_at: 2026-12-14T11:59:38.256247+00:00
+source_sha256: 0473eba2ee76f0193be9e5da4890124136f13549ea3a9ac2bb343e5612062c1d
+context_sha256: c6b171b11089bb6d45606812493cde88cb3cc2c75ee7c09dde44b5a9d00dd68f
+generated_at: 2026-12-19T11:33:35.955086+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/orders/tests/order-timeline.spec.ts
 
 ## Purpose
-Vitest unit spec for the `OrderTimeline` component in isolation. It checks what the component renders for staff and for buyers, and that it re-reads the history when the order changes. The store's `fetchTimeline` is stubbed, because that call is covered in `store.spec.ts`. The server does the per-caller filtering. The buyer tests therefore pass the component the rows a buyer would receive and assert that nothing extra is shown or invented.
+Vitest component spec for `OrderTimeline.vue` in isolation. It checks what the timeline renders for staff versus buyers, that it re-reads when the order changes, and how the staff-note form and note-withdrawal behave. The store's `fetchTimeline` is stubbed (its own call is covered in `store.spec.ts`). Per-caller filtering is the server's job, so the buyer tests pass in buyer-shaped rows and assert nothing extra is shown or invented.
 
 ## Key elements
-- **`STAFF_ROWS`**: three fixture entries: `created` and `paid` (buyer audience) and a staff-only `status_overridden` with actor and note text.
-- **`BUYER_ROWS`**: the first two staff rows with `actor` stripped.
-- **`signIn(staff, canWrite?)`**: signs in a test viewer (`u1`) and sets one tenant ability. Staff get `display:Order`. Buyers get `read:Order` pinned to `userId: 'u1'`. `canWrite` adds `update:Order`.
-- **`pageOf(items, page, totalPages)`**: builds a paginated `{ items, meta }` response.
-- **`mountTimeline(rows, ownerId?)`**: spies on `useOrdersStore().fetchTimeline` to resolve `rows`, mounts `OrderTimeline` with `orderId: 'o1'` and `refreshKey: 'a'`, flushes promises, and returns `{ wrapper, fetchTimeline }`.
-- **`beforeEach`**: installs a fresh Pinia and loads the `en` locale.
-- **Test groups** (all found through `data-test` selectors):
-  - **Staff view**: every row is shown with actor and note, and a staff-only badge appears on rows the buyer can't see.
-  - **Own money**: staff see an "own order" chip on rows whose actor matches `ownerId`. There is no chip when the owner doesn't match, when there is no owner, or for a buyer.
-  - **Buyer view**: no actor and no staff badge are shown, and an empty state appears when there are no rows.
-  - **Reading**: it refetches only when `refreshKey` changes. A rejected fetch shows an in-place error and not the empty state.
+- `STAFF_ROWS`: fixture with three entries: `created` and `paid` (audience `buyer`) and a staff-only `status_overridden` that has an actor and note text.
+- `BUYER_ROWS`: the first two staff rows with `actor` removed.
+- `signIn(staff, canWrite = false)`: signs in a fake session with viewer `u1` and sets tenant abilities. `display:Order` makes the viewer staff. `read:Order` pinned to `userId: 'u1'` makes them a buyer. `canWrite` adds `update:Order`.
+- `pageOf(items, page, totalPages)`: builds a paginated `{ items, meta }` response.
+- `mountTimeline(rows, ownerId?)`: spies on `useOrdersStore().fetchTimeline`, mounts `OrderTimeline` with `orderId: 'o1'` and `refreshKey: 'a'`, flushes promises, and returns `{ wrapper, fetchTimeline }`.
+- `beforeEach`: sets a fresh Pinia and loads the `en` locale.
+- Test groups, all located through `data-test` selectors:
+  - **Staff view**: rows appear in order with the actor and note text, and a staff-only badge shows only on the staff-only row.
+  - **Own money**: staff see an "own order" chip on rows done by the order's owner (`ownerId`). No chip appears for other owners, a missing owner, or a buyer viewer.
+  - **Buyer view**: no actor and no staff badge are shown, and an empty history shows an empty state.
+  - **Reading**: it re-fetches only when `refreshKey` changes. A rejected fetch shows an in-place error (for example "Order not found") and not the empty state.
   - **Leaving a staff note**:
-    - The note form and a privacy warning appear only with `update:Order`.
-    - On submit, `addNote` is called with the trimmed text, the box is cleared, the timeline is refetched, and `fetchOrder('o1', { forced: true })` is called.
-    - On failure, the text is kept and the error is shown beside the box, with no refetch.
-    - An empty or whitespace-only note is not sent.
-  - **Withdrawing a note's text**: starts with a `NOTE_ROWS` fixture of one note with text and one already withdrawn. The visible part of the file ends here.
+    - The form and a privacy warning appear only with `update:Order`.
+    - Staff with read-only access and buyers get no form.
+    - A successful submit calls `addNote('o1', 'Called')` with the text trimmed, then clears the box, re-fetches the timeline, and calls `fetchOrder('o1', { forced: true })`.
+    - A failed write keeps the text, shows the error beside the box (for example "Too many requests"), and does not re-fetch.
+    - Whitespace-only text is not sent.
+  - **Withdrawing a note's text**: uses a `NOTE_ROWS` fixture with one note that has text and one already withdrawn. The visible part of the file ends partway through this group.
 
 ## Relationships
-- **`src/modules/orders/components/OrderTimeline.vue`**: the component under test, mounted with the `vuetify` and `i18n` plugins.
-- **`src/modules/orders/store.ts`**: `useOrdersStore` supplies `fetchTimeline`, `addNote` and `fetchOrder`, which are spied on and mocked. The real store is never called over the network.
-- **`tests/support/unit/fake-session.ts`**: `signInForTest()` is called by `signIn` before the viewer and abilities are set on the session store.
-- **`tests/support/unit/wire-modules.ts`**: `wireModulesIntoCore()` is called once at module load.
+- `src/modules/orders/components/OrderTimeline.vue`: the component under test, mounted with the Vuetify and i18n plugins.
+- `src/modules/orders/store.ts`: `useOrdersStore` supplies `fetchTimeline`, `addNote` and `fetchOrder`, which are spied on or mocked.
+- `tests/support/unit/fake-session.ts`: `signInForTest()` starts the fake signed-in session, which `signIn` then adjusts.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` runs at module load to register the modules into the core.
 
 ## Notes
-- Access is decided by which ability `signIn` sets: `display` makes the viewer staff, and a pinned `read` makes them a buyer.
-- After a successful note, `fetchOrder` is called with `forced: true`. The spec comments that the note's path sits under the order's, so the transport forgot the order's tag and the order has to be read again.
-- The "reading" error test mounts the component directly, with no `refreshKey` or `ownerId`.
-- The spec also imports `useSessionStore` (`@/infrastructure/session.ts`), `i18n` and `loadLocale` (`@/i18n`), and the Vuetify instance (`@/ui/vuetify`).
+- After a successful note, `fetchOrder` is forced because the note's path sits under the order's, so the transport had forgotten the order's cache tag. The test comment gives this as the reason.
+- The test titled "shows no box to %s" is parametrised, and its first case ("staff who can only read") calls `signIn(true)`.
+- `signIn` calls `signInForTest()` first and then overrides `viewer` and abilities.
+- Other imports not in the dependency graph: `useSessionStore` (session viewer and abilities), `i18n`/`loadLocale`, `vuetify`, and the `OrderTimelineEntry` type from `@types`.

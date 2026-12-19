@@ -1,25 +1,25 @@
 ---
 source: src/modules/shop/components/ShopTermsItem.vue
-generated_at: 2026-12-14T12:43:29.830780+00:00
+generated_at: 2026-12-19T11:43:25.276352+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/shop/components/ShopTermsItem.vue
 
 ## Purpose
-A small Vue single-file component that supplies the shop module's contribution to the terms page's red box: the backorder promise. It is contributed to the `terms-sections` slot as a list item, so a build without the `shop` module lists none of it. The file holds a description of the legal text the operator must write, not the final text.
+A small Vue single-file component that adds the shop module's backorder promise to the "red box" on the terms page. It is contributed to the `terms-sections` slot as list items, so a build without the `shop` module lists none of it. It holds a description of the legal text the operator must write, not the final text.
 
 ## Key elements
-- `TEXT` (`LegalChecklistText`): a constant with `en` and `it` placeholders. They read "[Legal text needed] Describe the backorder promise." and its Italian equivalent.
-- Template: renders a single `LegalChecklistItem` and passes `TEXT` through its `text` prop.
-- Imports `LegalChecklistItem` (default) and the `LegalChecklistText` type from `src/ui/molecules/LegalChecklistItem.vue`, which it references through the `@/ui/molecules/LegalChecklistItem.vue` import alias.
+- `TEXT` (a `LegalChecklistText` constant): per-language placeholder strings.
+  - `en`: `[Legal text needed] Describe the backorder promise.`
+  - `it`: `[Testo legale necessario] Descrivere la promessa per gli ordini in arretrato.`
+- Template: renders a single `<LegalChecklistItem :text="TEXT" />`.
 
 ## Relationships
-- The dependency graph lists no neighbors for this file.
-- Its only import is `LegalChecklistItem`, used for rendering and for the text type.
-- The module doc says it is contributed to the `terms-sections` slot, but the file doesn't show how it is registered.
+- No graph neighbors are listed for this file.
+- In the file's own code, it uses the `LegalChecklistItem` component and the `LegalChecklistText` type, both imported from `@/ui/molecules/LegalChecklistItem.vue`. It passes `TEXT` to the component through the `text` prop.
+- The file says it is contributed to the `terms-sections` slot, but the registration code is not in this file.
 
 ## Notes
-- The strings are placeholders that tell the operator what to write. They are not real legal copy.
-- Text is keyed by locale (`en`, `it`), so any new locale would need its own entry.
-- The component has no props, state, or logic.
+- The strings are placeholders, marked `[Legal text needed]` / `[Testo legale necessario]`. The operator is expected to replace them with the real backorder promise.
+- The component has no props, state or logic. It uses `<script setup lang="ts">`.

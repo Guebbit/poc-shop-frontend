@@ -1,20 +1,20 @@
 ---
 source: src/modules/cart/tests/checkout-errors.spec.ts
-source_sha256: 0fe26ba992cca22155205be6f82ae04e97a826cd8a4b985b7ad9d5d18db928c8
+source_sha256: de1409b2f95902c24456d6f42dcc52885bf6a5e71273632f2be98e00412ea80e
 context_sha256: 96cc02b30acf139fb03ef45b3aa9adb9af34cbbed5f62f80d59517650c85d1f2
-generated_at: 2026-12-14T10:56:30.149966+00:00
+generated_at: 2026-12-19T11:22:30.550898+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/tests/checkout-errors.spec.ts
 
 ## Purpose
-Unit tests for `classifyCheckoutError`, which turns a rejected checkout value into a typed "verdict" (`{ kind: ... }`). The tests use no `mount`, Pinia, or HTTP: a rejection goes in and a verdict comes out. Because the rejection crosses a wire boundary untyped, the tests also cover malformed or missing `errors` fields. The file's header comment says that another spec, `cart-view.spec.ts`, covers the view acting on the verdict, while this file checks that the verdict itself is correct.
+Unit tests for `classifyCheckoutError`, the function in `src/modules/cart/domain/checkout-errors.ts` that turns a rejected checkout value into a typed verdict. The tests need no `mount`, Pinia or HTTP. Per the header comment, a separate `cart-view.spec.ts` checks that the view acts on the verdict, and this file checks that the verdict is correct. It also covers malformed or missing `errors` fields, because the value crosses a wire boundary untyped.
 
 ## Key elements
-All tests are in one `describe('classifyCheckoutError')` block, run with Vitest. They cover these cases:
+All tests are in one `describe('classifyCheckoutError')` block. Each passes a rejection-shaped object (`{ status, errors: [{ code, ... }] }`) and asserts the returned `{ kind, ... }` verdict.
 
-- **Simple code-to-kind mappings** (each expects only `{ kind }`):
+- **Simple code-to-kind mappings:**
   - `CART_CHANGED` → `cart-changed`
   - `CART_ADDRESS_NOT_FOUND` → `address-not-found`
   - `CART_BILLING_ADDRESS_REQUIRED` → `billing-address-required`
@@ -22,24 +22,30 @@ All tests are in one `describe('classifyCheckoutError')` block, run with Vitest.
   - `CART_SHIP_TO_COUNTRY_NOT_SUPPORTED` → `ship-to-country-not-supported`
   - `CART_EMPTY` → `cart-empty`
   - `IDEMPOTENCY_IN_FLIGHT` → `in-flight`
-  - `CART_PURCHASE_HOLD` → `purchase-hold`. The `details` (until/reason) are deliberately not carried into the verdict.
-- **`CART_TOTAL_CHANGED`** → `total-changed` with `expected` and `actual` money objects (`{ amount: string, currency }`). If `details` is missing or malformed, such as a numeric amount (the old minor-units shape) or a non-object `actual`, the kind is still `total-changed` with both values `undefined`.
-- **`CART_INSUFFICIENT_STOCK`** → `insufficient-stock` with `lines` (`productId`, `title`, `requested`, `quantityAvailable`). Lines that don't match the shape are dropped instead of throwing.
-- **`CART_PRODUCT_UNAVAILABLE`** → `product-unavailable` with `lines`. A missing `title` is kept as `undefined` (a hard-deleted product has none). A line with no `productId` is dropped.
-- **`CART_OPEN_ORDER_LIMIT_REACHED`** → `open-order-limit` with `orderIds`. Non-string ids are filtered out, and missing details give `[]`.
+  - `CART_PURCHASE_HOLD` → `purchase-hold`, with the `until` and `reason` details deliberately not carried into the verdict.
+- **`CART_TOTAL_CHANGED`:**
+  - The verdict is `total-changed`, carrying `expected` and `actual` money values (`{ amount: string, currency }`).
+  - If `details` is missing or malformed, the verdict is still `total-changed` with both fields `undefined`. A numeric `amount` (the old minor-units shape) counts as malformed.
+- **Line-list verdicts:**
+  - `CART_INSUFFICIENT_STOCK` → `insufficient-stock`, with lines of `productId`, `title`, `requested` and `quantityAvailable`.
+  - `CART_PRODUCT_UNAVAILABLE` → `product-unavailable`. A line may have no `title`, which is kept as `undefined` because a hard-deleted product has none.
+  - `CART_TAX_RATE_MISSING` → `tax-rate-missing`, with lines that include `taxClass`.
+  - For all three, a line that doesn't match the expected shape is dropped, not thrown on. This gives `lines: []` when every line is invalid.
+- **`CART_OPEN_ORDER_LIMIT_REACHED`:** the verdict is `open-order-limit` with `orderIds`. Non-string ids are filtered out, and missing `details` gives `[]`.
 - **Server errors:**
-  - A bare 500 → `server-error`.
-  - A 503 with the API's own codes (`SERVICE_UNAVAILABLE`, `QUERY_TIMEOUT`, via `it.each`) → `server-error`.
-  - A body-less 503 → `other`, because it is read as a proxy answering rather than the API.
-- **Fallback to `other`:**
+  - A bare 500 with no errors → `server-error`.
+  - A 503 with `SERVICE_UNAVAILABLE` or `QUERY_TIMEOUT` (via `it.each`) → `server-error`.
+- **Fallback to `{ kind: 'other' }`:**
+  - A body-less 503.
   - An unmapped code (`CART_SHIPPING_METHOD_NOT_FOUND`).
   - An `Error` with no `errors` field.
-  - A non-object rejection (a string or `undefined`).
+  - Non-object rejections (`'rejected'`, `undefined`).
 
 ## Relationships
-- Imports `classifyCheckoutError` from `../domain` (`src/modules/cart/domain/index.ts`), which is the module under test. The implementation lives in `src/modules/cart/domain/checkout-errors.ts`, which the header comment names as the subject of these tests.
+- Imports `classifyCheckoutError` from `../domain`, the barrel `src/modules/cart/domain/index.ts`. That barrel exposes the implementation in `src/modules/cart/domain/checkout-errors.ts`, which is the module under test.
 
 ## Notes
-- Error codes are matched via the `errors[].code` array, with `status` also in the input. The 503 cases show that status and code together decide `server-error` versus `other`.
-- The 500 and 503 `server-error` cases are named after a replay concern: "the key would replay it", where the key is the idempotency key. The tests don't show how the replay works.
-- Test inputs are plain object literals, not real HTTP or Axios error instances.
+- A body-less 503 is deliberately classified as `other`, not `server-error`. The test comment says a proxy answered, not the API. Only the API's own 503 codes count as `server-error`. The `it.each` test title says the idempotency key "would replay it".
+- The `server-error` verdict is described as meaning the order "may or may not" have been written.
+- `CART_EMPTY` is described as the sign that a lost answer hid an order.
+- Malformed input should never throw. It should degrade to an empty list, `undefined` fields or `other`.

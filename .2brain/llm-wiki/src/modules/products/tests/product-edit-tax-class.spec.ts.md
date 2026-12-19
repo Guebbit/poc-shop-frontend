@@ -1,43 +1,39 @@
 ---
 source: src/modules/products/tests/product-edit-tax-class.spec.ts
-source_sha256: 501db84bc1445f1d3e4b39f960b802d79ff572e421043467c50edb02ea61cb47
+source_sha256: 51e0c10f625a9e8c035a74b6d35881abebd61a1bced2066ada1bffae073eba23
 context_sha256: 92684128e10dc7bb96c4ed854696ab26fc9baea8f876178473953b93940a8fe6
-generated_at: 2026-12-14T12:27:44.456077+00:00
+generated_at: 2026-12-19T11:40:28.990808+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/products/tests/product-edit-tax-class.spec.ts
 
 ## Purpose
-Vitest spec that verifies the product edit form (`ProductEdit.vue`) round-trips `taxClass` like any other editable field. It checks that a rated class is hydrated and resent unchanged. It also checks that a product with no class is shown as an explicit shop-default and sent as `null` on the PATCH, not as an omitted key. The module doc notes that only `translations` gets a merge exception on this PATCH.
+A Vitest spec verifying that the `ProductEdit` form round-trips `taxClass` like any other editable field. It checks that the value hydrates from the admin record, that the "shop default" case is sent as an explicit `null` (not an omitted key) in the PATCH body, and that a product's tax class is resent unchanged on submit. Its mounting and locales-then-admin resolution order mirror `product-edit-locale-race.spec.ts`.
 
 ## Key elements
-- `wireModulesIntoCore()`: called at import time to wire the modules into the core.
-- `vi.mock('@/infrastructure/http')`: replaces `orvalMutator` with a `vi.fn()` so every request is stubbed.
-- `router`: a memory-history router with a `/:locale` parent (`RouterView`) and the real module routes from `collectModuleRoutes(enabledModules)`.
-- `LOCALES_RESPONSE`: the `GET /locales` answer, with one active language (`aLanguage()`), `default: 'en'` and `fallback: 'en'`.
-- `deferred<T>()`: returns a promise plus its `resolve`, so the spec controls when each endpoint answers.
-- `echo(body)`: builds the admin record from `aProduct` (id `p1`, title "Widget", price 9.99 EUR, empty translations) and merges `body` over it. It is used for the GET response and the PATCH echo.
-- `lastPatch()`: returns the config of the most recent `PATCH` call to `orvalMutator`, and throws if none was sent.
-- `beforeEach`: sets a fresh Pinia, resets the mock, loads the `en` locale, then navigates to `/en/products/p1/edit`.
-- `mountHydrated(adminTaxClass)`: mounts `ProductEdit` with `id: 'p1'` and the router, Vuetify and i18n plugins.
-  - It resolves `/locales` first and flushes, then resolves `GET /products/p1` with the given `taxClass` fields and flushes again.
-  - Any PATCH gets a fixture echo, and all other requests resolve `undefined`.
+- `router`: memory-history router with `/:locale` children built from `collectModuleRoutes(enabledModules)`, so the real module routes are used.
+- `LOCALES_RESPONSE`: `GET /locales` answer with one active language (`aLanguage()`), default and fallback `en`.
+- `deferred<T>()`: creates a promise the test resolves manually, so the locales and admin responses can be ordered.
+- `echo(body)`: builds a valid product (via `aProduct`) with `body` merged over it. It is used for the admin record and the PATCH echo.
+- `lastPatch()`: returns the config of the last `orvalMutator` call with `method === 'PATCH'`, and throws if there is none.
+- `mountHydrated(adminTaxClass)`: mounts `ProductEdit` for `p1`. It mocks `orvalMutator` per URL and method, resolves locales and flushes, then resolves the admin record and flushes. It returns the wrapper.
+- `beforeEach`: sets a fresh Pinia, resets the `orvalMutator` mock, loads the `en` locale, and navigates to `/en/products/p1/edit`.
 - Tests in `describe('ProductEdit — taxClass round-trip')`:
-  - A product with `taxClass: 'reduced'` is submitted and the PATCH has `taxClass === 'reduced'`.
-  - A product with no `taxClass` shows `[data-test=product-tax-class-field]`, and the submitted PATCH has `taxClass === null`.
+  - `it.each` over `reduced`, `second_reduced`, `super_reduced` and `zero`. Each hydrates the class, submits the form, and expects `data.taxClass` in the PATCH to equal it.
+  - A product with no class. It expects the `[data-test=product-tax-class-field]` element to exist, and expects the submitted PATCH `taxClass` to be `null`.
 
 ## Relationships
-- `src/modules/products/views/ProductEdit.vue`: the component under test, mounted and submitted through its `form`.
-- `src/infrastructure/http/index.ts`: its `orvalMutator` is mocked, and the spec reads the PATCH body from its calls.
-- `src/modules/products/tests/product-fixtures.ts`: supplies `aProduct` for the admin record.
-- `tests/support/unit/fixtures-locales.ts`: supplies `aLanguage`.
-- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates the locales, admin GET and PATCH echo payloads against the generated schema.
-- `tests/support/unit/wire-modules.ts`: provides `wireModulesIntoCore`.
+- `src/modules/products/views/ProductEdit.vue`: the component under test.
+- `src/infrastructure/http/index.ts`: its `orvalMutator` export is replaced with a mock function, so all HTTP behavior and assertions go through it.
+- `src/modules/products/tests/product-fixtures.ts`: supplies `aProduct` for the admin record and PATCH echo.
+- `tests/support/unit/fixtures-locales.ts`: supplies `aLanguage` for the locales response.
+- `tests/support/unit/orval-fixture-schema.ts`: `parseOrvalFixture` validates the mocked GET and PATCH payloads against the Orval schema.
+- `tests/support/unit/wire-modules.ts`: `wireModulesIntoCore()` is called at import time, before the mock and router setup.
+- Also uses `@/i18n`, `@/ui/vuetify`, `@/kernel/registry` and `@/modules`, which are outside the listed neighbors.
 
 ## Notes
-- The mounting and the locales-then-admin ordering mirror a sibling spec, `product-edit-locale-race.spec.ts`, and `deferred` is the same helper.
-- The admin record must resolve strictly after the locales response, or the tab bar never opens. This is why the two promises are deferred and flushed separately.
-- The form always sends PATCH, never PUT. `lastPatch` matches the uppercase `'PATCH'` method used by the generated client, unlike `parseOrvalFixture`'s case-insensitive lookup.
-- The null test passes `{}` to `mountHydrated`, so the key is absent from the admin record. That is how it represents "no class".
-- The spec's header mentions that a change to a rate should also work. The two tests present do not cover editing the value.
+- The admin record must resolve strictly after the locales response. Otherwise the tab bar never opens, so the two promises are deferred and flushed in sequence.
+- Only `translations` gets a merge exception in this PATCH. That is why `taxClass` must appear as `null` rather than be omitted.
+- The form always sends PATCH, never PUT. `lastPatch()` matches the uppercase `'PATCH'` that the generated client sends, whereas `parseOrvalFixture` looks the method up case-insensitively.
+- The spec imports the `tests/support/unit` helpers through relative paths with `.ts` extensions.

@@ -1,25 +1,22 @@
 ---
 source: src/modules/tasks/helpdesk.ts
-generated_at: 2026-12-14T12:58:41.330695+00:00
+source_sha256: 61e97e0535759bddaaef55552560148cf8136752fda8183e5d7a2b6032c5c1b8
+context_sha256: 87af931e1eb6dcb9bd17c9b71d53d1a1df68a3b856098407327d0a912df4f7f7
+generated_at: 2026-12-19T11:48:39.059529+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/tasks/helpdesk.ts
 
 ## Purpose
-Provides the helpdesk (Zammad) address for the tasks module. It is the one deployment value the module reads from the container. The URL is the target of the staff "Helpdesk" entry. If no URL is configured, the deployment has no helpdesk and that entry does not exist.
+Exposes the helpdesk (Zammad) address for the tasks module. It is the one deployment value the module reads from the container. Staff sign in to the helpdesk through the "Helpdesk" entry, and this file supplies that entry's target URL.
 
 ## Key elements
-- `readZammadUrl(): string | undefined`: returns the trimmed runtime or build-time `ZAMMAD_URL`, or `undefined` when neither is set.
-  - It first checks `runtimeValue('ZAMMAD_URL')`, imported from `@/infrastructure/runtime-config.ts`.
-  - If that is empty, it falls back to `import.meta.env.VITE_ZAMMAD_URL`, trimmed.
-  - Empty values become `undefined`.
+- `readZammadUrl(): string | undefined`: returns the trimmed runtime `ZAMMAD_URL`. If that is unset, it falls back to the build-time `VITE_ZAMMAD_URL`. If neither is set, it returns `undefined`.
 
 ## Relationships
-- Imports `runtimeValue` from `@/infrastructure/runtime-config.ts`. That file is not one of this file's graph neighbors.
-- The graph neighbors `src/modules/tasks/routes.ts` and `src/modules/tasks/tests/helpdesk.spec.ts` are related to this file in the dependency graph. The file's content shows no further detail about how they interact with it.
+- Listed neighbors are `src/modules/tasks/routes.ts` and `src/modules/tasks/tests/helpdesk.spec.ts`. The file content doesn't show how either one uses this function. The spec presumably covers `readZammadUrl`.
 
 ## Notes
-- The runtime value takes precedence over the build-time `VITE_ZAMMAD_URL`.
-- Only the build-time fallback is explicitly trimmed in this file. The doc comment says the result is trimmed, so `runtimeValue` may handle trimming itself, but that isn't visible here.
-- Callers should treat `undefined` as "no helpdesk" and omit the entry rather than render a broken link.
+- An `undefined` result means the deployment has no helpdesk, so the staff "Helpdesk" entry should not exist. Callers need to handle that case.
+- The runtime value takes precedence over the build-time `import.meta.env.VITE_ZAMMAD_URL`. Empty values fall through to the next source. The build-time value is trimmed. The doc comment says the result is trimmed, and the code doesn't show whether the runtime lookup does this itself.

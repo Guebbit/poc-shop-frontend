@@ -1,34 +1,36 @@
 ---
 source: src/modules/returns/module.ts
 source_sha256: a2822a25befed6fd9918cdd545eb1a545423a26e68ab348e5d850583e60af388
-context_sha256: 6c28419e21f4ae31baa746274ffca24aecbe2ee6f27289245675b1e29baaf0ae
-generated_at: 2026-12-14T12:36:11.772283+00:00
+context_sha256: 73d8dd217faf43be8cac0510424fa365871b30ecb1ba8ffa592282d0426318dd
+generated_at: 2026-12-19T11:42:09.564684+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/returns/module.ts
 
 ## Purpose
-Module manifest for the returns feature. It registers the module's routes, navigation entries, response schemas, locale loaders and a terms-page slot with the app's module registry. The module covers a customer's own returns, the staff queue that approves and receives them, and the EU withdrawal button. Its subdomain is `supporting`.
+Module manifest for the `returns` feature. It registers the module's routes, navigation entries, response schemas, locale loaders and a terms-page slot with the app's module registry. The module covers a customer's own returns, the staff queue that approves and receives them, and the EU withdrawal button. Its subdomain is `supporting`.
 
 ## Key elements
-- **Default export** – an object that `satisfies AppModule` (from `@/kernel/registry`). It has these fields:
+- **Default export** is an object that `satisfies AppModule` (from `@/kernel/registry`). Its fields:
   - `name: 'returns'` and `loadingKeys: ['returns']`.
-  - `routes` – imported from `./routes`.
-  - `navigation` – two entries, both using the `Undo2` icon:
-    - `ReturnsList`: label `navigation.label-returns`, section `account`, order 92, `plural: 1`.
-    - `SalesReturns`: label `navigation.label-sales-returns`, section `admin`, group `navigation.group-sales`, order 59, `plural: 1`. Its `badge` calls `useWorkCount('returns')` from `src/kernel/work-counts.ts`, which shows the returns waiting for a decision.
-  - `responseSchemas` – lazily imports `./response-schemas` and returns `returnsResponseSchemas`.
-  - `locales` – lazy-loaded `en` and `it` JSON dictionaries from `./locales/`, wrapped with `dictionary` from the registry.
-  - `slots['terms-sections']` – an async component, `src/modules/returns/components/ReturnsTermsItems.vue`, for the terms page. It holds the withdrawal and legal-guarantee text.
-  - `devBlocks` – a "Returns" block for development only. It links to `docs/modules/returns.md` and has three lines that point to the routes `ReturnsList`, `SalesReturns` and `OrdersList`. The last line uses `routeOf: 'orders'`.
+  - `routes`, imported from `./routes`.
+  - `navigation` has two entries, both using the `Undo2` icon:
+    - `ReturnsList`: label `navigation.label-returns`, section `account`, order 92.
+    - `SalesReturns`: label `navigation.label-sales-returns`, section `admin`, group `navigation.group-sales`, order 59. Its `badge` calls `useWorkCount('returns')`, which supplies the count of returns waiting for a decision.
+  - `responseSchemas` lazily imports `returnsResponseSchemas` from `./response-schemas`.
+  - `locales` lazily loads `en` and `it` JSON files from `./locales/`, passing each through `dictionary`.
+  - `slots['terms-sections']` contributes an async `ReturnsTermsItems.vue` component. It holds what withdrawal and the legal guarantee need written on the terms page.
+  - `devBlocks` is set only when `import.meta.env.DEV` is true, otherwise `undefined`. It holds a "Returns" block that links to `docs/modules/returns.md` and has three lines: `ReturnsList`, `SalesReturns`, and `OrdersList` (with `routeOf: 'orders'`).
 
 ## Relationships
-- **`./routes`** (`src/modules/returns/routes.ts`) – supplies the `routes` array. The navigation entries and dev-block lines refer to its routes by name (`ReturnsList`, `SalesReturns`).
-- **`src/modules/orders/module.ts`** – the orders module owns the `OrdersList` route. The dev block points to it through `routeOf: 'orders'`. The doc comment says the order page mounts this module's `WithdrawalPanel`, and that a return links back to its order by route name.
-- **`src/modules/payments/module.ts`** – this file does not reference payments directly.
+- **`./routes` (`routes.ts`)**: supplies the route definitions. The navigation entries and dev-block lines refer to its route names (`ReturnsList`, `SalesReturns`).
+- **`src/modules/orders/module.ts`**: the doc comment says the order page mounts this module's `WithdrawalPanel`, and a return links back to its order by route name. The dev block's `OrdersList` line points at the orders module through `routeOf: 'orders'`.
+- **`@/kernel/work-counts`**: provides `useWorkCount`, used for the staff-queue badge.
+- **`@/kernel/registry`**: provides the `AppModule` type and the `dictionary` helper.
+- **`src/modules/payments/module.ts`** and **`scripts/audit/spec-gaps/SKILL.md`**: this file's content does not reference either one.
 
 ## Notes
-- `devBlocks` is only set when `import.meta.env.DEV` is true. Vite folds that to false in a build, so the dev text does not reach production.
-- The withdrawal button is the create call for a return. It has no separate endpoint, because a return is its own object beside the order.
-- The doc comment points to `docs/modules/returns.md`, section "Its neighbourhood", for the context map.
+- A return is its own object beside the order. The withdrawal button is the create call for a return, not a separate endpoint.
+- The dev blocks are development-only. Vite folds `import.meta.env.DEV` to false in a build, so no text from them reaches production.
+- The module's context map is in `docs/modules/returns.md`, under the section "Its neighbourhood".

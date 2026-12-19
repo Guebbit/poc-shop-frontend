@@ -1,56 +1,51 @@
 ---
 source: src/modules/cart/composables/use-checkout-refusals.ts
-source_sha256: 109c2cc21d84c9d1325fa632673882476de220c9116fa2f5a68986e90f60a71e
+source_sha256: 8b4a6cc1a1423c21f305e03808fb933ea0c2798387adc6ea7945900e5e6b261b
 context_sha256: 2513b861c51518e90d1c2f314d83d9d7c7a37f9103ed3307a215db06b6b693ed
-generated_at: 2026-12-14T10:49:34.316852+00:00
+generated_at: 2026-12-19T11:20:30.655909+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/cart/composables/use-checkout-refusals.ts
 
 ## Purpose
-A Vue composable for the cart page that reacts to a refused checkout. It takes the verdict from `classifyCheckoutError` and maps each verdict kind to a reaction through one exhaustive switch. The reactions are a toast, inline lines, a cart refetch, or a navigation. It also owns the refusal state those reactions leave on screen. The module header points to `docs/modules/cart-checkout.md` for what each refusal means.
+A Vue composable for the cart page that reacts to a refused checkout. It takes the rejection from `cartStore.checkout()`, classifies it with `classifyCheckoutError`, and maps each verdict kind to a reaction: a toast, inline lines, a cart refetch, or a navigation. It also owns the state those reactions leave on screen. The module doc points to `docs/modules/cart-checkout.md` for what each refusal means.
 
 ## Key elements
-- `useCheckoutRefusals(hooks)` is the exported composable. It returns `insufficientStockLines`, `unavailableLines`, `openOrderIds`, `holdSignal`, `checkoutError`, `resetRefusals` and `handleRefusal`.
-- `CheckoutRefusalHooks` is the page-supplied hook interface. Its single member, `onShippingMethodRefused`, lets the page reopen its shipping picker.
-- `handleRefusal(error)` classifies the rejection, runs the reaction and returns a promise that settles once any refetch is done.
-- `resetRefusals()` clears the three inline lists and the blocking error before the next attempt.
-- `react(verdict, error)` is the internal exhaustive switch. Its `default` branch uses `satisfies never`, so a new `CheckoutErrorVerdict` kind fails type-checking until it has a case.
-- State refs:
-  - `insufficientStockLines` is set by `insufficient-stock`.
-  - `unavailableLines` is set by `product-unavailable`.
-  - `openOrderIds` is set by `open-order-limit`.
-  - `holdSignal` is a counter incremented on `purchase-hold`, so the hold banner re-reads the buyer's record.
-  - `checkoutError` comes from `useBlockingError` and holds the checkout button's blocked state.
-- Internal helpers:
-  - `formatAmount` formats an `ExpectedTotal` with `formatCurrency`.
-  - `totalChangedMessage` falls back to a generic message when either amount is missing.
-  - `refetchCart` calls `fetchCart` and reports a failed read through `reportCheckoutError`.
-  - `toastAndRefetch` toasts a message and then refetches.
-  - `reactToServerError` handles a bare 500.
-
-## Reactions by verdict kind
-- Toast and refetch: `cart-changed`, `cart-empty`, `in-flight`.
-- Toast only: `total-changed`, `address-not-found`, `billing-address-required`, `ship-to-country-not-supported`.
-- Toast and inline list: `insufficient-stock`, `product-unavailable`, `open-order-limit`.
-- Toast and page hook: `shipping-method-weight` calls `hooks.onShippingMethodRefused()`.
-- Toast and signal: `purchase-hold` bumps `holdSignal`.
-- Server error: `server-error` goes to `reactToServerError`.
-- Report on the checkout button: `other` calls `reportCheckoutError(error)`.
+- **`useCheckoutRefusals(hooks)`**: the main export. It returns `{ insufficientStockLines, unavailableLines, openOrderIds, holdSignal, checkoutError, resetRefusals, handleRefusal }`.
+- **`CheckoutRefusalHooks`**: the page-supplied hooks. It has one member, `onShippingMethodRefused`, which makes the page reopen its shipping picker.
+- **`handleRefusal(error)`**: classifies the error and runs `react`. It always returns a `Promise<void>`.
+- **`resetRefusals()`**: empties the three inline lists and clears `checkoutError`. It is meant to run before the next attempt.
+- **State refs**:
+  - `insufficientStockLines` is filled by the insufficient-stock refusal.
+  - `unavailableLines` is filled by the product-unavailable refusal.
+  - `openOrderIds` is filled by the open-order-limit refusal.
+  - `holdSignal` is a counter incremented on a purchase-hold refusal, so the hold banner re-reads the buyer's record.
+  - `checkoutError` is the checkout button's blocked message, from `useBlockingError`.
+- **`react(verdict, error)`** (internal): one exhaustive `switch` over `verdict.kind`. The `default` branch uses `satisfies never`, so a new verdict kind fails to compile until it has a case.
+  - Refetch cases (toast, then refetch): `cart-changed`, `cart-empty`, `in-flight`.
+  - Toast only: `total-changed`, `address-not-found`, `billing-address-required`, `ship-to-country-not-supported`.
+  - Toast plus inline list or signal: `insufficient-stock`, `product-unavailable`, `open-order-limit`, `purchase-hold`.
+  - `shipping-method-weight`: calls the page hook, then toasts.
+  - `tax-rate-missing`: toasts the product titles, or a generic sentence when no lines are named.
+  - `server-error`: goes to `reactToServerError`.
+  - `other`: reports the error through `reportCheckoutError`.
+- **`reactToServerError`** (internal): after a bare 500, it checks `cartItems`. A non-empty cart means nothing was written, so the error goes to `reportCheckoutError`. An empty cart means the order was written, so it toasts `order-placed-after-error` and pushes to `OrdersList`, falling back to `Home`.
+- **`refetchCart` / `toastAndRefetch`** (internal): call `fetchCart`. A failed refetch is reported through `reportCheckoutError`, which blocks the button in place.
+- **`totalChangedMessage`** (internal): formats the old and new totals with `formatCurrency`. It falls back to a generic message if either amount is missing.
 
 ## Relationships
-- `../store` (`src/modules/cart/store.ts`): provides `fetchCart` and the reactive `cartItems`. `cartItems` is read after a 500 to tell a written order from a lost one. The `total-changed` comment says the store has already refetched the cart before the page reacts.
-- `../domain` (`src/modules/cart/domain/index.ts`): provides `classifyCheckoutError` and the types `CheckoutErrorVerdict`, `CheckoutShortfallLine`, `ExpectedTotal` and `UnavailableCartLine`. The verdict types come from `checkout-errors.ts` and `expected-total.ts` behind that barrel.
-- `SignedInCart.vue` is a neighbor in the graph. The composable's page-owned hook (`onShippingMethodRefused`), its `holdSignal` and its inline lists describe the cart page it serves. This file does not import it.
-- `src/infrastructure/utils/logger.ts` is listed as a neighbor, but this file does not use it.
-- Other imports: `useBlockingError` and `formatCurrency` from infrastructure utils, `linkIfRouted`, `routerLinkI18n`, vue-router, vue-i18n, pinia's `storeToRefs`, and `useNotificationsStore` from `@guebbit/vue-toolkit` for toasts.
-- `src/modules/cart/index.ts` and `tests/cross-cutting/module-map.spec.ts` are graph neighbors only, with no visible interaction in this file.
+- **`src/modules/cart/domain/index.ts`, `checkout-errors.ts`, `expected-total.ts`**: the domain barrel provides `classifyCheckoutError`, the `CheckoutErrorVerdict` union, `CheckoutShortfallLine`, `UnavailableCartLine`, and `ExpectedTotal`.
+- **`src/modules/cart/store.ts`**: `useCartStore` supplies `fetchCart` and the reactive `cartItems`. The `total-changed` case relies on the store having already refetched the cart.
+- **`src/modules/cart/components/SignedInCart.vue`**: the cart page component that consumes this composable. It supplies the shipping-picker hook and shows the returned state.
+- **`src/modules/cart/index.ts`**: sits in the same module graph as this file.
+- **`src/infrastructure/utils/logger.ts`**: listed as a graph neighbor, but this file does not use a logger directly.
+- **`tests/cross-cutting/module-map.spec.ts`**: a cross-cutting test over the module structure.
+- **External helpers**: `useBlockingError`, `formatCurrency`, `linkIfRouted`, `routerLinkI18n`, and `useNotificationsStore` from `@guebbit/vue-toolkit`. It also uses vue-router and vue-i18n.
 
 ## Notes
-- A 500 is ambiguous. After it, an empty `cartItems` means the order was written. The composable then toasts `cart-page.order-placed-after-error` and navigates to `OrdersList`, falling back to `Home`. A non-empty cart is reported as a checkout error.
-- That navigation is fire-and-forget (`void router.push`), so a `NavigationFailure` cannot turn a written order into an error. Failed navigations go to `router.onError`.
-- `react` returns a promise only when it refetches. `handleRefusal` wraps the result in `Promise.resolve`.
-- `refetchCart` swallows its rejection into `checkoutError`, so the returned promise never rejects.
-- The `total-changed` case leaves the checkout button live. The next press confirms the new total.
-- `resetRefusals` does not reset `holdSignal`.
+- The `server-error` case depends on the store having refetched the cart after the 500. Its empty-vs-full check is how it tells a written order from a lost one.
+- The navigation after a written order is fire-and-forget (`void router.push`), so a navigation failure does not become a checkout error. Failures go to `router.onError`.
+- `total-changed` leaves the checkout button live. The next press confirms the new total.
+- `shipping-method-weight` handles the case where the client's basket weight is only advisory and the server's check is the enforced one.
+- Handlers that refetch return a promise, and the others return `void`. `handleRefusal` wraps either in `Promise.resolve`.

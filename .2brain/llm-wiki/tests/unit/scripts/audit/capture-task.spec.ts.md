@@ -1,30 +1,31 @@
 ---
 source: tests/unit/scripts/audit/capture-task.spec.ts
-generated_at: 2026-12-14T14:55:28.932149+00:00
+source_sha256: 657584ac5cca8cf66090f745fad9fff050a16438b5b64255e943ffcc0e752387
+context_sha256: 2b5828374d66f5d6ea8bb339f220eb4085af3abc9350f81ac747b391090c76a8
+generated_at: 2026-12-19T12:26:01.098358+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/scripts/audit/capture-task.spec.ts
 
 ## Purpose
-Vitest unit tests for `scripts/audit/design-manual/scripts/capture-task.ts`, the Node half of `cy.captureDesign()`. They cover stitching screenshot segments into tiles, recording manifest rows, and estimating image token cost. All file output goes to a temporary scratch root.
+Vitest unit tests for `scripts/audit/design-manual/scripts/capture-task.ts`, the Node half of `cy.captureDesign()`. They check that screenshot segments are stitched into tiles, that design-shot rows are recorded idempotently, and that the token estimate is computed correctly.
 
 ## Key elements
-- **`root` / `beforeEach` / `afterEach`**: create a temp directory (`capture-task-` prefix) before each test and remove it afterwards.
+- **`root` / `beforeEach` / `afterEach`**: create a temporary directory with `mkdtempSync` as a scratch repo root for each test. It is removed afterwards.
 - **`writePng(name)`**: writes a flat white 390×844 PNG into the scratch root and returns its path.
-- **`rowOf(id)`**: builds a minimal `DesignShot` row (cart module, phone viewport, light theme, `en` locale, `first-paint` state, empty `tiles`/`fixed`/`inputs`/`headings`).
-- **`stitchDesignCapture` tests**:
-  - A page that fits in one 844px segment yields exactly one tile (390×844, `offsetY` 0).
-  - That tile's returned `path` is a root-relative `reports/audit/design-manual/capture/a--phone--light/tile-1.png`, which the tests read back from the scratch root (not a file in the repository). It is a readable PNG with height 844.
-  - A tall page (three segments, `pageHeight` 2532) yields more than one tile, none taller than 1560px.
-- **`recordDesignShot` test**: records rows for spec `cart` and returns the file path. Writing `one`, then `two`, then a retried `one` with `caseName: 'Again'` leaves the file as JSON lines in the order `['two', 'one']`. The retried row replaces the original by `id` and moves to the end.
-- **`estimatedTokensOf` test**: `estimatedTokensOf(390, 1560)` is 812, matching width × height / 750 rounded up.
+- **`rowOf(id)`**: builds a minimal `DesignShot` row (cart module, phone viewport, light theme, `en` locale, `first-paint` state, empty tiles, fixed, inputs and headings).
+- **`stitchDesignCapture` test**:
+  - A single 844px segment gives exactly one tile, 390×844 at `offsetY: 0`. The tile is written to `reports/audit/design-manual/capture/<shotId>/tile-1.png` under the root.
+  - Three stacked segments with `pageHeight` 2532 give more than one tile, and no tile is taller than 1560px.
+- **`recordDesignShot` test**: records rows `one`, `two`, then `one` again with a changed `caseName`. The file is read back as JSON lines, and the ids come out as `['two', 'one']`. The retried row replaces the original and moves to the end, with `caseName` `'Again'`.
+- **`estimatedTokensOf` test**: `estimatedTokensOf(390, 1560)` equals 812, matching width × height / 750 rounded up.
 
 ## Relationships
-- Imports `stitchDesignCapture`, `recordDesignShot` and `estimatedTokensOf` from `scripts/audit/design-manual/scripts/capture-task.ts`, the module under test.
-- Imports the `DesignShot` type from `scripts/audit/design-manual/scripts/manifest.ts` and uses it to type the row fixtures and the parsed JSONL output.
+- Imports `stitchDesignCapture`, `recordDesignShot` and `estimatedTokensOf` from `scripts/audit/design-manual/scripts/capture-task.ts`, which is the code under test.
+- Imports only the `DesignShot` type from `scripts/audit/design-manual/scripts/manifest.ts`. It uses the type to shape the fixture rows and to type the parsed output.
 
 ## Notes
-- Both `stitchDesignCapture` and `recordDesignShot` take the repo root as an explicit last argument, so the tests never write into the real `reports/` directory.
-- The tile height limit asserted here is 1560, and the same number is used in the token estimate test.
-- The manifest file is read back as newline-delimited JSON.
+- Every task takes the scratch `root` as its last argument, so the tests write nothing into the real repo.
+- The returned tile paths are relative to the root. Tests resolve them with `path.join(root, …)`.
+- The 1560px tile-height ceiling and the 750 divisor are checked as observed behavior. The tests do not name them as constants.

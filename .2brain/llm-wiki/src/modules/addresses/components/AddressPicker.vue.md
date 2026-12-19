@@ -1,43 +1,44 @@
 ---
 source: src/modules/addresses/components/AddressPicker.vue
-generated_at: 2026-12-14T10:38:25.577098+00:00
+source_sha256: 68850380a06081bd759b1f1b11a7305c79933cb7bb66fd447e428f567aaf3859
+context_sha256: 2b197fca310924e9197db09e0488b91a3312565b154018689cd06a4fa8a58814
+generated_at: 2026-12-19T11:18:08.347059+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/addresses/components/AddressPicker.vue
 
 ## Purpose
-Checkout's address chooser: a radio group of the visitor's saved addresses, bound via `defineModel`. Checkout mounts two instances, one for shipping and one for billing (`purpose` prop). It also embeds the profile page's add-address dialog, so a new address can be added at checkout even when the book is empty. The newly saved entry becomes this picker's choice only.
+Checkout's address chooser: a radio group of the visitor's saved addresses, bound to a `defineModel` value (the selected entry id). Checkout mounts two instances, one for shipping and one for billing, distinguished by the `purpose` prop. It also embeds the profile page's add-address dialog, so a new address can be added even when the book is empty.
 
 ## Key elements
-- **Named `<script>` block**: sets `name: 'AddressPicker'` for devtools and `<KeepAlive>`, since `<script setup>` cannot declare a name.
-- **`addressId` (`defineModel<string | undefined>()`)**: the selected entry id. On a picker with `sameAsShipping`, `undefined` is itself a choice ("same as the shipping address").
+- **`addressId` (`defineModel<string | undefined>`)**: the chosen address id. On a picker with `sameAsShipping`, `undefined` is a real choice meaning "same as the shipping address".
 - **Props**:
-  - `purpose` (`'shipping' | 'billing'`, default `'shipping'`): sets the title, copy and `data-test` prefix.
-  - `sameAsShipping`: adds a "same as shipping" option as the first radio and the default.
-  - `shipToCountries`: forwarded as-is to `AddressFormDialog`.
-- **`SAME_AS_SHIPPING`** (`'same-as-shipping'`): sentinel radio value, never sent to the API.
-- **`choice`**: computed get/set for the radio group. It maps `undefined` to the sentinel when `sameAsShipping` is on, and maps the sentinel back to `undefined` on write.
-- **`prefix` / `copy`**: computed `data-test` prefix (`address-picker` or `billing-address-picker`) and i18n title/empty/add strings. Keys are spelled out literally, not built from the prefix.
-- **`dialogOpen` / `addingHere`**: dialog state, and a non-reactive flag marking that a save comes from this picker's own dialog.
-- **`onMounted`**: fetches addresses if the store list is empty. Failures go to `useAmbientError` (a toast).
+  - `purpose` (`'shipping' | 'billing'`, default `'shipping'`): selects the title, copy keys and `data-test` prefix.
+  - `sameAsShipping`: adds a "same as shipping" option as the first radio and makes it the default.
+  - `shipToCountries`: forwarded unchanged to `AddressFormDialog`.
+- **`SAME_AS_SHIPPING`** (`'same-as-shipping'`): the radio value for the same-as-shipping option. It is never sent to the API.
+- **`choice`**: a writable computed for the radio group. It maps `undefined` to `SAME_AS_SHIPPING` and back.
+- **`prefix` / `copy`**: computeds for the `data-test` prefix (`address-picker` or `billing-address-picker`) and the i18n title, empty and add strings. The keys are spelled out one by one so they stay searchable.
+- **`addingHere` flag and `dialogOpen` watcher**: record that a save happening now came from this picker's dialog.
 - **Address watcher** (`immediate`):
-  - An entry newly added from this picker's dialog, into a non-empty book, is selected.
-  - A book that loads empty clears the choice.
-  - Otherwise, with no valid choice, it falls back to the `default` address, or the first one. That fallback is skipped if "same as shipping" is on offer and the model is `undefined`.
-  - A still-valid manual choice is never overridden.
-- **`sameAsShipping` watcher**: when the option appears, it sets the model to `undefined`. When it disappears with the model `undefined` and addresses present, it picks the default or first address.
+  - Selects an entry newly added through this picker's dialog, but only if the book already had entries.
+  - Clears the choice when the book loads empty.
+  - Otherwise falls back to the `default` address, or the first one, when nothing valid is selected. It does not do this when same-as-shipping is on offer and the model is `undefined`. It never overrides a valid manual choice.
+- **`sameAsShipping` watcher**: sets the model to `undefined` when the option appears. When it disappears, it falls back to the default or first address.
+- **`onMounted`**: fetches addresses if the store list is empty. Errors are toasted via `useAmbientError`.
 
 ## Relationships
-- **`src/modules/addresses/stores/addresses.ts`**: uses `useAddressesStore()`, reading `addresses` via `storeToRefs` and calling `fetchAddresses()`. The store is shared with the profile page, so additions appear in both places.
-- **`src/modules/addresses/components/AddressFormDialog.vue`**: rendered with `v-model="dialogOpen"` and `:ship-to-countries`. It is the same dialog the profile page uses.
-- **`src/modules/addresses/index.ts`** and **`src/modules/addresses/tests/address-picker.spec.ts`**: listed as graph neighbors, but their interactions are not visible in this file.
+- **`src/modules/addresses/stores/addresses.ts`**: uses `useAddressesStore` for the `addresses` list (via `storeToRefs`) and `fetchAddresses()`. The store is shared with the profile page, so additions show up in both places.
+- **`src/modules/addresses/components/AddressFormDialog.vue`**: rendered with `v-model="dialogOpen"` and `:ship-to-countries`. The "add" button opens it.
+- **`src/modules/addresses/tests/address-picker.spec.ts`**: the spec for this component.
+- **`src/modules/addresses/index.ts`**: the module's index, listed as a graph neighbor. The file itself shows no direct interaction with it.
 
 ## Notes
-- **Two-picker isolation**: `addingHere` is turned on when the dialog opens. It is reset in `nextTick` after the dialog closes, so the address watcher sees the save first. Without it, billing's new entry could become the shipping choice.
-- **Mount-time empty list**: the address watcher skips clearing the choice on its first, mount-time call (`previous === undefined`). An empty list there only means the fetch hasn't answered yet.
-- **Test ids**: the "same as shipping" radio uses `<prefix>-same`, each address radio uses `<prefix>-<id>`, the empty message uses `<prefix>-empty` and the add button uses `<prefix>-add`.
-- **Copy key**: the "same" label always uses `billing-address-picker.same`.
-- **Empty state**: the radio group renders only if there are addresses or `sameAsShipping`. Otherwise an empty message shows. The add button is always shown.
-- **Ambient errors**: the mount-time fetch error handler comes from `useAmbientError` in `@/infrastructure/utils/use-ambient-error.ts`, which is not a graph neighbor.
-- **Doc-comment references**: comments say the component mirrors the shape of `ShippingSelector.vue` and that `SignedInCart.vue` forwards `shipToCountries`. These are not graph neighbors.
+- There are two script blocks. The plain one only sets the component `name` (`AddressPicker`), which `<script setup>` cannot do.
+- With two pickers sharing one address book, `addingHere` stops an address added from the billing picker from becoming the shipping choice, and the reverse. The flag is reset in `nextTick` after the dialog closes, so the address watcher can still read it for the save that closed the dialog.
+- The first, immediate run of the address watcher with an empty list is ignored, because `previous` is `undefined` and the mount-time read may not have answered yet. Only a later empty list clears the model.
+- The radio group renders when there are addresses or `sameAsShipping` is set. Otherwise an empty-state paragraph is shown.
+- The "same as shipping" label always uses the `billing-address-picker.same` key, whatever the `purpose`.
+- Each address radio shows `label || fullName — street, city`.
+- The code comments say `shipToCountries` is read off `ShippingSelector` and forwarded by `SignedInCart.vue`, and that the component mirrors `ShippingSelector.vue`'s shape. Errors from the mount-time fetch go through `useAmbientError`.

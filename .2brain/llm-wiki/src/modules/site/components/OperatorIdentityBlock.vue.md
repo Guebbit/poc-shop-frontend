@@ -1,30 +1,28 @@
 ---
 source: src/modules/site/components/OperatorIdentityBlock.vue
-generated_at: 2026-12-14T12:46:41.860948+00:00
+source_sha256: e2471c0dc8177d3f53fe1838d3d607bec1b6fad7e5229e410276f47c5edb6f9d
+context_sha256: 4302c3793d927d0562a552e88268ca0bedbc36446ae7cc91bb5a362bae6fc8d5
+generated_at: 2026-12-19T11:44:41.009369+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # src/modules/site/components/OperatorIdentityBlock.vue
 
 ## Purpose
-Renders the site operator's identity (legal name, address, email, and optional phone, VAT number, trade register and registration number) as a definition list. The data comes from the `operator` field of `GET /config`. It exists to meet legal disclosure requirements (e-Commerce Directive Art. 5, GDPR Art. 13(1)(a)) on the Terms, Legal notice and Privacy pages. It reads only the core config, so it works without a shop.
+Displays the site operator's identity (legal name, address, email, and optional phone, VAT number, trade register and registration number) as a `<dl>` block. The operator data comes from `GET /config` (`operator`). The file's header comment says this satisfies e-Commerce Directive Art. 5 and GDPR Art. 13(1)(a), and that the block appears on the Terms, Legal notice and Privacy pages. It reads the core config, so it works without a shop.
 
 ## Key elements
 - **`operator`** (computed): `publicConfig.value?.operator`. It is `undefined` until the config has loaded.
-- **`addressLine`** (computed): the operator's address on one line, from `formatAddressLine(operator.value)`, or `''` if that returns nullish.
-- **`void loadConfig()`**: called at setup. It dedupes against the boot-time load, so a page opened directly can render before that request has answered. The file's comment says `loadConfig` never rejects, which is why the floating-promise lint rule is disabled on that line.
-- **Template**: a `<dl data-test="operator-identity">` made of `DefinitionRow`s with labels from `t('operator-identity.*')`.
-  - Always shown: legal name, address, and email (as a `mailto:` link).
-  - Shown only when set: phone, VAT number, trade register, registration number.
-  - The whole `<dl>` is hidden (`v-if="operator"`) until `operator` is available.
+- **`addressLine`** (computed): the operator address on one line, built with `formatAddressLine(operator.value)`. It falls back to `''`.
+- **`void loadConfig()`**: called at setup. The comment says it dedupes against the boot-time load, because a page opened directly may render before that request answers. An eslint-disable comment notes that `loadConfig` never rejects (it logs and leaves the config empty).
+- **Template**: a `<dl data-test="operator-identity">` with one `DefinitionRow` per field. Legal name, address and email are always shown. The email is a `mailto:` link. Phone, VAT number, trade register and registration number render only when set.
+- **Labels**: `t('operator-identity.*')` keys from `useI18n`.
 
 ## Relationships
-- **`src/modules/site/views/LegalPage.vue`** and **`src/modules/site/views/PrivacyPage.vue`**: pages that show this block. The header comment also names the Terms page.
-- **`src/modules/site/index.ts`**: the site module entry, which is a graph neighbor. The file content doesn't show how the two connect.
-- **`src/modules/site/tests/operator-identity-block.spec.ts`**: the spec for this component. The `data-test="operator-identity"` attribute is the likely hook.
+- `src/modules/site/views/LegalPage.vue` and `src/modules/site/views/PrivacyPage.vue` are the pages that embed this component, per the file's header comment.
+- `src/modules/site/tests/operator-identity-block.spec.ts` tests the component, and the `data-test="operator-identity"` hook is there for tests.
+- `src/modules/site/index.ts` is a neighbor in the module graph.
 
 ## Notes
-- It renders nothing, with no placeholder, until the config loads.
-- The email, address and legal name rows are not conditional. Only the rows with a `v-if` are optional.
-- The root `<dl>` carries a fixed `mb-6` margin.
-- It imports `DefinitionRow` (`@/ui/molecules`), `loadConfig` and `publicConfig` (`@/infrastructure/config.ts`), `formatAddressLine` (`@/infrastructure/utils/formatters.ts`), and `vue-i18n`.
+- Renders nothing while the config is unloaded (`v-if="operator"`), so there is no loading placeholder.
+- The component has no props and no emits. All of its data comes from the shared `publicConfig`.

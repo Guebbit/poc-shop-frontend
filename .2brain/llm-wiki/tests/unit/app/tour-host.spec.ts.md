@@ -1,63 +1,35 @@
 ---
 source: tests/unit/app/tour-host.spec.ts
-<<<<<<< HEAD
-generated_at: 2026-12-14T14:40:59.641230+00:00
-=======
-generated_at: 2026-12-19T06:35:02.898190+00:00
->>>>>>> core
+source_sha256: 44283aabf69be6efef24a3850bf4567f07c9d9c0fb3ffb61040dc316ff0e380d
+context_sha256: 1db6f1e92515af6467e76d17917651897685b578d8c480dda6db78731674b2a0
+generated_at: 2026-12-19T12:16:25.370061+00:00
 model: claude-code:claude-sonnet-5-5
 ---
 
 # tests/unit/app/tour-host.spec.ts
 
 ## Purpose
-<<<<<<< HEAD
-Vitest unit spec for `AppTourHost.vue`, the component that decides when to open a guided tour. It covers two triggers: the welcome tour on a signed-in account's first visit, and a `?tour=` query parameter. `useTour` is mocked, so the spec never exercises driver.js. That is covered by a separate `tours.spec.ts`.
+Unit tests for `AppTourHost.vue`, the component that decides when a guided tour opens. It covers two triggers: the welcome tour on a signed-in account's first visit, and a `?tour=` query parameter. The `useTour` composable is mocked, so the tour library's own behavior is out of scope here.
 
 ## Key elements
-- `startTour` / `seen` / `vi.mock('@/app/tours/use-tour.ts')`: the mocked `useTour` returns `startTour` (a resolved-`true` spy) and `hasSeen`, which reads from the `seen` set.
-- `makeRouter()`: memory-history router with `Home` (`/`) and `Login` (`/login`) routes, both using a stub page component.
+- `startTour` / `seen`: a `vi.fn` that resolves `true`, and a `Set<string>` of tour ids reported as already seen. Both are exposed through the mocked tour-runner module (`startTour`, `hasSeen`).
+- `makeRouter()`: memory-history router with routes `Home` (`/`) and `Login` (`/login`), both using a stub page component.
 - `mountHost(path)`: pushes the path, mounts `AppTourHost` with the router, flushes promises, and returns `{ router, wrapper }`.
-- `signIn(rules)`: sets a viewer on the real `useSessionStore` and calls `setAbilities` with `rules` packed tenant rules (`['read', 'Product', {tenantId}]`) and empty platform rules.
-- `beforeEach`: fresh Pinia, clears the `startTour` mock, empties `seen`.
-- Test cases:
-  - A signed-in account that has not seen the tour gets `startTour('welcome')`.
-  - A guest gets nothing.
-  - An account with 0 ability rules gets nothing, because the menu the tour points at renders from abilities.
-  - A tour already in `seen` is not reopened.
-  - `/login` is never covered by a tour.
-  - `?tour=checkout&page=2` starts `checkout` and strips only `tour`, leaving `{ page: '2' }`.
-  - `?tour=nonsense` starts nothing and leaves an empty query.
-
-## Relationships
-This file has no graph neighbors. It is a standalone spec that imports the component, the session store, and the tour runner hook directly, and nothing in the dependency graph links to it.
-
-## Notes
-- The router needs a route named `Login`, because the component identifies the sign-in screen by that name ("named as the shell expects").
-- `checkout` is treated as a known tour id and `nonsense` as unknown. The spec does not show how the host decides this.
-=======
-Vitest unit spec for `AppTourHost.vue`, the component that decides when a guided tour opens. It covers two triggers: the welcome tour on a browser's first sign-in, and a `?tour=` query parameter. The tour runner (`useTour`) is mocked, so driver.js behavior is left to a separate `tours.spec.ts`.
-
-## Key elements
-- `startTour` / `seen`: a `vi.fn` that resolves `true`, and a `Set<string>` of tour ids. Together they stand in for `useTour()`, which `vi.mock` replaces with `{ startTour, hasSeen }`.
-- `makeRouter()`: builds a memory-history router with a `Home` route (`/`) and a `Login` route (`/login`), both using a stub page.
-- `mountHost(path)`: pushes `path`, mounts `AppTourHost` with the router, awaits `flushPromises`, and returns `{ router, wrapper }`.
-- `signIn(rules)`: sets `viewer` on `useSessionStore()` and calls `setAbilities` with `rules` tenant rows (`['read', 'Product', { tenantId: 't1' }]`) and an empty `platform` list.
-- `beforeEach`: installs a fresh Pinia, clears `startTour` calls, and empties `seen`.
+- `signIn(rules)`: fills the session store with a viewer and calls `setAbilities` with `rules` packed tenant rules and no platform rules.
+- `beforeEach`: creates a fresh Pinia, clears `startTour` calls, and empties `seen`.
 
 Test cases in `describe('AppTourHost')`:
-- A signed-in account that hasn't seen the tour gets `startTour('welcome')`.
-- A guest gets no tour.
-- A signed-in account with zero ability rules gets no tour. The comment gives the reason: the menu the tour points at renders from the abilities.
-- A tour already marked seen is not reopened.
-- No tour opens on `/login`, even when signed in.
-- `/?tour=welcome&page=2` starts `welcome` and strips `tour`, leaving `{ page: '2' }`.
-- `/?tour=nonsense` starts nothing and leaves the query empty.
+- Opens `welcome` for a signed-in account that hasn't seen it.
+- Does nothing for a guest.
+- Waits for abilities: `signIn(0)` leaves no tour started.
+- Doesn't reopen a tour already in `seen`.
+- Doesn't start a tour on `/login`, even when signed in.
+- A known `?tour=checkout&page=2` starts `checkout` and strips only `tour`, leaving `page=2`.
+- An unknown `?tour=nonsense` starts nothing, and the parameter is removed.
 
 ## Relationships
-This file has no graph neighbors, so it has no tracked dependency-graph relationships. It imports the component under test (`AppTourHost.vue`), mocks the `use-tour.ts` module, and uses the session store to simulate sign-in and abilities.
+This file has no neighbors in the dependency graph. It is a standalone spec that imports the component under test, the session store, and the router/Pinia/test-utils libraries, and it mocks the tour-runner module.
 
 ## Notes
-- The router needs routes named `Home` and `Login`, which the file's comment says the shell expects. The "no tour on sign-in screen" behavior is tested via the `/login` path.
-- `signIn(0)` is how the "abilities not yet arrived" state is simulated.
->>>>>>> core
+- The tests don't mock the router. The "known tour id" test relies on `tour=checkout` being accepted, and the file doesn't show where the list of known ids is defined.
+- Abilities count as "arrived" when at least one rule is present. The header says the welcome tour waits because the menu it points at renders from the abilities.
