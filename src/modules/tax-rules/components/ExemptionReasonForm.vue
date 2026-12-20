@@ -130,7 +130,7 @@ const submitForm = () =>
                 :label="t('tax-country-page.label-text')"
                 v-bind="fieldErrorProps(showFormErrors ? (formErrors.text ?? []) : [])"
                 data-test="reason-text"
-                class="min-w-72 grow"
+                class="w-full grow sm:w-auto sm:min-w-72"
                 hide-details="auto"
             />
             <v-text-field
@@ -138,7 +138,7 @@ const submitForm = () =>
                 :label="t('tax-country-page.label-legal')"
                 v-bind="fieldErrorProps(showFormErrors ? (formErrors.legalReference ?? []) : [])"
                 data-test="reason-legal"
-                class="min-w-72 grow"
+                class="w-full grow sm:w-auto sm:min-w-72"
                 hide-details="auto"
             />
             <v-text-field

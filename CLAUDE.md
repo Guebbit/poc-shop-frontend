@@ -133,10 +133,12 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
 - MUST NOT build guardrails for staff against their own choices: no extra confirmations, no
   two-step dialogs, no refusals for a lock-out or an odd set-up. Staff get the instrument and a
   guide entry. Guard only what would break consistency.
-- **A fork, kept close to core.** The shop is a fork of core and the maintained demo. It may differ,
-  but strongly prefer changing modules and keeping shared files as core has them.
+- **Kept close to core.** This repo, `poc-shop-frontend`, is the shop: a fork of core, a full
+  website (a proof of concept), not a boilerplate. It may differ, but strongly prefer changing
+  modules and keeping shared files as core has them.
+  - Merging `core` in: regenerate generated files, never hand-merge them, never drop a security fix.
   - Before changing kernel or infrastructure here, ask whether it belongs on core: if it does,
-    build it there and merge it up.
+    build it on core, in `boilerplate-vue-frontend`, and merge `core` into the shop.
   - If it stays shop-only, put it in a shop-only file where you can, and write the reason in
     `tier-parity.yaml`.
 - **Edge cases: tell the staff, don't automate.** A rare case, especially one about money, stock or
