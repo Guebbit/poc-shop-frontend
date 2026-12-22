@@ -25,7 +25,7 @@ info:
     copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
     language of the path in `Content-Language`. A refusal on those routes is still translated,
     so it carries both.
-    One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
+    One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose
     FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
     translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
     answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
@@ -336,7 +336,7 @@ paths:
       tags:
         - Notes
       summary: List notes
-      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
+      description: Returns the caller's own notes, newest first by default. A caller holding `readAll:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
       operationId: listNotes
       security:
         - bearerAuth:
@@ -546,7 +546,7 @@ paths:
       tags:
         - Notes
       summary: Read a note
-      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
+      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `readAll:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
       operationId: getNoteById
       security:
         - {}

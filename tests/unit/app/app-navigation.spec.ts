@@ -83,7 +83,7 @@ const routePermission: Record<string, RoutePermission | undefined> = {
     StaffThing: ['create', 'Note'],
     GroupedFirst: ['update', 'Note'],
     GroupedSecond: ['update', 'Note'],
-    OthersThing: ['display', 'Note']
+    OthersThing: ['readAll', 'Note']
 };
 
 /** The live count behind the member entry's badge; `0` renders no badge at all. */
@@ -401,7 +401,7 @@ describe('Navigation', () => {
 
         it('is shown to someone who holds the staff action', () => {
             session.isAuth.value = true;
-            held.value = ['read Note', 'display Note'];
+            held.value = ['read Note', 'readAll Note'];
             expect(mountNav().text).toContain('navigation.label-others');
         });
     });

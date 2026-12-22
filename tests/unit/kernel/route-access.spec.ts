@@ -26,11 +26,11 @@ const editor = visitor(true, 'update Note', 'read Translation');
 /** A customer: reads notes, but only their own rows. */
 const rowReader = visitor(true, 'read Note');
 
-/** Staff: reads every row, so holds the staff action `display` beside the plain read. */
-const rowStaff = visitor(true, 'read Note', 'display Note');
+/** Staff: reads every row, so holds the staff action `readAll` beside the plain read. */
+const rowStaff = visitor(true, 'read Note', 'readAll Note');
 
-/** A signed-in visitor who may also administer notes. */
-const owner = visitor(true, 'update Note', 'read Translation', 'admin Note');
+/** A signed-in visitor who may also edit every note. */
+const owner = visitor(true, 'update Note', 'read Translation', 'updateAll Note');
 
 describe('canAccess', () => {
     /*
@@ -59,16 +59,16 @@ describe('canAccess', () => {
         ['note-write', { access: 'auth', can: ['update', 'Note'] }, owner, true],
         /**
          * The rule is the whole requirement, and holding a DIFFERENT one is not a partial answer:
-         * a visitor who may update notes is still turned away from a screen that needs `admin`.
+         * a visitor who may update notes is still turned away from a screen that needs `updateAll`.
          */
-        ['admin-only', { access: 'auth', can: ['admin', 'Note'] }, editor, false],
-        ['admin-only', { access: 'auth', can: ['admin', 'Note'] }, owner, true],
+        ['update-all-only', { access: 'auth', can: ['updateAll', 'Note'] }, editor, false],
+        ['update-all-only', { access: 'auth', can: ['updateAll', 'Note'] }, owner, true],
         // The subject counts too: the same action on another subject is a different rule.
         ['translation-read', { access: 'auth', can: ['read', 'Translation'] }, rowReader, false],
         ['translation-read', { access: 'auth', can: ['read', 'Translation'] }, editor, true],
         // A rule with no `access`: still refused for a stranger, on the same reasoning.
-        ['rule-only', { can: ['admin', 'Note'] }, guest, false],
-        ['rule-only', { can: ['admin', 'Note'] }, owner, true],
+        ['rule-only', { can: ['updateAll', 'Note'] }, guest, false],
+        ['rule-only', { can: ['updateAll', 'Note'] }, owner, true],
         /**
          * `open` is the one exception: a guest passes, and the rule is asked of the signed-in only.
          * So the cart is a guest's, and a signed-in role with no basket is still turned away.
@@ -80,13 +80,13 @@ describe('canAccess', () => {
         ['open-with-rule', { access: 'open', can: ['update', 'Note'] }, editor, true],
         /**
          * The staff action: a customer's own-rows `read` opens the plain route and not the
-         * `display` one; staff, who hold both, open either.
+         * `readAll` one; staff, who hold both, open either.
          */
         ['own-rows', { access: 'auth', can: ['read', 'Note'] }, rowReader, true],
-        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, rowReader, false],
-        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, rowStaff, true],
-        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, guest, false],
-        ['staff-rows', { access: 'auth', can: ['display', 'Note'] }, customer, false]
+        ['staff-rows', { access: 'auth', can: ['readAll', 'Note'] }, rowReader, false],
+        ['staff-rows', { access: 'auth', can: ['readAll', 'Note'] }, rowStaff, true],
+        ['staff-rows', { access: 'auth', can: ['readAll', 'Note'] }, guest, false],
+        ['staff-rows', { access: 'auth', can: ['readAll', 'Note'] }, customer, false]
     ] as const)('%s route -> %s', (_label, meta, who, expected) => {
         expect(canAccess(meta, who)).toBe(expected);
     });
