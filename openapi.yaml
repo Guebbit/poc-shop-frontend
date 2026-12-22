@@ -3203,8 +3203,8 @@ paths:
         A key whose minter is banned, soft-deleted or erased is refused with 401 like a
         revoked one; an unban or a restore brings it back.
         A permission no credential can use is refused with 422 too: one that demands a freshly
-        proved session, and one whose routes are session-only (`read:Stats`, the inbox, the
-        key list itself), which would grant nothing while looking like it grants something.
+        proved session, and one whose routes are session-only (the key
+        list itself), which would grant nothing while looking like it grants something.
 
         Minting needs a critically fresh session (`401 REAUTH_REQUIRED`): a key outlives the
         session that made it. `expiresAt` is required, in the future and at most one year ahead, or the
@@ -8210,6 +8210,8 @@ paths:
       security:
         - bearerAuth:
             - read:Note
+        - apiKeyAuth:
+            - read:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -8285,6 +8287,8 @@ paths:
       security:
         - bearerAuth:
             - create:Note
+        - apiKeyAuth:
+            - create:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKeyHeader"
@@ -8354,6 +8358,8 @@ paths:
       security:
         - bearerAuth:
             - read:Note
+        - apiKeyAuth:
+            - read:Note
         - cookieAuth: []
       requestBody:
         required: true
@@ -8420,6 +8426,7 @@ paths:
       security:
         - {}
         - bearerAuth: []
+        - apiKeyAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8466,6 +8473,8 @@ paths:
       operationId: replaceNoteById
       security:
         - bearerAuth:
+            - update:Note
+        - apiKeyAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8532,6 +8541,8 @@ paths:
       operationId: updateNoteById
       security:
         - bearerAuth:
+            - update:Note
+        - apiKeyAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8604,6 +8615,8 @@ paths:
       security:
         - bearerAuth:
             - delete:Note
+        - apiKeyAuth:
+            - delete:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8649,6 +8662,8 @@ paths:
           - NOTE_NOT_PUBLISHABLE
       security:
         - bearerAuth:
+            - update:Note
+        - apiKeyAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8712,6 +8727,8 @@ paths:
       security:
         - bearerAuth:
             - update:Note
+        - apiKeyAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8774,6 +8791,8 @@ paths:
       security:
         - bearerAuth:
             - update:Note
+        - apiKeyAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8827,6 +8846,8 @@ paths:
       operationId: replaceNoteCover
       security:
         - bearerAuth:
+            - update:Note
+        - apiKeyAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -13785,6 +13806,8 @@ paths:
       security:
         - bearerAuth:
             - read:Stats
+        - apiKeyAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -13841,6 +13864,8 @@ paths:
       operationId: getStampDutyStats
       security:
         - bearerAuth:
+            - read:Stats
+        - apiKeyAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -13903,6 +13928,8 @@ paths:
       operationId: getProductStats
       security:
         - bearerAuth:
+            - read:Stats
+        - apiKeyAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -13968,6 +13995,8 @@ paths:
       security:
         - bearerAuth:
             - read:Stats
+        - apiKeyAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - name: productId
@@ -14032,6 +14061,8 @@ paths:
       security:
         - bearerAuth:
             - read:Stats
+        - apiKeyAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14087,6 +14118,8 @@ paths:
       operationId: getPaymentMixStats
       security:
         - bearerAuth:
+            - read:Stats
+        - apiKeyAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -14144,6 +14177,8 @@ paths:
       security:
         - bearerAuth:
             - read:Stats
+        - apiKeyAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14200,6 +14235,8 @@ paths:
       security:
         - bearerAuth:
             - read:Stats
+        - apiKeyAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14255,6 +14292,8 @@ paths:
       operationId: getPipelineStats
       security:
         - bearerAuth:
+            - read:Stats
+        - apiKeyAuth:
             - read:Stats
         - cookieAuth: []
       responses:
