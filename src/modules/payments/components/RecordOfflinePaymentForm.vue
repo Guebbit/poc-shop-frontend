@@ -26,6 +26,8 @@ import { usePaymentsStore } from '../store.ts';
 import { offlineReferenceMax } from '../schemas.ts';
 import { useRecordOfflinePayment } from '../composables/use-record-offline-payment.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { startOfDayInstant } from '@/infrastructure/utils/day-range.ts';
+import { loadShop, shopTimeZone } from '@/modules/shop';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
 /**
@@ -126,11 +128,15 @@ const {
 const submitForm = () =>
     handleSubmit(({ method, reference, receivedAt }) => {
         clearRecordError();
-        return recordOfflinePayment({
-            method,
-            reference: reference || undefined,
-            receivedAt: receivedAt ? new Date(`${receivedAt}T00:00`).toISOString() : undefined
-        })
+        // The day typed is a day on the shop's calendar, so midnight there, not in this browser.
+        return loadShop()
+            .then(() =>
+                recordOfflinePayment({
+                    method,
+                    reference: reference || undefined,
+                    receivedAt: startOfDayInstant(receivedAt, shopTimeZone.value)
+                })
+            )
             .then(() => {
                 addMessage(
                     t(

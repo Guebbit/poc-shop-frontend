@@ -13,6 +13,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { axeViolations } from '../../../../tests/support/unit/axe.ts';
 import SignedInCart from '../components/SignedInCart.vue';
 import { useCartStore } from '../store.ts';
+import { useAddressesStore } from '@/modules/addresses';
+import { useInvoicingStore } from '@/modules/invoicing';
 import type { MergeReportLine } from '../domain';
 import { seedProducts, spyOnProductReads } from '@/modules/products/tests/products-store.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
@@ -646,6 +648,31 @@ describe('the checkout refusals', () => {
                 });
         }));
 
+    it('blocks on CART_BUYER_TAX_CODE_REQUIRED with a lasting alert that links to the address book, and clears it on the next press', () =>
+        mountCart().then(({ wrapper, checkoutSpy }) => {
+            checkoutSpy
+                .mockRejectedValueOnce(checkoutRejection(422, 'CART_BUYER_TAX_CODE_REQUIRED'))
+                .mockRejectedValueOnce(checkoutRejection(422, 'CART_BILLING_ADDRESS_REQUIRED'));
+
+            return wrapper
+                .get('[data-test=cart-checkout]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.get('[data-test=cart-tax-code-required]').text()).toContain(
+                        i18n.global.t('cart-page.error-buyer-tax-code-required')
+                    );
+                    expect(wrapper.get('[data-test=cart-tax-code-link]').attributes('href')).toBe(
+                        '/en/profile'
+                    );
+                    return wrapper.get('[data-test=cart-checkout]').trigger('click');
+                })
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.find('[data-test=cart-tax-code-required]').exists()).toBe(false);
+                });
+        }));
+
     /**
      * The resolved address's country fell outside the deployment's ship-to list. Same shape
      * as `CART_ADDRESS_NOT_FOUND` above — a message, no banner — since the fix is picking a
@@ -873,6 +900,88 @@ describe('the Clear cart button asks before it empties the basket', () => {
                 .then(() => {
                     expect(wrapper.find('[data-test=cart-line-action-error]').exists()).toBe(true);
                 });
+        });
+    });
+});
+
+describe('the checkout payload — invoice and card country', () => {
+    it.each(['on_request', 'never'] as const)(
+        'offers "I want an invoice" under %s, and sends it ticked',
+        (policy) => {
+            useInvoicingStore().current = { consumerInvoicePolicy: policy, askedIds: [] };
+
+            return mountCart().then(({ wrapper, checkoutSpy }) =>
+                wrapper
+                    .get('[data-test=cart-invoice-requested] input')
+                    .setValue(true)
+                    .then(() => wrapper.get('[data-test=cart-checkout]').trigger('click'))
+                    .then(flushPromises)
+                    .then(() => {
+                        expect(checkoutSpy.mock.calls[0]?.[0]).toMatchObject({
+                            invoiceRequested: true
+                        });
+                    })
+            );
+        }
+    );
+
+    it('offers no invoice box when the shop always invoices consumers', () => {
+        useInvoicingStore().current = { consumerInvoicePolicy: 'always', askedIds: [] };
+
+        return mountCart().then(({ wrapper }) => {
+            expect(wrapper.find('[data-test=cart-invoice-requested]').exists()).toBe(false);
+        });
+    });
+
+    it('asks a digital basket to confirm where the buyer lives, and sends it ticked', () => {
+        useAddressesStore().addresses = [
+            {
+                id: 'billing-1',
+                fullName: 'Ada',
+                street: '1 Main St',
+                city: 'Roma',
+                zip: '00100',
+                country: 'IT',
+                default: true
+            }
+        ];
+
+        return mountCart({
+            products: A_CART.items.map(({ productId }) =>
+                aProduct({ id: productId, requiresShipping: false })
+            )
+        }).then(({ wrapper, checkoutSpy }) => {
+            expect(wrapper.get('[data-test=cart-confirm-card-country]').text()).toContain(
+                'I confirm I live in Italy'
+            );
+            return wrapper
+                .get('[data-test=cart-confirm-card-country] input')
+                .setValue(true)
+                .then(() => wrapper.get('[data-test=cart-checkout]').trigger('click'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(checkoutSpy.mock.calls[0]?.[0]).toMatchObject({
+                        confirmCardCountry: true
+                    });
+                });
+        });
+    });
+
+    it('asks nothing of a basket with something to ship', () => {
+        useAddressesStore().addresses = [
+            {
+                id: 'billing-1',
+                fullName: 'Ada',
+                street: '1 Main St',
+                city: 'Roma',
+                zip: '00100',
+                country: 'IT',
+                default: true
+            }
+        ];
+
+        return mountCart().then(({ wrapper }) => {
+            expect(wrapper.find('[data-test=cart-confirm-card-country]').exists()).toBe(false);
         });
     });
 });

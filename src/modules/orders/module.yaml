@@ -4,6 +4,7 @@ dependsOn:
     - cart
     - delivery
     - payments
+    - products
     - inventory
     - invoicing
     - returns

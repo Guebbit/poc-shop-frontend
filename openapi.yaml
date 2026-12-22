@@ -3930,11 +3930,14 @@ paths:
           - CART_TOTAL_CHANGED
           - IDEMPOTENCY_IN_FLIGHT
           - CART_PRODUCT_UNAVAILABLE
+          - CART_DIGITAL_CROSS_BORDER_PAUSED
         "422":
           - CART_ADDRESS_REQUIRED
           - CART_BILLING_ADDRESS_REQUIRED
+          - CART_BUYER_TAX_CODE_REQUIRED
           - CART_SHIPPING_METHOD_REQUIRED
           - CART_SHIP_TO_COUNTRY_NOT_SUPPORTED
+          - CART_DIGITAL_COUNTRY_NOT_SUPPORTED
           - IDEMPOTENCY_KEY_MISMATCH
           - CART_QUANTITY_LIMIT
       security:
@@ -5977,8 +5980,8 @@ paths:
         - Invoicing
       summary: List the order's credit notes
       description: |-
-        One entry per refund that has settled on this order's payment, oldest first — a full refund and each part of a partial one each have their own credit note — plus one per correction of the buyer's details (`reason: correction`, no refund). Empty for an order never refunded, with no invoice to reverse, or whose money the caller may not read: the buyer sees their own, and staff need the payments staff read (`display:Payment`), so the warehouse that packs the order sees none. `id` is what `GET /orders/{id}/credit-notes/{creditNoteId}` downloads.
-        Unpaged: one per settled refund of this order.
+        Every credit document of the order, oldest first: one per refund that has settled on this order's payment (a credit note may be smaller than its refund when the invoice had less left, and none is written when it had nothing left), one per correction of the buyer's details (`reason: correction`, no refund) and one per note staff issued by hand. On an order that has only a sale record they are credit records. Empty for an order never refunded, with no invoice to reverse, or whose money the caller may not read: the buyer sees their own, and staff need the payments staff read (`display:Payment`), so the warehouse that packs the order sees none. `id` is what `GET /orders/{id}/credit-notes/{creditNoteId}` downloads.
+        Unpaged: at most one per refund, correction or staff note of this order.
       operationId: listOrderCreditNotes
       security:
         - bearerAuth: []
@@ -6017,6 +6020,494 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+    post:
+      tags:
+        - Invoicing
+      summary: Issue a credit note by hand (staff)
+      description: "Issues a credit note for goods that came back, or for a goodwill amount, plus a reason. No money moves: the refund, when there is one, is made on the payment. The note stays inside what the invoice has left per VAT category and rate; a request over it is a 422. On an order that has only a sale record it writes a credit record instead. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same note and issues no second one."
+      operationId: createOrderCreditNote
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "404":
+          - ORDER_INVOICE_NOT_ISSUED
+        "409":
+          - IDEMPOTENCY_IN_FLIGHT
+        "422":
+          - IDEMPOTENCY_KEY_MISMATCH
+      security:
+        - bearerAuth:
+            - create:CreditNote
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCreditNoteRequest"
+      responses:
+        "201":
+          description: The credit note
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/Idempotent-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNoteSummary"
+        "400":
+          $ref: "#/components/responses/BadRequestReplayable"
+        "401":
+          $ref: "#/components/responses/UnauthorizedReplayable"
+        "403":
+          $ref: "#/components/responses/ForbiddenReplayable"
+        "404":
+          $ref: "#/components/responses/NotFoundReplayable"
+        "409":
+          $ref: "#/components/responses/ConflictReplayable"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeReplayable"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaTypeReplayable"
+        "422":
+          $ref: "#/components/responses/ValidationErrorReplayable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalErrorReplayable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableReplayable"
+      x-module: invoicing
+  /orders/{id}/invoice/line-category:
+    post:
+      tags:
+        - Invoicing
+      summary: Fix one line's VAT category (staff)
+      description: "The staff tool for a line the payment day left unresolved (`tax_category_review`): cancels the live invoice and issues a new one in which the named line is at 0 % under the picked category, its gross kept and net and VAT split again; the order's line and VAT summary follow in the same step, so the order and the invoice never disagree. For `E` a reason key in force on the invoice's day is required. `E` and its reason are for holders of `read:TaxRule` only. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same invoice and issues no second correction."
+      operationId: fixOrderLineCategory
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "404":
+          - ORDER_INVOICE_NOT_ISSUED
+        "409":
+          - IDEMPOTENCY_IN_FLIGHT
+        "422":
+          - IDEMPOTENCY_KEY_MISMATCH
+      security:
+        - bearerAuth:
+            - create:CreditNote
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FixLineCategoryRequest"
+      responses:
+        "200":
+          description: The new invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDocument"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/Idempotent-Replayed"
+        "400":
+          $ref: "#/components/responses/BadRequestReplayable"
+        "401":
+          $ref: "#/components/responses/UnauthorizedReplayable"
+        "403":
+          $ref: "#/components/responses/ForbiddenReplayable"
+        "404":
+          $ref: "#/components/responses/NotFoundReplayable"
+        "409":
+          $ref: "#/components/responses/ConflictReplayable"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeReplayable"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaTypeReplayable"
+        "422":
+          $ref: "#/components/responses/ValidationErrorReplayable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalErrorReplayable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableReplayable"
+      x-module: invoicing
+  /invoicing/settings:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Invoicing
+      summary: List the invoicing settings (staff)
+      description: The dated entries of the shop's invoicing settings, newest first. Entries are never edited or deleted. Needs `display:InvoicingSetting` (admin).
+      operationId: listInvoicingSettings
+      security:
+        - bearerAuth:
+            - display:InvoicingSetting
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoicingSettingsResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+    post:
+      tags:
+        - Invoicing
+      summary: Add an invoicing setting entry (staff)
+      description: "Adds one entry; the newest wins from now on. 201 with `Location` set to the list: there is no item route. Needs `create:InvoicingSetting` and a recent re-authentication (`REAUTH_REQUIRED`)."
+      operationId: createInvoicingSetting
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+      security:
+        - bearerAuth:
+            - create:InvoicingSetting
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoicingSettingRequest"
+      responses:
+        "201":
+          description: The added entry
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoicingSetting"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+  /invoicing/settings/current:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Invoicing
+      summary: What checkout needs of the invoicing settings
+      description: "The newest entry's checkout fields: whether the shop invoices consumers (`always`, `on_request`, `never`) and which IDs it asks for. Never the stop mark. Open to guests (`read:InvoicingSetting`), so a checkout can ask before sign-in."
+      operationId: getCurrentInvoicingSetting
+      security:
+        - {}
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The checkout fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentInvoicingSetting"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+  /orders/{id}/documents:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Invoicing
+      summary: List the order's tax documents (staff)
+      description: "Every document issued for the order, oldest first: its invoices (a corrected one stays beside its replacement), its sale record, its credit notes and credit records. Each row carries the number, the kind, the date, the total and, for an invoice, its sending status. Staff only: needs `display:Payment`. `id` is what `GET /orders/{id}/documents/{documentId}` reads and `POST /orders/{id}/documents/{documentId}/send` sends again."
+      operationId: listOrderDocuments
+      security:
+        - bearerAuth:
+            - display:Payment
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "200":
+          description: The order's documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDocumentsResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /orders/{id}/documents/{documentId}:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Invoicing
+      summary: Read one tax document of the order (staff)
+      description: One row of `GET /orders/{id}/documents`, looked up across invoices, sale records and credit notes. A document of another order is a 404. Needs `display:Payment`.
+      operationId: getOrderDocument
+      security:
+        - bearerAuth:
+            - display:Payment
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - $ref: "#/components/parameters/DocumentIdParam"
+      responses:
+        "200":
+          description: The document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDocument"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /orders/{id}/documents/{documentId}/send:
+    post:
+      tags:
+        - Invoicing
+      summary: Send a rejected invoice to the e-invoice network again (staff)
+      description: Sends the document again, with the same number and date. Allowed only for an invoice the network rejected as "never issued" (a fixable data problem); a rejection by the buyer is corrected through the billing address instead, and any other document answers 409 `ORDER_DOCUMENT_NOT_SENDABLE`. Needs `update:Order` and `display:Payment`. Safe to retry with an `Idempotency-Key`.
+      operationId: sendOrderDocument
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "409":
+          - ORDER_DOCUMENT_NOT_SENDABLE
+      security:
+        - bearerAuth:
+            - update:Order
+            - display:Payment
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - $ref: "#/components/parameters/DocumentIdParam"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      responses:
+        "200":
+          description: The document, with its new sending status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDocument"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/Idempotent-Replayed"
+        "401":
+          $ref: "#/components/responses/UnauthorizedReplayable"
+        "403":
+          $ref: "#/components/responses/ForbiddenReplayable"
+        "404":
+          $ref: "#/components/responses/NotFoundReplayable"
+        "409":
+          $ref: "#/components/responses/ConflictReplayable"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaTypeReplayable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalErrorReplayable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableReplayable"
       x-module: invoicing
   /orders/{id}/credit-notes/{creditNoteId}:
     get:
@@ -10440,7 +10931,7 @@ paths:
             format: date-time
         - name: receivedFrom
           in: query
-          description: Offline payments only — when the money arrived.
+          description: When the money arrived (a card's capture time, or the day staff recorded).
           schema:
             type: string
             format: date-time
@@ -11498,6 +11989,8 @@ paths:
           - PAYMENT_ORDER_NOT_PAYABLE
         "422":
           - IDEMPOTENCY_KEY_MISMATCH
+          - PAYMENT_CARD_COUNTRY_NOT_SUPPORTED
+          - PAYMENT_CARD_COUNTRY_MISMATCH
       security:
         - bearerAuth:
             - checkout:Cart
@@ -11911,6 +12404,59 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: products
+  /products/tax-options:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Products
+      summary: The VAT choices a product form offers
+      description: "What a product form needs to pick a tax class and, for a class at 0 %, why: each tax class with the rate it has today, the categories the country allows today and the exemption reasons in force today (key, wording, VATEX code, Natura code, legal reference). Only today's values: no history, no future entries. Not cached: it follows the staff's own VAT entries. For staff who can edit a product, who cannot read the VAT rules themselves (`read:TaxRule`)."
+      operationId: getProductTaxOptions
+      security:
+        - bearerAuth:
+            - update:Product
+        - apiKeyAuth:
+            - update:Product
+        - cookieAuth: []
+      responses:
+        "200":
+          description: Today's tax options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductTaxOptions"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: products
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
   /products/{id}:
     x-versioned:
       - get
@@ -11974,9 +12520,9 @@ paths:
       summary: Replace product
       description: |
         Replaces the product identified by `{id}` in the path (RFC 9110 §9.3.4) — every
-        writable scalar field is required, since none of them but `taxClass`/`rateType`/
+        writable scalar field is required, since none of them but `taxClass`/`vatCategory`/`vatExemptionReason`/
         `sku`/`weight`/`releaseDate`/`restockDate` has a legal "cleared" state, and an omitted one of
-        those six is cleared, not left alone. The image is outside the representation: it is set by an
+        those seven is cleared, not left alone. The image is outside the representation: it is set by an
         upload, cleared by an explicit `imageUrl: null`, and kept when a PUT never mentions
         it — a client cannot send the current path back. `title` is required and `description`
         is one of the cleared-by-omission fields: both are the default language's own words.
@@ -13285,13 +13831,75 @@ paths:
         "403":
           - FORBIDDEN
           - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /stats/stamp-duty:
+    get:
+      x-cache: private-no-cache
+      tags:
+        - Stats
+      summary: Stamp duty by quarter (staff)
+      description: "The stamp duty frozen on the year's invoices and credit notes, four quarters of the shop's calendar. Each quarter has two figures: \"via SdI\", the stamps of documents the e-invoice network accepted (what the tax agency asks the shop to pay each quarter), and \"frozen, not sent\", every other frozen stamp (unsent, pending or rejected documents). A stamp is never part of the buyer's total. Credit notes count with a minus. Needs `read:Stats`. Never cached."
+      operationId: getStampDutyStats
+      security:
+        - bearerAuth:
+            - read:Stats
+        - cookieAuth: []
+      parameters:
+        - name: year
+          in: query
+          required: true
+          description: The shop-local calendar year.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2999
+      responses:
+        "200":
+          description: The four quarters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StampDutyStats"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: stats
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
   /stats/products:
     get:
       x-cache: private-no-cache
       tags:
         - Stats
       summary: Top products (staff)
-      description: "The products that sold most in the period, by net sales: units ordered, units reversed by returns received in the period, net units and net sales (VAT out). Reads the order lines as they were frozen, so a deleted order drops out. Needs `read:Stats`."
+      description: "The products that sold most in the period, by net sales: units ordered, refunded units (the units on the credit documents issued in the period, goodwill excluded), net units and net sales (VAT out), less what those documents took back. A product with only refunds in the period has a row too, and the ranking is made after the two are merged. A refund with no product (goodwill) is in no row, so the rows may not add up to the headline reversals. Reads the order lines as they were frozen, so a deleted order drops out. Needs `read:Stats`."
       operationId: getProductStats
       security:
         - bearerAuth:
@@ -13419,7 +14027,7 @@ paths:
       tags:
         - Stats
       summary: Sales by category (staff)
-      description: Net sales and units per category, from the categories each order line froze. A product in two categories counts in both, so the rows do not add up to the total. Needs `read:Stats`.
+      description: "Net sales and units per category, from the categories each order line froze, less what the credit documents issued in the period took back: each credit line goes to the categories its own order line froze. A product in two categories counts in both, so the rows do not add up to the total. Needs `read:Stats`."
       operationId: getCategoryStats
       security:
         - bearerAuth:
@@ -14665,7 +15273,7 @@ paths:
       tags:
         - TaxRule
       summary: Add VAT rate
-      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`).
+      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`), except before the class's first entry, where nothing was ever rated.
       operationId: createTaxRate
       security:
         - bearerAuth:
@@ -14786,7 +15394,7 @@ paths:
       tags:
         - TaxRule
       summary: Add exemption reason
-      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`).
+      description: Adds one entry. Entries are never edited or deleted; to correct one, add another for the same key and `validFrom` — the newest wins. `validFrom` may not be before today on the shop's calendar (`Shop.timeZone`), except before the key's first entry, where nothing was ever worded.
       operationId: createExemptionReason
       security:
         - bearerAuth:
@@ -17101,6 +17709,13 @@ components:
         type: string
         maxLength: 32
       description: "Wire name of a second factor — a `method` from `GET /account/2fa`. A bare string, not an enum: the set of methods is a deployment fact, and a contract that enumerated them would need regenerating to add a channel."
+    DocumentIdParam:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+      description: The document, from `GET /orders/{id}/documents`
     LocalePathParam:
       name: locale
       in: path
@@ -19272,6 +19887,35 @@ components:
         device:
           type: string
           description: The coarse device label stored at sign-in (`cookie` mode only).
+    AddressTaxCode:
+      type: string
+      minLength: 4
+      maxLength: 20
+      description: The buyer's tax code (Italian `codice fiscale`).
+    AddressVatNumber:
+      type: string
+      minLength: 4
+      maxLength: 20
+      pattern: ^[A-Z]{2}[A-Za-z0-9]{2,18}$
+      description: The buyer's VAT identification number, country prefix first (`IT01234567890`). Not checked against VIES.
+    AddressNetworkAddress:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - value
+      description: Where the e-invoice network delivers an invoice to the buyer.
+      properties:
+        kind:
+          type: string
+          enum:
+            - sdi_code
+            - pec
+            - peppol_id
+        value:
+          type: string
+          minLength: 1
+          maxLength: 254
     Address:
       type: object
       additionalProperties: false
@@ -19301,6 +19945,12 @@ components:
           $ref: "#/components/schemas/CountryCode"
         phone:
           $ref: "#/components/schemas/AddressPhone"
+        taxCode:
+          $ref: "#/components/schemas/AddressTaxCode"
+        vatNumber:
+          $ref: "#/components/schemas/AddressVatNumber"
+        networkAddress:
+          $ref: "#/components/schemas/AddressNetworkAddress"
         default:
           type: boolean
     ApiKeyStatus:
@@ -20126,13 +20776,13 @@ components:
       type: string
       format: date
       description: The day a product ships from, a day on the shop's calendar (`Shop.timeZone`) as `YYYY-MM-DD`; stored as the UTC instant of that day's midnight in the shop's zone and always answered back as the same day. A product with a future date that is active and purchasable is a preorder. At most one year ahead (Google's `availability_date` rule); a day in the past is accepted and simply means "released". Moving it later notifies the buyers who already paid (`delivery`).
-    RateType:
+    OrderVatCategory:
       type: string
       enum:
-        - standard
-        - zero_rated
-        - exempt
-      description: "WHY a product's resolved VAT rate is 0%, when it is — `TaxClass: zero` alone cannot say. Meaningless when the resolved rate isn't 0%."
+        - S
+        - Z
+        - E
+      description: "`S` a taxed line, `Z` zero-rated, `E` exempt. Absent on a line means `S`."
     OrderLineProduct:
       type: object
       additionalProperties: false
@@ -20188,9 +20838,9 @@ components:
           format: double
           minimum: 0
           maximum: 1
-          description: The VAT rate this line was actually charged, as a decimal (0.22 for 22%). Frozen at checkout, same reasoning as `price`.
-        rateType:
-          $ref: "#/components/schemas/RateType"
+          description: "The VAT rate this line was actually charged, as a decimal (0.22 for 22%). Frozen at checkout, then re-rated on the day the money arrived (the tax point): the gross stays, the net and the VAT are split again."
+        vatCategory:
+          $ref: "#/components/schemas/OrderVatCategory"
     OrderLineCurrent:
       type: object
       additionalProperties: false
@@ -20242,16 +20892,19 @@ components:
       type: object
       additionalProperties: false
       required:
+        - category
         - rate
         - netAmount
         - taxAmount
         - grossAmount
       properties:
+        category:
+          $ref: "#/components/schemas/OrderVatCategory"
         rate:
           type: number
           format: double
           minimum: 0
-          description: The decimal rate this row is for (`0.22` for 22%) — never repeated across rows.
+          description: The decimal rate this row is for (`0.22` for 22%) — one row per (category, rate), never repeated.
         netAmount:
           $ref: "#/components/schemas/NonNegativeDecimalAmount"
         taxAmount:
@@ -20259,6 +20912,23 @@ components:
         grossAmount:
           $ref: "#/components/schemas/NonNegativeDecimalAmount"
           description: "`netAmount + taxAmount`, not re-derived from a price."
+    OrderNetworkAddress:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - value
+      properties:
+        kind:
+          type: string
+          enum:
+            - sdi_code
+            - pec
+            - peppol_id
+        value:
+          type: string
+          minLength: 1
+          maxLength: 254
     OrderBillingAddress:
       type: object
       additionalProperties: false
@@ -20287,6 +20957,13 @@ components:
           maxLength: 20
           pattern: ^[A-Z]{2}[A-Za-z0-9]{2,18}$
           description: The buyer's VAT identification number, country prefix first (`IT01234567890`), printed on the invoice as the buyer's (Art. 226(4)). Not checked against VIES. Absent for a private buyer.
+        taxCode:
+          type: string
+          minLength: 4
+          maxLength: 20
+          description: The buyer's tax code (Italian `codice fiscale`). Absent when the shop does not ask for it.
+        networkAddress:
+          $ref: "#/components/schemas/OrderNetworkAddress"
     PaymentMethodId:
       type: string
       enum:
@@ -20406,7 +21083,7 @@ components:
           readOnly: true
           items:
             $ref: "#/components/schemas/OrderTaxSummaryRow"
-          description: "One row per distinct VAT rate charged on this order, sorted ascending. Reconciles exactly: summed `netAmount` is `netTotal` + `shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is `totalPrice`. Empty on an order with no lines."
+          description: "One row per distinct VAT category and rate charged on this order, sorted ascending. Reconciles exactly: summed `netAmount` is `netTotal` + `shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is `totalPrice`. Empty on an order with no lines."
         notes:
           type: string
           description: Optional order notes
@@ -20420,6 +21097,10 @@ components:
           $ref: "#/components/schemas/OrderAddress"
         billingAddress:
           $ref: "#/components/schemas/OrderBillingAddress"
+        invoiceRequested:
+          type: boolean
+        billingCountryConfirmed:
+          type: boolean
         paymentMethod:
           $ref: "#/components/schemas/PaymentMethodId"
         payBy:
@@ -21128,8 +21809,7 @@ components:
       required:
         - creditNoteId
         - number
-        - refundId
-      description: A credit note corrected the invoice for a refund.
+      description: A credit note corrected the invoice, for a refund or by staff's own decision.
       properties:
         creditNoteId:
           $ref: "#/components/schemas/Id"
@@ -21138,6 +21818,7 @@ components:
           description: The credit note number.
         refundId:
           $ref: "#/components/schemas/Id"
+          description: The refund it is for. Absent on a note staff issued with no money moving.
     OrderTimelineExportEntryCreditNoteIssued:
       unevaluatedProperties: false
       allOf:
@@ -21673,6 +22354,14 @@ components:
         - refund_unrecorded
         - return_refund_short
         - tax_rate_missing
+        - credit_note_review
+        - einvoice_rejected
+        - digital_cross_border_paused
+        - digital_cross_border_near_pause
+        - digital_country_unverified
+        - invoice_reissue_review
+        - tax_category_review
+        - stamp_outside_sdi
     TaskLinkType:
       type: string
       enum:
@@ -22136,6 +22825,12 @@ components:
           $ref: "#/components/schemas/CountryCode"
         phone:
           $ref: "#/components/schemas/AddressPhone"
+        taxCode:
+          $ref: "#/components/schemas/AddressTaxCode"
+        vatNumber:
+          $ref: "#/components/schemas/AddressVatNumber"
+        networkAddress:
+          $ref: "#/components/schemas/AddressNetworkAddress"
         default:
           type: boolean
     ReplaceAddressRequest:
@@ -22168,6 +22863,18 @@ components:
           oneOf:
             - $ref: "#/components/schemas/AddressPhone"
             - type: "null"
+        taxCode:
+          oneOf:
+            - $ref: "#/components/schemas/AddressTaxCode"
+            - type: "null"
+        vatNumber:
+          oneOf:
+            - $ref: "#/components/schemas/AddressVatNumber"
+            - type: "null"
+        networkAddress:
+          oneOf:
+            - $ref: "#/components/schemas/AddressNetworkAddress"
+            - type: "null"
     UpdateAddressRequest:
       type: object
       additionalProperties: false
@@ -22191,6 +22898,18 @@ components:
         phone:
           oneOf:
             - $ref: "#/components/schemas/AddressPhone"
+            - type: "null"
+        taxCode:
+          oneOf:
+            - $ref: "#/components/schemas/AddressTaxCode"
+            - type: "null"
+        vatNumber:
+          oneOf:
+            - $ref: "#/components/schemas/AddressVatNumber"
+            - type: "null"
+        networkAddress:
+          oneOf:
+            - $ref: "#/components/schemas/AddressNetworkAddress"
             - type: "null"
     AntibotChallengeParameters:
       type: object
@@ -22680,7 +23399,13 @@ components:
         billingAddressId:
           allOf:
             - $ref: "#/components/schemas/Id"
-          description: Which of the caller's saved addresses the order is INVOICED to (the order's `billingAddress`). Omitted, it is "same as the shipping address" when one was resolved, otherwise the default address; with neither the checkout refuses with 422, `errors[].code` `CART_BILLING_ADDRESS_REQUIRED`. An all-digital checkout asks for this one only. An id that matches none of the caller's addresses refuses with 404, `CART_ADDRESS_NOT_FOUND`. Unlike the shipping address, billing is not held to `NODE_SHIP_TO_COUNTRIES`.
+          description: Which of the caller's saved addresses the order is INVOICED to (the order's `billingAddress`). Omitted, it is "same as the shipping address" when one was resolved, otherwise the default address; with neither the checkout refuses with 422, `errors[].code` `CART_BILLING_ADDRESS_REQUIRED`. An all-digital checkout asks for this one only. An id that matches none of the caller's addresses refuses with 404, `CART_ADDRESS_NOT_FOUND`. Unlike the shipping address, billing is not held to `NODE_SHIP_TO_COUNTRIES`. An invoice to a billing address in the shop's own country with no VAT number and no tax code, when the shop's settings ask for the tax code, refuses with 422, `CART_BUYER_TAX_CODE_REQUIRED`, as a field error here.
+        invoiceRequested:
+          type: boolean
+          description: The buyer ticked "I want an invoice". Stored on the order; with the shop's invoicing policy `on_request` it decides between a numbered invoice and a sale record. The IDs the shop asks for come from `GET /invoicing/settings/current`.
+        confirmCardCountry:
+          type: boolean
+          description: '"I confirm I live in X": the buyer confirms the billing country when it differs from the country of the EU card, on digital lines.'
         paymentMethod:
           allOf:
             - $ref: "#/components/schemas/PaymentMethodId"
@@ -22833,7 +23558,7 @@ components:
           readOnly: true
           items:
             $ref: "#/components/schemas/OrderTaxSummaryRow"
-          description: "One row per distinct VAT rate charged on this order, sorted ascending. Reconciles exactly: summed `netAmount` is `netTotal` + `shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is `totalPrice`. Empty on an order with no lines."
+          description: "One row per distinct VAT category and rate charged on this order, sorted ascending. Reconciles exactly: summed `netAmount` is `netTotal` + `shippingNetAmount`, summed `taxAmount` is `taxTotal`, and summed `grossAmount` is `totalPrice`. Empty on an order with no lines."
         notes:
           type: string
           description: Optional order notes
@@ -22847,6 +23572,10 @@ components:
           $ref: "#/components/schemas/OrderAddress"
         billingAddress:
           $ref: "#/components/schemas/OrderBillingAddress"
+        invoiceRequested:
+          type: boolean
+        billingCountryConfirmed:
+          type: boolean
         paymentMethod:
           $ref: "#/components/schemas/PaymentMethodId"
         payBy:
@@ -23717,6 +24446,7 @@ components:
       additionalProperties: false
       required:
         - id
+        - kind
         - number
         - issuedAt
         - currency
@@ -23725,9 +24455,15 @@ components:
       properties:
         id:
           $ref: "#/components/schemas/Id"
+        kind:
+          type: string
+          enum:
+            - credit_note
+            - credit_record
+          description: "`credit_note` is a fiscal credit note. `credit_record` is the non-fiscal reversal of a sale record: its `number` is its return code, the sale record's number plus a sequence."
         number:
           type: string
-          description: The credit note's own number, in its own yearly series.
+          description: The credit note's own number, in its own yearly series (a credit record's return code).
         issuedAt:
           type: string
           format: date-time
@@ -23743,7 +24479,9 @@ components:
           enum:
             - refund
             - correction
-          description: "Why it was issued. `refund`: it reverses a refund that settled. `correction`: staff corrected the buyer's details on the order, so the old invoice was cancelled and reissued; no money moved."
+            - goodwill
+            - return
+          description: "Why it was issued. `goodwill` and `return`: staff issued it by hand (`POST /orders/{id}/credit-notes`), with no refund behind it. `refund`: it reverses a refund that settled. `correction`: staff corrected the buyer's details on the order, so the old invoice was cancelled and reissued; no money moved."
         refundId:
           $ref: "#/components/schemas/Id"
           description: The refund it reverses. Absent on a `correction`.
@@ -23757,6 +24495,224 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CreditNoteSummary"
+    CreateCreditNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      description: Either `goods` (the returned lines) or `goodwillAmount`, never both and never neither, plus a reason.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why the note is issued, for the order's history.
+        goods:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - productId
+              - quantity
+            properties:
+              productId:
+                $ref: "#/components/schemas/Id"
+              quantity:
+                type: integer
+                minimum: 1
+        goodwillAmount:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+          description: A gross amount credited with no goods coming back.
+    FixLineCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - productId
+        - category
+      properties:
+        productId:
+          $ref: "#/components/schemas/Id"
+          description: The order line, named by its product.
+        category:
+          type: string
+          enum:
+            - Z
+            - E
+        reasonKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The exemption reason's key. Required with `E`, refused with `Z`.
+    DocumentKind:
+      type: string
+      enum:
+        - invoice
+        - sale_record
+        - credit_note
+        - credit_record
+      description: "`invoice` and `credit_note` are fiscal documents with their own gap-free numbers. `sale_record` is the non-fiscal record of a sale the shop does not invoice; `credit_record` is its non-fiscal reversal, numbered by the sale record's number plus a sequence."
+    TransmissionStatus:
+      type: string
+      enum:
+        - not_sent
+        - pending
+        - accepted
+        - rejected
+      description: Where the e-invoice network has got to with the document. `not_sent` for a shop whose provider sends nothing.
+    OrderDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - number
+        - issuedAt
+        - currency
+        - grandTotal
+        - sendable
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        kind:
+          $ref: "#/components/schemas/DocumentKind"
+        number:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        currency:
+          $ref: "#/components/schemas/CurrencyCode"
+        grandTotal:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+        transmission:
+          type: object
+          additionalProperties: false
+          required:
+            - status
+            - attempts
+          properties:
+            status:
+              $ref: "#/components/schemas/TransmissionStatus"
+            rejectionKind:
+              type: string
+              enum:
+                - never_issued
+                - refused_by_buyer
+              description: Why the network rejected it. Absent unless `status` is `rejected`.
+            rejectionReason:
+              type: string
+            attempts:
+              type: integer
+              minimum: 0
+        sendable:
+          type: boolean
+          description: Whether `POST /orders/{id}/documents/{documentId}/send` would send it again.
+    InvoicingPolicy:
+      type: string
+      enum:
+        - always
+        - on_request
+        - never
+      description: "Whether a consumer gets a numbered invoice: always, only when they ask, or never (a consumer who asks still gets one). A buyer with a VAT number always does."
+    BuyerIdKind:
+      type: string
+      enum:
+        - tax_code
+        - vat_number
+        - network_address
+    InvoicingSetting:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - consumerInvoicePolicy
+        - askedIds
+        - stopMark
+        - createdAt
+        - createdBy
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        pdfTitle:
+          type: string
+          maxLength: 200
+        pdfNotice:
+          type: string
+          maxLength: 1000
+        consumerInvoicePolicy:
+          $ref: "#/components/schemas/InvoicingPolicy"
+        askedIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuyerIdKind"
+          description: The buyer IDs checkout asks for when an invoice will be issued.
+        stopMark:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+          description: The yearly cross-border digital sales amount (net) at which checkout pauses those sales, a margin under the EU-wide threshold of EUR 10 000.
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          maxLength: 64
+    InvoicingSettingsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoicingSetting"
+    CreateInvoicingSettingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - consumerInvoicePolicy
+        - askedIds
+        - stopMark
+      properties:
+        pdfTitle:
+          type: string
+          maxLength: 200
+        pdfNotice:
+          type: string
+          maxLength: 1000
+        consumerInvoicePolicy:
+          $ref: "#/components/schemas/InvoicingPolicy"
+        askedIds:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/BuyerIdKind"
+        stopMark:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+    CurrentInvoicingSetting:
+      type: object
+      additionalProperties: false
+      required:
+        - consumerInvoicePolicy
+        - askedIds
+      properties:
+        consumerInvoicePolicy:
+          $ref: "#/components/schemas/InvoicingPolicy"
+        askedIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuyerIdKind"
+    OrderDocumentsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderDocument"
     LocaleDirection:
       type: string
       enum:
@@ -25853,6 +26809,10 @@ components:
           $ref: "#/components/schemas/PaymentDisplayStatus"
         nextAction:
           $ref: "#/components/schemas/PaymentNextAction"
+        goodwillVatUntil:
+          type: string
+          format: date
+          description: "The last day, in the shop's time zone, on which a goodwill refund of this payment still carries its VAT back: the day the money was received plus the country's window. Past it a refund is still allowed, with a warning. Sent only to a caller holding `display:Payment`; absent when the country has no window or the money was not received yet."
         providerRef:
           type: string
           description: The provider's own id for the payment intent (Stripe's `pi_…`). Sent only to a caller holding `display:Payment`, so support can look the payment up at the provider; never to the payer. Absent on a `manual` payment.
@@ -25880,7 +26840,7 @@ components:
         receivedAt:
           type: string
           format: date-time
-          description: When the money actually arrived, as the admin recording it reported — possibly earlier than `createdAt`. Set only by `POST /orders/{id}/payments`; absent from a card payment.
+          description: "When the money arrived, the day VAT is rated on. A card payment: the provider's capture time, set once it succeeded. A payment recorded by hand with `POST /orders/{id}/payments`: the arrival day staff typed, possibly earlier than `createdAt`."
         clientSecret:
           type: string
           description: "Returned by `POST /payments` alone, never stored and never read back: it authorises completing this payment against the provider from the browser. Absent from every other response."
@@ -26201,7 +27161,7 @@ components:
         receivedAt:
           type: string
           format: date-time
-          description: When the money arrived. Must not be in the future. Defaults to now.
+          description: When the money arrived. Must not be in the future. Defaults to now. Refused with a 422 on this field when no VAT rate, or exemption reason, that the order needs is in force on that day.
     ConfirmPaymentRequest:
       type: object
       additionalProperties: false
@@ -26214,6 +27174,9 @@ components:
           maxLength: 255
           pattern: ^[\d_-]*[A-Za-z][\w-]*$
           description: The provider's opaque handle for the payment method, produced in the BROWSER by the provider's own widget. Never a card number — a card number reaching this API would put the whole deployment in the heavyweight PCI bracket, which is the reason this field is shaped the way it is. Must contain a letter, so a card number (digits, with or without dashes) is a 422, never forwarded.
+        confirmCardCountry:
+          type: boolean
+          description: '"I confirm I live in X": the same field and meaning as at checkout (`POST /cart/checkout`). Lets an EU card issued in another country than the billing one pay an order with digital lines; the buyer ticks it after a `PAYMENT_CARD_COUNTRY_MISMATCH`. A card outside the EU is refused whatever it says.'
     DisputeReport:
       type: object
       additionalProperties: false
@@ -26303,6 +27266,18 @@ components:
         - super_reduced
         - zero
       description: "The VAT class of a product: `standard`, the Directive's `reduced`, `second_reduced` and `super_reduced`, or `zero`. What each charges is the shop's own dated rate for the class. Absent means `standard`."
+    ProductVatCategory:
+      type: string
+      enum:
+        - Z
+        - E
+      description: "WHY a product's resolved VAT rate is 0 %, when it is: `Z` zero-rated, `E` exempt. Required while the class resolves to 0 %; absent otherwise."
+    ProductVatExemptionReason:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z0-9_]+$
+      description: The key of the exemption reason, from `GET /products/tax-options`, that a product at `E` carries. Required with `E`; refused with `Z`.
     RestockDate:
       type: string
       format: date
@@ -26363,8 +27338,10 @@ components:
           description: ISO-4217 currency code (e.g. EUR) — this deployment's own `NODE_DEFAULT_CURRENCY`, read live, never stored on the product itself. An order freezes it onto its own `currency` at checkout; this field always reports the shop's CURRENT setting.
         taxClass:
           $ref: "#/components/schemas/TaxClass"
-        rateType:
-          $ref: "#/components/schemas/RateType"
+        vatCategory:
+          $ref: "#/components/schemas/ProductVatCategory"
+        vatExemptionReason:
+          $ref: "#/components/schemas/ProductVatExemptionReason"
         sku:
           $ref: "#/components/schemas/Sku"
         description:
@@ -26481,8 +27458,10 @@ components:
           description: Gross — VAT included. Same convention as `Product.price`.
         taxClass:
           $ref: "#/components/schemas/TaxClass"
-        rateType:
-          $ref: "#/components/schemas/RateType"
+        vatCategory:
+          $ref: "#/components/schemas/ProductVatCategory"
+        vatExemptionReason:
+          $ref: "#/components/schemas/ProductVatExemptionReason"
         sku:
           $ref: "#/components/schemas/Sku"
         active:
@@ -26540,8 +27519,10 @@ components:
           description: Gross — VAT included. Same convention as `Product.price`.
         taxClass:
           $ref: "#/components/schemas/TaxClass"
-        rateType:
-          $ref: "#/components/schemas/RateType"
+        vatCategory:
+          $ref: "#/components/schemas/ProductVatCategory"
+        vatExemptionReason:
+          $ref: "#/components/schemas/ProductVatExemptionReason"
         sku:
           $ref: "#/components/schemas/Sku"
         active:
@@ -26614,6 +27595,62 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FacetCount"
+    ProductTaxOptions:
+      type: object
+      additionalProperties: false
+      required:
+        - taxClasses
+        - categories
+        - exemptionReasons
+      properties:
+        taxClasses:
+          type: array
+          description: Every class with a rate in force today, `zero` (always 0) included.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - taxClass
+              - rate
+            properties:
+              taxClass:
+                $ref: "#/components/schemas/TaxClass"
+              rate:
+                type: number
+                minimum: 0
+                exclusiveMaximum: 1
+                description: The decimal rate today, `0.22` for 22 %.
+        categories:
+          type: array
+          description: The categories a class at 0 % may carry in this country today.
+          items:
+            $ref: "#/components/schemas/ProductVatCategory"
+        exemptionReasons:
+          type: array
+          description: The exemption reasons in force today, one per key.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - key
+              - text
+              - naturaCode
+              - legalReference
+            properties:
+              key:
+                $ref: "#/components/schemas/ProductVatExemptionReason"
+              text:
+                type: string
+                description: The wording printed on the document.
+              vatex:
+                type: string
+                description: The VATEX code the e-invoice carries.
+              naturaCode:
+                type: string
+                description: The Italian Natura code the e-invoice carries.
+              legalReference:
+                type: string
+                description: The legal reference printed with the wording.
     ProductTranslationsWrite:
       type: object
       additionalProperties:
@@ -26658,9 +27695,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaxClass"
             - type: "null"
-        rateType:
+        vatCategory:
           oneOf:
-            - $ref: "#/components/schemas/RateType"
+            - $ref: "#/components/schemas/ProductVatCategory"
+            - type: "null"
+        vatExemptionReason:
+          oneOf:
+            - $ref: "#/components/schemas/ProductVatExemptionReason"
             - type: "null"
         sku:
           oneOf:
@@ -26734,10 +27775,14 @@ components:
           type: string
           allOf:
             - $ref: "#/components/schemas/TaxClass"
-        rateType:
+        vatCategory:
           type: string
           allOf:
-            - $ref: "#/components/schemas/RateType"
+            - $ref: "#/components/schemas/ProductVatCategory"
+        vatExemptionReason:
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/ProductVatExemptionReason"
         sku:
           type: string
           allOf:
@@ -26823,9 +27868,13 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TaxClass"
             - type: "null"
-        rateType:
+        vatCategory:
           oneOf:
-            - $ref: "#/components/schemas/RateType"
+            - $ref: "#/components/schemas/ProductVatCategory"
+            - type: "null"
+        vatExemptionReason:
+          oneOf:
+            - $ref: "#/components/schemas/ProductVatExemptionReason"
             - type: "null"
         sku:
           oneOf:
@@ -26888,10 +27937,14 @@ components:
           type: string
           allOf:
             - $ref: "#/components/schemas/TaxClass"
-        rateType:
+        vatCategory:
           type: string
           allOf:
-            - $ref: "#/components/schemas/RateType"
+            - $ref: "#/components/schemas/ProductVatCategory"
+        vatExemptionReason:
+          type: string
+          allOf:
+            - $ref: "#/components/schemas/ProductVatExemptionReason"
         sku:
           type: string
           allOf:
@@ -27641,7 +28694,7 @@ components:
         unitsReversed:
           type: integer
           minimum: 0
-          description: Units of returns received in the period. A cancellation is not counted, since it has no date.
+          description: Refunded units - the units on the credit documents issued in the period, dated by the document. A refund that names no product (goodwill) adds none.
         netUnits:
           type: integer
           description: "`unitsOrdered` minus `unitsReversed`."
@@ -27723,6 +28776,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesCurrency"
+    StampDutyStats:
+      type: object
+      additionalProperties: false
+      required:
+        - year
+        - currency
+        - quarters
+      properties:
+        year:
+          type: integer
+        currency:
+          $ref: "#/components/schemas/CurrencyCode"
+        quarters:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - quarter
+              - viaSdi
+              - frozenNotSent
+            properties:
+              quarter:
+                type: integer
+                minimum: 1
+                maximum: 4
+              viaSdi:
+                $ref: "#/components/schemas/DecimalAmount"
+                description: Stamps of documents SdI accepted, credit notes' own stamps included.
+              frozenNotSent:
+                $ref: "#/components/schemas/DecimalAmount"
+                description: Every other frozen stamp, credit notes' own stamps included.
     ProductSalesRow:
       type: object
       additionalProperties: false
@@ -27751,7 +28838,7 @@ components:
           type: integer
         netSales:
           $ref: "#/components/schemas/DecimalAmount"
-          description: Net of VAT, from the frozen line price and rate.
+          description: Net of VAT, from the frozen line price and rate, less the credit documents' net for the product.
     ProductStats:
       type: object
       additionalProperties: false
@@ -27814,6 +28901,7 @@ components:
         - category
         - currency
         - unitsOrdered
+        - unitsReversed
         - netSales
       properties:
         category:
@@ -27823,8 +28911,12 @@ components:
         unitsOrdered:
           type: integer
           minimum: 0
+        unitsReversed:
+          type: integer
+          minimum: 0
         netSales:
           $ref: "#/components/schemas/DecimalAmount"
+          description: Net of VAT, less the credit documents' net for the category.
     CategoryStats:
       type: object
       additionalProperties: false
@@ -28399,10 +29491,10 @@ components:
         - second_reduced
         - super_reduced
       description: A tax class whose rate is a dated entry. `zero` is always 0 and takes none.
-    ValidFrom:
+    StartDay:
       type: string
       format: date
-      description: The first day the entry applies, a day on the shop's calendar (`Shop.timeZone`) as `YYYY-MM-DD`. Not before today.
+      description: The first day the entry applies, a day on the shop's calendar (`Shop.timeZone`) as `YYYY-MM-DD`. Not before today, except before the first entry of its class or key.
     TaxRate:
       type: object
       additionalProperties: false
@@ -28424,7 +29516,7 @@ components:
           exclusiveMaximum: 1
           description: The decimal rate, `0.22` for 22 %.
         validFrom:
-          $ref: "#/components/schemas/ValidFrom"
+          $ref: "#/components/schemas/StartDay"
         createdAt:
           type: string
           format: date-time
@@ -28460,7 +29552,7 @@ components:
           minimum: 0
           exclusiveMaximum: 1
         validFrom:
-          $ref: "#/components/schemas/ValidFrom"
+          $ref: "#/components/schemas/StartDay"
     ExemptionReason:
       type: object
       additionalProperties: false
@@ -28498,7 +29590,7 @@ components:
           maxLength: 500
           description: The legal reference printed with the wording.
         validFrom:
-          $ref: "#/components/schemas/ValidFrom"
+          $ref: "#/components/schemas/StartDay"
         createdAt:
           type: string
           format: date-time
@@ -28549,7 +29641,7 @@ components:
           minLength: 1
           maxLength: 500
         validFrom:
-          $ref: "#/components/schemas/ValidFrom"
+          $ref: "#/components/schemas/StartDay"
     VatCategory:
       type: string
       enum:
@@ -28578,6 +29670,20 @@ components:
             minLength: 1
             maxLength: 16
           description: The Natura codes whose VAT-free amount counts toward the threshold.
+    GoodwillVatWindow:
+      type: object
+      additionalProperties: false
+      required:
+        - months
+      description: How long after the sale a goodwill refund still carries its VAT back. A refund past it is allowed, with a warning.
+      properties:
+        months:
+          type: integer
+          minimum: 1
+    ValidFrom:
+      type: string
+      format: date
+      description: The first day the entry applies, a day on the shop's calendar (`Shop.timeZone`) as `YYYY-MM-DD`. Not before today.
     CountrySetting:
       type: object
       additionalProperties: false
@@ -28599,6 +29705,8 @@ components:
           description: The VAT categories a product may carry in this country.
         stamp:
           $ref: "#/components/schemas/StampRule"
+        goodwillVatWindow:
+          $ref: "#/components/schemas/GoodwillVatWindow"
         validFrom:
           $ref: "#/components/schemas/ValidFrom"
         createdAt:
@@ -28635,6 +29743,8 @@ components:
             $ref: "#/components/schemas/VatCategory"
         stamp:
           $ref: "#/components/schemas/StampRule"
+        goodwillVatWindow:
+          $ref: "#/components/schemas/GoodwillVatWindow"
         validFrom:
           $ref: "#/components/schemas/ValidFrom"
     UserSort:
@@ -30333,9 +31443,18 @@ x-error-codes:
   CART_BILLING_ADDRESS_REQUIRED:
     status: 422
     description: No billing address could be resolved — none was named, nothing ships, and the address book has no default.
+  CART_BUYER_TAX_CODE_REQUIRED:
+    status: 422
+    description: "An invoice will be issued to a billing address in the shop's own country, with no VAT number and no tax code, and the shop asks for the tax code: field error on `billingAddressId`."
   CART_CHANGED:
     status: 409
     description: The cart changed between the request that read it and this write — reload and retry.
+  CART_DIGITAL_COUNTRY_NOT_SUPPORTED:
+    status: 422
+    description: The billing country is outside what the shop sells digital content to (non-EU).
+  CART_DIGITAL_CROSS_BORDER_PAUSED:
+    status: 409
+    description: "The shop paused cross-border digital sales: the EU-wide threshold of EUR 10 000 (or the shop's own stop mark) would be passed. Staff are told."
   CART_EMPTY:
     status: 409
     description: Checkout was attempted on a cart with no lines.
@@ -30561,6 +31680,9 @@ x-error-codes:
   ORDER_CREDIT_NOTE_NOT_ISSUED:
     status: 404
     description: The order exists but has no such credit note.
+  ORDER_DOCUMENT_NOT_SENDABLE:
+    status: 409
+    description: 'The document is not one that can be sent again: only an invoice the e-invoice network rejected as "never issued" can.'
   ORDER_EXPORT_TOO_LARGE:
     status: 422
     description: The export would carry more orders than `NODE_ORDER_EXPORT_MAX_ROWS` allows. The message names the cap; narrow the filters and ask again.
@@ -30615,6 +31737,12 @@ x-error-codes:
   ORDER_TAX_RATE_MISSING:
     status: 409
     description: "The shop has no VAT rate in force for the tax class of one or more lines, so the order cannot be placed — `errors[].details.lines` names each refused line with its `productId`, `title` and `taxClass`. The shop's staff are told: add the rate, then place the order again."
+  PAYMENT_CARD_COUNTRY_MISMATCH:
+    status: 422
+    description: The order sells digital content and the card's EU country differs from the billing country. The buyer confirms it with `confirmCardCountry` on the confirm ("I confirm I live in X"), or at checkout.
+  PAYMENT_CARD_COUNTRY_NOT_SUPPORTED:
+    status: 422
+    description: The order sells digital content and the card was issued outside the EU, which the shop does not sell digital content to.
   PAYMENT_CARD_NOT_AVAILABLE:
     status: 409
     description: This deployment has no card payment provider, so a card payment cannot be started.

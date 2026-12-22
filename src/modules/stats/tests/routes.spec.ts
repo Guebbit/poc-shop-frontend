@@ -20,7 +20,8 @@ const byName = (name: string): RouteRecordRaw | undefined =>
 describe('stats route access', () => {
     it.each([
         ['StatsDashboard', 'auth', 'read', 'Stats'],
-        ['StatsProductSales', 'auth', 'read', 'Stats']
+        ['StatsProductSales', 'auth', 'read', 'Stats'],
+        ['StatsStampDuty', 'auth', 'read', 'Stats']
     ])('%s declares access %s, permission %s %s', (name, access, action, subject) => {
         expect(byName(name)).toBeDefined();
         expect(byName(name)?.meta?.access).toBe(access);
@@ -29,7 +30,7 @@ describe('stats route access', () => {
 
     it('declares no route this file does not know about', () => {
         expect(routes.map(({ name }) => name).toSorted()).toEqual(
-            ['StatsDashboard', 'StatsProductSales'].toSorted()
+            ['StatsDashboard', 'StatsProductSales', 'StatsStampDuty'].toSorted()
         );
     });
 

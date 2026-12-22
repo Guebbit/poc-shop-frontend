@@ -2,6 +2,7 @@ tags: [tier:shop]
 dependsOn:
     - addresses
     - delivery
+    - invoicing
     - payments
     - account
     - products

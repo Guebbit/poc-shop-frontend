@@ -118,9 +118,11 @@ describe('ProductCreate — the tax class choices', () => {
                             candidate.attributes('data-test') === 'product-tax-class-field'
                     );
                 // `as`: the form passes `{ title, value }` options, as the template above spells out.
-                const items = select?.props('items') as { value?: string }[];
+                const items = select?.props('items') as { value: string | null }[];
+                // The shared tax fields hold the shop default as `null`, the PUT's explicit clear;
+                // the create form turns it back into an omitted key.
                 expect(items.map(({ value }) => value)).toEqual([
-                    undefined,
+                    null,
                     'reduced',
                     'second_reduced',
                     'super_reduced',

@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { translate } from '@/i18n';
+import { buyerIdsShape } from '@/modules/invoicing';
 import {
     createAddressBodyLabelMax,
     createAddressBodyFullNameMax,
@@ -47,5 +48,7 @@ export const addressSchema = z.object({
     zip: requiredAddressText(createAddressBodyZipMax, 'addresses.required-zip'),
     // Picked from an ISO 3166-1 select, so presence is the only rule a visitor can break.
     country: z.string().min(1, { error: () => translate('addresses.required-country') }),
-    phone: addressText(createAddressBodyPhoneMax)
+    phone: addressText(createAddressBodyPhoneMax),
+    // The buyer's IDs, each empty or within the contract's bounds; which ones the shop asks for is the form's to show.
+    ...buyerIdsShape
 });

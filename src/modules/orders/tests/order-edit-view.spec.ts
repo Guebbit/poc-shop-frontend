@@ -55,10 +55,17 @@ const mockRefundLoading = ref(false);
 /** Stub for the payments module's `settle`: confirms one hand-paid refund as returned. */
 const settle = vi.fn((_refundId: string) => Promise.resolve());
 
+/** The mocked payment's last day for a goodwill refund to carry its VAT back. */
+const mockGoodwillVatUntil = ref<string | undefined>();
+
 /** The hand-paid refunds the mocked payment offers to mark as returned. */
 const mockSettleable = ref<Refund[]>([]);
 
-vi.mock('@/modules/payments', () => ({
+vi.mock('@/modules/payments', async () => ({
+    // The real warning: what it shows past the day is the thing under test.
+    GoodwillVatWarning: await vi
+        .importActual<{ default: object }>('@/modules/payments/components/GoodwillVatWarning.vue')
+        .then((module) => module.default),
     PaidOutsideFields: {
         name: 'PaidOutsideFields',
         props: ['modelValue'],
@@ -79,6 +86,7 @@ vi.mock('@/modules/payments', () => ({
         canRefund: mockCanRefund,
         canRecordLateTransfer: mockCanRecordLateTransfer,
         settleable: mockSettleable,
+        goodwillVatUntil: mockGoodwillVatUntil,
         refund,
         settle,
         refreshPayment,
@@ -198,6 +206,7 @@ beforeEach(() => {
     refund.mockClear();
     settle.mockClear();
     mockSettleable.value = [];
+    mockGoodwillVatUntil.value = undefined;
     mockCanRefund.value = false;
     mockCanRecordLateTransfer.value = false;
     mockRefundLoading.value = false;
@@ -283,6 +292,30 @@ describe('refunding', () => {
                 expect(
                     wrapper.get('[data-test=button-refund-only]').attributes('disabled')
                 ).not.toBe(undefined);
+            });
+    });
+});
+
+describe('the goodwill-VAT warning above the refund', () => {
+    it.each([
+        ['past the last day', '2020-01-31', true],
+        ['before the last day', '2999-01-31', false],
+        ['when no window applies', undefined, false]
+    ])('is shown %s: %j → %s', (_name, until, shown) => {
+        signInAsAdmin();
+        mockCanRefund.value = true;
+        mockGoodwillVatUntil.value = until;
+        const { wrapper } = mountFromListCache(
+            anOrder({
+                status: OrderStatus.pending,
+                actions: anAction({ cancel: true, pay: false })
+            })
+        );
+
+        return nextTick()
+            .then(() => nextTick())
+            .then(() => {
+                expect(wrapper.find('[data-test=goodwill-vat-warning]').exists()).toBe(shown);
             });
     });
 });

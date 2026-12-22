@@ -18,6 +18,16 @@ import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 wireModulesIntoCore();
 
 /**
+ * The shop's zone is the one thing read from the shop module; its load is answered at once, so the
+ * form's request is what a test sees.
+ */
+vi.mock('@/modules/shop', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/modules/shop')>()),
+    loadShop: () => Promise.resolve(undefined),
+    shopTimeZone: { value: 'Europe/Rome' }
+}));
+
+/**
  * Stands in for Vuetify's `v-select`, same reasoning as `stock-movement-form.spec.ts`'s stub: a
  * real teleported overlay is unrelated to what this suite proves. `bank_transfer` is the second
  * option so a change event actually moves the model off its default (`bank_transfer` is first in
@@ -60,6 +70,7 @@ describe('RecordOfflinePaymentForm', () => {
             .then(() => wrapper.get('[data-test=record-offline-reference] input'))
             .then((field) => field.setValue('TRX-1'))
             .then(() => wrapper.get('form').trigger('submit'))
+            .then(() => flushPromises())
             .then(() => {
                 expect(payments.recordOfflinePayment).toHaveBeenCalledWith('order-1', {
                     method: 'bank_transfer',
@@ -110,6 +121,7 @@ describe('RecordOfflinePaymentForm', () => {
         return wrapper
             .get('form')
             .trigger('submit')
+            .then(() => flushPromises())
             .then(() => {
                 /**
                  * `bank_transfer` is the first offline method in the contract's own enum order —
@@ -123,7 +135,7 @@ describe('RecordOfflinePaymentForm', () => {
             });
     });
 
-    it('sends a chosen date as a full ISO timestamp', () => {
+    it('sends a chosen date as midnight in the shop zone, not the browser zone', () => {
         const payments = usePaymentsStore();
         vi.spyOn(payments, 'recordOfflinePayment').mockResolvedValue(undefined);
         const wrapper = mountForm();
@@ -132,18 +144,12 @@ describe('RecordOfflinePaymentForm', () => {
             .get('[data-test=record-offline-received-at] input')
             .setValue('2026-01-05')
             .then(() => wrapper.get('form').trigger('submit'))
+            .then(() => flushPromises())
             .then(() => {
-                const call = vi.mocked(payments.recordOfflinePayment).mock.calls[0]?.[1] as {
-                    receivedAt?: string;
-                };
-                /**
-                 * Read back in local time, same as the component's own conversion — asserting the
-                 * literal UTC string would make this test depend on the runner's own timezone.
-                 */
-                const parsed = new Date(call.receivedAt ?? '');
-                expect([parsed.getFullYear(), parsed.getMonth(), parsed.getDate()]).toEqual([
-                    2026, 0, 5
-                ]);
+                expect(payments.recordOfflinePayment).toHaveBeenCalledWith(
+                    'order-1',
+                    expect.objectContaining({ receivedAt: '2026-01-04T23:00:00.000Z' })
+                );
             });
     });
 
@@ -157,6 +163,7 @@ describe('RecordOfflinePaymentForm', () => {
         return wrapper
             .get('form')
             .trigger('submit')
+            .then(() => flushPromises())
             .then(() => {
                 expect(wrapper.emitted('recorded')).toBeUndefined();
             });
@@ -183,6 +190,35 @@ describe('RecordOfflinePaymentForm', () => {
             .then(() => {
                 expect(wrapper.get('[data-test=record-offline-reference]').text()).toContain(
                     'Reference already used'
+                );
+                expect(wrapper.find('[data-test=record-offline-payment-error]').exists()).toBe(
+                    false
+                );
+            });
+    });
+
+    it('puts a refusal of the received day on the date field', () => {
+        const payments = usePaymentsStore();
+        vi.spyOn(payments, 'recordOfflinePayment').mockRejectedValue(
+            aProblem(422, [
+                {
+                    code: 'VALIDATION_ERROR',
+                    message: 'No VAT rate was in force that day',
+                    details: { field: 'receivedAt' },
+                    field: 'receivedAt'
+                }
+            ])
+        );
+        const wrapper = mountForm();
+
+        return wrapper
+            .get('[data-test=record-offline-received-at] input')
+            .setValue('2020-01-05')
+            .then(() => wrapper.get('form').trigger('submit'))
+            .then(() => flushPromises())
+            .then(() => {
+                expect(wrapper.get('[data-test=record-offline-received-at]').text()).toContain(
+                    'No VAT rate was in force that day'
                 );
                 expect(wrapper.find('[data-test=record-offline-payment-error]').exists()).toBe(
                     false

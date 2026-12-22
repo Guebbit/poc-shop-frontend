@@ -21,7 +21,8 @@
         "key-invalid": "Use lowercase letters, digits and underscores only, at most 64",
         "categories-required": "Choose at least one category",
         "stamp-amount-invalid": "Write a plain number, such as 77.47",
-        "stamp-codes-invalid": "Write the Natura codes separated by commas"
+        "stamp-codes-invalid": "Write the Natura codes separated by commas",
+        "goodwill-months-invalid": "Write a whole number of months, such as 12"
     },
     "tax-rates-page": {
         "page-title": "VAT rates",
@@ -51,6 +52,8 @@
         "label-stamp-threshold": "Stamp threshold",
         "label-stamp-amount": "Stamp amount",
         "label-stamp-codes": "Natura codes that count",
+        "label-goodwill-months": "Goodwill refund window (months)",
+        "hint-goodwill-months": "After this many months a goodwill refund no longer carries its VAT back. Leave empty for none.",
         "hint-stamp-codes": "Separated by commas. Leave the three stamp fields empty for no stamp.",
         "label-valid-from": "Applies from",
         "label-key": "Key",

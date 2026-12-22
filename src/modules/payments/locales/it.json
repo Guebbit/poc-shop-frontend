@@ -1,10 +1,17 @@
 {
+    "goodwill-vat-warning": {
+        "text": "[LEGAL TEXT NEEDED: EN + IT — l'avviso sul rimborso a titolo di cortesia tardivo, da scrivere a cura dell'utente. Deve dire cosa comporta un rimborso dopo il {day} per l'IVA della vendita e cosa fa lo staff; da scrivere dal commercialista.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "guide": "Guida per lo staff: \"Un rimborso di cortesia tardivo\" (Quando qualcosa va storto, Rimborsi)."
+    },
     "payments-panel": {
         "title": "Pagamento",
         "label-deadline": "Completa il pagamento entro il {payBy}, o la prenotazione su questo ordine verrà rilasciata.",
         "card-unavailable": "Il pagamento con carta non è al momento disponibile in questo negozio.",
         "button-pay": "Paga ora",
         "button-finish": "Ho completato la verifica in banca",
+        "error-card-country-mismatch": "La carta è stata emessa in un altro paese dell'UE rispetto al tuo paese di fatturazione. Spunta la casella qui sotto per confermare dove vivi, poi paga di nuovo.",
+        "error-card-country-not-supported": "Questo negozio vende contenuti digitali solo ad acquirenti nell'UE: la carta è stata emessa altrove. Usa un'altra carta.",
+        "label-confirm-card-country": "Confermo di vivere nel paese del mio indirizzo di fatturazione",
         "success": "Pagamento ricevuto — l'ordine è pagato.",
         "status-requires_action": "In attesa della tua banca",
         "status-processing": "In elaborazione",

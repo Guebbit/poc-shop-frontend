@@ -11,7 +11,8 @@ sweepA11y(
     'stats',
     [
         ['sales dashboard', '/en/sales/stats'],
-        ['product sales', '/en/sales/stats/products/demo-product']
+        ['product sales', '/en/sales/stats/products/demo-product'],
+        ['stamp duty', '/en/sales/stats/stamp-duty']
     ],
     'admin'
 );

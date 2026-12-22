@@ -47,17 +47,44 @@ describe('tax-rules form messages', () => {
     afterEach(() => setLocale('en'));
 
     it('resolves the past-date message in English, then in Italian, from the same schema', () => {
-        const value = { taxClass: 'reduced', ratePercent: '10', validFrom: '2000-01-01' };
+        const value = {
+            allowedCategories: ['Z'],
+            stampThreshold: '',
+            stampAmount: '',
+            stampNaturaCodes: '',
+            goodwillMonths: '',
+            validFrom: '2000-01-01'
+        };
 
-        expect(messagesOf(taxRateFormSchema, value)).toEqual([
+        expect(messagesOf(countrySettingFormSchema, value)).toEqual([
             enMessages['tax-rules-form']['valid-from-past']
         ]);
 
         return setLocale('it').then(() => {
-            expect(messagesOf(taxRateFormSchema, value)).toEqual([
+            expect(messagesOf(countrySettingFormSchema, value)).toEqual([
                 itMessages['tax-rules-form']['valid-from-past']
             ]);
         });
+    });
+
+    it('leaves a rate or reason start day in the past to the server', () => {
+        expect(
+            taxRateFormSchema.safeParse({
+                taxClass: 'reduced',
+                ratePercent: '10',
+                validFrom: '2000-01-01'
+            }).success
+        ).toBe(true);
+        expect(
+            exemptionReasonFormSchema.safeParse({
+                key: 'export',
+                vatex: '',
+                text: 'Exempt',
+                naturaCode: 'N4',
+                legalReference: 'Art. 10',
+                validFrom: '2000-01-01'
+            }).success
+        ).toBe(true);
     });
 
     it('accepts a rate with a point or a comma as the decimal mark', () => {
@@ -111,6 +138,7 @@ describe('the country setting form', () => {
         stampThreshold: '',
         stampAmount: '',
         stampNaturaCodes: '',
+        goodwillMonths: '',
         validFrom: TOMORROW
     };
 
@@ -140,6 +168,21 @@ describe('the country setting form', () => {
         ['a stamp without codes', { stampThreshold: '77.47', stampAmount: '2.00' }]
     ])('refuses %s', (_name, stamp) => {
         expect(countrySettingFormSchema.safeParse({ ...setting, ...stamp }).success).toBe(false);
+    });
+
+    it.each(['0', '1.5', 'abc', '-3'])(
+        'refuses the goodwill window %s months',
+        (goodwillMonths) => {
+            expect(countrySettingFormSchema.safeParse({ ...setting, goodwillMonths }).success).toBe(
+                false
+            );
+        }
+    );
+
+    it('takes a whole number of months as the goodwill window', () => {
+        expect(
+            countrySettingFormSchema.safeParse({ ...setting, goodwillMonths: '12' }).success
+        ).toBe(true);
     });
 
     it('refuses no category at all', () => {

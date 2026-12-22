@@ -39,6 +39,11 @@ Every write re-fetches the whole book instead of patching one entry, because the
 rendering, exactly one default, belongs to the list: a write that moves it changes a row other than
 the one the API answered with.
 
+## The buyer IDs {#buyer-ids}
+
+The address form also carries a tax code, a VAT number and an e-invoice address (a kind and a value). They come from [`invoicing`](./invoicing.md)'s `BuyerIdFields`, which shows only the ones
+the shop's current setting asks for (or any the entry already holds), so `addresses` now depends on `invoicing`. The form's schema spreads `buyerIdsShape`; the request body goes through `buyerIdsBody`.
+
 ## State
 
 State, getters and actions are exactly what the setup function of the store returns: `src/modules/addresses/stores/addresses.ts`.

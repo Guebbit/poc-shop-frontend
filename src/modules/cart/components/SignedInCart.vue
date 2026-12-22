@@ -56,13 +56,15 @@ import TourButton from '@/ui/molecules/TourButton.vue';
 import MergeReportAlert from './MergeReportAlert.vue';
 import { ShippingSelector } from '@/modules/delivery';
 import { PaymentMethodSelector } from '@/modules/payments';
-import { AddressPicker } from '@/modules/addresses';
+import { AddressPicker, useAddressesStore } from '@/modules/addresses';
+import { InvoicingPolicy, useInvoicingStore } from '@/modules/invoicing';
+import { countryLabel } from '@/i18n/country-label.ts';
 import { useProductLines } from '@/modules/products';
 
 /**
  * Translation function.
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 /**
  * Router, for the post-checkout navigation to the new order's own page.
@@ -74,6 +76,11 @@ const router = useRouter();
  * is then shown as plain text. `site` is not a dependency of `cart`, so the link is asked of the router.
  */
 const privacyLink = computed(() => localizedLinkIfRouted(router, 'StaticPrivacy'));
+
+/**
+ * Where the address book is edited, for the refusal that asks the billing address for a tax code.
+ */
+const addressBookLink = computed(() => localizedLinkIfRouted(router, 'Profile'));
 
 /**
  * What other modules contribute above the cart's lines (the purchase-hold notice, from `orders`).
@@ -217,6 +224,49 @@ const shipsToAddress = computed(
 );
 
 /**
+ * The shop's invoicing policy, read once: with `on_request` the buyer decides whether an invoice
+ * is issued. A failed read asks for nothing, the same as a shop that never invoices on request.
+ */
+const invoicingStore = useInvoicingStore();
+
+onMounted(() => invoicingStore.fetchCurrent().catch(() => undefined));
+
+/**
+ * The "I want an invoice" box: shown under `on_request` and under `never`, since a consumer who asks
+ * is still invoiced; under `always` everyone is, so there is nothing to ask.
+ */
+const invoiceRequested = ref(false);
+
+const asksForInvoice = computed(
+    () =>
+        invoicingStore.current !== undefined &&
+        invoicingStore.current.consumerInvoicePolicy !== InvoicingPolicy.always
+);
+
+/**
+ * The billing address' country, and whether any line is digital: a card issued in another EU
+ * country than the billing one is refused at payment unless the buyer confirms where they live.
+ * The tick is offered here, where the billing country is chosen; the payment panel offers it again
+ * after a refused confirm, and sends it on `POST /payments/{id}/confirm`.
+ */
+const { addresses } = storeToRefs(useAddressesStore());
+
+const hasDigitalLine = computed(() =>
+    cartItems.value.some((item) => productOf(item.productId)?.requiresShipping === false)
+);
+
+const billingCountry = computed(
+    () =>
+        addresses.value.find(
+            ({ id }) =>
+                id ===
+                (billingAddressId.value ?? (shipsToAddress.value ? addressId.value : undefined))
+        )?.country
+);
+
+const confirmCardCountry = ref(false);
+
+/**
  * The chosen payment method — optional; the API defaults an omitted choice to `card`.
  */
 const paymentMethodId = ref<PaymentMethodId | undefined>(savedDraft.paymentMethodId);
@@ -268,6 +318,7 @@ const {
     insufficientStockLines,
     unavailableLines,
     openOrderIds,
+    taxCodeRequired,
     holdSignal,
     checkoutError,
     resetRefusals,
@@ -365,6 +416,10 @@ const runCheckout = () =>
             ? {}
             : { billingAddressId: billingAddressId.value }),
         ...(paymentMethodId.value === undefined ? {} : { paymentMethod: paymentMethodId.value }),
+        ...(asksForInvoice.value && invoiceRequested.value ? { invoiceRequested: true } : {}),
+        ...(hasDigitalLine.value && billingCountry.value && confirmCardCountry.value
+            ? { confirmCardCountry: true }
+            : {}),
         ...(notes.value.trim() === '' ? {} : { notes: notes.value.trim() })
     })
         .then((result) => {
@@ -639,6 +694,27 @@ onMounted(() =>
             </v-alert>
 
             <!--
+                CART_BUYER_TAX_CODE_REQUIRED: the invoice needs the buyer's tax code, which lives on
+                the billing address — so the alert says so and links to where it is edited.
+            -->
+            <v-alert
+                v-if="taxCodeRequired"
+                type="warning"
+                variant="tonal"
+                data-test="cart-tax-code-required"
+                class="lg:col-span-2"
+            >
+                <p>{{ t('cart-page.error-buyer-tax-code-required') }}</p>
+                <router-link
+                    v-if="addressBookLink"
+                    :to="addressBookLink"
+                    data-test="cart-tax-code-link"
+                >
+                    {{ t('cart-page.link-edit-billing-address') }}
+                </router-link>
+            </v-alert>
+
+            <!--
                 "Place order" is held back while any line cannot be bought; this says why, so the
                 shopper is not left with a dead button and no reason.
             -->
@@ -807,6 +883,26 @@ onMounted(() =>
                         purpose="billing"
                         :same-as-shipping="shipsToAddress"
                         class="mt-3"
+                    />
+                    <v-checkbox
+                        v-if="asksForInvoice"
+                        v-model="invoiceRequested"
+                        :label="t('cart-page.label-invoice-requested')"
+                        density="compact"
+                        hide-details
+                        data-test="cart-invoice-requested"
+                    />
+                    <v-checkbox
+                        v-if="hasDigitalLine && billingCountry"
+                        v-model="confirmCardCountry"
+                        :label="
+                            t('cart-page.label-confirm-card-country', {
+                                country: countryLabel(billingCountry, locale)
+                            })
+                        "
+                        density="compact"
+                        hide-details
+                        data-test="cart-confirm-card-country"
                     />
                     <PaymentMethodSelector v-model="paymentMethodId" />
                     <v-textarea

@@ -1,0 +1,51 @@
+{
+    "invoicing-policies": {
+        "always": "Every consumer gets an invoice",
+        "on_request": "Only when the buyer asks",
+        "never": "Never unless the buyer has a VAT number"
+    },
+    "invoicing-id-kinds": {
+        "tax_code": "Tax code (codice fiscale)",
+        "vat_number": "VAT number",
+        "network_address": "E-invoice address (SDI code or PEC)"
+    },
+    "invoicing-form": {
+        "policy-required": "Choose a policy",
+        "stop-mark-invalid": "Write a plain amount, such as 9000 or 9000.50",
+        "text-too-long": "The text is too long"
+    },
+    "invoicing-settings-page": {
+        "page-title": "Invoicing settings",
+        "form-title": "Add a setting",
+        "form-note": "Who gets a numbered invoice, which buyer IDs checkout asks for, and where cross-border digital sales pause. A setting is never edited or removed: a new one replaces the older from now on, and the older stays in the list.",
+        "label-policy": "Invoice for consumers",
+        "label-stop-mark": "Stop mark (net, per year)",
+        "hint-stop-mark": "Cross-border digital sales pause when they would pass this. Keep it under the EU-wide threshold of EUR 10 000.",
+        "label-asked-ids": "IDs checkout asks for",
+        "label-pdf-title": "Title on the PDF",
+        "label-pdf-notice": "Notice on the PDF",
+        "button-add": "Add setting",
+        "success-add": "Setting added.",
+        "table-caption": "Invoicing settings, newest first",
+        "column-added-at": "Added on",
+        "column-policy": "Consumer invoice",
+        "column-asked-ids": "IDs asked",
+        "column-stop-mark": "Stop mark",
+        "column-added-by": "Added by"
+    },
+    "navigation": {
+        "label-invoicing-settings": "Invoicing settings"
+    },
+    "buyer-ids": {
+        "label-tax-code": "Tax code",
+        "label-vat-number": "VAT number",
+        "label-network-kind": "E-invoice address type",
+        "label-network-value": "E-invoice address",
+        "network-kind-sdi_code": "SDI code",
+        "network-kind-pec": "PEC",
+        "network-kind-peppol_id": "Peppol ID",
+        "tax-code-invalid": "A tax code is 4 to 20 characters",
+        "vat-number-invalid": "Write the VAT number with its country prefix, such as IT12345678901",
+        "network-value-invalid": "The address is too long"
+    }
+}

@@ -39,6 +39,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`cart`](../modules/cart.md)                   | `cart`                                 | `Cart`                    | `open`   | —                            | `views/Cart.vue`                    |
 | [`inventory`](../modules/inventory.md)         | `inventory`                            | `InventoryLedger`         | `auth`   | `read StockLevel`            | `views/InventoryLedger.vue`         |
 | [`inventory`](../modules/inventory.md)         | `sales/preorders`                      | `PreordersBoard`          | `auth`   | `display Order`              | `views/PreordersBoard.vue`          |
+| [`invoicing`](../modules/invoicing.md)         | `invoicing/settings`                   | `InvoicingSettings`       | `auth`   | `display InvoicingSetting`   | `views/InvoicingSettings.vue`       |
 | [`locales`](../modules/locales.md)             | `locales`                              | `LocalesList`             | `auth`   | `update Locale`              | `views/LocalesList.vue`             |
 | [`locales`](../modules/locales.md)             | `locales/dictionary`                   | `LocalesDictionary`       | `auth`   | `update Locale`              | `views/LocalesDictionary.vue`       |
 | [`locales`](../modules/locales.md)             | `locales/:tag`                         | `LocaleEntries`           | `auth`   | `update Locale`              | `views/LocaleEntries.vue`           |
@@ -71,6 +72,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`site`](../modules/site.md)                   | `legal`                                | `StaticLegal`             | `public` | —                            | `views/LegalPage.vue`               |
 | [`stats`](../modules/stats.md)                 | `sales/stats`                          | `StatsDashboard`          | `auth`   | `read Stats`                 | `views/StatsDashboard.vue`          |
 | [`stats`](../modules/stats.md)                 | `sales/stats/products/:productId`      | `StatsProductSales`       | `auth`   | `read Stats`                 | `views/StatsProductSales.vue`       |
+| [`stats`](../modules/stats.md)                 | `sales/stats/stamp-duty`               | `StatsStampDuty`          | `auth`   | `read Stats`                 | `views/StatsStampDuty.vue`          |
 | [`stock-alerts`](../modules/stock-alerts.md)   | `stock-alerts`                         | `StockAlerts`             | `auth`   | —                            | `views/StockAlerts.vue`             |
 | [`tasks`](../modules/tasks.md)                 | `contact`                              | `Contact`                 | `public` | —                            | `views/Contact.vue`                 |
 | [`tasks`](../modules/tasks.md)                 | `tasks`                                | `TaskInbox`               | `auth`   | `read Task`                  | `views/TaskInbox.vue`               |
@@ -88,7 +90,7 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`webhooks`](../modules/webhooks.md)           | `webhooks/deliveries`                  | `WebhookDeliveries`       | `auth`   | `read WebhookSubscription`   | `views/WebhookDeliveries.vue`       |
 | [`wishlist`](../modules/wishlist.md)           | `wishlist`                             | `Wishlist`                | `auth`   | —                            | `views/Wishlist.vue`                |
 
-69 screens across 20 modules.
+71 screens across 21 modules.
 
 <!-- sitemap:end -->
 

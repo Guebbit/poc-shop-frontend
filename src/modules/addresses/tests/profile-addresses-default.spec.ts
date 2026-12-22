@@ -112,7 +112,11 @@ const fillRequired = (wrapper: ReturnType<typeof mountAddresses>) =>
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
-    responses = { 'GET /account/addresses': { addresses: [] } };
+    responses = {
+        'GET /account/addresses': { addresses: [] },
+        // The dialog's ID fields read the shop's invoicing policy once.
+        'GET /invoicing/settings/current': { consumerInvoicePolicy: 'on_request', askedIds: [] }
+    };
     return loadLocale('en');
 });
 

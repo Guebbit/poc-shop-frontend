@@ -186,7 +186,15 @@ describe('ProductsSection', () => {
     const CATEGORIES: CategoryStats = {
         period: PERIOD,
         limits: LIMITS,
-        categories: [{ category: 'Food', currency: 'EUR', unitsOrdered: 3, netSales: '40.00' }]
+        categories: [
+            {
+                category: 'Food',
+                currency: 'EUR',
+                unitsOrdered: 3,
+                unitsReversed: 1,
+                netSales: '40.00'
+            }
+        ]
     };
 
     it('links a product to its own page, carrying the period', () => {

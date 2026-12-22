@@ -12,11 +12,14 @@ export default {
 /**
  * @module
  * The form that adds a country setting: which VAT categories a product may carry, an optional
- * stamp rule (a threshold, the duty and the Natura codes that count toward it), and the first day
- * it applies. The stamp is all or nothing; the schema says which field is wrong.
+ * stamp rule (a threshold, the duty and the Natura codes that count toward it), an optional
+ * goodwill-refund window, and the first day it applies. The stamp is all or nothing; the schema says
+ * which field is wrong. It starts from the entry in force today: an entry replaces the whole rule
+ * from its day on, so a field left out would be dropped.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import { useTaxRulesStore } from '../store.ts';
@@ -41,6 +44,11 @@ const { addMessage } = useNotificationsStore();
 const taxRulesStore = useTaxRulesStore();
 
 /**
+ * The settings on the page the staff member is looking at, newest first.
+ */
+const { countrySettings } = storeToRefs(taxRulesStore);
+
+/**
  * The `<form>` element, handed to the validation for its native-validity wiring.
  */
 const formElement = ref<HTMLFormElement>();
@@ -60,6 +68,7 @@ const { form, formErrors, showFormErrors, handleSubmit, applyServerErrors } =
             stampThreshold: '',
             stampAmount: '',
             stampNaturaCodes: '',
+            goodwillMonths: '',
             validFrom: todayInput()
         },
         countrySettingFormSchema,
@@ -69,6 +78,26 @@ const { form, formErrors, showFormErrors, handleSubmit, applyServerErrors } =
             onInvalid: () => addMessage(t('generic.fix-errors'))
         }
     );
+
+/**
+ * Fills the fields once from the newest entry already in force today (the list is newest first and
+ * may hold later ones); the form is shown before the list is read, so it waits for it.
+ */
+const stopSeeding = watch(
+    () => countrySettings.value.items.find(({ validFrom }) => validFrom <= todayInput()),
+    (inForce) => {
+        if (!inForce) return;
+        form.value.allowedCategories = [...inForce.allowedCategories];
+        form.value.stampThreshold = inForce.stamp?.threshold ?? '';
+        form.value.stampAmount = inForce.stamp?.amount ?? '';
+        form.value.stampNaturaCodes = inForce.stamp?.naturaCodes.join(', ') ?? '';
+        form.value.goodwillMonths = inForce.goodwillVatWindow
+            ? String(inForce.goodwillVatWindow.months)
+            : '';
+        stopSeeding();
+    },
+    { immediate: true }
+);
 
 /**
  * A refusal that names no field blocks the form in place.
@@ -96,6 +125,9 @@ const submitForm = () =>
                         amount: values.stampAmount,
                         naturaCodes: naturaCodesOf(values.stampNaturaCodes)
                     }
+                }),
+                ...(values.goodwillMonths && {
+                    goodwillVatWindow: { months: Number(values.goodwillMonths) }
                 }),
                 validFrom: values.validFrom
             })
@@ -164,6 +196,17 @@ const submitForm = () =>
                 />
             </div>
             <div class="flex flex-wrap items-start gap-3">
+                <v-text-field
+                    v-model="form.goodwillMonths"
+                    :label="t('tax-country-page.label-goodwill-months')"
+                    :hint="t('tax-country-page.hint-goodwill-months')"
+                    persistent-hint
+                    v-bind="
+                        fieldErrorProps(showFormErrors ? (formErrors.goodwillMonths ?? []) : [])
+                    "
+                    data-test="setting-goodwill-months"
+                    class="min-w-56 grow"
+                />
                 <v-text-field
                     v-model="form.validFrom"
                     type="date"

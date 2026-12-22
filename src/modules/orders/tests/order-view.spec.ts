@@ -206,6 +206,7 @@ describe('the credit notes', () => {
     const NOTE = {
         id: 'cn1',
         number: 'CN-2026-0001',
+        kind: 'credit_note' as const,
         issuedAt: '2026-09-30T10:00:00.000Z',
         currency: 'EUR',
         grandTotal: '9.99',
@@ -280,6 +281,7 @@ describe('the credit notes', () => {
         const correction = {
             id: 'cn3',
             number: 'CN-2026-0003',
+            kind: 'credit_note' as const,
             issuedAt: NOTE.issuedAt,
             currency: 'EUR',
             grandTotal: '9.99',
@@ -379,7 +381,15 @@ describe('the VAT summary', () => {
             ...BASE_ORDER,
             netTotal: '8.18',
             taxTotal: '1.81',
-            taxSummary: [{ rate: 0.22, netAmount: '8.18', taxAmount: '1.81', grossAmount: '9.99' }],
+            taxSummary: [
+                {
+                    rate: 0.22,
+                    category: 'S',
+                    netAmount: '8.18',
+                    taxAmount: '1.81',
+                    grossAmount: '9.99'
+                }
+            ],
             items: [lineWith()]
         });
 
@@ -388,12 +398,74 @@ describe('the VAT summary', () => {
         expect(summary.text()).toContain('VAT summary');
     });
 
+    /** An order with VAT at 22 % and 5 % of its total at 0 %, once exempt and once zero-rated. */
+    const mixedTaxOrder = {
+        ...BASE_ORDER,
+        totalPrice: '30.00',
+        shippingCost: '5.00',
+        netTotal: '27.26',
+        taxTotal: '1.81',
+        taxSummary: [
+            {
+                rate: 0,
+                category: 'E' as const,
+                netAmount: '10.00',
+                taxAmount: '0.00',
+                grossAmount: '10.00'
+            },
+            {
+                rate: 0,
+                category: 'Z' as const,
+                netAmount: '5.00',
+                taxAmount: '0.00',
+                grossAmount: '5.00'
+            },
+            {
+                rate: 0.22,
+                category: 'S' as const,
+                netAmount: '8.18',
+                taxAmount: '1.81',
+                grossAmount: '9.99'
+            }
+        ],
+        items: [lineWith()]
+    };
+
+    it('shows the subtotal, the shipping and the total, then one "of which VAT" line per taxed rate', () => {
+        const wrapper = mountOrder(mixedTaxOrder);
+
+        expect(wrapper.get('[data-test=order-subtotal]').text()).toContain('25.00');
+        expect(wrapper.get('[data-test=order-shipping-cost]').text()).toContain('5.00');
+        expect(wrapper.get('[data-test=order-total]').text()).toContain('30.00');
+        const rows = wrapper.findAll('[data-test=order-tax-row]');
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.text()).toContain('of which VAT 22%');
+    });
+
+    it('shows staff who can edit the order the 0 % rows, labelled by their category', () => {
+        const session = useSessionStore();
+        signInForTest();
+        session.setAbilities({ tenant: [['update', 'Order']], platform: [] });
+        const wrapper = mountOrder(mixedTaxOrder);
+
+        const labels = wrapper.findAll('[data-test=order-tax-row-label]').map((row) => row.text());
+        expect(labels).toEqual(['Exempt', 'Not taxable', 'of which VAT 22%']);
+    });
+
     it('lists the items and the VAT summary in the main column, between the details and the history', () => {
         const wrapper = mountOrder({
             ...BASE_ORDER,
             netTotal: '8.18',
             taxTotal: '1.81',
-            taxSummary: [{ rate: 0.22, netAmount: '8.18', taxAmount: '1.81', grossAmount: '9.99' }],
+            taxSummary: [
+                {
+                    rate: 0.22,
+                    category: 'S',
+                    netAmount: '8.18',
+                    taxAmount: '1.81',
+                    grossAmount: '9.99'
+                }
+            ],
             items: [lineWith()]
         });
 

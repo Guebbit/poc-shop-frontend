@@ -10,6 +10,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import AddressFormDialog from '../components/AddressFormDialog.vue';
+import { useInvoicingStore } from '@/modules/invoicing';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { ISO_COUNTRY_CODES } from '@/infrastructure/utils/country-codes.ts';
@@ -75,5 +76,25 @@ describe('AddressFormDialog — country select', () => {
         const options = countryOptions(mountDialog({ shipToCountries: ['IT'] }));
 
         expect(options[0]?.title).toBe(new Intl.DisplayNames(['en'], { type: 'region' }).of('IT'));
+    });
+});
+
+describe('AddressFormDialog — buyer IDs', () => {
+    it('asks only for the IDs the shop asks for', () => {
+        useInvoicingStore().current = {
+            consumerInvoicePolicy: 'on_request',
+            askedIds: ['vat_number', 'network_address']
+        };
+        const wrapper = mountDialog();
+
+        expect(wrapper.find('[data-test=buyer-id-vat-number]').exists()).toBe(true);
+        expect(wrapper.find('[data-test=buyer-id-network-value]').exists()).toBe(true);
+        expect(wrapper.find('[data-test=buyer-id-tax-code]').exists()).toBe(false);
+    });
+
+    it('asks for none when the shop asks for none', () => {
+        useInvoicingStore().current = { consumerInvoicePolicy: 'never', askedIds: [] };
+
+        expect(mountDialog().find('[data-test=buyer-id-fields]').text()).toBe('');
     });
 });

@@ -5,7 +5,9 @@
  */
 import { z } from 'zod';
 import { translate } from '@/i18n';
+import { buyerIdsShape } from '@/modules/invoicing';
 import {
+    createOrderCreditNoteBodyReasonMax,
     correctOrderShippingAddressBodyOneFullNameMax,
     correctOrderShippingAddressBodyOneStreetMax,
     correctOrderShippingAddressBodyOneCityMax,
@@ -78,6 +80,9 @@ export const shippingAddressCorrectionSchema = z.object({
  * sends it upper-cased, the way the contract's pattern wants it.
  */
 export const billingAddressCorrectionSchema = shippingAddressCorrectionSchema.extend({
+    taxCode: buyerIdsShape.taxCode,
+    networkKind: buyerIdsShape.networkKind,
+    networkValue: buyerIdsShape.networkValue,
     vatNumber: addressText(correctOrderBillingAddressBodyOneVatNumberMax).refine(
         (value) =>
             value === '' ||
@@ -112,3 +117,67 @@ export const orderCreateForAccountSchema = orderCreateSchema.extend({
         .string({ error: () => translate('order-create-page.error-account-required') })
         .min(1, { error: () => translate('order-create-page.error-account-required') })
 });
+
+/**
+ * Staff's credit note by hand: the returned goods (a quantity per line) or a goodwill amount, plus
+ * why. Quantities and the amount are text as typed; the server holds the real limits (what the
+ * invoice has left), so only the shape is checked here.
+ */
+export const creditNoteFormSchema = z
+    .object({
+        mode: z.enum(['goods', 'goodwill']),
+        reason: z
+            .string()
+            .trim()
+            .min(1, { error: () => translate('credit-note-dialog.error-reason-required') })
+            .max(createOrderCreditNoteBodyReasonMax, {
+                error: () => translate('credit-note-dialog.error-reason-too-long')
+            }),
+        goodwillAmount: z.string().trim(),
+        quantities: z.record(z.string(), z.string())
+    })
+    .superRefine((value, context) => {
+        if (value.mode === 'goodwill') {
+            const amount = Number(value.goodwillAmount.replace(',', '.'));
+            if (!/^\d+(?:[.,]\d+)?$/.test(value.goodwillAmount) || amount <= 0)
+                context.addIssue({
+                    code: 'custom',
+                    path: ['goodwillAmount'],
+                    message: translate('credit-note-dialog.error-amount-invalid')
+                });
+            return;
+        }
+        const picked = Object.values(value.quantities).filter((quantity) => quantity !== '');
+        if (
+            picked.length === 0 ||
+            picked.some((quantity) => !/^\d+$/.test(quantity)) ||
+            picked.every((quantity) => Number(quantity) === 0)
+        )
+            context.addIssue({
+                code: 'custom',
+                path: ['quantities'],
+                message: translate('credit-note-dialog.error-goods-invalid')
+            });
+    });
+
+/**
+ * Staff's fix of one invoice line's VAT category: the line, `Z` or `E`, and for `E` the reason's key.
+ */
+export const lineCategoryFormSchema = z
+    .object({
+        productId: z
+            .string()
+            .min(1, { error: () => translate('line-category-dialog.error-line-required') }),
+        category: z
+            .string()
+            .min(1, { error: () => translate('line-category-dialog.error-category-required') }),
+        reasonKey: z.string()
+    })
+    .superRefine((value, context) => {
+        if (value.category === 'E' && value.reasonKey === '')
+            context.addIssue({
+                code: 'custom',
+                path: ['reasonKey'],
+                message: translate('line-category-dialog.error-reason-required')
+            });
+    });

@@ -120,7 +120,7 @@ describe('CU10 · A digital product, alone and mixed', () => {
         cy.get('[data-test=order-shipping]').should('exist');
         cy.get('[data-test=order-shipping-address]').should('exist');
         cy.get('[data-test=order-item-no-withdrawal]').should('have.length', 1);
-        centsOf('[data-test=order-shipping]').should((shipping) => {
+        centsOf('[data-test=order-shipping-cost]').should((shipping) => {
             expect(shipping, 'the order froze the quote').to.equal(cart.shipping);
             expect(shipping, 'free: the whole basket is past the line').to.equal(0);
         });
@@ -128,9 +128,18 @@ describe('CU10 · A digital product, alone and mixed', () => {
             cy.apiAs<OrderLike>('user', 'GET', `/orders/${orderId}`).should((order) => {
                 expect(order?.shippingMethod).to.equal('standard');
                 expect(order?.items).to.have.length(2);
-                expect(order?.billingAddress, 'same as shipping').to.deep.equal(
-                    order?.shippingAddress
-                );
+                /**
+                 * The postal fields only: a billing address also freezes the buyer's IDs (tax code,
+                 * VAT number, network address) for the invoice, which a shipping address never carries.
+                 */
+                expect(
+                    Cypress._.omit(order?.billingAddress, [
+                        'taxCode',
+                        'vatNumber',
+                        'networkAddress'
+                    ]),
+                    'same postal address as shipping'
+                ).to.deep.equal(order?.shippingAddress);
             });
         });
     });

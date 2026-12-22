@@ -23,6 +23,7 @@ import { storeToRefs } from 'pinia';
 import { formatCurrency, formatDateTime, EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import { boundOf, compareDecimals } from '@/infrastructure/utils/money.ts';
 import { endOfDayInstant, startOfDayInstant } from '@/infrastructure/utils/day-range.ts';
+import { loadShop, shopTimeZone } from '@/modules/shop';
 import { sortFieldsOf, sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import { PaymentDisplayStatus, PaymentMethodKind, PaymentSortItem } from '../enums.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
@@ -105,23 +106,26 @@ const sortableKeys = sortFieldsOf(PaymentSortItem);
  * mount and on every page change.
  */
 const { page, pageTotal, loadFailed, load } = usePagedTable(paymentsTotal, (pageNumber, pageSize) =>
-    store.fetchPaymentsPage({
-        page: pageNumber,
-        pageSize,
-        sort: sortTokensOf(filters.value.sort, PaymentSortItem),
-        displayStatus: filters.value.displayStatus,
-        method: filters.value.method,
-        provider: filters.value.provider?.trim() || undefined,
-        createdFrom: startOfDayInstant(filters.value.createdFrom),
-        createdTo: endOfDayInstant(filters.value.createdTo),
-        receivedFrom: startOfDayInstant(filters.value.receivedFrom),
-        receivedTo: endOfDayInstant(filters.value.receivedTo),
-        amountMin: boundOf(filters.value.amountMin, getCurrentLocale()),
-        amountMax: boundOf(filters.value.amountMax, getCurrentLocale()),
-        orderId: filters.value.orderId?.trim() || undefined,
-        reference: filters.value.reference?.trim() || undefined,
-        disputed: filters.value.disputed ? true : undefined
-    })
+    // The received days are days on the shop's calendar, so they are bounded in its zone.
+    loadShop().then(() =>
+        store.fetchPaymentsPage({
+            page: pageNumber,
+            pageSize,
+            sort: sortTokensOf(filters.value.sort, PaymentSortItem),
+            displayStatus: filters.value.displayStatus,
+            method: filters.value.method,
+            provider: filters.value.provider?.trim() || undefined,
+            createdFrom: startOfDayInstant(filters.value.createdFrom),
+            createdTo: endOfDayInstant(filters.value.createdTo),
+            receivedFrom: startOfDayInstant(filters.value.receivedFrom, shopTimeZone.value),
+            receivedTo: endOfDayInstant(filters.value.receivedTo, shopTimeZone.value),
+            amountMin: boundOf(filters.value.amountMin, getCurrentLocale()),
+            amountMax: boundOf(filters.value.amountMax, getCurrentLocale()),
+            orderId: filters.value.orderId?.trim() || undefined,
+            reference: filters.value.reference?.trim() || undefined,
+            disputed: filters.value.disputed ? true : undefined
+        })
+    )
 );
 
 /**

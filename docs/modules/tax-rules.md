@@ -33,12 +33,15 @@ reasons and adds to each.
 
 **Entries are history, so nothing is edited.** A new rate for a class replaces the older one from its
 first day, and the older one stays in the list for the accountant. The add form says so before it is
-pressed. The first day is a date input that starts at today; the server decides on the shop's own
-calendar (a day before today is a `422` on the field), so the screen does not second-guess it.
+pressed. The first day is a date input that starts at today. A rate or a reason may start before today when it is the first for its class or key, so those two forms do not
+refuse a past day and the server decides on the shop's own calendar (a `422` on the field); the country setting form still refuses a day before today.
 
 **The rate is typed in percent.** Staff say "22", the request carries `0.22`. A comma is accepted
 as the decimal mark. The percentage is divided by a hundred once, in the form, and shown back through the
 shared percent formatter.
+
+**The country form starts from what is in force.** An entry replaces the whole setting from its day on, so a field left out would be dropped. The form seeds its categories, its stamp
+and its goodwill window from the newest entry in force today, and adds an optional months field for the window in which a goodwill refund still carries its VAT back.
 
 **The stamp is all or nothing.** A setting may carry a stamp duty (a threshold, an amount, and the
 Natura codes whose VAT-free amount counts toward it). The three fields are filled together or left

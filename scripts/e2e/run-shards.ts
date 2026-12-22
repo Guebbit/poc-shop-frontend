@@ -53,6 +53,7 @@ import {
 import { createDemoScratchDirectory, removeDemoScratchDirectory } from '../demo/scratch-directory';
 import { ANTIBOT_SPEC_GLOBS, FUNCTIONAL_SPEC_GLOBS } from './cypress-spec-globs';
 import { ANTIBOT_BACKEND_ENV } from './antibot-backend';
+import { EINVOICE_NETWORK_ENV } from './einvoice-network';
 import { appOriginEnvironment, shardBackendPortBase, shardSinkPortBase } from './ports';
 import { sinkUrlForPort } from './webhook-sink';
 import { weighSpecs, balanceShards } from './shard-balancer';
@@ -264,6 +265,7 @@ const SINK_PORT_BASE = shardSinkPortBase();
  */
 const backendEnvironmentFor = (index: number, antibot: boolean): Record<string, string> => ({
     NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(SINK_PORT_BASE + index),
+    ...EINVOICE_NETWORK_ENV,
     /**
      * The specs read the same name (`cypress.config.ts`'s `sessionMode`), so backend and journeys
      * always agree on how people stay signed in. Unset runs the backend's default, `jwt`.

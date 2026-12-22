@@ -34,6 +34,12 @@ beforeEach(() => {
     vi.mocked(orvalMutator).mockReset();
     vi.mocked(orvalMutator).mockImplementation((config: { url?: string }) => {
         if (config.url === '/locales') return Promise.reject(new Error('404'));
+        if (config.url === '/products/tax-options')
+            return Promise.resolve({
+                taxClasses: [{ taxClass: 'standard', rate: 0.22 }],
+                categories: [],
+                exemptionReasons: []
+            });
         return Promise.resolve({});
     });
     return loadLocale('en').then(() =>

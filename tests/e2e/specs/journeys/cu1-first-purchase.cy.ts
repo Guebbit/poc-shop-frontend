@@ -127,24 +127,18 @@ describe('CU1 · First purchase, from nothing', { tags: '@smoke' }, () => {
          * Callbacks, not bare arguments: Cypress queues the whole body before the cart reads above
          * have run, so a value written here would be the zero they start as.
          */
-        centsOf('[data-test=order-shipping]').should((shipping) => {
+        centsOf('[data-test=order-shipping-cost]').should((shipping) => {
             expect(shipping, 'the order froze the cart’s shipping').to.equal(cart.shipping);
         });
         cy.get('[data-test=order-tax-summary]').should('exist');
-        // Each rate's row folds shipping in, so net plus tax over every row is the whole charge.
-        cy.get('[data-test=order-tax-row]').then(($rows) => {
-            const cells = $rows
-                .toArray()
-                .flatMap((row) =>
-                    ['order-tax-row-net', 'order-tax-row-tax'].map((cell) =>
-                        row.querySelector(`[data-test=${cell}]`)
-                    )
-                );
-            const charged = sumCents(cells.map((cell) => cell?.textContent ?? ''));
-            expect(charged, 'the VAT rows add up to what was charged').to.equal(
-                cart.items + cart.shipping
-            );
+        // The summary lists the goods, the shipping and the total; the VAT rows are "of which".
+        centsOf('[data-test=order-subtotal]').should((subtotal) => {
+            expect(subtotal, 'the goods are what the cart held').to.equal(cart.items);
         });
+        centsOf('[data-test=order-total]').should((total) => {
+            expect(total, 'the total is what was charged').to.equal(cart.items + cart.shipping);
+        });
+        cy.get('[data-test=order-tax-row]').should('have.length.at.least', 1);
 
         cy.step('downloads the invoice, and it is a PDF');
         cy.intercept('GET', '**/orders/*/invoice').as('invoice');

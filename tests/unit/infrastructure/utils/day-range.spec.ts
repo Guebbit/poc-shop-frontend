@@ -26,6 +26,30 @@ describe('endOfDayInstant', () => {
     });
 });
 
+describe('a day in a given zone', () => {
+    it('starts at midnight there, whatever the browser zone is', () => {
+        expect(startOfDayInstant('2026-03-05', 'Europe/Rome')).toBe('2026-03-04T23:00:00.000Z');
+        expect(startOfDayInstant('2026-07-05', 'Europe/Rome')).toBe('2026-07-04T22:00:00.000Z');
+        expect(startOfDayInstant('2026-03-05', 'America/New_York')).toBe(
+            '2026-03-05T05:00:00.000Z'
+        );
+    });
+
+    it('ends on the last millisecond there', () => {
+        expect(endOfDayInstant('2026-03-05', 'Europe/Rome')).toBe('2026-03-05T22:59:59.999Z');
+    });
+
+    it('takes the offset of the day itself across a daylight-saving change', () => {
+        // Rome went from +01:00 to +02:00 on 2026-03-29 at 02:00.
+        expect(startOfDayInstant('2026-03-29', 'Europe/Rome')).toBe('2026-03-28T23:00:00.000Z');
+        expect(endOfDayInstant('2026-03-29', 'Europe/Rome')).toBe('2026-03-29T21:59:59.999Z');
+    });
+
+    it('is no instant for a day that does not exist', () => {
+        expect(startOfDayInstant('2026-02-30', 'Europe/Rome')).toBeUndefined();
+    });
+});
+
 describe.each([
     ['start', startOfDayInstant],
     ['end', endOfDayInstant]

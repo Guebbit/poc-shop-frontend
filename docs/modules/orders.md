@@ -116,6 +116,18 @@ once more two seconds later (`documentsRevision` in the store), since the reissu
 correction is listed as "invoice corrected": it names no refund. A refusal that slipped through
 (`ORDER_BILLING_LOCKED`) blocks the form in place; the form decides nothing about when it may run.
 
+## Tax documents, credit notes and line categories {#tax-documents}
+
+Staff who may display payments see **Tax documents** on the order page (`OrderDocumentsPanel`): every document with its number, date, total and e-invoice status, and **Send again** on an
+invoice the network never issued (`update:Order`). Whoever holds `create:CreditNote` also gets two actions, each behind a fresh sign-in:
+
+- **Issue credit note** (`CreditNoteDialog`): returned goods (a quantity per line) or a goodwill amount, plus a reason. Past the payment's goodwill-VAT day the same warning as on the refund screens shows, never a block.
+  No money moves; a refund is made on the payment.
+- **Fix a line's VAT category** (`LineCategoryDialog`): the line, `Z` or `E` and, for `E`, the legal reason, from `GET /products/tax-options`. `E` and the reasons are offered only to whoever holds `read:TaxRule`.
+
+The order's VAT summary reads Subtotal, Shipping and Total, then one "of which VAT" line per taxed rate. A shopper sees no 0 % line; staff who may edit the order see them labelled
+"Exempt" or "Not taxable". The staff billing correction carries the buyer IDs (`invoicing`'s `BuyerIdFields`).
+
 ## The timeline
 
 `src/modules/orders/components/OrderTimeline.vue` sits under the order's details and lists what happened to it, newest first, a

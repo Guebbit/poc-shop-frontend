@@ -52,6 +52,17 @@ flowchart TD
     class G,H,I,J,K,L bad;
 ```
 
+## The invoice box and the card-country tick {#invoice-and-card-country}
+
+Two optional inputs join the three. **"I want an invoice"** shows while the shop's current invoicing setting is `on_request` or `never` (a consumer who asks is invoiced even under `never`; under `always` there is nothing to ask) (`useInvoicingStore().fetchCurrent`, read once; a failed read shows nothing) and is sent as `invoiceRequested`.
+**"I confirm I live in X"** shows only for a basket with a digital line whose billing country is set, and is sent as `confirmCardCountry`: the card's country is checked on the server, and a mismatch is
+refused unless it is ticked; the same tick is offered again on the payment panel after a `PAYMENT_CARD_COUNTRY_MISMATCH` ([payments](./payments.md)).
+
+One more refusal asks for the buyer's tax code: `buyer-tax-code-required` (`422`, `CART_BUYER_TAX_CODE_REQUIRED`, a field error on `billingAddressId`) means an invoice will be issued to a billing address in the shop's own country with neither a VAT number nor a tax code. The page keeps an alert with a link to the address book (`Profile`) until the next press; the rule itself is the server's.
+
+Two refusals are new, both shaped like the others in [the refusals](#the-refusals-and-why-they-are-shaped-differently): `digital-country-not-supported` (`422`, the buyer picks another billing address)
+and `digital-cross-border-paused` (`409`, nothing the buyer can fix). `cart` now depends on `invoicing` for the store. The buyer IDs themselves are fields of the address entry ([addresses](./addresses.md)).
+
 ## The mounted selector
 
 `ShippingSelector` comes from [`delivery`](./delivery.md) through its barrel. This module hands it

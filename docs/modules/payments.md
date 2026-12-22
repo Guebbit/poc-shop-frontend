@@ -76,6 +76,8 @@ A decline is a rejection with its own message, not an error toast. The two in-fl
 that can finish. The server's webhook settles all of these eventually whatever the browser does —
 `finishAtProvider` only makes the happy path feel immediate.
 
+On digital lines the confirm can also be refused for the card's country, both `422`, both with the panel's own text: `PAYMENT_CARD_COUNTRY_NOT_SUPPORTED` (a card outside the EU: use another card) and `PAYMENT_CARD_COUNTRY_MISMATCH` (an EU card of another country than the billing one). After the second the form shows an "I confirm that I live in the country of my billing address" tick, and the retry sends it as `confirmCardCountry` on `POST /payments/{id}/confirm`, under a new idempotency key (the 422 was an answer, so the key was already renewed).
+
 ## The staff payments page
 
 `/sales/payments`, in the admin menu's "Sales" group, for whoever holds `display:Payment`. The
@@ -143,6 +145,14 @@ staff-only rows, `dispute_opened` and `dispute_closed`.
 
 **What the page does not show** is an amount mismatch: the order is cancelled and refunded
 automatically and the only trace is an audit row, so the tab points at the audit log.
+
+## Money date, goodwill and the offline form {#money-date}
+
+- **The received day is the shop's day.** `RecordOfflinePaymentForm` reads the shop's time zone (`loadShop`, so `payments` depends on `shop`) and sends the day staff typed as the start of that day in that zone
+  (`startOfDayInstant` in `src/infrastructure/utils/day-range.ts`, which re-reads the offset at the corrected instant so a day that crosses a daylight-saving change still lands on midnight).
+  The received-day filter of the table is bounded the same way. A `422` on `receivedAt` (no rate in force that day) lands on the field.
+- **A late goodwill refund warns, never blocks.** The drawer shows `GoodwillVatWarning` when the payment's staff-only `goodwillVatUntil` is past; the order's refund block shows the same one. The words are
+  [LEGAL TEXT NEEDED: the late-goodwill refund warning, EN + IT. Who writes it: the shop's lawyer. Lorem ipsum dolor sit amet, consectetur adipiscing elit.]
 
 ## Examples
 

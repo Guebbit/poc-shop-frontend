@@ -29,6 +29,16 @@ import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
 
+/**
+ * The shop's zone is the one thing read from the shop module; its load is answered at once, so the
+ * table's request is what a test sees.
+ */
+vi.mock('@/modules/shop', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/modules/shop')>()),
+    loadShop: () => Promise.resolve(undefined),
+    shopTimeZone: { value: 'Europe/Rome' }
+}));
+
 /** The real route tree, so an order link resolves. */
 const router = createRouter({
     history: createMemoryHistory(),
@@ -238,7 +248,8 @@ describe('PaymentsTable', () => {
         expect(new Date(query?.createdTo ?? '').getTime()).toBe(
             new Date(2026, 2, 31, 23, 59, 59, 999).getTime()
         );
-        expect(query?.receivedFrom).toBeDefined();
+        // A received day is a day on the shop's calendar: midnight in Rome, not in this browser.
+        expect(query?.receivedFrom).toBe('2026-03-01T23:00:00.000Z');
         expect(query?.receivedTo).toBeUndefined();
     });
 

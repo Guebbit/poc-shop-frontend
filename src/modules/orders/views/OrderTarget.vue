@@ -30,6 +30,7 @@ import { useOrdersStore } from '../store.ts';
 import { isWholeOrder, reorderOutcome } from '../domain';
 import OrderTimeline from '../components/OrderTimeline.vue';
 import { useOrderDocuments } from '../composables/use-order-documents.ts';
+import OrderDocumentsPanel from '../components/OrderDocumentsPanel.vue';
 import { useOrderHero } from '../composables/use-order-hero.ts';
 import { useCartStore } from '@/modules/cart';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -66,7 +67,7 @@ import {
     formatCurrency,
     formatPercent
 } from '@/infrastructure/utils/formatters.ts';
-import { sumDecimals } from '@/infrastructure/utils/money.ts';
+import { decimalScale, fromMinor, sumDecimals, toMinor } from '@/infrastructure/utils/money.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { PaymentPanel } from '@/modules/payments';
@@ -197,6 +198,26 @@ const cancelable = computed(() => currentOrder.value?.actions.cancel === true);
  * never the shop's current default. The shop's currency only stands in while no order is loaded.
  */
 const orderCurrency = computed(() => currentOrder.value?.currency ?? shopCurrency.value);
+
+/**
+ * The goods' share of the total: what the order costs without its shipping. The total and the
+ * shipping are the order's own frozen figures, so this adds nothing of its own.
+ */
+const goodsSubtotal = computed(() => {
+    const order = detail.value;
+    if (!order) return undefined;
+    const scale = decimalScale(order.totalPrice);
+    return fromMinor(toMinor(order.totalPrice) - toMinor(order.shippingCost ?? '0'), scale);
+});
+
+/**
+ * The VAT rows a viewer sees. A shopper sees none at 0 %: nothing was charged there. Staff who can
+ * edit the order see them, labelled by their category (exempt, zero-rated), because the invoice
+ * prints them.
+ */
+const visibleTaxRows = computed(() =>
+    (detail.value?.taxSummary ?? []).filter((row) => row.rate > 0 || session.can('update', 'Order'))
+);
 
 /**
  * The cancel button's own blocked state — its own dedicated control, so a failure blocks it in
@@ -585,42 +606,52 @@ watchOrder(() => id, { onError: onMissingRecord });
                             {{ t('order-target-page.label-vat-summary') }}
                         </h3>
                         <div class="mt-3 grid gap-2">
+                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-subtotal')
+                                }}</span>
+                                <strong data-test="order-subtotal">{{
+                                    formatCurrency(goodsSubtotal, orderCurrency)
+                                }}</strong>
+                            </div>
                             <div
-                                v-for="row in detail?.taxSummary"
-                                :key="'tax-rate-' + row.rate"
+                                v-if="detail?.shippingCost"
+                                class="flex items-center justify-between gap-3 px-1 text-sm"
+                            >
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-shipping')
+                                }}</span>
+                                <strong data-test="order-shipping-cost">{{
+                                    formatCurrency(detail?.shippingCost, orderCurrency)
+                                }}</strong>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
+                                <span class="opacity-75">{{
+                                    t('order-target-page.label-total')
+                                }}</span>
+                                <strong data-test="order-total">{{
+                                    formatCurrency(detail?.totalPrice, orderCurrency)
+                                }}</strong>
+                            </div>
+                            <div
+                                v-for="row in visibleTaxRows"
+                                :key="'tax-row-' + row.category + ':' + row.rate"
                                 class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-on-surface/10 bg-on-surface/3 p-3"
                                 data-test="order-tax-row"
                             >
-                                <v-chip size="small" variant="tonal" color="tertiary">
-                                    {{ formatPercent(row.rate) }}
-                                </v-chip>
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-vat-net')
-                                }}</span>
-                                <strong data-test="order-tax-row-net">{{
-                                    formatCurrency(row.netAmount, orderCurrency)
-                                }}</strong>
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-vat-tax')
+                                <span class="opacity-75" data-test="order-tax-row-label">{{
+                                    row.rate > 0
+                                        ? t('order-target-page.label-vat-of-which', {
+                                              rate: formatPercent(row.rate)
+                                          })
+                                        : t(
+                                              row.category === 'E'
+                                                  ? 'order-target-page.label-vat-exempt'
+                                                  : 'order-target-page.label-vat-zero-rated'
+                                          )
                                 }}</span>
                                 <strong data-test="order-tax-row-tax">{{
                                     formatCurrency(row.taxAmount, orderCurrency)
-                                }}</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-net-total')
-                                }}</span>
-                                <strong>{{
-                                    formatCurrency(detail?.netTotal, orderCurrency)
-                                }}</strong>
-                            </div>
-                            <div class="flex items-center justify-between gap-3 px-1 text-sm">
-                                <span class="opacity-75">{{
-                                    t('order-target-page.label-tax-total')
-                                }}</span>
-                                <strong>{{
-                                    formatCurrency(detail?.taxTotal, orderCurrency)
                                 }}</strong>
                             </div>
                         </div>
@@ -823,6 +854,17 @@ watchOrder(() => id, { onError: onMissingRecord });
                         </v-btn>
                     </li>
                 </ul>
+                <OrderDocumentsPanel
+                    v-if="currentOrder && session.can('display', 'Payment')"
+                    :order-id="currentOrder.id"
+                    :lines="
+                        (detail?.items ?? []).map((item) => ({
+                            productId: item.product.id,
+                            title: item.product.title,
+                            quantity: item.quantity
+                        }))
+                    "
+                />
                 <InlineErrorAlert
                     :message="creditNoteError"
                     class="w-full"

@@ -27,6 +27,7 @@ import { usePaymentsStore } from '../store.ts';
 import PaymentStatusChip from './PaymentStatusChip.vue';
 import TransferInstructionsPanel from './TransferInstructionsPanel.vue';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
+import { cardCountryRefusalOf } from '../card-country-refusal.ts';
 
 /**
  * The order page's payment corner: the card form while the order is payable and the deployment
@@ -199,6 +200,7 @@ const announceIfSettled = () => {
 const {
     message: paymentError,
     report: reportPaymentError,
+    warn: warnPayment,
     clear: clearPaymentError
 } = useBlockingError();
 
@@ -222,6 +224,17 @@ const antibotToken = ref<string>();
 const requiresHumanCheck = ref(false);
 
 /**
+ * Whether the card's country disagreed with the billing one on the last confirm: the form then
+ * offers the "I confirm I live there" tick, and {@link confirmCardCountry} rides the retry.
+ */
+const cardCountryMismatch = ref(false);
+
+/**
+ * The buyer's tick, sent with the confirm once the mismatch has been shown.
+ */
+const confirmCardCountry = ref(false);
+
+/**
  * Pays the order with the chosen method, notifies the result, and tells the parent to re-read the
  * order once it actually settles. A decline rejects; an in-flight answer does not, and leaves the
  * panel showing the next step. An `ANTIBOT_VERIFICATION_FAILED` refusal instead reveals
@@ -233,16 +246,28 @@ const submitPayment = () => {
         .payForOrder(
             orderId,
             paymentMethodRef.value,
-            withAntibotToken(requiresHumanCheck.value ? antibotToken.value : undefined)
+            withAntibotToken(requiresHumanCheck.value ? antibotToken.value : undefined),
+            cardCountryMismatch.value && confirmCardCountry.value
         )
         .then(() => {
             requiresHumanCheck.value = false;
+            cardCountryMismatch.value = false;
             announceIfSettled();
         })
         .catch((error: unknown) => {
             if (isAntibotVerificationFailed(error)) {
                 requiresHumanCheck.value = true;
                 reportPaymentError(error);
+                return;
+            }
+            /**
+             * Both card-country refusals are the buyer's to act on, so they read in the panel's own
+             * words (the tick for one, another card for the other), not as a failure to report.
+             */
+            const refusal = cardCountryRefusalOf(error);
+            cardCountryMismatch.value = refusal === 'mismatch';
+            if (refusal) {
+                warnPayment(t(`payments-panel.error-card-country-${refusal}`));
                 return;
             }
             reportPaymentError(error);
@@ -323,6 +348,14 @@ watch(
                         @solved="antibotToken = $event"
                     />
                 </template>
+                <v-checkbox
+                    v-if="cardCountryMismatch"
+                    v-model="confirmCardCountry"
+                    :label="t('payments-panel.label-confirm-card-country')"
+                    density="compact"
+                    hide-details
+                    data-test="payment-confirm-card-country"
+                />
                 <v-btn type="submit" color="primary" data-test="payment-submit" :disabled="loading">
                     {{ t('payments-panel.button-pay') }}
                 </v-btn>

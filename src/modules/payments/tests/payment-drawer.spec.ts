@@ -257,6 +257,25 @@ describe('PaymentDrawer', () => {
         ).toBe(false);
     });
 
+    it.each([
+        ['past the last day', '2020-01-31', true],
+        ['before the last day', '2999-01-31', false],
+        ['when the country has no window', undefined, false]
+    ])(
+        'warns that a goodwill refund no longer carries its VAT back only %s',
+        (_name, until, shown) => {
+            const wrapper = mountDrawer({ ...FULL, goodwillVatUntil: until });
+
+            expect(wrapper.find('[data-test="goodwill-vat-warning"]').exists()).toBe(shown);
+        }
+    );
+
+    it('never blocks the refund because of the warning', () => {
+        const wrapper = mountDrawer({ ...FULL, goodwillVatUntil: '2020-01-31' });
+
+        expect(wrapper.get('[data-test="drawer-refund"]').attributes('disabled')).toBeUndefined();
+    });
+
     it('refunds the whole remainder after a confirmation, then tells the list and closes', async () => {
         const store = usePaymentsStore();
         const refund = vi.spyOn(store, 'refundPayment').mockResolvedValue({

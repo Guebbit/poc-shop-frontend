@@ -12,6 +12,7 @@
  */
 import {
     addOpenProductToCart,
+    centsOf,
     openProductCard,
     shouldShowCents,
     sumCents
@@ -107,19 +108,20 @@ describe('CU16 · A whole purchase in Italian', () => {
         cy.step('the VAT summary speaks Italian and adds up to the charge');
         cy.get('[data-test=order-tax-summary]')
             .should('contain.text', 'Riepilogo IVA')
-            .and('contain.text', 'Imponibile');
+            .and('contain.text', 'Subtotale');
         cy.get('[data-test=order-item-line-total]').then(($lines) => {
             const items = sumCents($lines.toArray().map((line) => line.textContent ?? ''));
-            cy.get('[data-test=order-tax-row]').then(($rows) => {
-                const cells = $rows
-                    .toArray()
-                    .flatMap((row) =>
-                        ['order-tax-row-net', 'order-tax-row-tax'].map((cell) =>
-                            row.querySelector(`[data-test=${cell}]`)
-                        )
+            centsOf('[data-test=order-subtotal]').should((subtotal) => {
+                expect(subtotal, 'the subtotal adds up to the lines').to.equal(items);
+            });
+        });
+        centsOf('[data-test=order-subtotal]').then((subtotal) => {
+            centsOf('[data-test=order-shipping-cost]').then((shipping) => {
+                centsOf('[data-test=order-total]').should((total) => {
+                    expect(total, 'the total is the goods and the shipping').to.equal(
+                        subtotal + shipping
                     );
-                const charged = sumCents(cells.map((cell) => cell?.textContent ?? ''));
-                expect(charged, 'the VAT rows add up to what was charged').to.equal(items);
+                });
             });
         });
 

@@ -66,6 +66,13 @@ Known limits are stated on the page itself, not only here: an offline payment co
 was recorded; shipping is exact for full refunds only; a product in two categories counts in both;
 deleting an order drops it from counts but not from the invoices' money.
 
+## Stamp duty by quarter {#stamp-duty}
+
+`StatsStampDuty` (`sales/stats/stamp-duty`, `read:Stats`, linked from the dashboard) shows one year's four quarters, each with two figures from
+`GET /stats/stamp-duty`: **via SdI** (the stamps of documents the e-invoice network accepted, which the shop pays each quarter) and **frozen, not sent**
+(every other frozen stamp). The year is read in the shop's calendar and moved with the two year buttons; the page sums nothing. The notice above the table is
+[LEGAL TEXT NEEDED: what the stamp is, when it applies and that the shop pays it by F24 each quarter, EN + IT. Who writes it: the shop's accountant. Lorem ipsum dolor sit amet, consectetur adipiscing elit.]
+
 ## Charts: Mermaid, and why no chart library
 
 The charts are [Mermaid](https://mermaid.js.org/) `xychart-beta` (bars and lines) and `pie`,

@@ -60,7 +60,8 @@ import { backorderPromiseDays, shopTimeZone, shopToday } from '@/modules/shop';
 import { toFormTranslations, toPatchFields } from '../translations-body.ts';
 import { dayChange } from '../release-date.ts';
 import { useReleaseDateConfirm } from '../composables/use-release-date-confirm.ts';
-import type { ProductTranslationsWrite, TaxClass } from '@types';
+import type { ProductTranslationsWrite, ProductVatCategory, TaxClass } from '@types';
+import ProductTaxFields from '../components/ProductTaxFields.vue';
 
 /**
  * Localized dictionary helper.
@@ -176,6 +177,9 @@ interface ProductEditForm {
      * `translations`, which is the one field this PATCH merges instead of replacing.
      */
     taxClass?: TaxClass | null;
+    /** `null` clears it, as for the class: only a class at 0 % carries one. */
+    vatCategory?: ProductVatCategory | null;
+    vatExemptionReason?: string | null;
     categories?: string[];
     tags?: string[];
     translations: ProductTranslationsWrite;
@@ -279,6 +283,8 @@ activateAutoHydrate(
                   noWithdrawal: adminProduct.value.noWithdrawal ?? false,
                   weight: adminProduct.value.weight,
                   taxClass: adminProduct.value.taxClass ?? null,
+                  vatCategory: adminProduct.value.vatCategory ?? null,
+                  vatExemptionReason: adminProduct.value.vatExemptionReason ?? null,
                   /**
                    * Fresh arrays too, same reason as `translations` below: a chip added then
                    * discarded via "Reset changes" must not have mutated the fetched record.
@@ -403,6 +409,8 @@ const submitForm = () => {
             noWithdrawal,
             weight,
             taxClass,
+            vatCategory,
+            vatExemptionReason,
             categories,
             tags,
             translations,
@@ -432,6 +440,8 @@ const submitForm = () => {
                     noWithdrawal,
                     weight,
                     taxClass,
+                    vatCategory,
+                    vatExemptionReason,
                     categories,
                     tags,
                     // The default language's tab is the top-level `title`/`description`.
@@ -628,26 +638,10 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                             clearable
                             data-test="product-restock-date-field"
                         />
-                        <v-select
-                            v-model="form.taxClass"
-                            :label="t('product-edit-page.label-tax-class')"
-                            :items="[
-                                { title: t('product-edit-page.tax-class-standard'), value: null },
-                                {
-                                    title: t('product-edit-page.tax-class-reduced'),
-                                    value: 'reduced'
-                                },
-                                {
-                                    title: t('product-edit-page.tax-class-second-reduced'),
-                                    value: 'second_reduced'
-                                },
-                                {
-                                    title: t('product-edit-page.tax-class-super-reduced'),
-                                    value: 'super_reduced'
-                                },
-                                { title: t('product-edit-page.tax-class-zero'), value: 'zero' }
-                            ]"
-                            data-test="product-tax-class-field"
+                        <ProductTaxFields
+                            v-model:tax-class="form.taxClass"
+                            v-model:vat-category="form.vatCategory"
+                            v-model:vat-exemption-reason="form.vatExemptionReason"
                         />
                         <v-combobox
                             v-model="form.categories"

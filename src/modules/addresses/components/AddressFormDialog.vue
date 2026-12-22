@@ -28,6 +28,8 @@ import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { ISO_COUNTRY_CODES } from '@/infrastructure/utils/country-codes.ts';
 import { countryLabel } from '@/i18n/country-label.ts';
+import { BuyerIdFields, buyerIdsBody, buyerIdsFormFrom, emptyBuyerIds } from '@/modules/invoicing';
+import type { BuyerIdsForm } from '@/modules/invoicing';
 import type { Address } from '@types';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
@@ -83,7 +85,7 @@ const setAsDefaultOnAdd = ref(false);
 /**
  * The dialog's fields: every `CreateAddressRequest` string, optional ones as empty strings.
  */
-interface AddressForm {
+interface AddressForm extends BuyerIdsForm {
     label: string;
     fullName: string;
     street: string;
@@ -103,7 +105,8 @@ const emptyForm = (): AddressForm => ({
     city: '',
     zip: '',
     country: '',
-    phone: ''
+    phone: '',
+    ...emptyBuyerIds()
 });
 
 /**
@@ -120,7 +123,8 @@ const formFrom = (address: Address | undefined): AddressForm =>
               city: address.city,
               zip: address.zip,
               country: address.country,
-              phone: address.phone ?? ''
+              phone: address.phone ?? '',
+              ...buyerIdsFormFrom(address)
           }
         : emptyForm();
 
@@ -175,13 +179,18 @@ watch(open, (isOpen) => {
  *  blocks the dialog in place ({@link saveError}).
  */
 const handleSave = () =>
-    handleSubmit((fields) => {
+    handleSubmit(({ taxCode, vatNumber, networkKind, networkValue, ...fields }) => {
+        // The IDs are flat in the form and nested on the wire; `buyerIdsBody` is the one translation.
+        const body = {
+            ...fields,
+            ...buyerIdsBody({ taxCode, vatNumber, networkKind, networkValue })
+        };
         const save = editing
-            ? toRequestBody('UpdateAddressBody', fields, editing).then((body) =>
+            ? toRequestBody('UpdateAddressBody', body, editing).then((body) =>
                   updateAddress(editing.id, body)
               )
             : toRequestBody('CreateAddressBody', {
-                  ...fields,
+                  ...body,
                   /**
                    * Only ever `true`, never `false`: the backend ignores a `false` here entirely, and
                    * the only way to demote an entry is making a DIFFERENT one the default instead.
@@ -260,6 +269,15 @@ const handleSave = () =>
                     v-bind="fieldErrorProps(showFormErrors ? (formErrors.phone ?? []) : [])"
                     autocomplete="tel"
                     type="tel"
+                />
+                <BuyerIdFields
+                    v-model:tax-code="form.taxCode"
+                    v-model:vat-number="form.vatNumber"
+                    v-model:network-kind="form.networkKind"
+                    v-model:network-value="form.networkValue"
+                    :errors="formErrors"
+                    :show-errors="showFormErrors"
+                    class="mt-2"
                 />
                 <v-checkbox
                     v-if="offerSetAsDefault"

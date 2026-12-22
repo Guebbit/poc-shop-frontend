@@ -144,7 +144,6 @@ const submitForm = () =>
             <v-text-field
                 v-model="form.validFrom"
                 type="date"
-                :min="todayInput()"
                 :label="t('tax-country-page.label-valid-from')"
                 v-bind="fieldErrorProps(showFormErrors ? (formErrors.validFrom ?? []) : [])"
                 data-test="reason-valid-from"

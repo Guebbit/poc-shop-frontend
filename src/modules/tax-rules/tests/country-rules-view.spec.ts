@@ -108,7 +108,42 @@ describe('TaxCountryRules', () => {
         });
     });
 
+    it('starts the form from the entry in force, so what is not typed again is kept', () => {
+        signIn([
+            ['read', 'TaxRule'],
+            ['create', 'TaxRule']
+        ]);
+        vi.mocked(listCountrySettings).mockResolvedValue({
+            items: [
+                { ...SETTING, id: 's2', allowedCategories: ['S'], validFrom: '2999-01-01' },
+                {
+                    ...SETTING,
+                    goodwillVatWindow: { months: 12 }
+                }
+            ],
+            meta: META
+        });
+
+        return mountPage()
+            .then((wrapper) =>
+                wrapper
+                    .get('[data-test=setting-valid-from] input')
+                    .setValue('2999-02-01')
+                    .then(() => wrapper.get('[data-test=setting-form] form').trigger('submit'))
+            )
+            .then(flushPromises)
+            .then(() => {
+                expect(createCountrySetting).toHaveBeenCalledWith({
+                    allowedCategories: ['S', 'E'],
+                    stamp: { threshold: '77.47', amount: '2.00', naturaCodes: ['N4'] },
+                    goodwillVatWindow: { months: 12 },
+                    validFrom: '2999-02-01'
+                });
+            });
+    });
+
     it('adds a setting with no stamp when the stamp fields are empty', () => {
+        vi.mocked(listCountrySettings).mockResolvedValue({ items: [], meta: META });
         signIn([
             ['read', 'TaxRule'],
             ['create', 'TaxRule']
@@ -134,6 +169,7 @@ describe('TaxCountryRules', () => {
     });
 
     it('adds a setting with its stamp, the codes split on commas', () => {
+        vi.mocked(listCountrySettings).mockResolvedValue({ items: [], meta: META });
         signIn([
             ['read', 'TaxRule'],
             ['create', 'TaxRule']

@@ -29,6 +29,7 @@ import {
     deleteOrderNote,
     createOrder,
     correctOrderBillingAddress,
+    fixOrderLineCategory,
     exportOrders
 } from '@api';
 import * as schemas from '@api/schemas';
@@ -121,6 +122,7 @@ vi.mock('@api', () => ({
     deleteOrderNote: vi.fn(() => Promise.resolve()),
     createOrder: vi.fn(() => Promise.resolve(ORDER)),
     correctOrderBillingAddress: vi.fn(() => Promise.resolve(RESPONSES.billingCorrected)),
+    fixOrderLineCategory: vi.fn(() => Promise.resolve(INVOICE)),
     exportOrders: vi.fn(() =>
         Promise.resolve(
             new File(['createdAt,orderNumber\n'], 'orders-2026-10-27.csv', { type: 'text/csv' })
@@ -443,6 +445,32 @@ describe('useOrdersStore', () => {
                 .catch(() => store.createOrder(BODY))
                 .then(() => store.createOrder(BODY))
                 .then(() => {
+                    expect(keyOf(1)).toBe(keyOf(0));
+                    expect(keyOf(2)).not.toBe(keyOf(1));
+                });
+        });
+    });
+
+    describe('fixLineCategory', () => {
+        const BODY = { productId: 'p1', category: 'Z' as const };
+
+        it('resends the same Idempotency-Key for a lost answer, and a fresh one after any answer', () => {
+            const store = useOrdersStore();
+            vi.mocked(fixOrderLineCategory).mockRejectedValueOnce(new Error('network down'));
+            const keyOf = (call: number) =>
+                (
+                    vi.mocked(fixOrderLineCategory).mock.calls[call][2]?.headers as Record<
+                        string,
+                        string
+                    >
+                )['Idempotency-Key'];
+
+            return store
+                .fixLineCategory('o1', BODY)
+                .catch(() => store.fixLineCategory('o1', BODY))
+                .then(() => store.fixLineCategory('o1', BODY))
+                .then(() => {
+                    expect(keyOf(0)).toEqual(expect.any(String));
                     expect(keyOf(1)).toBe(keyOf(0));
                     expect(keyOf(2)).not.toBe(keyOf(1));
                 });

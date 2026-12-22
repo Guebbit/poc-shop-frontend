@@ -24,7 +24,8 @@ import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useOrdersStore } from '../store.ts';
 import { billingAddressCorrectionSchema } from '../schemas.ts';
 import { useAddressCorrectionForm } from '../composables/use-address-correction-form.ts';
-import type { OrderBillingAddress } from '@types';
+import { BuyerIdFields, buyerIdsFormFrom } from '@/modules/invoicing';
+import type { OrderBillingAddress, OrderNetworkAddressKind } from '@types';
 
 /**
  * The order, and the address it is invoiced to now (the form starts from it).
@@ -75,15 +76,26 @@ const {
         zip: props.address?.zip ?? '',
         country: props.address?.country ?? '',
         phone: props.address?.phone ?? '',
-        vatNumber: props.address?.vatNumber ?? ''
+        // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose, like the fields above
+        ...buyerIdsFormFrom(props.address)
     },
     schema: billingAddressCorrectionSchema,
-    save: ({ phone, vatNumber, ...rest }) =>
+    save: ({ phone, vatNumber, taxCode, networkKind, networkValue, ...rest }) =>
         ordersStore.correctBillingAddress(props.orderId, {
             ...rest,
             ...(phone ? { phone } : {}),
             // Typed in any case; the contract's pattern wants it upper-cased.
-            ...(vatNumber ? { vatNumber: vatNumber.toUpperCase() } : {})
+            ...(vatNumber ? { vatNumber: vatNumber.toUpperCase() } : {}),
+            ...(taxCode ? { taxCode } : {}),
+            ...(networkValue
+                ? {
+                      networkAddress: {
+                          // `as`: the kind select only offers the contract's own kinds.
+                          kind: networkKind as OrderNetworkAddressKind,
+                          value: networkValue
+                      }
+                  }
+                : {})
         }),
     successKey: 'billing-address-form.success',
     onCorrected: () => emit('corrected')
@@ -147,13 +159,15 @@ const {
             hide-details="auto"
             data-test="billing-address-phone"
         />
-        <v-text-field
-            v-model="form.vatNumber"
-            :label="t('billing-address-form.label-vat-number')"
-            v-bind="fieldErrorProps(showFormErrors ? (formErrors.vatNumber ?? []) : [])"
-            class="min-w-48"
-            hide-details="auto"
-            data-test="billing-address-vat-number"
+        <BuyerIdFields
+            v-model:tax-code="form.taxCode"
+            v-model:vat-number="form.vatNumber"
+            v-model:network-kind="form.networkKind"
+            v-model:network-value="form.networkValue"
+            :errors="formErrors"
+            :show-errors="showFormErrors"
+            show-all
+            class="w-full"
         />
         <v-btn type="submit" color="primary" :disabled="loading" data-test="billing-address-submit">
             {{ t('billing-address-form.button-submit') }}

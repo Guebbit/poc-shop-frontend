@@ -78,6 +78,15 @@ describe('classifyCheckoutError', () => {
         ).toEqual({ kind: 'billing-address-required' });
     });
 
+    it('names CART_BUYER_TAX_CODE_REQUIRED', () => {
+        expect(
+            classifyCheckoutError({
+                status: 422,
+                errors: [{ code: 'CART_BUYER_TAX_CODE_REQUIRED', message: 'x' }]
+            })
+        ).toEqual({ kind: 'buyer-tax-code-required' });
+    });
+
     it('names CART_SHIPPING_METHOD_WEIGHT', () => {
         expect(
             classifyCheckoutError({
@@ -94,6 +103,21 @@ describe('classifyCheckoutError', () => {
                 errors: [{ code: 'CART_SHIP_TO_COUNTRY_NOT_SUPPORTED', message: 'x' }]
             })
         ).toEqual({ kind: 'ship-to-country-not-supported' });
+    });
+
+    it('names CART_DIGITAL_COUNTRY_NOT_SUPPORTED and CART_DIGITAL_CROSS_BORDER_PAUSED', () => {
+        expect(
+            classifyCheckoutError({
+                status: 422,
+                errors: [{ code: 'CART_DIGITAL_COUNTRY_NOT_SUPPORTED', message: 'x' }]
+            })
+        ).toEqual({ kind: 'digital-country-not-supported' });
+        expect(
+            classifyCheckoutError({
+                status: 409,
+                errors: [{ code: 'CART_DIGITAL_CROSS_BORDER_PAUSED', message: 'x' }]
+            })
+        ).toEqual({ kind: 'digital-cross-border-paused' });
     });
 
     it('reads every shortfall line off CART_INSUFFICIENT_STOCK', () => {

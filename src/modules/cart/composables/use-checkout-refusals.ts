@@ -93,6 +93,12 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
     const openOrderIds = ref<string[]>([]);
 
     /**
+     * Whether the last checkout was refused for a billing address with no tax code on an invoice
+     * order. The page keeps its alert, with the link to edit the address, until the next attempt.
+     */
+    const taxCodeRequired = ref(false);
+
+    /**
      * Raised after a checkout the hold refused, so the hold banner reads the buyer's record again.
      */
     const holdSignal = ref(0);
@@ -171,6 +177,7 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
         insufficientStockLines.value = [];
         unavailableLines.value = [];
         openOrderIds.value = [];
+        taxCodeRequired.value = false;
         clearCheckoutError();
     };
 
@@ -208,6 +215,11 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
                 addMessage(t('cart-page.error-billing-address-required'));
                 return;
             }
+            // The fix is on the billing address itself, so the page shows an alert that links to it.
+            case 'buyer-tax-code-required': {
+                taxCodeRequired.value = true;
+                return;
+            }
             /**
              * The page reopens its picker: the basket weight this client knows is advisory, and
              * the server's enforced check is the one that knows the method cannot carry it.
@@ -223,6 +235,19 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
              */
             case 'ship-to-country-not-supported': {
                 addMessage(t('cart-page.error-ship-to-country-not-supported'));
+                return;
+            }
+            /**
+             * Digital content outside the EU is not sold; the fix is a billing address in a
+             * country we sell it to, which the picker above already offers.
+             */
+            case 'digital-country-not-supported': {
+                addMessage(t('cart-page.error-digital-country-not-supported'));
+                return;
+            }
+            /** The shop paused its cross-border digital sales; staff were told, nothing is left for the buyer to fix. */
+            case 'digital-cross-border-paused': {
+                addMessage(t('cart-page.error-digital-cross-border-paused'));
                 return;
             }
             case 'product-unavailable': {
@@ -291,6 +316,7 @@ export const useCheckoutRefusals = (hooks: CheckoutRefusalHooks) => {
         insufficientStockLines,
         unavailableLines,
         openOrderIds,
+        taxCodeRequired,
         holdSignal,
         checkoutError,
         resetRefusals,

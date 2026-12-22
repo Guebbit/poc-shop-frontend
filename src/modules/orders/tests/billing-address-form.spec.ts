@@ -87,17 +87,32 @@ describe('BillingAddressForm', () => {
     it('sends the VAT number upper-cased, and only when there is one', async () => {
         const { wrapper, correct } = mountForm();
 
-        await wrapper.get('[data-test=billing-address-vat-number] input').setValue('it01234567890');
+        await wrapper.get('[data-test=buyer-id-vat-number] input').setValue('it01234567890');
         await wrapper.get('form').trigger('submit');
         await flushPromises();
 
         expect(correct).toHaveBeenCalledWith('o1', { ...CURRENT, vatNumber: 'IT01234567890' });
     });
 
+    it('sends the tax code and the e-invoice address as one object, and only when typed', async () => {
+        const { wrapper, correct } = mountForm();
+
+        await wrapper.get('[data-test=buyer-id-tax-code] input').setValue('RSSMRA80A01H501U');
+        await wrapper.get('[data-test=buyer-id-network-value] input').setValue('ABC1234');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(correct).toHaveBeenCalledWith('o1', {
+            ...CURRENT,
+            taxCode: 'RSSMRA80A01H501U',
+            networkAddress: { kind: 'sdi_code', value: 'ABC1234' }
+        });
+    });
+
     it('refuses a VAT number without a country prefix and calls nothing', async () => {
         const { wrapper, correct } = mountForm();
 
-        await wrapper.get('[data-test=billing-address-vat-number] input').setValue('01234567890');
+        await wrapper.get('[data-test=buyer-id-vat-number] input').setValue('01234567890');
         await wrapper.get('form').trigger('submit');
         await flushPromises();
 

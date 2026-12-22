@@ -74,6 +74,11 @@ export const useOrderRefund = (orderId: Ref<string | undefined>) => {
          */
         canRecordLateTransfer: computed(() => payment.value?.actions.recordLateTransfer === true),
         /**
+         * The last day a goodwill refund still carries its VAT back, from the payment; absent when
+         * the country sets no window or the caller may not read it.
+         */
+        goodwillVatUntil: computed(() => payment.value?.goodwillVatUntil),
+        /**
          * The refunds the caller may mark as returned (hand-paid money opened but not yet
          * confirmed), each with its amount for the confirmation. Empty when there is none.
          */

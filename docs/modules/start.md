@@ -52,6 +52,7 @@ flowchart LR
         addresses["addresses"]
         delivery["delivery"]
         inventory["inventory"]
+        invoicing["invoicing"]
         notifications["notifications"]
         payments["payments"]
         returns["returns"]
@@ -76,8 +77,10 @@ flowchart LR
     end
     demo["notes"]
     account -.-> users
+    addresses -.-> invoicing
     cart -.-> addresses
     cart -.-> delivery
+    cart -.-> invoicing
     cart -.-> payments
     cart ==> products
     cart --> shop
@@ -89,6 +92,7 @@ flowchart LR
     orders ==> cart
     orders -.-> delivery
     orders -.-> inventory
+    orders -.-> invoicing
     orders ==> payments
     orders -.-> returns
     orders --> shop
@@ -103,7 +107,7 @@ flowchart LR
     classDef supporting fill:#dbeafe,stroke:#2563eb,color:#111827;
     classDef generic fill:#ccfbf1,stroke:#0f766e,color:#111827;
     class cart,orders,products core;
-    class addresses,delivery,inventory,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,taxRules,wishlist supporting;
+    class addresses,delivery,inventory,invoicing,notifications,payments,returns,shop,shopTasks,stats,stockAlerts,taxRules,wishlist supporting;
     class account,antibot,apiKeys,tasks,locales,observability,site,users,webhooks generic;
     style CORE fill:#faf8ff,stroke:#cbd5e1
     style SUPPORTING fill:#f8fafc,stroke:#cbd5e1

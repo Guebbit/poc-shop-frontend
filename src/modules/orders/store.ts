@@ -26,6 +26,10 @@ import {
     getOrderInvoice,
     listOrderCreditNotes,
     getOrderCreditNote,
+    createOrderCreditNote,
+    fixOrderLineCategory,
+    listOrderDocuments,
+    sendOrderDocument,
     getOrderTimeline,
     addOrderNote,
     deleteOrderNote,
@@ -46,6 +50,9 @@ import type {
     OrderBillingAddress,
     OrderStatus,
     CreditNoteSummary,
+    CreateCreditNoteRequest,
+    FixLineCategoryRequest,
+    OrderDocument,
     OrderTimelineEntry,
     OrderTimelineResponse
 } from '@types';
@@ -187,6 +194,76 @@ const deleteNote = (orderId: string, eventId: string): Promise<void> =>
  * lines is a new order.
  */
 const createOrderIdempotencyKeys = useIdempotencyKeys();
+
+/**
+ * One idempotency scope per staff document write: the same words on the same order is the same
+ * credit note, a different amount or reason is a new one.
+ */
+const creditNoteIdempotencyKeys = useIdempotencyKeys();
+
+/**
+ * Issues a credit note by hand — `POST /orders/{id}/credit-notes` (`create:CreditNote`, step-up,
+ * the HTTP layer's job). No money moves: the refund, when there is one, is made on the payment.
+ *
+ * @param orderId - Identifier of the order.
+ * @param body - The returned goods or a goodwill amount, plus the reason.
+ * @returns A promise resolving with the new note; a 422 means the invoice had less left.
+ */
+const issueCreditNote = (
+    orderId: string,
+    body: CreateCreditNoteRequest
+): Promise<CreditNoteSummary> =>
+    sendKeyed(
+        creditNoteIdempotencyKeys.forSubject(`${orderId}\n${JSON.stringify(body)}`),
+        (options) => createOrderCreditNote(orderId, body, options)
+    );
+
+/**
+ * One idempotency scope per line-category fix: the same line and category on the same order is the
+ * same correction, so a lost answer resends the same key and no second invoice is issued.
+ */
+const lineCategoryIdempotencyKeys = useIdempotencyKeys();
+
+/**
+ * Fixes the VAT category of one invoice line — `POST /orders/{id}/invoice/line-category`
+ * (`create:CreditNote`, step-up). The invoice is cancelled and a new one issued.
+ *
+ * @param orderId - Identifier of the order.
+ * @param body - The line (by product), its category and, for `E`, the reason's key.
+ * @returns A promise resolving with the new invoice's row.
+ */
+const fixLineCategory = (orderId: string, body: FixLineCategoryRequest): Promise<OrderDocument> =>
+    sendKeyed(
+        lineCategoryIdempotencyKeys.forSubject(`${orderId}\n${JSON.stringify(body)}`),
+        (options) => fixOrderLineCategory(orderId, body, options)
+    );
+
+/**
+ * Lists every tax document of an order for staff, oldest first. A background read, like the
+ * credit-note list: outside `fetchAny`.
+ *
+ * @param orderId - Identifier of the order.
+ * @returns A promise resolving with the rows.
+ */
+const listDocuments = (orderId: string): Promise<OrderDocument[]> =>
+    listOrderDocuments(orderId).then((response) => response.items);
+
+/**
+ * One idempotency scope for sending a document again.
+ */
+const sendDocumentIdempotencyKeys = useIdempotencyKeys();
+
+/**
+ * Sends a rejected invoice to the e-invoice network again, with the same number and date.
+ *
+ * @param orderId - Identifier of the order.
+ * @param documentId - The document's id from {@link listDocuments}.
+ * @returns A promise resolving with the document's new row.
+ */
+const sendDocument = (orderId: string, documentId: string): Promise<OrderDocument> =>
+    sendKeyed(sendDocumentIdempotencyKeys.forSubject(`${orderId}\n${documentId}`), (options) =>
+        sendOrderDocument(orderId, documentId, options)
+    );
 
 /**
  * Lists the credit notes of an order, oldest first — one per settled refund, `[]` for an order
@@ -544,6 +621,10 @@ export const useOrdersStore = defineStore('orders', () => {
         restoreOrder,
         fetchInvoice,
         fetchCreditNotes: listCreditNotes,
+        issueCreditNote,
+        fixLineCategory,
+        fetchDocuments: listDocuments,
+        sendDocument,
         fetchTimeline,
         addNote,
         deleteNote,

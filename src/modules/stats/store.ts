@@ -18,7 +18,8 @@ import {
     getPipelineStats,
     getProductSalesSeries,
     getProductStats,
-    getSalesStats
+    getSalesStats,
+    getStampDutyStats
 } from '@api';
 import type {
     CategoryStats,
@@ -29,6 +30,7 @@ import type {
     ProductSeries,
     ProductStats,
     SalesStats,
+    StampDutyStats,
     StatsLimits
 } from '@types';
 import type { StatsPeriodChoice } from './domain';
@@ -94,6 +96,11 @@ export const useStatsStore = defineStore('stats', () => {
      * One product's units over time, for the drill-down page.
      */
     const productSeries = ref<ProductSeries>();
+
+    /**
+     * The year's stamp duty by quarter, for the stamp-duty page.
+     */
+    const stampDuty = ref<StampDutyStats>();
 
     /**
      * The ceilings a period may not pass, as the API states them on every period answer;
@@ -164,6 +171,20 @@ export const useStatsStore = defineStore('stats', () => {
         );
 
     /**
+     * Loads one year's stamp duty by quarter.
+     *
+     * @param year - The shop-local calendar year.
+     * @returns A promise resolving with the four quarters.
+     */
+    const loadStampDuty = (year: number) =>
+        fetchAny(() =>
+            getStampDutyStats({ year }).then((response) => {
+                stampDuty.value = response;
+                return response;
+            })
+        );
+
+    /**
      * Forgets the previous person's figures, so the next dashboard starts empty.
      */
     useResetOnViewerChange(() => {
@@ -175,6 +196,7 @@ export const useStatsStore = defineStore('stats', () => {
         customers.value = undefined;
         pipeline.value = undefined;
         productSeries.value = undefined;
+        stampDuty.value = undefined;
         limits.value = undefined;
     });
 
@@ -188,8 +210,10 @@ export const useStatsStore = defineStore('stats', () => {
         customers,
         pipeline,
         productSeries,
+        stampDuty,
         limits,
         loadDashboard,
-        loadProductSales
+        loadProductSales,
+        loadStampDuty
     };
 });

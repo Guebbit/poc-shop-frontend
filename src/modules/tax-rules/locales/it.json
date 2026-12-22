@@ -21,6 +21,7 @@
         "key-invalid": "Solo lettere minuscole, cifre e trattini bassi, al massimo 64",
         "categories-required": "Scegli almeno una categoria",
         "stamp-amount-invalid": "Scrivi un numero semplice, come 77.47",
+        "goodwill-months-invalid": "Scrivi un numero intero di mesi, ad esempio 12",
         "stamp-codes-invalid": "Scrivi i codici Natura separati da virgole"
     },
     "tax-rates-page": {
@@ -51,6 +52,8 @@
         "label-stamp-threshold": "Soglia del bollo",
         "label-stamp-amount": "Importo del bollo",
         "label-stamp-codes": "Codici Natura che contano",
+        "label-goodwill-months": "Finestra del rimborso di cortesia (mesi)",
+        "hint-goodwill-months": "Oltre questi mesi un rimborso di cortesia non restituisce più l'IVA. Lascia vuoto per nessuna.",
         "hint-stamp-codes": "Separati da virgole. Lascia vuoti i tre campi del bollo se non c'è bollo.",
         "label-valid-from": "Vale dal",
         "label-key": "Chiave",

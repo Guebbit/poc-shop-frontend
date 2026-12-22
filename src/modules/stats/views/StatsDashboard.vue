@@ -18,6 +18,7 @@ export default {
 import { onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { storeToRefs } from 'pinia';
 import { useStatsStore } from '../store.ts';
 import { loadShop, shopTimeZone, shopToday } from '@/modules/shop';
@@ -84,6 +85,15 @@ onMounted(() => {
 
 <template>
     <div id="stats-dashboard-page">
+        <div class="mb-4 flex justify-end">
+            <v-btn
+                :to="routerLinkI18n({ name: 'StatsStampDuty' })"
+                variant="tonal"
+                data-test="stamp-duty-link"
+            >
+                {{ t('stats-page.link-stamp-duty') }}
+            </v-btn>
+        </div>
         <v-progress-linear v-if="!period" indeterminate class="mb-4" />
 
         <template v-if="period">

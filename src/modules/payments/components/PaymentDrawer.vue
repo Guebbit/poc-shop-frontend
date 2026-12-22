@@ -43,6 +43,7 @@ import { disputeHintFor } from '../dispute-hint.ts';
 import PaymentStatusChip from './PaymentStatusChip.vue';
 import RefundCancelForm from './RefundCancelForm.vue';
 import DisputeBanner from './DisputeBanner.vue';
+import GoodwillVatWarning from './GoodwillVatWarning.vue';
 
 /**
  * The drawer's width on a screen that has room for it, in CSS px.
@@ -470,6 +471,7 @@ const handleSyncRefunds = singleFlight(() => {
 
             <InlineErrorAlert :message="refundError" class="mb-3" data-test="drawer-refund-error" />
 
+            <GoodwillVatWarning v-if="canRefund" :until="payment?.goodwillVatUntil" />
             <div class="flex flex-wrap gap-2">
                 <v-btn
                     v-if="canRefund"

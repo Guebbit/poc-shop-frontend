@@ -1,0 +1,51 @@
+{
+    "invoicing-policies": {
+        "always": "Ogni consumatore riceve la fattura",
+        "on_request": "Solo se l'acquirente la chiede",
+        "never": "Mai, salvo che l'acquirente abbia una partita IVA"
+    },
+    "invoicing-id-kinds": {
+        "tax_code": "Codice fiscale",
+        "vat_number": "Partita IVA",
+        "network_address": "Indirizzo di fatturazione elettronica (codice SDI o PEC)"
+    },
+    "invoicing-form": {
+        "policy-required": "Scegli una regola",
+        "stop-mark-invalid": "Scrivi un importo semplice, ad esempio 9000 o 9000.50",
+        "text-too-long": "Il testo è troppo lungo"
+    },
+    "invoicing-settings-page": {
+        "page-title": "Impostazioni di fatturazione",
+        "form-title": "Aggiungi un'impostazione",
+        "form-note": "Chi riceve una fattura numerata, quali dati dell'acquirente chiede il checkout e dove si fermano le vendite digitali verso altri paesi. Un'impostazione non si modifica né si rimuove: una nuova sostituisce la precedente da adesso, e la precedente resta nell'elenco.",
+        "label-policy": "Fattura ai consumatori",
+        "label-stop-mark": "Soglia di blocco (netto, all'anno)",
+        "hint-stop-mark": "Le vendite digitali verso altri paesi si fermano quando la supererebbero. Tienila sotto la soglia UE di 10 000 euro.",
+        "label-asked-ids": "Dati che chiede il checkout",
+        "label-pdf-title": "Titolo sul PDF",
+        "label-pdf-notice": "Nota sul PDF",
+        "button-add": "Aggiungi impostazione",
+        "success-add": "Impostazione aggiunta.",
+        "table-caption": "Impostazioni di fatturazione, dalla più recente",
+        "column-added-at": "Aggiunta il",
+        "column-policy": "Fattura al consumatore",
+        "column-asked-ids": "Dati richiesti",
+        "column-stop-mark": "Soglia di blocco",
+        "column-added-by": "Aggiunta da"
+    },
+    "navigation": {
+        "label-invoicing-settings": "Impostazioni di fatturazione"
+    },
+    "buyer-ids": {
+        "label-tax-code": "Codice fiscale",
+        "label-vat-number": "Partita IVA",
+        "label-network-kind": "Tipo di indirizzo per la fattura elettronica",
+        "label-network-value": "Indirizzo per la fattura elettronica",
+        "network-kind-sdi_code": "Codice SDI",
+        "network-kind-pec": "PEC",
+        "network-kind-peppol_id": "ID Peppol",
+        "tax-code-invalid": "Un codice fiscale ha da 4 a 20 caratteri",
+        "vat-number-invalid": "Scrivi la partita IVA con il prefisso del paese, ad esempio IT12345678901",
+        "network-value-invalid": "L'indirizzo è troppo lungo"
+    }
+}

@@ -20,6 +20,7 @@ import {
     listProducts,
     searchProducts,
     getCatalogFacets,
+    getProductTaxOptions,
     getProductById,
     createProduct as apiCreateProduct,
     createProductWithMultipart,
@@ -36,6 +37,7 @@ import {
 import type {
     Language,
     Product,
+    ProductTaxOptions,
     CreateProductRequest,
     UpdateProductRequest,
     SearchProductsRequest
@@ -307,7 +309,7 @@ export const useProductsStore = defineStore('products', () => {
              * store has no way to guess them ahead of the response, and they stay whatever they
              * were until the real one arrives.
              *
-             * `weight`/`imageUrl`/`taxClass`/`rateType`/`sku`/`releaseDate`/`restockDate` accept `null` on the wire (clears the
+             * `weight`/`imageUrl`/`taxClass`/`vatCategory`/`vatExemptionReason`/`sku`/`releaseDate`/`restockDate` accept `null` on the wire (clears the
              * field) but the LOCAL `Product` never does; `null` reads as "leave the optimistic
              * guess alone" here, same as omitting the field, since the real clear only takes
              * visible effect once the response the two lines above already wait for lands.
@@ -320,7 +322,8 @@ export const useProductsStore = defineStore('products', () => {
                 weight,
                 imageUrl,
                 taxClass,
-                rateType,
+                vatCategory,
+                vatExemptionReason,
                 sku,
                 releaseDate,
                 restockDate,
@@ -328,12 +331,22 @@ export const useProductsStore = defineStore('products', () => {
             }) => ({
                 ...productData,
                 ...omitNulls(
-                    { weight, imageUrl, taxClass, rateType, sku, releaseDate, restockDate },
+                    {
+                        weight,
+                        imageUrl,
+                        taxClass,
+                        vatCategory,
+                        vatExemptionReason,
+                        sku,
+                        releaseDate,
+                        restockDate
+                    },
                     [
                         'weight',
                         'imageUrl',
                         'taxClass',
-                        'rateType',
+                        'vatCategory',
+                        'vatExemptionReason',
                         'sku',
                         'releaseDate',
                         'restockDate'
@@ -538,9 +551,31 @@ export const useProductsStore = defineStore('products', () => {
             })
         );
 
+    /**
+     * Today's VAT choices for a product form: each class with its rate, the categories the country
+     * allows for a class at 0 %, and the reasons in force. Read through the products API, which
+     * lets an editor see them without the tax-rules reads (admin only).
+     */
+    const taxOptions = ref<ProductTaxOptions>();
+
+    /**
+     * Loads the tax options.
+     *
+     * @returns A promise resolving with them.
+     */
+    const fetchTaxOptions = () =>
+        fetchAny(() =>
+            getProductTaxOptions().then((response) => {
+                taxOptions.value = response;
+                return response;
+            })
+        );
+
     return {
         facets,
         fetchFacets,
+        taxOptions,
+        fetchTaxOptions,
         fetchProductsByIds,
         products,
         productsList,

@@ -62,8 +62,11 @@ export type CheckoutErrorVerdict =
     | { kind: 'insufficient-stock'; lines: CheckoutShortfallLine[] }
     | { kind: 'address-not-found' }
     | { kind: 'billing-address-required' }
+    | { kind: 'buyer-tax-code-required' }
     | { kind: 'shipping-method-weight' }
     | { kind: 'ship-to-country-not-supported' }
+    | { kind: 'digital-country-not-supported' }
+    | { kind: 'digital-cross-border-paused' }
     | { kind: 'product-unavailable'; lines: UnavailableCartLine[] }
     | { kind: 'tax-rate-missing'; lines: MissingRateCartLine[] }
     | { kind: 'open-order-limit'; orderIds: string[] }
@@ -215,11 +218,17 @@ const VERDICT_BY_CODE: ReadonlyMap<unknown, (details: unknown) => CheckoutErrorV
     ],
     [ERROR_CODES.CART_ADDRESS_NOT_FOUND, () => ({ kind: 'address-not-found' })],
     [ERROR_CODES.CART_BILLING_ADDRESS_REQUIRED, () => ({ kind: 'billing-address-required' })],
+    [ERROR_CODES.CART_BUYER_TAX_CODE_REQUIRED, () => ({ kind: 'buyer-tax-code-required' })],
     [ERROR_CODES.CART_SHIPPING_METHOD_WEIGHT, () => ({ kind: 'shipping-method-weight' })],
     [
         ERROR_CODES.CART_SHIP_TO_COUNTRY_NOT_SUPPORTED,
         () => ({ kind: 'ship-to-country-not-supported' })
     ],
+    [
+        ERROR_CODES.CART_DIGITAL_COUNTRY_NOT_SUPPORTED,
+        () => ({ kind: 'digital-country-not-supported' })
+    ],
+    [ERROR_CODES.CART_DIGITAL_CROSS_BORDER_PAUSED, () => ({ kind: 'digital-cross-border-paused' })],
     [
         ERROR_CODES.CART_INSUFFICIENT_STOCK,
         (details) => ({

@@ -23,12 +23,34 @@ const validAddress = {
     city: 'London',
     zip: 'N1',
     country: 'GB',
-    phone: ''
+    phone: '',
+    taxCode: '',
+    vatNumber: '',
+    networkKind: 'sdi_code',
+    networkValue: ''
 };
 
 describe('addressSchema', () => {
     it('accepts a minimal valid entry', () => {
         expect(addressSchema.safeParse(validAddress).success).toBe(true);
+    });
+
+    it('accepts the buyer IDs when typed, the VAT number in either case', () => {
+        expect(
+            addressSchema.safeParse({
+                ...validAddress,
+                taxCode: 'RSSMRA80A01H501U',
+                vatNumber: 'it12345678901',
+                networkValue: 'ABC1234'
+            }).success
+        ).toBe(true);
+    });
+
+    it.each([
+        ['a tax code under 4 characters', { taxCode: 'AB' }],
+        ['a VAT number with no country prefix', { vatNumber: '12345678901' }]
+    ])('refuses %s', (_name, ids) => {
+        expect(addressSchema.safeParse({ ...validAddress, ...ids }).success).toBe(false);
     });
 
     it.each([

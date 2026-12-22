@@ -43,7 +43,8 @@ import { toCreateFields } from '../translations-body.ts';
 import { toRequestBody } from '@/infrastructure/utils/forms.ts';
 import { normalizeAmount, padDecimal } from '@/infrastructure/utils/money.ts';
 import { backorderPromiseDays, loadShop, shopCurrency, shopMinorUnits } from '@/modules/shop';
-import type { ProductTranslationsWrite, TaxClass } from '@types';
+import type { ProductTranslationsWrite, ProductVatCategory, TaxClass } from '@types';
+import ProductTaxFields from '../components/ProductTaxFields.vue';
 
 /**
  * Localized dictionary helper.
@@ -117,6 +118,9 @@ interface ProductCreateForm {
      * create simply omits the key rather than declaring a clear that has nothing to clear yet.
      */
     taxClass?: TaxClass;
+    /** Why a class at 0 % is 0 %; absent while the class is taxed. */
+    vatCategory?: ProductVatCategory;
+    vatExemptionReason?: string;
     categories?: string[];
     tags?: string[];
     translations: ProductTranslationsWrite;
@@ -413,24 +417,13 @@ const submitForm = () => {
                 data-test="product-restock-date-field"
                 class="mb-2"
             />
-            <v-select
-                v-model="form.taxClass"
-                :label="t('product-create-page.label-tax-class')"
-                :items="[
-                    { title: t('product-create-page.tax-class-standard'), value: undefined },
-                    { title: t('product-create-page.tax-class-reduced'), value: 'reduced' },
-                    {
-                        title: t('product-create-page.tax-class-second-reduced'),
-                        value: 'second_reduced'
-                    },
-                    {
-                        title: t('product-create-page.tax-class-super-reduced'),
-                        value: 'super_reduced'
-                    },
-                    { title: t('product-create-page.tax-class-zero'), value: 'zero' }
-                ]"
-                data-test="product-tax-class-field"
-                class="mb-2"
+            <ProductTaxFields
+                :tax-class="form.taxClass ?? null"
+                :vat-category="form.vatCategory ?? null"
+                :vat-exemption-reason="form.vatExemptionReason ?? null"
+                @update:tax-class="form.taxClass = $event ?? undefined"
+                @update:vat-category="form.vatCategory = $event ?? undefined"
+                @update:vat-exemption-reason="form.vatExemptionReason = $event ?? undefined"
             />
             <!--
                 Contributions from other modules (the opening stock, from `inventory`): this view

@@ -36,14 +36,19 @@ export const todayInput = (): string => {
 };
 
 /**
- * The first day an entry applies: required, and not before today.
+ * The first day a rate or reason applies: required; the server decides whether it is too early,
+ * since a day before the first entry is allowed.
  */
-const validFromSchema = z
+const startDaySchema = z
     .string({ error: () => translate('tax-rules-form.valid-from-required') })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => translate('tax-rules-form.valid-from-required') })
-    .refine((value) => value >= todayInput(), {
-        error: () => translate('tax-rules-form.valid-from-past')
-    });
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: () => translate('tax-rules-form.valid-from-required') });
+
+/**
+ * The first day a country setting applies: required, and not before today.
+ */
+const validFromSchema = startDaySchema.refine((value) => value >= todayInput(), {
+    error: () => translate('tax-rules-form.valid-from-past')
+});
 
 /**
  * A required text of at most `max` characters.
@@ -80,7 +85,7 @@ export const taxRateFormSchema = z.object({
         .refine((value) => /^\d+(?:[.,]\d+)?$/.test(value) && percentOf(value) < 100, {
             error: () => translate('tax-rules-form.rate-invalid')
         }),
-    validFrom: validFromSchema
+    validFrom: startDaySchema
 });
 
 /**
@@ -104,7 +109,7 @@ export const exemptionReasonFormSchema = z.object({
     text: requiredText(createExemptionReasonBodyTextMax),
     naturaCode: requiredText(createExemptionReasonBodyNaturaCodeMax),
     legalReference: requiredText(createExemptionReasonBodyLegalReferenceMax),
-    validFrom: validFromSchema
+    validFrom: startDaySchema
 });
 
 /**
@@ -120,6 +125,12 @@ export const countrySettingFormSchema = z
         stampThreshold: z.string().trim(),
         stampAmount: z.string().trim(),
         stampNaturaCodes: z.string().trim(),
+        goodwillMonths: z
+            .string()
+            .trim()
+            .refine((value) => value === '' || /^[1-9]\d{0,2}$/.test(value), {
+                error: () => translate('tax-rules-form.goodwill-months-invalid')
+            }),
         validFrom: validFromSchema
     })
     .superRefine((value, context) => {

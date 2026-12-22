@@ -100,7 +100,15 @@ beforeEach(() => {
         'GET /stats/categories': {
             period: PERIOD,
             limits: LIMITS,
-            categories: [{ category: 'Food', currency: 'EUR', unitsOrdered: 3, netSales: '40.00' }]
+            categories: [
+                {
+                    category: 'Food',
+                    currency: 'EUR',
+                    unitsOrdered: 3,
+                    unitsReversed: 1,
+                    netSales: '40.00'
+                }
+            ]
         },
         'GET /stats/payments': {
             period: PERIOD,

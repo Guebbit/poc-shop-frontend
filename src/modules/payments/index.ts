@@ -21,6 +21,7 @@ export * from './composables/use-row-select';
 export { default as AttentionList } from './components/AttentionList.vue';
 export { default as AwaitingTransfersTable } from './components/AwaitingTransfersTable.vue';
 export { default as DisputeBanner } from './components/DisputeBanner.vue';
+export { default as GoodwillVatWarning } from './components/GoodwillVatWarning.vue';
 export { default as OrderDisputes } from './components/OrderDisputes.vue';
 export { default as PaidOutsideFields } from './components/PaidOutsideFields.vue';
 export { default as OrderReferenceSearch } from './components/OrderReferenceSearch.vue';

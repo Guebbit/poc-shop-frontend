@@ -85,6 +85,18 @@ const idempotencyKeyOf = (suffix: string): string | undefined => {
     return options?.headers?.['Idempotency-Key'];
 };
 
+/** The confirms the mocked transport saw so far: their body and `Idempotency-Key`. */
+const confirms = () =>
+    vi
+        .mocked(orvalMutator)
+        .mock.calls.filter((call) => (call[0] as { url: string }).url.endsWith('/confirm'))
+        .map((call) => ({
+            data: (call[0] as { data?: unknown }).data,
+            key: (call[1] as { headers?: Record<string, string> } | undefined)?.headers?.[
+                'Idempotency-Key'
+            ]
+        }));
+
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
@@ -182,6 +194,33 @@ describe('payForOrder', () => {
                 paymentMethodRef: 'pm_card_visa'
             });
         });
+    });
+
+    it('retries a card-country mismatch with the buyer\u2019s confirmation and a new key', () => {
+        responses['POST /payments/payment-1/confirm'] = {
+            status: 422,
+            code: 'PAYMENT_CARD_COUNTRY_MISMATCH',
+            message: 'The card was issued in another EU country.'
+        };
+        const store = usePaymentsStore();
+        return store
+            .payForOrder('order-1', 'pm_card_country_fr')
+            .catch(() => {
+                responses['POST /payments/payment-1/confirm'] = { ...PAYMENT, status: 'succeeded' };
+                return store.payForOrder('order-1', 'pm_card_country_fr', undefined, true);
+            })
+            .then(() => {
+                const [first, retry] = confirms();
+                expect(contractRequest(schemas.ConfirmPaymentBody, first?.data)).toEqual({
+                    paymentMethodRef: 'pm_card_country_fr'
+                });
+                expect(contractRequest(schemas.ConfirmPaymentBody, retry?.data)).toEqual({
+                    paymentMethodRef: 'pm_card_country_fr',
+                    confirmCardCountry: true
+                });
+                expect(retry?.key).toEqual(expect.any(String));
+                expect(retry?.key).not.toBe(first?.key);
+            });
     });
 
     it('lets a decline propagate — the caller owns the toast', () => {

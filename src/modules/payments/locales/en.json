@@ -1,10 +1,17 @@
 {
+    "goodwill-vat-warning": {
+        "text": "[LEGAL TEXT NEEDED: EN + IT — the late-goodwill refund warning, provided by the user. It must say what a refund after {day} means for the VAT of the sale, and what staff do about it; to be written by the shop's accountant.] Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+        "guide": "Staff guide: \"A late goodwill refund\" (When something goes wrong, Refunds)."
+    },
     "payments-panel": {
         "title": "Payment",
         "label-deadline": "Complete payment by {payBy}, or the hold on this order is released.",
         "card-unavailable": "Card payment is not available in this shop right now.",
         "button-pay": "Pay now",
         "button-finish": "I have finished at my bank",
+        "error-card-country-mismatch": "The card was issued in another EU country than your billing country. Tick the box below to confirm where you live, then pay again.",
+        "error-card-country-not-supported": "This shop sells digital content to buyers in the EU only: that card was issued elsewhere. Use another card.",
+        "label-confirm-card-country": "I confirm that I live in the country of my billing address",
         "success": "Payment received — the order is paid.",
         "status-requires_action": "Awaiting your bank",
         "status-processing": "Processing",

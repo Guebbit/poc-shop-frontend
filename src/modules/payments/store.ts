@@ -186,12 +186,15 @@ export const usePaymentsStore = defineStore('payments', () => {
      *   retry after an `ANTIBOT_VERIFICATION_FAILED` refusal (rung 3 only engages once this
      *   account already has a prior decline). Never applied to the intent step, which the gate
      *   does not guard.
+     * @param confirmCardCountry - "I confirm I live in X", sent after a `PAYMENT_CARD_COUNTRY_MISMATCH`
+     *   so an EU card of another country can pay digital content.
      * @returns A promise resolving with the payment as it now stands.
      */
     const payForOrder = (
         orderId: string,
         paymentMethodRef: string,
-        confirmOptions?: AxiosRequestConfig
+        confirmOptions?: AxiosRequestConfig,
+        confirmCardCountry = false
     ) => {
         const confirmKeeper = confirmIdempotencyKeys.forSubject(orderId);
         return fetchAny(() => {
@@ -200,7 +203,7 @@ export const usePaymentsStore = defineStore('payments', () => {
                 .then((intentResponse) =>
                     confirmPayment(
                         intentResponse.id,
-                        { paymentMethodRef },
+                        { paymentMethodRef, ...(confirmCardCountry ? { confirmCardCountry } : {}) },
                         confirmKeeper.withKey(confirmOptions)
                     )
                 )
