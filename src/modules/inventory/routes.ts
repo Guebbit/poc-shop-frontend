@@ -21,12 +21,12 @@ export default [
         name: 'PreordersBoard',
         component: () => import('./views/PreordersBoard.vue'),
         /**
-         * `display`: `read:Order` would admit a customer, and the board lists other people's
+         * `readAll`: `read:Order` would admit a customer, and the board lists other people's
          * fulfillment orders; only the staff action on orders opens it.
          */
         meta: {
             access: 'auth',
-            can: ['display', 'Order'],
+            can: ['readAll', 'Order'],
             title: 'preorders-page.page-title'
         }
     }

@@ -38,8 +38,8 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`api-keys`](../modules/api-keys.md)           | `api-keys/create`                      | `ApiKeyCreate`            | `auth`   | `create ApiKey`              | `views/ApiKeyCreate.vue`            |
 | [`cart`](../modules/cart.md)                   | `cart`                                 | `Cart`                    | `open`   | —                            | `views/Cart.vue`                    |
 | [`inventory`](../modules/inventory.md)         | `inventory`                            | `InventoryLedger`         | `auth`   | `read StockLevel`            | `views/InventoryLedger.vue`         |
-| [`inventory`](../modules/inventory.md)         | `sales/preorders`                      | `PreordersBoard`          | `auth`   | `display Order`              | `views/PreordersBoard.vue`          |
-| [`invoicing`](../modules/invoicing.md)         | `invoicing/settings`                   | `InvoicingSettings`       | `auth`   | `display InvoicingSetting`   | `views/InvoicingSettings.vue`       |
+| [`inventory`](../modules/inventory.md)         | `sales/preorders`                      | `PreordersBoard`          | `auth`   | `readAll Order`              | `views/PreordersBoard.vue`          |
+| [`invoicing`](../modules/invoicing.md)         | `invoicing/settings`                   | `InvoicingSettings`       | `auth`   | `readAll InvoicingSetting`   | `views/InvoicingSettings.vue`       |
 | [`locales`](../modules/locales.md)             | `locales`                              | `LocalesList`             | `auth`   | `update Locale`              | `views/LocalesList.vue`             |
 | [`locales`](../modules/locales.md)             | `locales/dictionary`                   | `LocalesDictionary`       | `auth`   | `update Locale`              | `views/LocalesDictionary.vue`       |
 | [`locales`](../modules/locales.md)             | `locales/:tag`                         | `LocaleEntries`           | `auth`   | `update Locale`              | `views/LocaleEntries.vue`           |
@@ -53,12 +53,12 @@ Every screen the enabled modules contribute, generated from their route records 
 | [`observability`](../modules/observability.md) | `audit`                                | `AuditLog`                | `auth`   | `read AuditLog`              | `views/AuditLog.vue`                |
 | [`observability`](../modules/observability.md) | `playground/realtime`                  | `RealtimePlayground`      | `auth`   | `read ObservabilitySnapshot` | `views/RealtimePlayground.vue`      |
 | [`orders`](../modules/orders.md)               | `orders`                               | `OrdersList`              | `auth`   | —                            | `views/OrdersList.vue`              |
-| [`orders`](../modules/orders.md)               | `sales/orders`                         | `SalesOrders`             | `auth`   | `display Order`              | `views/OrdersList.vue`              |
+| [`orders`](../modules/orders.md)               | `sales/orders`                         | `SalesOrders`             | `auth`   | `readAll Order`              | `views/OrdersList.vue`              |
 | [`orders`](../modules/orders.md)               | `sales/orders/new`                     | `OrderCreate`             | `auth`   | `create Order`               | `views/OrderCreate.vue`             |
 | [`orders`](../modules/orders.md)               | `sales/held-accounts`                  | `HeldAccounts`            | `auth`   | `read PurchaseHold`          | `views/HeldAccounts.vue`            |
 | [`orders`](../modules/orders.md)               | `orders/:id`                           | `OrderTarget`             | `auth`   | —                            | `views/OrderTarget.vue`             |
-| [`orders`](../modules/orders.md)               | `orders/:id/edit`                      | `OrderEdit`               | `auth`   | `update Order`               | `views/OrderEdit.vue`               |
-| [`payments`](../modules/payments.md)           | `sales/payments`                       | `PaymentsList`            | `auth`   | `display Payment`            | `views/PaymentsList.vue`            |
+| [`orders`](../modules/orders.md)               | `orders/:id/edit`                      | `OrderEdit`               | `auth`   | `updateAll Order`            | `views/OrderEdit.vue`               |
+| [`payments`](../modules/payments.md)           | `sales/payments`                       | `PaymentsList`            | `auth`   | `readAll Payment`            | `views/PaymentsList.vue`            |
 | [`products`](../modules/products.md)           | `products`                             | `ProductsList`            | `public` | —                            | `views/ProductsList.vue`            |
 | [`products`](../modules/products.md)           | `products/create`                      | `ProductCreate`           | `auth`   | `create Product`             | `views/ProductCreate.vue`           |
 | [`products`](../modules/products.md)           | `products/:id`                         | `ProductTarget`           | `public` | —                            | `views/ProductTarget.vue`           |
@@ -96,7 +96,7 @@ Every screen the enabled modules contribute, generated from their route records 
 
 Paths are relative to the localised root. **Access** is the route’s own `meta.access` — the STANDING it requires — and **Permission** is its
 `meta.can`, the `[action, subject]` rule evaluated against the caller's own rules from
-the session's abilities (`GET /account` where the backend has accounts; otherwise the sign-in module's credential stands for every right) — a staff screen asks the staff action (`display Note`), which a role holding only
+the session's abilities (`GET /account` where the backend has accounts; otherwise the sign-in module's credential stands for every right) — a staff screen asks the staff action (`readAll Note`), which a role holding only
 `read:Note` does not hold. Together they are the only place a screen's requirement is declared; a
 menu entry inherits both rather than restating them. There is no `admin` level: a screen names the
 permission it needs, because "administrator" could never say _of what_.

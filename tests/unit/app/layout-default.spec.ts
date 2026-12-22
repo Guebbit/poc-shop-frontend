@@ -284,7 +284,7 @@ const DirtyStaff = defineComponent({
 });
 
 /** What the staff page asks of a person: the right to see notes. */
-const NOTES = { tenant: [['display', 'Note']], platform: [] };
+const NOTES = { tenant: [['readAll', 'Note']], platform: [] };
 
 /** A router whose pages the layout can leave or keep, with the Home and Login it redirects to. */
 const pagesRouter = () =>
@@ -301,7 +301,7 @@ const pagesRouter = () =>
             {
                 path: '/:locale/staff',
                 name: 'Staff',
-                meta: { access: 'auth', can: ['display', 'Note'] },
+                meta: { access: 'auth', can: ['readAll', 'Note'] },
                 component: DirtyStaff
             },
             { path: '/:locale/home', name: 'Home', component: leaf('home') },

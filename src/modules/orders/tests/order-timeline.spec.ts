@@ -52,10 +52,10 @@ const BUYER_ROWS: OrderTimelineEntry[] = STAFF_ROWS.slice(0, 2).map(
 );
 
 /**
- * Signs in with one read rule on orders: the staff `display` makes a viewer staff, the pinned `read` a buyer.
+ * Signs in with one read rule on orders: the staff `readAll` makes a viewer staff, the pinned `read` a buyer.
  *
- * @param staff - whether the rule is `display:Order`
- * @param canWrite - whether the caller also holds `update:Order`
+ * @param staff - whether the rule is `readAll:Order`
+ * @param canWrite - whether the caller also holds `updateAll:Order`
  */
 const signIn = (staff: boolean, canWrite = false) => {
     const session = useSessionStore();
@@ -63,8 +63,8 @@ const signIn = (staff: boolean, canWrite = false) => {
     session.viewer = { id: 'u1', email: 'a@example.com', role: 'owner' };
     session.setAbilities({
         tenant: [
-            staff ? ['display', 'Order', {}] : ['read', 'Order', { userId: 'u1' }],
-            ...(canWrite ? [['update', 'Order', {}] as [string, string, object]] : [])
+            staff ? ['readAll', 'Order', {}] : ['read', 'Order', { userId: 'u1' }],
+            ...(canWrite ? [['updateAll', 'Order', {}] as [string, string, object]] : [])
         ],
         platform: []
     });
@@ -212,7 +212,7 @@ describe('OrderTimeline — reading', () => {
 });
 
 describe('OrderTimeline — leaving a staff note', () => {
-    it('shows the box, with the privacy warning, to a holder of update:Order', async () => {
+    it('shows the box, with the privacy warning, to a holder of updateAll:Order', async () => {
         signIn(true, true);
 
         const { wrapper } = await mountTimeline(STAFF_ROWS);
@@ -317,7 +317,7 @@ describe('OrderTimeline — withdrawing a note’s text', () => {
         }
     ];
 
-    it('offers the button only on a note that still has text, to a holder of update:Order', async () => {
+    it('offers the button only on a note that still has text, to a holder of updateAll:Order', async () => {
         signIn(true, true);
 
         const { wrapper } = await mountTimeline([...STAFF_ROWS, ...NOTE_ROWS]);

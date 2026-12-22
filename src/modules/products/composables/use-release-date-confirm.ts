@@ -62,7 +62,7 @@ export const useReleaseDateConfirm = (
         productId: string,
         current?: string | null
     ): Promise<boolean> => {
-        if (!isReleaseDateChanged(heldDate(), current) || !session.can('display', 'Order'))
+        if (!isReleaseDateChanged(heldDate(), current) || !session.can('readAll', 'Order'))
             return Promise.resolve(true);
         // A cleared date sends no date: the contract reads absent as cleared.
         const date = current || undefined;

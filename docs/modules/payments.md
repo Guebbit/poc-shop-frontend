@@ -80,17 +80,17 @@ On digital lines the confirm can also be refused for the card's country, both `4
 
 ## The staff payments page
 
-`/sales/payments`, in the admin menu's "Sales" group, for whoever holds `display:Payment`. The
-route asks `['display', 'Payment']`, because `read:Payment` answers a plain `can` for a customer.
+`/sales/payments`, in the admin menu's "Sales" group, for whoever holds `readAll:Payment`. The
+route asks `['readAll', 'Payment']`, because `read:Payment` answers a plain `can` for a customer.
 
 Four tabs, saved views over what the backend already holds (the active one is `?tab=`):
 
-| Tab               | Reads                                                                    | Notes                                                                                                                                                                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| All               | `POST /payments/search`                                                  | Filters (status, method, provider, dates, amounts, order, reference, open dispute) and sort by date or amount; a row opens the drawer.                                                                                                                                         |
-| Awaiting transfer | `GET /payments?method=bank_transfer&displayStatus=incomplete&sort=payBy` | Soonest deadline first: `payBy`, the RF reference and the amount; a row opens the drawer, which links to the order's offline form.                                                                                                                                             |
-| Refunds           | `GET /payments/refunds`                                                  | One row per refund across every payment; read-only.                                                                                                                                                                                                                            |
-| Needs attention   | `GET /payments/attention?kind=` and `GET /payments/attention/counts`     | One kind at a time, picked from a list that shows each kind's count, paged by the server; a fixed problem disappears. An over-refunded row has **Mark reconciled** (`POST /payments/{id}/reconcile`, with a required reason, for a holder of `update:Payment`); nothing moves. |
+| Tab               | Reads                                                                    | Notes                                                                                                                                                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All               | `POST /payments/search`                                                  | Filters (status, method, provider, dates, amounts, order, reference, open dispute) and sort by date or amount; a row opens the drawer.                                                                                                                                            |
+| Awaiting transfer | `GET /payments?method=bank_transfer&displayStatus=incomplete&sort=payBy` | Soonest deadline first: `payBy`, the RF reference and the amount; a row opens the drawer, which links to the order's offline form.                                                                                                                                                |
+| Refunds           | `GET /payments/refunds`                                                  | One row per refund across every payment; read-only.                                                                                                                                                                                                                               |
+| Needs attention   | `GET /payments/attention?kind=` and `GET /payments/attention/counts`     | One kind at a time, picked from a list that shows each kind's count, paged by the server; a fixed problem disappears. An over-refunded row has **Mark reconciled** (`POST /payments/{id}/reconcile`, with a required reason, for a holder of `updateAll:Payment`); nothing moves. |
 
 ```mermaid
 flowchart LR
@@ -100,7 +100,7 @@ flowchart LR
 
 **The drawer** shows what a row has no room for: refunds, the card's last digits, and the provider
 references. `Payment.providerRef`, a refund's `providerRefundRef` and its `failureReason` are sent
-only to a caller holding `display:Payment`; the page renders them when present and never asks who
+only to a caller holding `readAll:Payment`; the page renders them when present and never asks who
 is looking. `failureReason` is a closed set (declined, insufficient funds, expired or cancelled
 card, lost or stolen card, provider unavailable, unknown), each worded in the locale files — the
 raw provider text stays in the server's logs. The drawer's refund button is the existing

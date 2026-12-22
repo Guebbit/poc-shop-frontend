@@ -458,7 +458,7 @@ export const usePaymentsStore = defineStore('payments', () => {
     /**
      * Finds the order behind an RF creditor reference — the admin's own step before recording an
      * offline payment, when a bank statement line is all they have. It is the staff list filtered
-     * by `transferReference` (`POST /payments/search`), so it needs `display:Payment`.
+     * by `transferReference` (`POST /payments/search`), so it needs `readAll:Payment`.
      *
      * An empty page is an answer, not a failure: the API reads the code in its canonical form and
      * answers nothing for a malformed or unmatched one alike, so both mean "no such order" and
@@ -523,7 +523,7 @@ export const usePaymentsStore = defineStore('payments', () => {
     const attentionCounts = ref<PaymentAttentionCount[]>([]);
 
     /**
-     * Loads a page of the staff payments list (`POST /payments/search`). Needs `display:Payment`.
+     * Loads a page of the staff payments list (`POST /payments/search`). Needs `readAll:Payment`.
      *
      * @param query - Page, size, sort and the filters; the body form keeps a long filter set out
      *  of the URL.
@@ -543,7 +543,7 @@ export const usePaymentsStore = defineStore('payments', () => {
 
     /**
      * Loads a page of the bank transfers still owed (`POST /payments/search`: `bank_transfer`,
-     * `incomplete`), by nearest `payBy`. Needs `display:Payment`. The body form, because the GET
+     * `incomplete`), by nearest `payBy`. Needs `readAll:Payment`. The body form, because the GET
      * form spells `sort` as a comma list and the HTTP client would send `sort[]=payBy`, which the
      * API refuses as an unknown field.
      *
@@ -570,7 +570,7 @@ export const usePaymentsStore = defineStore('payments', () => {
         });
 
     /**
-     * Loads a page of refunds (`GET /payments/refunds`), newest first. Needs `display:Payment`.
+     * Loads a page of refunds (`GET /payments/refunds`), newest first. Needs `readAll:Payment`.
      *
      * @param query - Page, size and the filters.
      * @returns A promise resolving with the page's refunds.

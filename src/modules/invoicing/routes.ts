@@ -15,7 +15,7 @@ export default [
         name: 'InvoicingSettings',
         meta: {
             access: 'auth',
-            can: ['display', 'InvoicingSetting'],
+            can: ['readAll', 'InvoicingSetting'],
             title: 'invoicing-settings-page.page-title'
         },
         component: () => import('./views/InvoicingSettings.vue')

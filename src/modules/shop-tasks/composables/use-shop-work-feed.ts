@@ -19,8 +19,8 @@ export const useShopWorkFeed = (): void => {
 
     // The same gates as the five screens' routes: holding none of them means no badge to feed.
     const readerId = computed(() =>
-        session.can('display', 'Order') ||
-        session.can('display', 'Payment') ||
+        session.can('readAll', 'Order') ||
+        session.can('readAll', 'Payment') ||
         session.can('read', 'Return') ||
         session.can('read', 'StockLevel')
             ? session.viewer?.id

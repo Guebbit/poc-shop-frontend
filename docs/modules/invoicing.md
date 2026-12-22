@@ -40,7 +40,7 @@ address shows all three, because there the buyer's own words decide.
 `networkValue`. `buyerIdsBody` is the one translation (the VAT number upper-cased, an empty address as an empty string that `toRequestBody` turns into
 the clear a PATCH needs).
 
-**Only `admin` displays or adds** (`display:InvoicingSetting`, `create:InvoicingSetting`). A reader without the create permission sees the list and no form.
+**Only `admin` reads or adds** (`readAll:InvoicingSetting`, `create:InvoicingSetting`). A reader without the create permission sees the list and no form.
 
 ## Terms
 

@@ -33,7 +33,7 @@ describe('note, another author’s record', () => {
 
     it('lets a moderator read it but offers no edit, delete or status move', () => {
         /**
-         * The moderator holds `display:Note` (read everyone's) but `update`/`delete` only on
+         * The moderator holds `readAll:Note` (read everyone's) but `update`/`delete` only on
          * their own rows, so the row's `actions` switch the controls off.
          */
         cy.loginAs('moderator');

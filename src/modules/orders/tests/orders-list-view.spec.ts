@@ -181,7 +181,7 @@ const signInAsOrderDeleter = () => {
     const session = useSessionStore();
     signInForTest();
     session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
-    session.setAbilities({ tenant: [['delete', 'Order']], platform: [] });
+    session.setAbilities({ tenant: [['deleteAll', 'Order']], platform: [] });
 };
 
 /** An order as the list reads it — a list item, so every column has its field and nothing more. */
@@ -341,7 +341,7 @@ describe('OrdersList — the permanent-delete action', () => {
 });
 
 /**
- * Signs in with one read rule on orders: the wide one (`display:Order`, no owner pinned) makes a
+ * Signs in with one read rule on orders: the wide one (`readAll:Order`, no owner pinned) makes a
  * viewer staff, the narrow one (`read:Order`, pinned to their own id) does not.
  *
  * @param pinnedToOwner - whether the rule is the customer's own-orders read
@@ -709,7 +709,7 @@ describe('OrdersList — payment, return and date columns and filters', () => {
 });
 
 /**
- * Signs in holding the export key (`export:Order`) and the staff display the staff page needs.
+ * Signs in holding the export key (`export:Order`) and the staff `readAll` the staff page needs.
  */
 const signInAsExporter = () => {
     const session = useSessionStore();

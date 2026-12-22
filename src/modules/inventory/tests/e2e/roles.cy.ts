@@ -22,7 +22,7 @@ sweepRoles('inventory', [
     {
         name: 'preorder board',
         route: '/en/sales/preorders',
-        can: ['display', 'Order'],
+        can: ['readAll', 'Order'],
         menuHref: '/en/sales/preorders',
         pageRoot: '#preorders-board-page'
     }

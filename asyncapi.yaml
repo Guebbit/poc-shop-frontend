@@ -87,7 +87,7 @@ channels:
                 $ref: '#/components/messages/HeartbeatEvent'
     shipment.shipped:
         address: shipment.shipped
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: A shipment left — some or all of an order's goods.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -96,7 +96,7 @@ channels:
                 $ref: '#/components/messages/ShipmentShippedEvent'
     shipment.delivered:
         address: shipment.delivered
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: A shipment arrived.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -105,7 +105,7 @@ channels:
                 $ref: '#/components/messages/ShipmentDeliveredEvent'
     shipment.lost:
         address: shipment.lost
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: Staff reported a shipment lost or damaged in transit.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -123,7 +123,7 @@ channels:
                 $ref: '#/components/messages/NotePublishedEvent'
     order.created:
         address: order.created
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: A new order was placed.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -132,7 +132,7 @@ channels:
                 $ref: '#/components/messages/OrderCreatedEvent'
     order.paid:
         address: order.paid
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: An order's payment settled.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -141,7 +141,7 @@ channels:
                 $ref: '#/components/messages/OrderPaidEvent'
     order.canceled:
         address: order.canceled
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: An order was canceled.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -150,7 +150,7 @@ channels:
                 $ref: '#/components/messages/OrderCanceledEvent'
     order.redacted:
         address: order.redacted
-        x-read-rule: display:Order
+        x-read-rule: readAll:Order
         description: An order's personal data was scrubbed.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -159,7 +159,7 @@ channels:
                 $ref: '#/components/messages/OrderRedactedEvent'
     payment.succeeded:
         address: payment.succeeded
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: A payment settled successfully.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -168,7 +168,7 @@ channels:
                 $ref: '#/components/messages/PaymentSucceededEvent'
     payment.failed:
         address: payment.failed
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: A payment attempt was declined.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -177,7 +177,7 @@ channels:
                 $ref: '#/components/messages/PaymentFailedEvent'
     payment.refunded:
         address: payment.refunded
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: A refund on a payment settled — the whole payment, or a part of it.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -186,7 +186,7 @@ channels:
                 $ref: '#/components/messages/PaymentRefundedEvent'
     payment.refund_failed:
         address: payment.refund_failed
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: The provider refused a refund, or reported one failed.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -195,7 +195,7 @@ channels:
                 $ref: '#/components/messages/PaymentRefundFailedEvent'
     payment.refund_reversed:
         address: payment.refund_reversed
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: The provider took back a refund it had settled.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -204,7 +204,7 @@ channels:
                 $ref: '#/components/messages/PaymentRefundReversedEvent'
     payment.dispute_opened:
         address: payment.dispute_opened
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: The buyer's bank disputed a card payment.
         servers:
             - $ref: '#/servers/subscriberEndpoint'
@@ -213,7 +213,7 @@ channels:
                 $ref: '#/components/messages/PaymentDisputeOpenedEvent'
     payment.dispute_updated:
         address: payment.dispute_updated
-        x-read-rule: display:Payment
+        x-read-rule: readAll:Payment
         description: A dispute on a card payment changed (evidence sent, decided, reopened).
         servers:
             - $ref: '#/servers/subscriberEndpoint'

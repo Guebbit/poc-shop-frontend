@@ -6,8 +6,8 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * Payments routes: the staff list. `display`, not `read`, because `read:Payment` answers `can` for a
- * customer; only `display:Payment` opens the page.
+ * Payments routes: the staff list. `readAll`, not `read`, because `read:Payment` answers `can` for a
+ * customer; only `readAll:Payment` opens the page.
  */
 export default [
     {
@@ -16,7 +16,7 @@ export default [
         component: () => import('./views/PaymentsList.vue'),
         meta: {
             access: 'auth',
-            can: ['display', 'Payment'],
+            can: ['readAll', 'Payment'],
             title: 'payments-list-page.page-title'
         }
     }

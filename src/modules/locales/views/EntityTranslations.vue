@@ -64,7 +64,7 @@ const localesStore = useLocalesStore();
 
 /**
  * The manifest and its fallback locale. The manifest is every language the caller may write into:
- * a switched-off one (`active: false`) reaches only staff holding `display:Locale`, and the tab bar
+ * a switched-off one (`active: false`) reaches only staff holding `readAll:Locale`, and the tab bar
  * offers it as a draft. `loading` is any read or write in flight; `saving` is the save alone.
  */
 const {

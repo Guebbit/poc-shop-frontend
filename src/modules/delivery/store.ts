@@ -103,7 +103,7 @@ export const useDeliveryStore = defineStore('delivery', () => {
 
     /**
      * One page of the preorder board's second tab: fulfillment orders made from preorder lines,
-     * each with its buyer. Staff holding `display:Order` see every row, anyone else their own.
+     * each with its buyer. Staff holding `readAll:Order` see every row, anyone else their own.
      */
     const preorderBoard = ref<PreorderFulfillmentOrder[]>([]);
 

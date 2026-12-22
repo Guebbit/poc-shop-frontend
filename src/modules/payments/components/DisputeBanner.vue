@@ -14,7 +14,7 @@ export default {
  * What the buyer's bank did to a payment: one alert per dispute, with its kind, where it stands,
  * the reason, the amount, the day evidence is due and a link to the provider's dashboard, where the
  * shop answers. The shop's own page sends no evidence. Staff only: the server sends `disputes` to a
- * caller holding `display:Payment` and to nobody else, so this renders whatever it is given.
+ * caller holding `readAll:Payment` and to nobody else, so this renders whatever it is given.
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

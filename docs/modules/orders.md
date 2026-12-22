@@ -65,12 +65,12 @@ the API.
 | Route         | Scope  | Who it is for                 | What it lists                                                            |
 | ------------- | ------ | ----------------------------- | ------------------------------------------------------------------------ |
 | `OrdersList`  | `mine` | everyone signed in            | the viewer's own orders — the owner is **pinned** in the search, always  |
-| `SalesOrders` | `all`  | whoever holds `display:Order` | every order, with the id/user/product/email boxes and the transfer queue |
+| `SalesOrders` | `all`  | whoever holds `readAll:Order` | every order, with the id/user/product/email boxes and the transfer queue |
 
 The split is the A2 decision of the sales plan, and it prevents a real bug: an account page that sends
 `userId` only when set shows a staff account the whole shop under "My orders". So the account
 page pins the viewer's id (`pinOwner`, re-applied after Reset, kept out of the URL), and the staff
-page drops an owner left behind by it. `SalesOrders` asks `can: ['display', 'Order']`, because `['read',
+page drops an owner left behind by it. `SalesOrders` asks `can: ['readAll', 'Order']`, because `['read',
 'Order']` would admit a customer holding `read:Order`; it sits in the admin menu's
 "Sales" group.
 
@@ -81,7 +81,7 @@ as inclusive instants (`src/infrastructure/utils/day-range.ts`), in the browser'
 ## Permanent delete: cancel first
 
 The list offers **Delete**, **Hard delete** and **Restore** from `actions.delete`, `actions.hardDelete`
-and `actions.restore` (list rows carry them); the server decides, from the caller's `delete:Order` key
+and `actions.restore` (list rows carry them); the server decides, from the caller's `deleteAll:Order` key
 and the order's state. A refused one would answer `409 ORDER_NOT_CANCELED` for an open order,
 `409 ORDER_INVOICED` for a paid one, `409 ORDER_HAS_MONEY_HISTORY` for one handed money after its cancel. Cancelling is what releases the stock
 and cancels the open payment intent, so the delete is pure cleanup. A refusal that slips through
@@ -99,7 +99,7 @@ flowchart LR
 ## Correcting the shipping address
 
 `OrderEdit` shows `ShippingAddressForm` while the order's own `actions.correctAddress` is true: the
-server says staff hold `update:Order`, the order has a shipping address and nothing has shipped. It
+server says staff hold `updateAll:Order`, the order has a shipping address and nothing has shipped. It
 sends `PUT /orders/{id}/shipping-address` with the whole address, so a held `incorrect_address`
 group has a way out. A refusal that slipped through (it shipped meanwhile) blocks the form in place
 with the server's `ORDER_ADDRESS_LOCKED` message; the form decides nothing about when it may run.
@@ -107,7 +107,7 @@ with the server's `ORDER_ADDRESS_LOCKED` message; the form decides nothing about
 ## Correcting the billing address
 
 `OrderEdit` shows `BillingAddressForm` while the order's own `actions.correctBilling` is true: staff
-hold `update:Order` and retention has not erased the order's data. The form carries the address
+hold `updateAll:Order` and retention has not erased the order's data. The form carries the address
 and an optional buyer VAT number (typed in any case, sent upper-cased; the contract's pattern is the
 rule) and sends `PUT /orders/{id}/billing-address` with the whole of it. The server cancels an
 invoice already issued with a credit note and issues a new one, a moment after it answers, so the page
@@ -118,8 +118,8 @@ correction is listed as "invoice corrected": it names no refund. A refusal that 
 
 ## Tax documents, credit notes and line categories {#tax-documents}
 
-Staff who may display payments see **Tax documents** on the order page (`OrderDocumentsPanel`): every document with its number, date, total and e-invoice status, and **Send again** on an
-invoice the network never issued (`update:Order`). Whoever holds `create:CreditNote` also gets two actions, each behind a fresh sign-in:
+Staff who may read every payment see **Tax documents** on the order page (`OrderDocumentsPanel`): every document with its number, date, total and e-invoice status, and **Send again** on an
+invoice the network never issued (`updateAll:Order`). Whoever holds `create:CreditNote` also gets two actions, each behind a fresh sign-in:
 
 - **Issue credit note** (`CreditNoteDialog`): returned goods (a quantity per line) or a goodwill amount, plus a reason. Past the payment's goodwill-VAT day the same warning as on the refund screens shows, never a block.
   No money moves; a refund is made on the payment.
@@ -131,7 +131,7 @@ The order's VAT summary reads Subtotal, Shipping and Total, then one "of which V
 ## The timeline
 
 `src/modules/orders/components/OrderTimeline.vue` sits under the order's details and lists what happened to it, newest first, a
-page at a time (`GET /orders/{id}/timeline?page=`); a "show older" button reads the next page. **The server decides who sees what**: staff (`display:Order`) get
+page at a time (`GET /orders/{id}/timeline?page=`); a "show older" button reads the next page. **The server decides who sees what**: staff (`readAll:Order`) get
 every row with the acting account and any note, the buyer only the buyer-visible rows and never an
 actor. The component filters nothing; it only flags, for staff, the rows the buyer cannot see
 (each row carries the server's own `audience`, `buyer` or `staff`; the client keeps no table).
@@ -146,7 +146,7 @@ the contract gives that type: the table of details is a mapped type over the typ
 renamed in the contract fails to compile there. `text` exists only on the variants that carry it
 (`status_overridden` and `note_added`).
 
-**Staff notes.** A holder of `update:Order` also gets a box above the history to leave a note
+**Staff notes.** A holder of `updateAll:Order` also gets a box above the history to leave a note
 (`POST /orders/{id}/timeline/notes`, `useOrdersStore().addNote`). It says what the server does with
 it: customers do not see the note on their order, but it is included if they request their data, so
 no phone numbers, addresses or health details. On success the box clears and the history reads

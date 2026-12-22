@@ -216,7 +216,9 @@ const goodsSubtotal = computed(() => {
  * prints them.
  */
 const visibleTaxRows = computed(() =>
-    (detail.value?.taxSummary ?? []).filter((row) => row.rate > 0 || session.can('update', 'Order'))
+    (detail.value?.taxSummary ?? []).filter(
+        (row) => row.rate > 0 || session.can('updateAll', 'Order')
+    )
 );
 
 /**
@@ -676,7 +678,7 @@ watchOrder(() => id, { onError: onMissingRecord });
                     accent="tertiary"
                 >
                     <template #icon><ShoppingCart :size="28" /></template>
-                    <div v-if="session.can('display', 'Order')" class="flex justify-end">
+                    <div v-if="session.can('readAll', 'Order')" class="flex justify-end">
                         <TourButton tour="order-staff" />
                     </div>
                     <!-- The money and the parcel: each panel re-reads the order when its module
@@ -785,7 +787,7 @@ watchOrder(() => id, { onError: onMissingRecord });
                     data-test="order-cancel-error"
                 />
                 <v-btn
-                    v-if="currentOrder && session.can('update', 'Order')"
+                    v-if="currentOrder && session.can('updateAll', 'Order')"
                     color="secondary"
                     data-test="go-to-edit"
                     :to="routerLinkI18n({ name: 'OrderEdit', params: { id: currentOrder.id } })"
@@ -855,7 +857,7 @@ watchOrder(() => id, { onError: onMissingRecord });
                     </li>
                 </ul>
                 <OrderDocumentsPanel
-                    v-if="currentOrder && session.can('display', 'Payment')"
+                    v-if="currentOrder && session.can('readAll', 'Payment')"
                     :order-id="currentOrder.id"
                     :lines="
                         (detail?.items ?? []).map((item) => ({

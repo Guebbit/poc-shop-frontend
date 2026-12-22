@@ -106,7 +106,7 @@ describe('enforceRouteAccess', () => {
     });
 
     it('lets a guest into an open route, with no redirect and no toast', () => {
-        const result = enforceRouteAccess(route('open', ['admin', 'Note']), routerWithLogin);
+        const result = enforceRouteAccess(route('open', ['updateAll', 'Note']), routerWithLogin);
 
         expect(result).toBeUndefined();
         expect(addMessageMock).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe('enforceRouteAccess', () => {
     it('sends a signed-in visitor without the rule home from an open route', () => {
         visitorStanding.isAuth.value = true;
 
-        const result = enforceRouteAccess(route('open', ['admin', 'Note']), routerWithLogin);
+        const result = enforceRouteAccess(route('open', ['updateAll', 'Note']), routerWithLogin);
 
         expect(addMessageMock).toHaveBeenCalledWith('navigation.error-forbidden');
         expect(result).toEqual({ name: 'Home', params: { locale: 'en' } });
@@ -144,15 +144,15 @@ describe('enforceRouteAccess', () => {
         visitorStanding.isAuth.value = true;
         held.add('read Note');
 
-        expect(enforceRouteAccess(route('auth', ['display', 'Note']), routerWithLogin)).toEqual({
+        expect(enforceRouteAccess(route('auth', ['readAll', 'Note']), routerWithLogin)).toEqual({
             name: 'Home',
             params: { locale: 'en' }
         });
         expect(addMessageMock).toHaveBeenCalledWith('navigation.error-forbidden');
 
-        held.add('display Note');
+        held.add('readAll Note');
         expect(
-            enforceRouteAccess(route('auth', ['display', 'Note']), routerWithLogin)
+            enforceRouteAccess(route('auth', ['readAll', 'Note']), routerWithLogin)
         ).toBeUndefined();
     });
 

@@ -134,7 +134,7 @@ beforeEach(() => {
 
 describe('the documents list', () => {
     it('shows each document with its number and e-invoice status', () => {
-        signIn([['display', 'Payment']]);
+        signIn([['readAll', 'Payment']]);
 
         return mountPanel().then(({ wrapper }) => {
             const rows = wrapper.findAll('[data-test=order-document-row]');
@@ -146,7 +146,7 @@ describe('the documents list', () => {
     });
 
     it('says the read failed, and not that there are no documents', () => {
-        signIn([['display', 'Payment']]);
+        signIn([['readAll', 'Payment']]);
 
         return mountPanel([], new Error('boom')).then(({ wrapper }) => {
             expect(wrapper.find('[data-test=order-documents-load-error]').exists()).toBe(true);
@@ -155,7 +155,7 @@ describe('the documents list', () => {
     });
 
     it('offers "Send again" on the sendable row only, and sends that document', () => {
-        signIn([['update', 'Order']]);
+        signIn([['updateAll', 'Order']]);
 
         return mountPanel().then(({ wrapper, store }) => {
             vi.spyOn(store, 'sendDocument').mockResolvedValue(INVOICE);
@@ -184,7 +184,7 @@ describe('the documents list', () => {
 
 describe('issuing a credit note by hand', () => {
     it('offers the actions only to whoever may create a credit note', () => {
-        signIn([['display', 'Payment']]);
+        signIn([['readAll', 'Payment']]);
 
         return mountPanel().then(({ wrapper }) => {
             expect(wrapper.find('[data-test=order-issue-credit-note]').exists()).toBe(false);

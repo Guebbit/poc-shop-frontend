@@ -128,7 +128,7 @@ const lineCategoryOpen = ref(false);
 
 const canCredit = computed(() => session.can('create', 'CreditNote'));
 
-const canSend = computed(() => session.can('update', 'Order'));
+const canSend = computed(() => session.can('updateAll', 'Order'));
 </script>
 
 <template>

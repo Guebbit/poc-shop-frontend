@@ -136,7 +136,7 @@ const session = useSessionStore();
 /**
  * Whether this is the staff page: the search-by-id/user/product/email/order-number boxes and the transfer queue
  * mean nothing on the account page, whose list is only the viewer's own. The route guard
- * (`meta.can: ['display', 'Order']`) keeps a customer off the staff page and lets in the warehouse
+ * (`meta.can: ['readAll', 'Order']`) keeps a customer off the staff page and lets in the warehouse
  * and support, who read every order and edit none.
  */
 const isStaff = computed(() => props.scope === 'all');
@@ -638,7 +638,7 @@ const handleExport = () => {
                         hide-details
                     />
                     <v-select
-                        v-if="session.can('delete', 'Order')"
+                        v-if="session.can('deleteAll', 'Order')"
                         v-model="deletedChoice"
                         :label="t('generic.filter-deleted')"
                         :items="deletedOptions"
@@ -784,7 +784,7 @@ const handleExport = () => {
                         {{ t('orders-list-page.button-view') }}
                     </v-btn>
                     <v-btn
-                        v-if="session.can('update', 'Order')"
+                        v-if="session.can('updateAll', 'Order')"
                         :size="rowActionSize"
                         variant="tonal"
                         color="secondary"

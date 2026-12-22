@@ -445,7 +445,7 @@ describe('the VAT summary', () => {
     it('shows staff who can edit the order the 0 % rows, labelled by their category', () => {
         const session = useSessionStore();
         signInForTest();
-        session.setAbilities({ tenant: [['update', 'Order']], platform: [] });
+        session.setAbilities({ tenant: [['updateAll', 'Order']], platform: [] });
         const wrapper = mountOrder(mixedTaxOrder);
 
         const labels = wrapper.findAll('[data-test=order-tax-row-label]').map((row) => row.text());
@@ -777,7 +777,7 @@ describe('the edit button', () => {
     });
 
     it('is shown to staff who may update orders', () => {
-        signInWith([['update', 'Order']]);
+        signInWith([['updateAll', 'Order']]);
         const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
 
         expect(wrapper.find('[data-test=go-to-edit]').exists()).toBe(true);

@@ -240,7 +240,7 @@ A moved release date notifies the buyers who already paid (see the backend's
 flowchart TD
     A[Save pressed] --> B{Date later or cleared?}
     B -- no --> S[Save]
-    B -- yes --> C{Can display Order?}
+    B -- yes --> C{Can readAll Order?}
     C -- no --> S
     C -- yes --> D[GET /delivery/fulfillment-orders/release-date-impact]
     D -- failed --> S

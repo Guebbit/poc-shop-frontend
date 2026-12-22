@@ -1,6 +1,6 @@
 /**
  * @module
- * Pinia store for the invoicing settings. The list is staff's (`display:InvoicingSetting`), read in
+ * Pinia store for the invoicing settings. The list is staff's (`readAll:InvoicingSetting`), read in
  * whole and added to with one write that reloads it: an entry is never edited or removed. The
  * newest entry's checkout fields (the policy and the IDs asked for) are what a buyer's screens read,
  * open to guests, so they sit apart and are read once.

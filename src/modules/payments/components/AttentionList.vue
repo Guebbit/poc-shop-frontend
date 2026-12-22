@@ -68,7 +68,7 @@ const store = usePaymentsStore();
 const { attention, attentionTotal, attentionCounts, loading } = storeToRefs(store);
 
 /**
- * The session, asked whether the viewer may mark a payment reconciled (`update:Payment`).
+ * The session, asked whether the viewer may mark a payment reconciled (`updateAll:Payment`).
  */
 const session = useSessionStore();
 
@@ -221,7 +221,7 @@ const reconcileBusy = ref(false);
 /**
  * Whether the viewer may mark a payment reconciled.
  */
-const canReconcile = computed(() => session.can('update', 'Payment'));
+const canReconcile = computed(() => session.can('updateAll', 'Payment'));
 
 /**
  * Marks a payment reconciled with the staff member's reason, then reads the list again whatever the

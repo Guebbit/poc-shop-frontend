@@ -1,7 +1,7 @@
 /**
  * @module
  * Pins the access every payments route declares. The staff page needs the staff action on
- * payments: `read:Payment` answers `can` for a customer, so it would admit one — `display` is what
+ * payments: `read:Payment` answers `can` for a customer, so it would admit one — `readAll` is what
  * the spec holds in place.
  */
 import { describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ describe('payments route access', () => {
     it('opens the staff page only on the staff action on payments', () => {
         expect(byName('PaymentsList')?.meta).toMatchObject({
             access: 'auth',
-            can: ['display', 'Payment']
+            can: ['readAll', 'Payment']
         });
     });
 

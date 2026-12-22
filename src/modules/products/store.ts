@@ -485,7 +485,7 @@ export const useProductsStore = defineStore('products', () => {
 
     /**
      * Every locale the caller was offered — live ones and, for staff, draft ones (`active: false`).
-     * What `TranslationTabs`'s `locales` prop renders. For staff holding `display:Locale` that
+     * What `TranslationTabs`'s `locales` prop renders. For staff holding `readAll:Locale` that
      * includes the languages switched off, so an editor can start a DRAFT in one.
      */
     const translationLocales = ref<Language[]>([]);

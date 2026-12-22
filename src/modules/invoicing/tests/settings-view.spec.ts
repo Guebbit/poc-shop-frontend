@@ -78,7 +78,7 @@ beforeEach(() => {
 
 describe('InvoicingSettings', () => {
     it('lists the entry with its policy and the IDs asked', () => {
-        signIn([['display', 'InvoicingSetting']]);
+        signIn([['readAll', 'InvoicingSetting']]);
 
         return mountPage().then((wrapper) => {
             const row = wrapper.get('[data-test=setting-row]').text();
@@ -89,7 +89,7 @@ describe('InvoicingSettings', () => {
     });
 
     it('shows no add form to an account that may only look', () => {
-        signIn([['display', 'InvoicingSetting']]);
+        signIn([['readAll', 'InvoicingSetting']]);
 
         return mountPage().then((wrapper) => {
             expect(wrapper.find('[data-test=setting-form]').exists()).toBe(false);
@@ -98,7 +98,7 @@ describe('InvoicingSettings', () => {
 
     it('adds an entry, leaving the PDF texts out when they are empty', () => {
         signIn([
-            ['display', 'InvoicingSetting'],
+            ['readAll', 'InvoicingSetting'],
             ['create', 'InvoicingSetting']
         ]);
 

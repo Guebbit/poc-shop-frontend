@@ -10,7 +10,7 @@ sweepRoles('payments', [
     {
         name: 'payments',
         route: '/en/sales/payments',
-        can: ['display', 'Payment'],
+        can: ['readAll', 'Payment'],
         menuHref: '/en/sales/payments',
         pageRoot: '#payments-list-page',
         buttons: [{ selector: '[data-test=order-reference-search]', can: ['create', 'Payment'] }]

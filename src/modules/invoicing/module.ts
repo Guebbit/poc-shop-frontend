@@ -12,7 +12,7 @@ import routes from './routes';
  * The shop's invoicing settings: who gets a numbered invoice, which buyer IDs checkout asks for,
  * and the stop mark for cross-border digital sales.
  *
- * Depends on nothing. `meta.can` gates the route on `display:InvoicingSetting`, which the server's
+ * Depends on nothing. `meta.can` gates the route on `readAll:InvoicingSetting`, which the server's
  * published rules give to the administrator only; nothing here names a role. Its response schemas
  * stay with `orders`, which already validates every `invoicing` operation.
  *

@@ -21,7 +21,7 @@ import type { PermissionAction, PermissionSubject } from '@/infrastructure/sessi
  * through and asks `meta.can` only of a signed-in visitor.
  *
  * @param meta - the route's requirement: `access` (standing) and `can` (permission). Both absent
- *  means public. A staff screen asks the staff action (`['display', 'Order']`), which a customer
+ *  means public. A staff screen asks the staff action (`['readAll', 'Order']`), which a customer
  *  holding only `read:Order` does not satisfy.
  * @param visitor - `isAuth`, plus the `can` the session store answers rules with.
  * @returns `true` when the route may be entered and its link shown.

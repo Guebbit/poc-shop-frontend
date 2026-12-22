@@ -21,12 +21,12 @@ export default [
         path: 'sales/orders',
         name: 'SalesOrders',
         /**
-         * `display`, not `read`: every signed-in account holds `read:Order` (its own orders),
+         * `readAll`, not `read`: every signed-in account holds `read:Order` (its own orders),
          * and only the staff action opens the staff page.
          */
         meta: {
             access: 'auth',
-            can: ['display', 'Order'],
+            can: ['readAll', 'Order'],
             title: 'orders-list-page.page-title-sales'
         },
         component: () => import('./views/OrdersList.vue'),
@@ -35,7 +35,7 @@ export default [
     {
         path: 'sales/orders/new',
         name: 'OrderCreate',
-        // `create`, not `display`: raising an order is its own action, held apart from reading them.
+        // `create`, not `readAll`: raising an order is its own action, held apart from reading them.
         meta: { access: 'auth', can: ['create', 'Order'], title: 'order-create-page.page-title' },
         component: () => import('./views/OrderCreate.vue')
     },
@@ -60,7 +60,7 @@ export default [
     {
         path: 'orders/:id/edit',
         name: 'OrderEdit',
-        meta: { access: 'auth', can: ['update', 'Order'], title: 'order-edit-page.page-title' },
+        meta: { access: 'auth', can: ['updateAll', 'Order'], title: 'order-edit-page.page-title' },
         component: () => import('./views/OrderEdit.vue'),
         props: true
     }

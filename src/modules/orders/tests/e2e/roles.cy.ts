@@ -10,19 +10,19 @@ sweepRoles('orders', [
     {
         name: 'staff orders list',
         route: '/en/sales/orders',
-        can: ['display', 'Order'],
+        can: ['readAll', 'Order'],
         menuHref: '/en/sales/orders',
         pageRoot: '#orders-list-page',
         buttons: [
             { selector: '[data-test=orders-export]', can: ['export', 'Order'] },
             { selector: '[data-test=order-reference-search]', can: ['create', 'Payment'] },
-            { selector: '[data-test=row-edit]', can: ['update', 'Order'] }
+            { selector: '[data-test=row-edit]', can: ['updateAll', 'Order'] }
         ]
     },
     {
         name: 'order edit',
         route: () => cy.subjectId('order.paid').then((id) => `/en/orders/${id}/edit`),
-        can: ['update', 'Order'],
+        can: ['updateAll', 'Order'],
         pageRoot: '#order-edit-page'
     }
 ]);

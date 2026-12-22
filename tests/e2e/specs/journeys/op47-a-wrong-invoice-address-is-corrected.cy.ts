@@ -8,7 +8,7 @@
  * corrected buyer. No money moves, and the order's timeline says what happened, in order.
  *
  * Money and the parcel belong to the admin who made the sale; the correction is the manager's
- * (`update:Order`), so this story proves the manager's door reaches all the way to the documents.
+ * (`updateAll:Order`), so this story proves the manager's door reaches all the way to the documents.
  */
 import { counterSale, creditNotesOf, eventually } from '../../../support/e2e/steps';
 

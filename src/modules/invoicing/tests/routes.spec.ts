@@ -13,7 +13,7 @@ describe('invoicing route access', () => {
 
         expect(route?.path).toBe('invoicing/settings');
         expect(route?.meta?.access).toBe('auth');
-        expect(route?.meta?.can).toEqual(['display', 'InvoicingSetting']);
+        expect(route?.meta?.can).toEqual(['readAll', 'InvoicingSetting']);
     });
 
     it('declares no route this file does not know about', () => {

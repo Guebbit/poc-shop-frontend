@@ -25,7 +25,7 @@ const byName = (name: string): RouteRecordRaw | undefined =>
 describe('inventory route access', () => {
     it.each([
         ['InventoryLedger', 'auth', 'read', 'StockLevel'],
-        ['PreordersBoard', 'auth', 'display', 'Order']
+        ['PreordersBoard', 'auth', 'readAll', 'Order']
     ])('%s declares access %s, permission %s %s', (name, access, action, subject) => {
         expect(byName(name)).toBeDefined();
         expect(byName(name)?.meta?.access).toBe(access);
@@ -34,7 +34,7 @@ describe('inventory route access', () => {
 
     it('opens the preorder board only on the staff action on orders', () => {
         // `read:Order` would admit a customer; the board lists other people's orders.
-        expect(byName('PreordersBoard')?.meta?.can).toEqual(['display', 'Order']);
+        expect(byName('PreordersBoard')?.meta?.can).toEqual(['readAll', 'Order']);
     });
 
     it('declares no route this file does not know about', () => {

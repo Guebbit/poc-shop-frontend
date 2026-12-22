@@ -163,7 +163,7 @@ const fetchTimeline = (orderId: string, page = 1): Promise<OrderTimelineResponse
 const noteIdempotencyKeys = useIdempotencyKeys();
 
 /**
- * Leaves a staff note on an order's timeline — `POST /orders/{id}/timeline/notes` (`update:Order`).
+ * Leaves a staff note on an order's timeline — `POST /orders/{id}/timeline/notes` (`updateAll:Order`).
  * Outside `fetchAny` like {@link fetchTimeline}: the timeline reads again afterwards, and the page's
  * shared `loading` must not disable its buttons for a note.
  *
@@ -177,7 +177,7 @@ const addNote = (orderId: string, text: string): Promise<OrderTimelineEntry> =>
     );
 
 /**
- * Withdraws the text of a staff note — `DELETE /orders/{id}/timeline/notes/{eventId}` (`update:Order`).
+ * Withdraws the text of a staff note — `DELETE /orders/{id}/timeline/notes/{eventId}` (`updateAll:Order`).
  * The row stays in the timeline without its text. Outside `fetchAny` for the same reason as
  * {@link addNote}.
  *
@@ -504,7 +504,7 @@ export const useOrdersStore = defineStore('orders', () => {
 
     /**
      * Replaces where an unshipped order ships — `PUT /orders/{id}/shipping-address`
-     * (`update:Order`; `Order.actions.correctAddress` says whether it would be accepted). The
+     * (`updateAll:Order`; `Order.actions.correctAddress` says whether it would be accepted). The
      * cached record is replaced, same reasoning as {@link cancelOrder}.
      *
      * @param orderId - Which order.
@@ -515,7 +515,7 @@ export const useOrdersStore = defineStore('orders', () => {
         updateTarget(() => correctOrderShippingAddress(orderId, address), {}, orderId);
 
     /**
-     * Replaces who an order is invoiced to — `PUT /orders/{id}/billing-address` (`update:Order`;
+     * Replaces who an order is invoiced to — `PUT /orders/{id}/billing-address` (`updateAll:Order`;
      * `Order.actions.correctBilling` says whether it would be accepted). An invoice already issued
      * is cancelled and reissued by the server a moment later, so the page re-reads the order's
      * timeline and documents after this. The cached record is replaced, same as

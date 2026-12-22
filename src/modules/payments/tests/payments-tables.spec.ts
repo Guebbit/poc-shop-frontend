@@ -851,7 +851,7 @@ describe('AttentionList', () => {
         const session = useSessionStore();
         signInForTest();
         session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
-        session.setAbilities({ tenant: [['update', 'Payment']], platform: [] });
+        session.setAbilities({ tenant: [['updateAll', 'Payment']], platform: [] });
         const allowed = mount(AttentionList, { global: GLOBAL });
         await flushPromises();
 
@@ -878,7 +878,7 @@ describe('AttentionList', () => {
         const session = useSessionStore();
         signInForTest();
         session.viewer = { id: 'u1', email: 'operator@example.com', role: 'owner' };
-        session.setAbilities({ tenant: [['update', 'Payment']], platform: [] });
+        session.setAbilities({ tenant: [['updateAll', 'Payment']], platform: [] });
         const wrapper = mount(AttentionList, { global: GLOBAL });
         await flushPromises();
         await wrapper.get('[data-test="attention-reconcile"]').trigger('click');

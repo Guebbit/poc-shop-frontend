@@ -27,10 +27,10 @@ const byName = (name: string): RouteRecordRaw | undefined =>
 describe('orders route access', () => {
     it.each([
         ['OrdersList', 'auth', undefined, undefined],
-        ['SalesOrders', 'auth', 'display', 'Order'],
+        ['SalesOrders', 'auth', 'readAll', 'Order'],
         ['OrderCreate', 'auth', 'create', 'Order'],
         ['OrderTarget', 'auth', undefined, undefined],
-        ['OrderEdit', 'auth', 'update', 'Order'],
+        ['OrderEdit', 'auth', 'updateAll', 'Order'],
         ['HeldAccounts', 'auth', 'read', 'PurchaseHold']
     ])('%s declares access %s, permission %s %s', (name, access, action, subject) => {
         expect(byName(name)).toBeDefined();
@@ -42,7 +42,7 @@ describe('orders route access', () => {
         // `read:Order` would admit a customer, who holds it for their own orders.
         expect(byName('SalesOrders')?.meta).toMatchObject({
             access: 'auth',
-            can: ['display', 'Order']
+            can: ['readAll', 'Order']
         });
         expect(byName('OrdersList')?.meta?.can).toBeUndefined();
     });

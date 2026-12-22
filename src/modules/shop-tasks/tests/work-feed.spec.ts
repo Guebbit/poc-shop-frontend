@@ -59,7 +59,7 @@ const signIn = (can: [string, string][]) => {
 
 describe('the shop work feed', () => {
     it('reads the summary passively for a person who may open a counted screen', async () => {
-        signIn([['display', 'Order']]);
+        signIn([['readAll', 'Order']]);
 
         await mountBadge(useShopWorkFeed);
         await flushPromises();
@@ -80,7 +80,7 @@ describe('the shop work feed', () => {
     });
 
     it('reuses the answer for a route change within the minute, and forces one for a staff notice', async () => {
-        signIn([['display', 'Order']]);
+        signIn([['readAll', 'Order']]);
         const { router } = await mountBadge(useShopWorkFeed);
         await flushPromises();
 
@@ -105,7 +105,7 @@ describe('the shop work feed', () => {
     });
 
     it('reads again for another person, and empties every count on sign-out', async () => {
-        signIn([['display', 'Order']]);
+        signIn([['readAll', 'Order']]);
         await mountBadge(useShopWorkFeed);
         await flushPromises();
 

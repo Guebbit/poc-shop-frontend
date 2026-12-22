@@ -319,7 +319,7 @@ describe('ProductEdit — the preview before a changed date', () => {
     /** Rules of a manager: moves dates and reads orders. */
     const MANAGER: Parameters<typeof signIn>[0] = [
         { action: 'update', subject: 'Product' },
-        { action: 'display', subject: 'Order' }
+        { action: 'readAll', subject: 'Order' }
     ];
 
     /** The preview calls sent so far. */

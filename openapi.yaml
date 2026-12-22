@@ -25,7 +25,7 @@ info:
     copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
     language of the path in `Content-Language`. A refusal on those routes is still translated,
     so it carries both.
-    One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
+    One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose
     FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
     translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
     answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
@@ -4236,7 +4236,7 @@ paths:
       tags:
         - Delivery
       summary: List the shipments of an order
-      description: "What actually left for an order: the shipments cut from its fulfillment orders, oldest first, with tracking code and delivered date. Each carries its own `actions`, decided per caller. Scoped like the order: a buyer reads their own, staff holding `display:Order` read any; someone else's order is a 404, and an order with nothing shipped is `items: []`. Unpaged. Each item has its own read at `GET /delivery/shipments/{id}`, which is also where the `Location` of a newly cut shipment points."
+      description: "What actually left for an order: the shipments cut from its fulfillment orders, oldest first, with tracking code and delivered date. Each carries its own `actions`, decided per caller. Scoped like the order: a buyer reads their own, staff holding `readAll:Order` read any; someone else's order is a 404, and an order with nothing shipped is `items: []`. Unpaged. Each item has its own read at `GET /delivery/shipments/{id}`, which is also where the `Location` of a newly cut shipment points."
       operationId: listOrderShipments
       security:
         - bearerAuth:
@@ -4290,7 +4290,7 @@ paths:
       tags:
         - Delivery
       summary: Process a paid order
-      description: Reports that fulfillment has started — the order moves `paid → processing`. The verb names the status it reaches, as `cancel` does; the module behind it is `delivery`'s. No shipment exists yet at this point; that comes later, at `POST /delivery/fulfillment-orders/{id}/shipments`. Narrower than `update:Order` on purpose — `start:Shipment` lets the warehouse begin work on an order without being handed the run of the order record. Refuses an order that is not `paid` with a named 409.
+      description: Reports that fulfillment has started — the order moves `paid → processing`. The verb names the status it reaches, as `cancel` does; the module behind it is `delivery`'s. No shipment exists yet at this point; that comes later, at `POST /delivery/fulfillment-orders/{id}/shipments`. Narrower than `updateAll:Order` on purpose — `start:Shipment` lets the warehouse begin work on an order without being handed the run of the order record. Refuses an order that is not `paid` with a named 409.
       operationId: processOrder
       x-error-codes:
         "403":
@@ -4360,7 +4360,7 @@ paths:
         for stock, allocated and not yet shipped, or part shipped. `dueWithin=N` is its warning: still
         waiting for stock, and expected within the next N days — see it coming.
 
-        Same audience as the orders it belongs to: staff holding `display:Order` see every row, anyone
+        Same audience as the orders it belongs to: staff holding `readAll:Order` see every row, anyone
         else only their own orders'. `delivered` is true once nothing remains and every shipment arrived.
       operationId: listPreorderFulfillmentOrders
       security:
@@ -4518,13 +4518,13 @@ paths:
 
         `releaseDate` absent or blank previews a CLEARED date, which tells every waiting buyer. The same
         format and "at most one year ahead" rule as the product save apply (422). An unchanged date counts
-        nothing. For the product form; a holder of both `update:Product` and `display:Order`. The response
+        nothing. For the product form; a holder of both `update:Product` and `readAll:Order`. The response
         is never cached.
       operationId: previewReleaseDateImpact
       security:
         - bearerAuth:
             - update:Product
-            - display:Order
+            - readAll:Order
         - cookieAuth: []
       parameters:
         - name: productId
@@ -4594,13 +4594,13 @@ paths:
 
         `restockDate` absent or blank previews a CLEARED date, which tells every buyer who was promised that date. A buyer promised the 30-day default is left alone. The same
         format and "at most one year ahead" rule as the product save apply (422). An unchanged date counts
-        nothing. For the product form; a holder of both `update:Product` and `display:Order`. The response
+        nothing. For the product form; a holder of both `update:Product` and `readAll:Order`. The response
         is never cached.
       operationId: previewRestockDateImpact
       security:
         - bearerAuth:
             - update:Product
-            - display:Order
+            - readAll:Order
         - cookieAuth: []
       parameters:
         - name: productId
@@ -4662,7 +4662,7 @@ paths:
       tags:
         - Delivery
       summary: Get a fulfillment order
-      description: "One fulfillment order by its own id, the record `ship`, `fulfill`, `hold` and `release` act on, with the same `actions` they answer. Scoped like the order it belongs to (`read:Order`): a buyer reads their own, staff holding `display:Order` read any. Someone else's, an unknown id and a malformed one are the same 404."
+      description: "One fulfillment order by its own id, the record `ship`, `fulfill`, `hold` and `release` act on, with the same `actions` they answer. Scoped like the order it belongs to (`read:Order`): a buyer reads their own, staff holding `readAll:Order` read any. Someone else's, an unknown id and a malformed one are the same 404."
       operationId: getFulfillmentOrder
       security:
         - bearerAuth:
@@ -4998,7 +4998,7 @@ paths:
       tags:
         - Delivery
       summary: Get a shipment
-      description: "One shipment by its own id, at the address `PATCH` corrects it. Scoped like the order it belongs to (`read:Order`): a buyer reads their own, staff holding `display:Order` read any. Someone else's shipment, an unknown id and a malformed one are the same 404."
+      description: "One shipment by its own id, at the address `PATCH` corrects it. Scoped like the order it belongs to (`read:Order`): a buyer reads their own, staff holding `readAll:Order` read any. Someone else's shipment, an unknown id and a malformed one are the same 404."
       operationId: getShipment
       security:
         - bearerAuth:
@@ -5980,7 +5980,7 @@ paths:
         - Invoicing
       summary: List the order's credit notes
       description: |-
-        Every credit document of the order, oldest first: one per refund that has settled on this order's payment (a credit note may be smaller than its refund when the invoice had less left, and none is written when it had nothing left), one per correction of the buyer's details (`reason: correction`, no refund) and one per note staff issued by hand. On an order that has only a sale record they are credit records. Empty for an order never refunded, with no invoice to reverse, or whose money the caller may not read: the buyer sees their own, and staff need the payments staff read (`display:Payment`), so the warehouse that packs the order sees none. `id` is what `GET /orders/{id}/credit-notes/{creditNoteId}` downloads.
+        Every credit document of the order, oldest first: one per refund that has settled on this order's payment (a credit note may be smaller than its refund when the invoice had less left, and none is written when it had nothing left), one per correction of the buyer's details (`reason: correction`, no refund) and one per note staff issued by hand. On an order that has only a sale record they are credit records. Empty for an order never refunded, with no invoice to reverse, or whose money the caller may not read: the buyer sees their own, and staff need the payments staff read (`readAll:Payment`), so the warehouse that packs the order sees none. `id` is what `GET /orders/{id}/credit-notes/{creditNoteId}` downloads.
         Unpaged: at most one per refund, correction or staff note of this order.
       operationId: listOrderCreditNotes
       security:
@@ -6182,11 +6182,11 @@ paths:
       tags:
         - Invoicing
       summary: List the invoicing settings (staff)
-      description: The dated entries of the shop's invoicing settings, newest first. Entries are never edited or deleted. Needs `display:InvoicingSetting` (admin).
+      description: The dated entries of the shop's invoicing settings, newest first. Entries are never edited or deleted. Needs `readAll:InvoicingSetting` (admin).
       operationId: listInvoicingSettings
       security:
         - bearerAuth:
-            - display:InvoicingSetting
+            - readAll:InvoicingSetting
         - cookieAuth: []
       responses:
         "200":
@@ -6343,11 +6343,11 @@ paths:
       tags:
         - Invoicing
       summary: List the order's tax documents (staff)
-      description: "Every document issued for the order, oldest first: its invoices (a corrected one stays beside its replacement), its sale record, its credit notes and credit records. Each row carries the number, the kind, the date, the total and, for an invoice, its sending status. Staff only: needs `display:Payment`. `id` is what `GET /orders/{id}/documents/{documentId}` reads and `POST /orders/{id}/documents/{documentId}/send` sends again."
+      description: "Every document issued for the order, oldest first: its invoices (a corrected one stays beside its replacement), its sale record, its credit notes and credit records. Each row carries the number, the kind, the date, the total and, for an invoice, its sending status. Staff only: needs `readAll:Payment`. `id` is what `GET /orders/{id}/documents/{documentId}` reads and `POST /orders/{id}/documents/{documentId}/send` sends again."
       operationId: listOrderDocuments
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -6398,11 +6398,11 @@ paths:
       tags:
         - Invoicing
       summary: Read one tax document of the order (staff)
-      description: One row of `GET /orders/{id}/documents`, looked up across invoices, sale records and credit notes. A document of another order is a 404. Needs `display:Payment`.
+      description: One row of `GET /orders/{id}/documents`, looked up across invoices, sale records and credit notes. A document of another order is a 404. Needs `readAll:Payment`.
       operationId: getOrderDocument
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -6453,7 +6453,7 @@ paths:
       tags:
         - Invoicing
       summary: Send a rejected invoice to the e-invoice network again (staff)
-      description: Sends the document again, with the same number and date. Allowed only for an invoice the network rejected as "never issued" (a fixable data problem); a rejection by the buyer is corrected through the billing address instead, and any other document answers 409 `ORDER_DOCUMENT_NOT_SENDABLE`. Needs `update:Order` and `display:Payment`. Safe to retry with an `Idempotency-Key`.
+      description: Sends the document again, with the same number and date. Allowed only for an invoice the network rejected as "never issued" (a fixable data problem); a rejection by the buyer is corrected through the billing address instead, and any other document answers 409 `ORDER_DOCUMENT_NOT_SENDABLE`. Needs `updateAll:Order` and `readAll:Payment`. Safe to retry with an `Idempotency-Key`.
       operationId: sendOrderDocument
       x-error-codes:
         "403":
@@ -6463,8 +6463,8 @@ paths:
           - ORDER_DOCUMENT_NOT_SENDABLE
       security:
         - bearerAuth:
-            - update:Order
-            - display:Payment
+            - updateAll:Order
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -6515,7 +6515,7 @@ paths:
       tags:
         - Invoicing
       summary: Download one credit note (PDF)
-      description: The frozen credit note `{creditNoteId}` of the order `{id}`, as a binary PDF. Refuses with `404` for a credit note that does not exist, belongs to another order, or sits on an order whose money the caller may not read (staff without `display:Payment`) — all indistinguishable on purpose.
+      description: The frozen credit note `{creditNoteId}` of the order `{id}`, as a binary PDF. Refuses with `404` for a credit note that does not exist, belongs to another order, or sits on an order whose money the caller may not read (staff without `readAll:Payment`) — all indistinguishable on purpose.
       operationId: getOrderCreditNote
       x-error-codes:
         "404":
@@ -6605,7 +6605,7 @@ paths:
         rule products and users follow.
 
         Each row carries `actions`: what the caller may do to that language. Only a
-        caller who holds `display:Locale` is answered outside the shared cache, so only
+        caller who holds `readAll:Locale` is answered outside the shared cache, so only
         such a caller gets a flag set to `true`; everyone else's answer is the cached one,
         with every flag `false`.
 
@@ -6855,7 +6855,7 @@ paths:
         answers: a merge of what the two tiers know about the tag.
 
         Answered under the same caller scoping as the list. A registered language that is
-        switched off is `404` to a visitor and shown to a holder of `display:Locale`; a
+        switched off is `404` to a visitor and shown to a holder of `readAll:Locale`; a
         language with only a deployed file is `200` with `source: static`, no `id` or
         timestamps (it has no row) and every `actions` flag `false`.
 
@@ -7198,7 +7198,7 @@ paths:
       description: |
         Switches a registered language off: it becomes invisible to every public route
         (never picked for a request, 404 on its dictionary, its entity text not served)
-        while staff holding `display:Locale` still see it. A language need not be switched
+        while staff holding `readAll:Locale` still see it. A language need not be switched
         off to be deleted: an active one deletes directly.
 
         Refuses with 409 `LOCALE_LANGUAGE_IS_FALLBACK` for the deployment's fallback
@@ -7289,7 +7289,7 @@ paths:
 
         404 for a language that does not exist in the dynamic tier, and equally for one
         that exists but is inactive — an inactive language is invisible to every public
-        route, which is the whole point of the flag. A caller holding `display:Locale`
+        route, which is the whole point of the flag. A caller holding `readAll:Locale`
         (staff, or an API key minted with it) is the exception: they get an inactive
         language's dictionary too, so a draft's interface strings can be read before it is
         switched on; the same caller previews its translated text on the reads that translate.
@@ -8205,7 +8205,7 @@ paths:
       tags:
         - Notes
       summary: List notes
-      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
+      description: Returns the caller's own notes, newest first by default. A caller holding `readAll:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
       operationId: listNotes
       security:
         - bearerAuth:
@@ -8415,7 +8415,7 @@ paths:
       tags:
         - Notes
       summary: Read a note
-      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
+      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `readAll:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
       operationId: getNoteById
       security:
         - {}
@@ -9450,7 +9450,7 @@ paths:
       summary: List orders (paginated)
       description: |
         Returns a paginated list of orders.
-        A caller holding `read:Order` alone sees their own orders, and the `userId` filter is ignored for them; `display:Order` reads every order and may narrow by `userId`.
+        A caller holding `read:Order` alone sees their own orders, and the `userId` filter is ignored for them; `readAll:Order` reads every order and may narrow by `userId`.
       operationId: listOrders
       security:
         - bearerAuth: []
@@ -9563,7 +9563,7 @@ paths:
       description: |-
         Creates a new order directly from the supplied payload, for the account named in `userId`. Raising one for oneself is allowed.
         An absent `userId` makes a walk-in order, for a buyer with no account (a counter sale, or money taken outside the app): it belongs to nobody's order list, the receipt goes to `email`, and its personal data follows the retention clock from the moment it is made. The line prices and stock hold are the same.
-        Staff may sell a hidden (`active: false`) or off-sale (`purchasable: false`) product by hand, as Solidus and Shopify draft orders allow; only a removed (soft-deleted) one is refused, with `409 ORDER_PRODUCT_UNAVAILABLE`. A product the caller may not read (hidden, to a role without `display:Product`) answers `404` like an unknown id, so an order never widens what the caller reads. Stock is held as at checkout (`409 ORDER_INSUFFICIENT_STOCK`).
+        Staff may sell a hidden (`active: false`) or off-sale (`purchasable: false`) product by hand, as Solidus and Shopify draft orders allow; only a removed (soft-deleted) one is refused, with `409 ORDER_PRODUCT_UNAVAILABLE`. A product the caller may not read (hidden, to a role without `readAll:Product`) answers `404` like an unknown id, so an order never widens what the caller reads. Stock is held as at checkout (`409 ORDER_INSUFFICIENT_STOCK`).
         A body is bounded twice. The schema caps it at 1000 lines of at most 999999 units (what the contract promises); a deployment may set a lower limit in `NODE_ADMIN_ORDER_MAX_LINES` and `NODE_ADMIN_ORDER_MAX_LINE_QUANTITY`, and a body over it answers `422` with `ORDER_LINE_LIMIT_EXCEEDED`.
       operationId: createOrder
       x-error-codes:
@@ -9785,7 +9785,7 @@ paths:
       summary: Search orders (DTO-friendly)
       description: |
         Searches and filters orders via a JSON request body. Functionally equivalent to `GET /orders`.
-        A caller holding `read:Order` alone sees their own orders, and the `userId` filter is ignored for them; `display:Order` reads every order and may narrow by `userId`.
+        A caller holding `read:Order` alone sees their own orders, and the `userId` filter is ignored for them; `readAll:Order` reads every order and may narrow by `userId`.
       operationId: searchOrders
       x-alias-of: listOrders
       security:
@@ -9899,7 +9899,7 @@ paths:
       operationId: replaceOrderById
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -9965,7 +9965,7 @@ paths:
       operationId: updateOrderById
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10044,7 +10044,7 @@ paths:
           - ORDER_NOT_CANCELED
       security:
         - bearerAuth:
-            - delete:Order
+            - deleteAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10091,7 +10091,7 @@ paths:
           - ORDER_NOT_DELETED
       security:
         - bearerAuth:
-            - delete:Order
+            - deleteAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10156,7 +10156,7 @@ paths:
       x-alias-of: deleteOrderById
       security:
         - bearerAuth:
-            - delete:Order
+            - deleteAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10193,7 +10193,7 @@ paths:
         - Orders
       summary: Cancel order
       description: |-
-        Cancels the order identified by `{id}` — the one order write a customer can make. Which statuses allow it is the caller's `Order.actions.cancel`; a customer may cancel while `pending` or `paid`, an operator one step further. Cancelling releases the order's held stock in every case. Whether the MONEY goes back is `refund`: a customer is always refunded and cannot waive it, an operator chooses. Later statuses need their own flow (a return). A customer can cancel only their own orders; an operator (a caller holding `update:Order`) can cancel anyone's, and must have proved themselves recently: a stale session answers `401 REAUTH_REQUIRED`, while the buyer's own cancel is never prompted. The check and the write are one atomic statement, so a cancel racing a status change resolves to exactly one winner.
+        Cancels the order identified by `{id}` — the one order write a customer can make. Which statuses allow it is the caller's `Order.actions.cancel`; a customer may cancel while `pending` or `paid`, an operator one step further. Cancelling releases the order's held stock in every case. Whether the MONEY goes back is `refund`: a customer is always refunded and cannot waive it, an operator chooses. Later statuses need their own flow (a return). A customer can cancel only their own orders; an operator (a caller holding `updateAll:Order`) can cancel anyone's, and must have proved themselves recently: a stale session answers `401 REAUTH_REQUIRED`, while the buyer's own cancel is never prompted. The check and the write are one atomic statement, so a cancel racing a status change resolves to exactly one winner.
         The refund of a paid order runs AFTER this answer, so a 200 does not say the money is back: follow it on the payment (`displayStatus` `refund_pending`, then `refunded`) and on `GET /payments/attention` (kinds `stale_refund`, `refused_refund`). A provider that refuses it leaves the refund open and retried; the cancel stays done.
       operationId: cancelOrderById
       x-error-codes:
@@ -10265,7 +10265,7 @@ paths:
       tags:
         - Orders
       summary: The order's timeline
-      description: "What happened to the order, a page at a time, newest first (a log, so no `sort`): status moves, payments and refunds, shipments, returns, documents, staff notes. Paged rather than capped: staff notes make a history grow without limit, and `meta.totalItems` counts the rows this caller may read. Every caller who may read the order may read this, but not the same rows. A caller holding `display:Order` sees every row, with the `actor` who made it and any `text` staff wrote. The buyer sees only the buyer-visible types and never an `actor`: a manual correction, a hold and a failed refund stay with staff."
+      description: "What happened to the order, a page at a time, newest first (a log, so no `sort`): status moves, payments and refunds, shipments, returns, documents, staff notes. Paged rather than capped: staff notes make a history grow without limit, and `meta.totalItems` counts the rows this caller may read. Every caller who may read the order may read this, but not the same rows. A caller holding `readAll:Order` sees every row, with the `actor` who made it and any `text` staff wrote. The buyer sees only the buyer-visible types and never an `actor`: a manual correction, a hold and a failed refund stay with staff."
       operationId: getOrderTimeline
       security:
         - bearerAuth: []
@@ -10316,7 +10316,7 @@ paths:
       tags:
         - Orders
       summary: Leave a staff note on an order
-      description: "Appends a `note_added` row to the order's timeline: a call, an agreement, anything staff want the next person to know. Needs `update:Order`. The row is staff-only (`audience: staff`): the buyer's timeline never shows it, but it is the buyer's data and so it is in their `POST /account/export`. The text is stored encrypted, unset when the order's personal data is erased and after `NODE_ORDER_EVENT_TEXT_RETENTION_DAYS`, and never written to the audit log (only its length is). Answers the entry, with the `Location` of its `DELETE`."
+      description: "Appends a `note_added` row to the order's timeline: a call, an agreement, anything staff want the next person to know. Needs `updateAll:Order`. The row is staff-only (`audience: staff`): the buyer's timeline never shows it, but it is the buyer's data and so it is in their `POST /account/export`. The text is stored encrypted, unset when the order's personal data is erased and after `NODE_ORDER_EVENT_TEXT_RETENTION_DAYS`, and never written to the audit log (only its length is). Answers the entry, with the `Location` of its `DELETE`."
       operationId: addOrderNote
       x-error-codes:
         "403":
@@ -10328,7 +10328,7 @@ paths:
           - IDEMPOTENCY_KEY_MISMATCH
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10391,11 +10391,11 @@ paths:
       tags:
         - Orders
       summary: Remove the text of a wrong staff note
-      description: "Unsets the text of one `note_added` row: the row stays in the timeline, without its text, so the history still shows that a note was written and withdrawn (GDPR Art. 16 and 17). Needs `update:Order`. An id that is not a note of this order is a 404. Writes an audit row with the note's length, never its text. A second call on the same note is a 404."
+      description: "Unsets the text of one `note_added` row: the row stays in the timeline, without its text, so the history still shows that a note was written and withdrawn (GDPR Art. 16 and 17). Needs `updateAll:Order`. An id that is not a note of this order is a 404. Writes an audit row with the note's length, never its text. A second call on the same note is a 404."
       operationId: deleteOrderNote
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10432,7 +10432,7 @@ paths:
       tags:
         - Orders
       summary: Correct where an unshipped order ships (staff)
-      description: "Replaces the order's shipping address, as staff do when a fulfillment order was held for `incorrect_address` and the buyer wrote back. Needs `update:Order`. Allowed while units remain to send (held and awaiting-stock ones included) and the order has a shipping address at all (`409 ORDER_ADDRESS_LOCKED` otherwise). A parcel already cut keeps the address it went to: each shipment stores its own `destination`. The country must be on the shop's ship-to list (`422 ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED`). Leaves a staff-only timeline row, `address_corrected`, and an audit row naming who changed it, never what it says. `OrderActions.correctAddress` says whether this would be accepted."
+      description: "Replaces the order's shipping address, as staff do when a fulfillment order was held for `incorrect_address` and the buyer wrote back. Needs `updateAll:Order`. Allowed while units remain to send (held and awaiting-stock ones included) and the order has a shipping address at all (`409 ORDER_ADDRESS_LOCKED` otherwise). A parcel already cut keeps the address it went to: each shipment stores its own `destination`. The country must be on the shop's ship-to list (`422 ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED`). Leaves a staff-only timeline row, `address_corrected`, and an audit row naming who changed it, never what it says. `OrderActions.correctAddress` says whether this would be accepted."
       operationId: correctOrderShippingAddress
       x-error-codes:
         "403":
@@ -10444,7 +10444,7 @@ paths:
           - ORDER_SHIP_TO_COUNTRY_NOT_SUPPORTED
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10502,7 +10502,7 @@ paths:
       tags:
         - Orders
       summary: Correct who the order is invoiced to (staff)
-      description: "Replaces the order's billing address, with an optional buyer VAT number, as staff do once the buyer wrote in that the name, address or VAT number on the invoice is wrong and the accountant agreed. Needs `update:Order`. The order already invoiced is not edited: an invoice is a frozen legal record, so `invoicing` cancels it with a credit note for what is still invoiced (`reason: correction`, no refund behind it) and issues a new invoice to the corrected buyer, both in one step and with no money moving (EU VAT Directive Art. 219). That happens a moment after this answers, off an outbox event; an order not invoiced yet has nothing to reissue, and its future invoice freezes the corrected address. An admin-created order that had no billing address gets one. The answer is `409 ORDER_BILLING_LOCKED` once retention has erased the order's personal data. Leaves a staff-only timeline row, `billing_corrected`, and an audit row naming who changed it, never what it says; the reissue leaves `invoice_corrected`. `OrderActions.correctBilling` says whether this would be accepted."
+      description: "Replaces the order's billing address, with an optional buyer VAT number, as staff do once the buyer wrote in that the name, address or VAT number on the invoice is wrong and the accountant agreed. Needs `updateAll:Order`. The order already invoiced is not edited: an invoice is a frozen legal record, so `invoicing` cancels it with a credit note for what is still invoiced (`reason: correction`, no refund behind it) and issues a new invoice to the corrected buyer, both in one step and with no money moving (EU VAT Directive Art. 219). That happens a moment after this answers, off an outbox event; an order not invoiced yet has nothing to reissue, and its future invoice freezes the corrected address. An admin-created order that had no billing address gets one. The answer is `409 ORDER_BILLING_LOCKED` once retention has erased the order's personal data. Leaves a staff-only timeline row, `billing_corrected`, and an audit row naming who changed it, never what it says; the reissue leaves `invoice_corrected`. `OrderActions.correctBilling` says whether this would be accepted."
       operationId: correctOrderBillingAddress
       x-error-codes:
         "403":
@@ -10512,7 +10512,7 @@ paths:
           - ORDER_BILLING_LOCKED
       security:
         - bearerAuth:
-            - update:Order
+            - updateAll:Order
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -10890,11 +10890,11 @@ paths:
       tags:
         - Payments
       summary: List payments (staff)
-      description: Every payment in the shop, newest first, for the staff Payments page. Needs `display:Payment`; the payer reads their own through `GET /orders/{id}/payments`. `displayStatus` filters by the label the page shows, and the server maps each label to the stored fields behind it. Each row carries its order's `orderNumber` and `email`, composed from `orders`. Each row carries `actions` for the caller, so a client never decides `refund` from the status; `actions.pay` is false on a list row (paying is the payer's own step, read on the order page). The provider references (`providerRef`, each refund's `providerRefundRef`) and a failed refund's `failureReason` are sent here and nowhere a payer reads.
+      description: Every payment in the shop, newest first, for the staff Payments page. Needs `readAll:Payment`; the payer reads their own through `GET /orders/{id}/payments`. `displayStatus` filters by the label the page shows, and the server maps each label to the stored fields behind it. Each row carries its order's `orderNumber` and `email`, composed from `orders`. Each row carries `actions` for the caller, so a client never decides `refund` from the status; `actions.pay` is false on a list row (paying is the payer's own step, read on the order page). The provider references (`providerRef`, each refund's `providerRefundRef`) and a failed refund's `failureReason` are sent here and nowhere a payer reads.
       operationId: listPayments
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -11108,7 +11108,7 @@ paths:
       x-alias-of: listPayments
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       requestBody:
         required: true
@@ -11165,11 +11165,11 @@ paths:
       tags:
         - Payments
       summary: List refunds (staff)
-      description: "One row per refund across every payment, newest first, for the Refunds tab. Read only: a refund is opened and settled through `POST /payments/{id}/refunds` and the cancel path. Needs `display:Payment`."
+      description: "One row per refund across every payment, newest first, for the Refunds tab. Read only: a refund is opened and settled through `POST /payments/{id}/refunds` and the cancel path. Needs `readAll:Payment`."
       operationId: listRefunds
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -11243,11 +11243,11 @@ paths:
       tags:
         - Payments
       summary: Payments that need a person, one kind at a time (staff)
-      description: "Only problems still recorded on a document, so a fixed one disappears. One page of the `kind` asked for, oldest first, with `meta.totalItems` that kind's total: refunds open past `NODE_PAYMENT_ATTENTION_MINUTES` (`stale_refund`); card refunds the provider refused for good (`refused_refund`: shown at once, the money has to go back another way); refunds the provider took back after settling them (`reversed_refund`); an open refund an outside refund left no room for (`refund_exceeds_remaining`); payments refunded past what was paid (`over_refunded`, until staff mark them reconciled with `POST /payments/{id}/reconcile`); refunds owed by hand on a `manual` payment (`manual_refund_owed`: the sweep never finishes those, so they show at any age); and disputes the shop has to answer (`dispute_needs_response`, with its deadline). A canceled order's refund is one of them, because its record opens before the provider is asked. `GET /payments/attention/counts` gives every kind's total in one read. An amount mismatch is not here: it is an audit row (`payment.amount_mismatch`), not stored state. Needs `display:Payment`."
+      description: "Only problems still recorded on a document, so a fixed one disappears. One page of the `kind` asked for, oldest first, with `meta.totalItems` that kind's total: refunds open past `NODE_PAYMENT_ATTENTION_MINUTES` (`stale_refund`); card refunds the provider refused for good (`refused_refund`: shown at once, the money has to go back another way); refunds the provider took back after settling them (`reversed_refund`); an open refund an outside refund left no room for (`refund_exceeds_remaining`); payments refunded past what was paid (`over_refunded`, until staff mark them reconciled with `POST /payments/{id}/reconcile`); refunds owed by hand on a `manual` payment (`manual_refund_owed`: the sweep never finishes those, so they show at any age); and disputes the shop has to answer (`dispute_needs_response`, with its deadline). A canceled order's refund is one of them, because its record opens before the provider is asked. `GET /payments/attention/counts` gives every kind's total in one read. An amount mismatch is not here: it is an audit row (`payment.amount_mismatch`), not stored state. Needs `readAll:Payment`."
       operationId: listPaymentAttention
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       parameters:
         - name: kind
@@ -11305,11 +11305,11 @@ paths:
       tags:
         - Payments
       summary: How many payments need a person, per kind (staff)
-      description: "One row per `PaymentAttentionKind`, every kind listed with a zero sent as zero: the kind picker's totals and the navigation badge, without loading a page of each. It counts what `GET /payments/attention` lists for the kind. Needs `display:Payment`."
+      description: "One row per `PaymentAttentionKind`, every kind listed with a zero sent as zero: the kind picker's totals and the navigation badge, without loading a page of each. It counts what `GET /payments/attention` lists for the kind. Needs `readAll:Payment`."
       operationId: countPaymentAttention
       security:
         - bearerAuth:
-            - display:Payment
+            - readAll:Payment
         - cookieAuth: []
       responses:
         "200":
@@ -11355,7 +11355,7 @@ paths:
       tags:
         - Payments
       summary: Mark a payment refunded past what was paid as reconciled (staff)
-      description: "Staff have looked at a payment whose refunds add up to more than was paid (`over_refunded` on `GET /payments/attention`) and know why, a refund made in the provider's dashboard beside one recorded here, say. Nothing is refunded or taken back: the stamp records who, when, the excess it covered and why (the `reason` goes to the audit row `payment.reconciled`), and the payment leaves the attention list. If a later refund grows the excess past the one covered, the payment returns to the list. Answers 409 `PAYMENT_NOT_RECONCILABLE` when the payment is not refunded past what was paid, or is already reconciled at its current excess. Needs `update:Payment`."
+      description: "Staff have looked at a payment whose refunds add up to more than was paid (`over_refunded` on `GET /payments/attention`) and know why, a refund made in the provider's dashboard beside one recorded here, say. Nothing is refunded or taken back: the stamp records who, when, the excess it covered and why (the `reason` goes to the audit row `payment.reconciled`), and the payment leaves the attention list. If a later refund grows the excess past the one covered, the payment returns to the list. Answers 409 `PAYMENT_NOT_RECONCILABLE` when the payment is not refunded past what was paid, or is already reconciled at its current excess. Needs `updateAll:Payment`."
       operationId: reconcilePayment
       x-error-codes:
         "403":
@@ -11365,7 +11365,7 @@ paths:
           - PAYMENT_NOT_RECONCILABLE
       security:
         - bearerAuth:
-            - update:Payment
+            - updateAll:Payment
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -11426,7 +11426,7 @@ paths:
       summary: Refund a payment
       description: |-
         Returns money without touching the order's status — the operator action for a goodwill refund, and the second half of "cancel and refund" when a client sends both. Needs `create:Refund`. Refunding one's own order is allowed and the audit row is flagged `ownOrder` (`GET /audit?flag=ownOrder`). Without a body it returns everything still refundable; with an `amount` it returns that part, and the payment stays `succeeded` until the parts add up to what was paid. Each call is one `Refund` record on the payment. Answers 201 with the new `Refund` record and its address in `Location`; read the payment again (`GET /payments/{id}`) for the running total. The reservation of the amount is conditional on the payment still having that much left, so a double submit cannot return the money twice — the second call answers 409 (nothing left to refund) or 422 (asks for more than is left). A refund still open counts against what is left, so a second partial refund beside it is allowed while money remains.
-        The 201 is the answer for every outcome of the record the request wrote; its `status` carries the result. `succeeded`: the money is back. `failed`: the provider refused, the record is kept and counts against what is left, and it is either retried by the refund sweep or, when `actions.settleRefundByHand` lists it, final and waiting for the money to be returned another way. `pending`: hand-paid money waiting for an operator. A refusal is never a 5xx. The reason of a refusal (`failureReason`) is sent to `display:Payment` callers only.
+        The 201 is the answer for every outcome of the record the request wrote; its `status` carries the result. `succeeded`: the money is back. `failed`: the provider refused, the record is kept and counts against what is left, and it is either retried by the refund sweep or, when `actions.settleRefundByHand` lists it, final and waiting for the money to be returned another way. `pending`: hand-paid money waiting for an operator. A refusal is never a 5xx. The reason of a refusal (`failureReason`) is sent to `readAll:Payment` callers only.
         On a hand-paid payment (cash, a transfer) the record is only OPENED: it stays `pending` and the payment's `actions.settleRefundByHand` lists it, because nobody here can tell the money went back. `POST /payments/{id}/refunds/{refundId}/settle` is what confirms it.
         With `paidOutside` the staff member says the money was already given back outside the application (cash at the counter, a bank transfer). That is the one way to refund a payment without sending anything to its provider, on a card payment or a hand-paid one: the 201 is a `succeeded` record with `settledByHand`, opened and settled in one step, so the credit note, the order's state and the buyer's mail follow as for any refund and no provider is asked. It is staff's word and is not policed: a refund goes back by the buyer's own means of payment unless they agreed otherwise (Directive 2011/83/EU Art. 13(1)). The same checks apply (amount, an open dispute, what is left). The audit row is `admin.payment.refund_settled_by_hand`.
         There is no list at this path: a payment's refunds are listed by `GET /payments/{id}` (`refunds`), and one by `GET /payments/{id}/refunds/{refundId}`.
@@ -11568,7 +11568,7 @@ paths:
       tags:
         - Payments
       summary: Get a refund
-      description: "One refund record of a payment, which is where `Location` points after `POST /payments/{id}/refunds`. Scoped like `GET /payments/{id}`: the payer's own, or any with `display:Payment`; another account's payment, or a record the payment does not hold, is the same 404. The provider's refund id and a failed refund's `failureReason` are sent to `display:Payment` callers only."
+      description: "One refund record of a payment, which is where `Location` points after `POST /payments/{id}/refunds`. Scoped like `GET /payments/{id}`: the payer's own, or any with `readAll:Payment`; another account's payment, or a record the payment does not hold, is the same 404. The provider's refund id and a failed refund's `failureReason` are sent to `readAll:Payment` callers only."
       operationId: getRefund
       security:
         - bearerAuth: []
@@ -11781,7 +11781,7 @@ paths:
       tags:
         - Payments
       summary: List the payments of an order
-      description: "The payment record of one of the caller's orders, so a reload mid-flow finds the intent and its status again. Unpaged: an order has one payment row, so `items` holds none or one, like `GET /orders/{id}/credit-notes`. No payment started yet is `{ \"items\": [] }`, not a 404: absence is an answer, and the client starts the flow with `POST /payments`. `404` only for an order the caller cannot see. A caller holding `display:Payment` reads anyone's."
+      description: "The payment record of one of the caller's orders, so a reload mid-flow finds the intent and its status again. Unpaged: an order has one payment row, so `items` holds none or one, like `GET /orders/{id}/credit-notes`. No payment started yet is `{ \"items\": [] }`, not a 404: absence is an answer, and the client starts the flow with `POST /payments`. `404` only for an order the caller cannot see. A caller holding `readAll:Payment` reads anyone's."
       operationId: listOrderPayments
       security:
         - bearerAuth: []
@@ -11930,7 +11930,7 @@ paths:
       tags:
         - Payments
       summary: Get a payment
-      description: One payment by its own id, which is where `Location` points after `POST /payments`. The payer reads their own; a caller holding `display:Payment` reads anyone's. Another account's payment is the same 404 as a missing one. The provider's `clientSecret` is never part of a read, only of the answer to `POST /payments`.
+      description: One payment by its own id, which is where `Location` points after `POST /payments`. The payer reads their own; a caller holding `readAll:Payment` reads anyone's. Another account's payment is the same 404 as a missing one. The provider's `clientSecret` is never part of a read, only of the answer to `POST /payments`.
       operationId: getPayment
       security:
         - bearerAuth: []
@@ -12178,7 +12178,7 @@ paths:
       tags:
         - Products
       summary: List products (paginated)
-      description: Returns a paginated list of products. Staff holding `display:Locale` may preview a draft language here (see the API description's Language paragraph); that answer is never cached. Each row's `actions` is all `false` for a caller answered from the shared cache; only a caller who sees more than a guest gets a `true`.
+      description: Returns a paginated list of products. Staff holding `readAll:Locale` may preview a draft language here (see the API description's Language paragraph); that answer is never cached. Each row's `actions` is all `false` for a caller answered from the shared cache; only a caller who sees more than a guest gets a `true`.
       operationId: listProducts
       security:
         - {}
@@ -12468,7 +12468,7 @@ paths:
       tags:
         - Products
       summary: Product details
-      description: "Returns the full details of the product identified by `{id}`. Functionally equivalent to `GET /products?id={id}`. `title` and `description` are always resolved to one language. A caller holding `read:Translation` also gets `translations`, every other language the product has a row for (drafts included), and `source`, the stored default-language text, for the editor's form: what the caller may see shapes the body, there is no separate staff URL. Staff holding `display:Locale` may preview a draft language here (see the API description's Language paragraph). A body that differs by caller is never served from, or stored in, the shared cache."
+      description: "Returns the full details of the product identified by `{id}`. Functionally equivalent to `GET /products?id={id}`. `title` and `description` are always resolved to one language. A caller holding `read:Translation` also gets `translations`, every other language the product has a row for (drafts included), and `source`, the stored default-language text, for the editor's form: what the caller may see shapes the body, there is no separate staff URL. Staff holding `readAll:Locale` may preview a draft language here (see the API description's Language paragraph). A body that differs by caller is never served from, or stored in, the shared cache."
       operationId: getProductById
       security:
         - {}
@@ -12860,7 +12860,7 @@ paths:
       tags:
         - Products
       summary: Search products (DTO-friendly)
-      description: Searches and filters products via a JSON request body. Functionally equivalent to `GET /products` with query parameters. Staff holding `display:Locale` may preview a draft language here (see the API description's Language paragraph); that answer is never cached.
+      description: Searches and filters products via a JSON request body. Functionally equivalent to `GET /products` with query parameters. Staff holding `readAll:Locale` may preview a draft language here (see the API description's Language paragraph); that answer is never cached.
       operationId: searchProducts
       security:
         - {}
@@ -12996,7 +12996,7 @@ paths:
         Always answers a `Return` (201, with `Location`); where the goods are decides what it is. Once they have shipped, a withdrawal is born `approved` and any other reason waits for staff. Before dispatch there is nothing to send back, so a withdrawal cancels the order — what is left of the payment is refunded, stock released — and the `Return` is born `closed`: `reason: withdrawal`, no `lines`, `refundAmount` what the payment still had to give back when it was recorded (the order's money less any refund already asked and any chargeback the bank kept, never below zero; zero when nothing was paid). Either way the customer gets an acknowledgement email carrying the exact date and time, and `Return.orderId` is where the client reloads the order from. `Order.actions.withdraw` says whether the button is offered; the client never counts the days.
         `kind: cancellation` cancels what has not shipped yet — the remainder of ONE fulfillment order (`fulfillmentOrderId`) once something has shipped from the order. It is born `closed`, its `lines` are the remainder, and the refund of those lines follows (plus the delivery when it takes the last unit of the order). The buyer uses it as part of their withdrawal, and names `reason: withdrawal`; staff may use it too (out of stock for good), name any other reason, and need `create:Refund` — the refund key, `stepUp: critical`. A staff cancellation asks a fresh session; the buyer's own withdrawal never does. `GET /returns/options` says what each door would take and refund, and whether this caller may use it (`cancel`).
         A return answers for goods that left (`kind: return`, the default). The order's buyer opens one for any reason whose deadline is open. Staff holding `update:Return` open one on a buyer's behalf, the way a phone call or an email asks for it: it is born `approved`, opening it IS the decision, and the buyer is told where to send the goods. Staff are not stopped by the deadline or by goods Art. 16 excludes for the shop's own reasons (`defective`, `wrong_item`, `other`): what they waived is recorded on the return, in `policyExceptions`. `requestedAt` says when the buyer asked (default now, never in the future, never before the order existed); the deadline is judged on it.
-        Staff can also record a withdrawal the buyer stated outside the shop: `reason: withdrawal` with `requestedAt` (when the buyer sent it, Art. 11(2)) and `statedVia` (`phone`, `email`, `letter`, `other`), both required. The withdrawal keeps its legal window, judged on `requestedAt`, and its Art. 16 exclusion. It does everything the buyer's own withdrawal does, and the customer is told when they stated it and when the shop recorded it. Shipped goods need `update:Return`; before dispatch the order is canceled and refunded, which needs `create:Refund` (money out) and `update:Order` (the cancel); a remainder cancel needs `create:Refund`. Any request carrying `statedVia` asks a fresh session: the record is a legal act, and the check fails closed. The buyer sends neither `requestedAt` nor `statedVia` (422): the server sets them. Sending `Idempotency-Key` makes a retry safe.
+        Staff can also record a withdrawal the buyer stated outside the shop: `reason: withdrawal` with `requestedAt` (when the buyer sent it, Art. 11(2)) and `statedVia` (`phone`, `email`, `letter`, `other`), both required. The withdrawal keeps its legal window, judged on `requestedAt`, and its Art. 16 exclusion. It does everything the buyer's own withdrawal does, and the customer is told when they stated it and when the shop recorded it. Shipped goods need `update:Return`; before dispatch the order is canceled and refunded, which needs `create:Refund` (money out) and `updateAll:Order` (the cancel); a remainder cancel needs `create:Refund`. Any request carrying `statedVia` asks a fresh session: the record is a legal act, and the check fails closed. The buyer sends neither `requestedAt` nor `statedVia` (422): the server sets them. Sending `Idempotency-Key` makes a retry safe.
       operationId: createReturn
       x-error-codes:
         "401":
@@ -22068,7 +22068,7 @@ components:
           type: string
           minLength: 1
           maxLength: 120
-          description: A bank transaction id, a receipt number — whatever ties the refund to the money. Staff only (`display:Payment`), like `providerRefundRef`.
+          description: A bank transaction id, a receipt number — whatever ties the refund to the money. Staff only (`readAll:Payment`), like `providerRefundRef`.
     RefundFailureReason:
       type: string
       enum:
@@ -22096,7 +22096,7 @@ components:
         - status
         - reason
         - createdAt
-      description: One attempt to give money back — a record per attempt, not a field on the payment. The idempotency key is stored but never published. The provider's refund id and a failed refund's `failureReason` go to staff only (`display:Payment`); the provider's own error wording stays in the logs.
+      description: One attempt to give money back — a record per attempt, not a field on the payment. The idempotency key is stored but never published. The provider's refund id and a failed refund's `failureReason` go to staff only (`readAll:Payment`); the provider's own error wording stays in the logs.
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -22130,7 +22130,7 @@ components:
           description: Present when staff recorded the refund as already paid outside the application (`POST /payments/{id}/refunds` with `paidOutside`, or a return received that way). The `reference` inside is staff only.
         failureReason:
           $ref: "#/components/schemas/RefundFailureReason"
-          description: Staff only (`display:Payment`).
+          description: Staff only (`readAll:Payment`).
         owedAnotherWay:
           type: boolean
           description: '`true` while this refund is open and the money cannot go back to the card: the provider refused it for good, or took it back after settling it. The buyer is emailed to agree how they would like to receive it, at no cost to them (Consumer Rights Directive Art. 13(1)), and the order page says so instead of "retried automatically". Carries no reason: that stays staff-only. Absent otherwise.'
@@ -23459,10 +23459,10 @@ components:
             - delivered
         correctAddress:
           type: boolean
-          description: "Whether `PUT /orders/{id}/shipping-address` would be accepted for this caller: they hold `update:Order`, the order has a shipping address, and units remain to send."
+          description: "Whether `PUT /orders/{id}/shipping-address` would be accepted for this caller: they hold `updateAll:Order`, the order has a shipping address, and units remain to send."
         correctBilling:
           type: boolean
-          description: "Whether `PUT /orders/{id}/billing-address` would be accepted for this caller: they hold `update:Order` and retention has not erased the order's personal data. Offered at any status: an unpaid order has no invoice yet, a paid one gets it cancelled and reissued."
+          description: "Whether `PUT /orders/{id}/billing-address` would be accepted for this caller: they hold `updateAll:Order` and retention has not erased the order's personal data. Offered at any status: an unpaid order has no invoice yet, a paid one gets it cancelled and reissued."
         withdraw:
           type: boolean
           description: "Whether the \"withdraw from contract here\" button is offered — EU Consumer Rights Directive Art. 11a. `true` for the order's own buyer while the order is withdrawable (paid or awaiting payment, in the shop's hands or on its way, or delivered) and the withdrawal window has not closed. Always `false` for anyone else, an operator included: the right is the consumer's. The client never counts the days — the server says when. Made with `POST /returns` and `reason: withdrawal`. A mixed order is not a reason to hide it: before dispatch the withdrawal takes the eligible goods (the whole order while it is unpaid or paid, or once no made-to-order group is still live; only the eligible shipment groups once it is `processing` with a made-to-order group live); only an order made wholly of excluded goods is blocked."
@@ -23471,13 +23471,13 @@ components:
           description: Why `withdraw` is `false`, for the order's own buyer on an order that is otherwise withdrawable. Absent when `withdraw` is `true`, for anyone who is not the buyer, and for an order whose status offers no withdrawal (canceled). A client shows the button disabled with this reason rather than hiding it.
         delete:
           type: boolean
-          description: "Whether `DELETE /orders/{id}` would be accepted for this caller: the caller holds `delete:Order`, the order is `canceled` and not already hidden."
+          description: "Whether `DELETE /orders/{id}` would be accepted for this caller: the caller holds `deleteAll:Order`, the order is `canceled` and not already hidden."
         hardDelete:
           type: boolean
-          description: "Whether `DELETE /orders/{id}?hardDelete=true` would be accepted for this caller: the caller holds `delete:Order`, and the order is `canceled`, was never paid (a paid order's invoice must survive it) and holds no money recorded after the cancel (a late payment and its refund still point at it)."
+          description: "Whether `DELETE /orders/{id}?hardDelete=true` would be accepted for this caller: the caller holds `deleteAll:Order`, and the order is `canceled`, was never paid (a paid order's invoice must survive it) and holds no money recorded after the cancel (a late payment and its refund still point at it)."
         restore:
           type: boolean
-          description: "Whether `POST /orders/{id}/restore` would be accepted for this caller: the caller holds `delete:Order` and the order is soft-deleted (`deletedAt` is set)."
+          description: "Whether `POST /orders/{id}/restore` would be accepted for this caller: the caller holds `deleteAll:Order` and the order is soft-deleted (`deletedAt` is set)."
         invoice:
           type: boolean
           description: Whether `GET /orders/{id}/invoice` would answer a PDF rather than a 404 — `true` once the order has been invoiced (its `pending → paid` transition landed), regardless of anything that happened to it since. A gap between this and the actual download is possible but rare, the same "gaps are acceptable" policy `orderNumber` already lives under — see `docs/modules/invoicing.md`.
@@ -26754,7 +26754,7 @@ components:
           description: "Whether `POST /payments/{id}/refunds/sync` would do something: the caller holds `create:Refund`, the payment is `succeeded` and went through a provider that can be asked. It re-reads the provider's refunds, which is how a refund made in the provider's dashboard that the app missed gets recorded."
         reconcile:
           type: boolean
-          description: "Whether `POST /payments/{id}/reconcile` would be accepted: the caller holds `update:Payment` and the payment is refunded past what was paid by more than staff already marked reconciled."
+          description: "Whether `POST /payments/{id}/reconcile` would be accepted: the caller holds `updateAll:Payment` and the payment is refunded past what was paid by more than staff already marked reconciled."
         recordLateTransfer:
           type: boolean
           description: "Whether `POST /orders/{id}/payments` would record a late transfer on this payment: the order was canceled with this bank-transfer payment closed, the order can no longer be paid, and the caller holds `create:Payment`. The money is recorded and owed straight back. `Order.actions.recordPayment` is false here, because the order cannot see its payment. False on a list row (`GET /payments`), where no order is read."
@@ -26812,10 +26812,10 @@ components:
         goodwillVatUntil:
           type: string
           format: date
-          description: "The last day, in the shop's time zone, on which a goodwill refund of this payment still carries its VAT back: the day the money was received plus the country's window. Past it a refund is still allowed, with a warning. Sent only to a caller holding `display:Payment`; absent when the country has no window or the money was not received yet."
+          description: "The last day, in the shop's time zone, on which a goodwill refund of this payment still carries its VAT back: the day the money was received plus the country's window. Past it a refund is still allowed, with a warning. Sent only to a caller holding `readAll:Payment`; absent when the country has no window or the money was not received yet."
         providerRef:
           type: string
-          description: The provider's own id for the payment intent (Stripe's `pi_…`). Sent only to a caller holding `display:Payment`, so support can look the payment up at the provider; never to the payer. Absent on a `manual` payment.
+          description: The provider's own id for the payment intent (Stripe's `pi_…`). Sent only to a caller holding `readAll:Payment`, so support can look the payment up at the provider; never to the payer. Absent on a `manual` payment.
         orderNumber:
           type: string
           description: The order's number. Present on `GET /payments` rows only.
@@ -26852,7 +26852,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Dispute"
-          description: "Disputes the buyer's bank opened on this card payment, oldest first. Sent only to a caller holding `display:Payment`. A payment with none omits the field. An open chargeback blocks refunds (`actions.refund` is false and the refund door answers 409 `PAYMENT_DISPUTED`); a lost one shrinks what is left to refund by its amount, unless it is in another currency than the payment, which never does (staff check it). `displayStatus` does not change: a dispute is a separate fact."
+          description: "Disputes the buyer's bank opened on this card payment, oldest first. Sent only to a caller holding `readAll:Payment`. A payment with none omits the field. An open chargeback blocks refunds (`actions.refund` is false and the refund door answers 409 `PAYMENT_DISPUTED`); a lost one shrinks what is left to refund by its amount, unless it is in another currency than the payment, which never does (staff check it). `displayStatus` does not change: a dispute is a separate fact."
         reconciledAt:
           type: string
           format: date-time
@@ -26970,7 +26970,7 @@ components:
           type: string
         failureReason:
           $ref: "#/components/schemas/RefundFailureReason"
-          description: Staff only (`display:Payment`).
+          description: Staff only (`readAll:Payment`).
         settledAt:
           type: string
           format: date-time
@@ -27046,7 +27046,7 @@ components:
           $ref: "#/components/schemas/CurrencyCode"
         failureReason:
           $ref: "#/components/schemas/RefundFailureReason"
-          description: Staff only (`display:Payment`).
+          description: Staff only (`readAll:Payment`).
         since:
           type: string
           format: date-time
@@ -27290,7 +27290,7 @@ components:
         - delete
         - restore
         - hardDelete
-      description: "What THIS caller may do to THIS product right now, so a client never restates the rules. A caller answered from the cache shared with every guest gets every flag `false`: only a caller who sees more than a guest (`display:Product`) is answered fresh, and only they can read a `true`."
+      description: "What THIS caller may do to THIS product right now, so a client never restates the rules. A caller answered from the cache shared with every guest gets every flag `false`: only a caller who sees more than a guest (`readAll:Product`) is answered fresh, and only they can read a `true`."
       properties:
         update:
           type: boolean
@@ -28603,11 +28603,11 @@ components:
         salesOrders:
           type: integer
           minimum: 0
-          description: Orders with `fulfillmentStatus=awaiting_shipment`, live — the list that value opens. Needs `display:Order`.
+          description: Orders with `fulfillmentStatus=awaiting_shipment`, live — the list that value opens. Needs `readAll:Order`.
         salesPayments:
           type: integer
           minimum: 0
-          description: "The rows `GET /payments/attention` lists, every kind together (the sum of `GET /payments/attention/counts`). Transfers still awaited are not counted: the buyer acts there. Needs `display:Payment`."
+          description: "The rows `GET /payments/attention` lists, every kind together (the sum of `GET /payments/attention/counts`). Transfers still awaited are not counted: the buyer acts there. Needs `readAll:Payment`."
         returns:
           type: integer
           minimum: 0
@@ -28615,7 +28615,7 @@ components:
         salesPreorders:
           type: integer
           minimum: 0
-          description: Preorder fulfillment orders past their expected date (`late=true`). Needs `display:Order`.
+          description: Preorder fulfillment orders past their expected date (`late=true`). Needs `readAll:Order`.
         inventory:
           type: integer
           minimum: 0

@@ -15,10 +15,10 @@ export default {
  * a "show older" button for the rest. The server decides
  * which rows the caller may read — staff get every one with the actor and any text they wrote, the
  * buyer only the buyer-visible ones and never an actor — so this component filters nothing. Staff
- * (`display:Order`) additionally get a badge on the rows the buyer cannot see. The text of each
+ * (`readAll:Order`) additionally get a badge on the rows the buyer cannot see. The text of each
  * line is `describeTimelineEntry`'s, built from the row's ids and codes. A row done by the order's
  * own buyer carries an "own order" chip for staff, so a review sees a staff member handling their own
- * order's money at a glance. Holders of `update:Order` also get a box to leave a staff note, which
+ * order's money at a glance. Holders of `updateAll:Order` also get a box to leave a staff note, which
  * the server keeps staff-only and encrypted; the history reads again once it is saved. The same
  * holders can remove the text of a note that still has some: the row stays, without it.
  */
@@ -306,7 +306,7 @@ watch(() => [props.orderId, props.refreshKey], load, { immediate: true });
             {{ t('order-timeline.title') }}
         </h2>
         <form
-            v-if="session.can('update', 'Order')"
+            v-if="session.can('updateAll', 'Order')"
             class="flex flex-col gap-2"
             novalidate
             data-test="order-timeline-note-form"
@@ -358,7 +358,7 @@ watch(() => [props.orderId, props.refreshKey], load, { immediate: true });
                 <div class="flex flex-wrap items-center gap-2">
                     <strong data-test="order-timeline-title">{{ line.title }}</strong>
                     <v-chip
-                        v-if="session.can('display', 'Order') && entry.audience === 'staff'"
+                        v-if="session.can('readAll', 'Order') && entry.audience === 'staff'"
                         size="x-small"
                         variant="tonal"
                         color="warning"
@@ -368,7 +368,7 @@ watch(() => [props.orderId, props.refreshKey], load, { immediate: true });
                         {{ t('order-timeline.badge-staff-only') }}
                     </v-chip>
                     <v-chip
-                        v-if="session.can('display', 'Order') && isByBuyer(entry)"
+                        v-if="session.can('readAll', 'Order') && isByBuyer(entry)"
                         size="x-small"
                         variant="tonal"
                         color="info"
@@ -384,7 +384,7 @@ watch(() => [props.orderId, props.refreshKey], load, { immediate: true });
                     {{ t('order-timeline.label-text', { text }) }}
                 </span>
                 <div
-                    v-if="entry.type === 'note_added' && text && session.can('update', 'Order')"
+                    v-if="entry.type === 'note_added' && text && session.can('updateAll', 'Order')"
                     class="flex flex-col gap-1"
                 >
                     <div>

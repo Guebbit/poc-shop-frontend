@@ -83,7 +83,7 @@ server's message; only a human click sends again, with a new key.
 
 ## The preorder board
 
-`/sales/preorders`, in the Sales menu group, for anyone holding `display:Order` (the same audience
+`/sales/preorders`, in the Sales menu group, for anyone holding `readAll:Order` (the same audience
 as the orders it lists). Two tabs, kept in `?tab=`; the product the second tab is narrowed to in
 `?productId=`.
 
