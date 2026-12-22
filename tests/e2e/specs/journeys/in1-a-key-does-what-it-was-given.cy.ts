@@ -7,7 +7,7 @@
  *
  * The key holds `read:WebhookSubscription`: a read a guest cannot make, so "it works" proves the key was
  * recognised, and the write is refused for want of `create:WebhookSubscription`, not for want of a login.
- * (`display:Product` would prove less: `GET /products/:id` narrows by `request.caller`, which a key
+ * (`readAll:Product` would prove less: `GET /products/:id` narrows by `request.caller`, which a key
  * sets, but a published product reads the same for a guest.)
  *
  * The dialog also shows a curl line that tries the key on `GET /locales`. The journey parses it (the

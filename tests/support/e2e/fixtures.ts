@@ -214,11 +214,11 @@ Cypress.Commands.add('seedNoteTranslations', (id: string, titles: Record<string,
 Cypress.Commands.add('mintApiKey', (overrides: Record<string, unknown> = {}) =>
     adminApi<ApiKeyLike>('/api-keys', 'POST', {
         /**
-         * Unique per test; `display:Locale` is a real declared tenant key — an invented
+         * Unique per test; `readAll:Locale` is a real declared tenant key — an invented
          * string, or a rule the minter lacks, is a 422, mint's own floor.
          */
         name: `e2e ${asStub<CypressWithRunnableState>(Cypress).state('runnable').id}`,
-        permissions: ['display:Locale'],
+        permissions: ['readAll:Locale'],
         // Every key expires, at most a year ahead — the mint refuses a request without one.
         expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
         ...overrides

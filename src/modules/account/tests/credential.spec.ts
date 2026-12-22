@@ -312,31 +312,31 @@ describe('loadViewer', () => {
 
     /**
      * The staff action is its own rule: an own-rows `read` answers `can('read')` and not
-     * `can('display')`, and the staff `display` arrives with the `read` it implies, which the
+     * `can('readAll')`, and the staff `readAll` arrives with the `read` it implies, which the
      * server emits beside it.
      */
     it.each([
         [
-            'an own-rows read answers read, not display',
+            'an own-rows read answers read, not readAll',
             [['read', 'Note', { userId: 'u1', tenantId: 't1' }]],
-            { read: true, display: false }
+            { read: true, readAll: false }
         ],
         [
-            'a staff display (with its implied read) answers both',
+            'a staff readAll (with its implied read) answers both',
             [
-                ['display', 'Note', { tenantId: 't1' }],
+                ['readAll', 'Note', { tenantId: 't1' }],
                 ['read', 'Note', { tenantId: 't1' }]
             ],
-            { read: true, display: true }
+            { read: true, readAll: true }
         ],
-        ['no rule at all', [], { read: false, display: false }]
+        ['no rule at all', [], { read: false, readAll: false }]
     ] as const)('staff action: %s', (_name, rules, expected) => {
         signedIn();
         useSessionStore().setAbilities({ tenant: rules.map((rule) => [...rule]), platform: [] });
 
         expect({
             read: useSessionStore().can('read', 'Note'),
-            display: useSessionStore().can('display', 'Note')
+            readAll: useSessionStore().can('readAll', 'Note')
         }).toEqual(expected);
     });
 

@@ -25,7 +25,7 @@ info:
     copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
     language of the path in `Content-Language`. A refusal on those routes is still translated,
     so it carries both.
-    One exception, for staff: a caller allowed to read draft languages (`display:Locale`) whose
+    One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose
     FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
     translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
     answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
@@ -3133,7 +3133,7 @@ paths:
         rule products and users follow.
 
         Each row carries `actions`: what the caller may do to that language. Only a
-        caller who holds `display:Locale` is answered outside the shared cache, so only
+        caller who holds `readAll:Locale` is answered outside the shared cache, so only
         such a caller gets a flag set to `true`; everyone else's answer is the cached one,
         with every flag `false`.
 
@@ -3383,7 +3383,7 @@ paths:
         answers: a merge of what the two tiers know about the tag.
 
         Answered under the same caller scoping as the list. A registered language that is
-        switched off is `404` to a visitor and shown to a holder of `display:Locale`; a
+        switched off is `404` to a visitor and shown to a holder of `readAll:Locale`; a
         language with only a deployed file is `200` with `source: static`, no `id` or
         timestamps (it has no row) and every `actions` flag `false`.
 
@@ -3726,7 +3726,7 @@ paths:
       description: |
         Switches a registered language off: it becomes invisible to every public route
         (never picked for a request, 404 on its dictionary, its entity text not served)
-        while staff holding `display:Locale` still see it. A language need not be switched
+        while staff holding `readAll:Locale` still see it. A language need not be switched
         off to be deleted: an active one deletes directly.
 
         Refuses with 409 `LOCALE_LANGUAGE_IS_FALLBACK` for the deployment's fallback
@@ -3817,7 +3817,7 @@ paths:
 
         404 for a language that does not exist in the dynamic tier, and equally for one
         that exists but is inactive — an inactive language is invisible to every public
-        route, which is the whole point of the flag. A caller holding `display:Locale`
+        route, which is the whole point of the flag. A caller holding `readAll:Locale`
         (staff, or an API key minted with it) is the exception: they get an inactive
         language's dictionary too, so a draft's interface strings can be read before it is
         switched on; the same caller previews its translated text on the reads that translate.
@@ -4733,7 +4733,7 @@ paths:
       tags:
         - Notes
       summary: List notes
-      description: Returns the caller's own notes, newest first by default. A caller holding `display:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
+      description: Returns the caller's own notes, newest first by default. A caller holding `readAll:Note` sees everyone's. `text` matches a note's title and body, and its title in the request's language.
       operationId: listNotes
       security:
         - bearerAuth:
@@ -4943,7 +4943,7 @@ paths:
       tags:
         - Notes
       summary: Read a note
-      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `display:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
+      description: Returns one note, scoped by the caller as any module's by-id read is. A `published` note is open to anyone, signed in or not. The owner also reads their own drafts and archived ones, and a caller holding `readAll:Note` reads any. Everything else answers `404`, never `403`, so an id reveals nothing about who owns it or whether a draft exists. The answer varies by caller and language, so it is never shared-cached.
       operationId: getNoteById
       security:
         - {}

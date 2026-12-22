@@ -8,7 +8,7 @@ import type { RoutePermission } from '@/app/guards/authentications';
 
 describe('RoutePermission', () => {
     it('accepts a declared pair and refuses an undeclared one', () => {
-        const declared: RoutePermission = ['display', 'Note'];
+        const declared: RoutePermission = ['readAll', 'Note'];
         // @ts-expect-error -- `ban` is not an action any rule carries on `Note`
         const wrongAction: RoutePermission = ['ban', 'Note'];
         // @ts-expect-error -- `Noet` is not a declared subject
