@@ -25,8 +25,14 @@ const DAY_MS = 24 * HOUR_MS;
 /** The shapes a secret would take as a key name: none of them may appear anywhere in the export. */
 const SECRET_KEY = /password|token|secret|hash/i;
 
+/** The one key that names a list of the person's own tokens (never their secrets), so the pattern above must let it by. */
+const TOKEN_LIST_KEY = 'personalTokens';
+
 /** A signed token's shape (three base64url parts, the first starting `eyJ`), wherever it sits. */
 const SIGNED_TOKEN = /eyJ(?:[\w-]+\.){2}[\w-]+/;
+
+/** An API key's or a personal token's whole secret (`sk_` or `pat_`, 8, `_`, 43), wherever it sits: only the public name may be in an export. */
+const CREDENTIAL_SECRET = /(?:sk|pat)_[\w-]{8}_[\w-]{43}/;
 
 /** What the download sends: the export document itself, with no envelope around it. */
 interface ExportData {
@@ -115,8 +121,11 @@ describe('AC6 · Give me my data', () => {
                 );
 
                 cy.step('it carries no password, token or secret, under any key');
-                expect(keysOf(data).filter((key) => SECRET_KEY.test(key))).to.deep.equal([]);
+                expect(
+                    keysOf(data).filter((key) => key !== TOKEN_LIST_KEY && SECRET_KEY.test(key))
+                ).to.deep.equal([]);
                 expect(JSON.stringify(data)).not.to.match(SIGNED_TOKEN);
+                expect(JSON.stringify(data)).not.to.match(CREDENTIAL_SECRET);
 
                 cy.step('and nothing that belongs to somebody else');
                 const everything = JSON.stringify(data);

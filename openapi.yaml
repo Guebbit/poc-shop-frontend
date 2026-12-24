@@ -107,6 +107,9 @@ tags:
   - name: Payments
     x-family: Buying
     description: Paying for an order - payment intents, confirmation, offline payments and refunds.
+  - name: PersonalTokens
+    x-family: Core
+    description: Personal access tokens — a person's own scripts, acting as them within the rules they gave it.
   - name: Products
     x-family: Catalogue
     description: The catalogue - browsing, searching and managing products and their images.
@@ -387,7 +390,10 @@ paths:
         moves on every read (`lastActiveAt`).
       operationId: getAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -413,6 +419,8 @@ paths:
               $ref: "#/components/headers/RateLimit"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -420,6 +428,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     put:
       tags:
         - Account
@@ -427,7 +438,10 @@ paths:
       description: Replaces every writable field of the authenticated user's own profile — username, locale (RFC 9110 §9.3.4, an omitted optional field is cleared). The image is outside the representation — set by an upload, cleared by an explicit `imageUrl` null, kept when a PUT never mentions it. `analyticsConsent` is required — it has no cleared state, so a PUT always states it and consent is never reset or withdrawn by a forgotten field. Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
       operationId: replaceAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       requestBody:
         required: true
@@ -484,6 +498,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatchHeader"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     patch:
       tags:
         - Account
@@ -491,7 +508,10 @@ paths:
       description: Merges the given fields into the authenticated user's own profile — username, locale, image (RFC 7396, an omitted field is left unchanged, `null` clears an optional one). Role, account state, email and password are out of scope — the first two belong to the admin `/users` endpoints, the email to `POST /account/email-change`, the password to `POST /account/password`. An `email` in the body is refused with 422 like any unknown field.
       operationId: updateAccount
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       requestBody:
         required: true
@@ -553,6 +573,9 @@ paths:
       parameters:
         - $ref: "#/components/parameters/IfMatchHeader"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Account
@@ -677,7 +700,10 @@ paths:
       description: Discards a pending `pendingEmail` change started by `POST /account/email-change`, without proving it. A no-op when nothing is pending — a client does not need to check `GET /account` first.
       operationId: cancelPendingEmailChange
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "204":
@@ -695,6 +721,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /account/email-change/resend:
     post:
       tags:
@@ -703,12 +732,17 @@ paths:
       description: Mails the NEW (pending) address a fresh confirmation link — and only that address; the old one is not told again. The previous link stops working, since only the newest one counts. Answers 200 with `resendAfter`, the seconds a client counts down before offering the button again — the same shape as `POST /account/email-verification/resend`. A no-op, answering 200 with `resendAfter` 0 and mailing nothing, when nothing is pending, so a client does not need to check `GET /account` first. Sending the pending address again through `POST /account/email-change` is refused with 409, which is why this route exists. Answers 429 inside the previous send's cooldown (the same 60 seconds as `POST /account/email-verification/resend`, with `details.retryAfter` naming the wait) and spends the same per-account budget on a failure, so a client that waits never sees one. No fresh-auth guard — it mails an address the caller already asked for and changes nothing about the account.
       operationId: resendPendingEmail
       x-error-codes:
+        "403":
+          - FORBIDDEN
         "409":
           - EMAIL_ALREADY_VERIFIED
         "429":
           - EMAIL_VERIFY_RESEND_TOO_SOON
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "200":
@@ -1450,7 +1484,10 @@ paths:
         Unpaged: only live sign-ins are listed, and each ends when it expires.
       operationId: listSessions
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -1476,6 +1513,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -1483,6 +1522,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Auth
@@ -1565,7 +1607,10 @@ paths:
       description: "One of the caller's own live sessions, by the id `GET /account/sessions` gave out. Scoped like the list: another account's session, a session that has ended, an invented id and a malformed one are the same 404. The `current` marker is judged against the credential this request carries."
       operationId: getSession
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       parameters:
         - name: sessionId
@@ -1598,6 +1643,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -1607,6 +1654,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
     delete:
       tags:
         - Account
@@ -1652,12 +1702,17 @@ paths:
       description: Sends a one-time verification token to the authenticated user's email address. The token must then be submitted to `/account/email-verification/confirm`. Signup already sends one automatically; this endpoint re-sends it for the mail that never arrived. Answers 429 inside the previous send's cooldown, so a client that respects `resendAfter` never sees one — unlike a login guess, a SUCCESSFUL call here is the expensive one, since each publishes mail.
       operationId: resendEmailVerification
       x-error-codes:
+        "403":
+          - FORBIDDEN
         "409":
           - EMAIL_ALREADY_VERIFIED
         "429":
           - EMAIL_VERIFY_RESEND_TOO_SOON
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - write:Account
+        - personalTokenAuth:
+            - write:Account
         - cookieAuth: []
       responses:
         "200":
@@ -2625,7 +2680,10 @@ paths:
         An account has one export, so there is no id to name. `404` only when there is none: never asked for, already deleted, or past its retention and not yet swept (that last one counts as none). A `building` export older than the build limit reads as `failed`. The file itself is at `GET /account/export/file`.
       operationId: getAccountExport
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       responses:
         "200":
@@ -2651,6 +2709,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
@@ -2660,6 +2720,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: account
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /account/export/file:
     get:
       tags:
@@ -3379,6 +3442,8 @@ paths:
             - read:AuditLog
         - apiKeyAuth:
             - read:AuditLog
+        - personalTokenAuth:
+            - read:AuditLog
         - cookieAuth: []
       parameters:
         - name: actor
@@ -3418,7 +3483,7 @@ paths:
           schema:
             type: string
             maxLength: 32
-          description: "Filter by the API key behind the entry: its public name, e.g. `sk_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
+          description: "Filter by the API key or personal token behind the entry: its public name, e.g. `sk_a1b2c3d4` or `pat_a1b2c3d4`. A key made something that outlives it (a webhook) is found this way. Entries are kept for the retention period."
         - name: since
           in: query
           schema:
@@ -3491,7 +3556,10 @@ paths:
         no longer.
       operationId: listAccountConsultations
       security:
-        - bearerAuth: []
+        - bearerAuth:
+            - read:Account
+        - personalTokenAuth:
+            - read:Account
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -3520,6 +3588,8 @@ paths:
               $ref: "#/components/headers/EntityTag"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationError"
         "429":
@@ -3529,6 +3599,9 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: audit-logs
+      x-error-codes:
+        "403":
+          - FORBIDDEN
   /cart:
     get:
       tags:
@@ -5265,6 +5338,8 @@ paths:
             - read:StockLevel
         - apiKeyAuth:
             - read:StockLevel
+        - personalTokenAuth:
+            - read:StockLevel
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -5330,6 +5405,8 @@ paths:
             - read:StockLevel
         - apiKeyAuth:
             - read:StockLevel
+        - personalTokenAuth:
+            - read:StockLevel
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -5384,6 +5461,8 @@ paths:
         - bearerAuth:
             - read:StockLevel
         - apiKeyAuth:
+            - read:StockLevel
+        - personalTokenAuth:
             - read:StockLevel
         - cookieAuth: []
       parameters:
@@ -5444,6 +5523,8 @@ paths:
         - bearerAuth:
             - update:StockLevel
         - apiKeyAuth:
+            - update:StockLevel
+        - personalTokenAuth:
             - update:StockLevel
         - cookieAuth: []
       parameters:
@@ -5517,6 +5598,8 @@ paths:
         - bearerAuth:
             - read:StockLevel
         - apiKeyAuth:
+            - read:StockLevel
+        - personalTokenAuth:
             - read:StockLevel
         - cookieAuth: []
       parameters:
@@ -5595,6 +5678,8 @@ paths:
         - bearerAuth:
             - create:StockMovement
         - apiKeyAuth:
+            - create:StockMovement
+        - personalTokenAuth:
             - create:StockMovement
         - cookieAuth: []
       parameters:
@@ -5679,6 +5764,8 @@ paths:
         - bearerAuth:
             - create:StockMovement
         - apiKeyAuth:
+            - create:StockMovement
+        - personalTokenAuth:
             - create:StockMovement
         - cookieAuth: []
       parameters:
@@ -5774,6 +5861,8 @@ paths:
             - sweep:StockLevel
         - apiKeyAuth:
             - sweep:StockLevel
+        - personalTokenAuth:
+            - sweep:StockLevel
         - cookieAuth: []
       responses:
         "200":
@@ -5829,6 +5918,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdParam"
@@ -5882,6 +5972,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -6675,6 +6766,8 @@ paths:
             - create:Locale
         - apiKeyAuth:
             - create:Locale
+        - personalTokenAuth:
+            - create:Locale
         - cookieAuth: []
       requestBody:
         required: true
@@ -6934,6 +7027,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7010,6 +7105,8 @@ paths:
         - bearerAuth:
             - update:Locale
         - apiKeyAuth:
+            - update:Locale
+        - personalTokenAuth:
             - update:Locale
         - cookieAuth: []
       parameters:
@@ -7094,6 +7191,8 @@ paths:
             - delete:Locale
         - apiKeyAuth:
             - delete:Locale
+        - personalTokenAuth:
+            - delete:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7145,6 +7244,8 @@ paths:
         - bearerAuth:
             - update:Locale
         - apiKeyAuth:
+            - update:Locale
+        - personalTokenAuth:
             - update:Locale
         - cookieAuth: []
       parameters:
@@ -7221,6 +7322,8 @@ paths:
         - bearerAuth:
             - update:Locale
         - apiKeyAuth:
+            - update:Locale
+        - personalTokenAuth:
             - update:Locale
         - cookieAuth: []
       parameters:
@@ -7378,6 +7481,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7455,6 +7560,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7524,6 +7631,8 @@ paths:
         - bearerAuth:
             - create:Locale
         - apiKeyAuth:
+            - create:Locale
+        - personalTokenAuth:
             - create:Locale
         - cookieAuth: []
       parameters:
@@ -7616,6 +7725,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7703,6 +7814,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7786,6 +7899,8 @@ paths:
             - update:Locale
         - apiKeyAuth:
             - update:Locale
+        - personalTokenAuth:
+            - update:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7847,6 +7962,8 @@ paths:
         - bearerAuth:
             - update:Locale
         - apiKeyAuth:
+            - update:Locale
+        - personalTokenAuth:
             - update:Locale
         - cookieAuth: []
       parameters:
@@ -7917,6 +8034,8 @@ paths:
             - delete:Locale
         - apiKeyAuth:
             - delete:Locale
+        - personalTokenAuth:
+            - delete:Locale
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/LocalePathParam"
@@ -7969,6 +8088,8 @@ paths:
         - bearerAuth:
             - read:Translation
         - apiKeyAuth:
+            - read:Translation
+        - personalTokenAuth:
             - read:Translation
         - cookieAuth: []
       parameters:
@@ -8042,6 +8163,8 @@ paths:
         - bearerAuth:
             - update:Translation
         - apiKeyAuth:
+            - update:Translation
+        - personalTokenAuth:
             - update:Translation
         - cookieAuth: []
       parameters:
@@ -8140,6 +8263,8 @@ paths:
             - update:Translation
         - apiKeyAuth:
             - update:Translation
+        - personalTokenAuth:
+            - update:Translation
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/TranslatableEntityTypePathParam"
@@ -8213,6 +8338,8 @@ paths:
         - bearerAuth:
             - read:Note
         - apiKeyAuth:
+            - read:Note
+        - personalTokenAuth:
             - read:Note
         - cookieAuth: []
       parameters:
@@ -8291,6 +8418,8 @@ paths:
             - create:Note
         - apiKeyAuth:
             - create:Note
+        - personalTokenAuth:
+            - create:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKeyHeader"
@@ -8362,6 +8491,8 @@ paths:
             - read:Note
         - apiKeyAuth:
             - read:Note
+        - personalTokenAuth:
+            - read:Note
         - cookieAuth: []
       requestBody:
         required: true
@@ -8429,6 +8560,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8477,6 +8609,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8545,6 +8679,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8619,6 +8755,8 @@ paths:
             - delete:Note
         - apiKeyAuth:
             - delete:Note
+        - personalTokenAuth:
+            - delete:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8666,6 +8804,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -8731,6 +8871,8 @@ paths:
             - update:Note
         - apiKeyAuth:
             - update:Note
+        - personalTokenAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8795,6 +8937,8 @@ paths:
             - update:Note
         - apiKeyAuth:
             - update:Note
+        - personalTokenAuth:
+            - update:Note
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -8850,6 +8994,8 @@ paths:
         - bearerAuth:
             - update:Note
         - apiKeyAuth:
+            - update:Note
+        - personalTokenAuth:
             - update:Note
         - cookieAuth: []
       parameters:
@@ -10678,6 +10824,8 @@ paths:
             - read:PurchaseHold
         - apiKeyAuth:
             - read:PurchaseHold
+        - personalTokenAuth:
+            - read:PurchaseHold
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -10756,6 +10904,8 @@ paths:
             - update:PurchaseHold
         - apiKeyAuth:
             - update:PurchaseHold
+        - personalTokenAuth:
+            - update:PurchaseHold
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PurchaseHoldUserIdPathParam"
@@ -10826,6 +10976,8 @@ paths:
         - bearerAuth:
             - update:PurchaseHold
         - apiKeyAuth:
+            - update:PurchaseHold
+        - personalTokenAuth:
             - update:PurchaseHold
         - cookieAuth: []
       parameters:
@@ -12193,6 +12345,322 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
       x-module: payments
+  /account/personal-tokens:
+    get:
+      tags:
+        - PersonalTokens
+      summary: List the caller's own personal tokens
+      description: "Newest first unless `sort` says otherwise. Only the caller's own tokens, whatever else the caller holds. Never returns a token's secret — that exists only in the response of the call that made it. Reached with a session only: a token never manages tokens."
+      operationId: listPersonalTokens
+      security:
+        - bearerAuth:
+            - read:PersonalToken
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - name: sort
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            $ref: "#/components/schemas/PersonalTokenSort"
+      responses:
+        "200":
+          description: The caller's tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalTokensResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+    post:
+      tags:
+        - PersonalTokens
+      summary: Create a personal token
+      description: |
+        Makes `pat_<prefix>_<secret>` and returns it in plaintext, once — the only response
+        that ever carries it. `permissions` must be a non-empty subset of the rules the
+        caller holds right now and one a token can hold; the token then holds the rules it
+        was made with, capped at what its owner holds at the moment of each call. It never
+        counts as a fresh login and never reaches account security or money.
+
+        Needs a critically fresh session (`401 REAUTH_REQUIRED`): a token outlives the
+        session that made it. `expiresAt` is required, in the future and at most one year
+        ahead, or the request is refused with 422. A person may hold at most 50 live tokens
+        (409 `PERSONAL_TOKEN_LIMIT_REACHED`). The owner is mailed that a token was created, and
+        every token a person made is revoked (and listed to them by mail) when they change
+        or reset their password, log out everywhere or report an email change as not theirs.
+      operationId: createPersonalToken
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+        "409":
+          - PERSONAL_TOKEN_LIMIT_REACHED
+      security:
+        - bearerAuth:
+            - create:PersonalToken
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePersonalTokenRequest"
+      responses:
+        "201":
+          description: The new token, with its one-time secret
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalTokenCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+  /account/personal-tokens/{id}:
+    get:
+      tags:
+        - PersonalTokens
+      summary: Get one of the caller's personal tokens
+      description: One of the caller's own tokens, never its secret. Another person's token, an unknown id and a malformed one are the same 404, an administrator's request included.
+      operationId: getPersonalToken
+      security:
+        - bearerAuth:
+            - read:PersonalToken
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "200":
+          description: The token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalToken"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+    delete:
+      tags:
+        - PersonalTokens
+      summary: Revoke one of the caller's personal tokens
+      description: "A soft state change, not a delete: `revokedAt` is stamped and every future presentation of the token is refused, but its row stays readable. Immediate, and idempotent. Revoking your own token sends no mail. Another person's token is a 404, an administrator's request included; staff revoke through `DELETE /personal-tokens/{id}`."
+      operationId: revokePersonalToken
+      security:
+        - bearerAuth:
+            - delete:PersonalToken
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+  /personal-tokens:
+    get:
+      tags:
+        - PersonalTokens
+      summary: List every person's personal tokens
+      description: The staff list, each row with the owner's id and name. Newest first unless `sort` says otherwise. Never returns a secret.
+      operationId: listAllPersonalTokens
+      security:
+        - bearerAuth:
+            - readAll:PersonalToken
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+        - name: sort
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            $ref: "#/components/schemas/PersonalTokenSort"
+      responses:
+        "200":
+          description: Every token of the tenant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonalTokensResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+  /personal-tokens/{id}:
+    delete:
+      tags:
+        - PersonalTokens
+      summary: Revoke any person's personal token
+      description: A soft state change, immediate and idempotent. The owner is mailed that it was revoked and by whom, unless they revoked it themselves.
+      operationId: revokePersonalTokenAsStaff
+      security:
+        - bearerAuth:
+            - deleteAll:PersonalToken
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: personal-tokens
+      x-error-codes:
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
   /products:
     x-versioned:
       - post
@@ -12207,6 +12675,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -12317,6 +12786,9 @@ paths:
             - create:Product
             - update:Translation
         - apiKeyAuth:
+            - create:Product
+            - update:Translation
+        - personalTokenAuth:
             - create:Product
             - update:Translation
         - cookieAuth: []
@@ -12440,6 +12912,8 @@ paths:
             - update:Product
         - apiKeyAuth:
             - update:Product
+        - personalTokenAuth:
+            - update:Product
         - cookieAuth: []
       responses:
         "200":
@@ -12497,6 +12971,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -12558,6 +13033,9 @@ paths:
             - update:Product
             - update:Translation
         - apiKeyAuth:
+            - update:Product
+            - update:Translation
+        - personalTokenAuth:
             - update:Product
             - update:Translation
         - cookieAuth: []
@@ -12657,6 +13135,9 @@ paths:
         - apiKeyAuth:
             - update:Product
             - update:Translation
+        - personalTokenAuth:
+            - update:Product
+            - update:Translation
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -12738,6 +13219,8 @@ paths:
             - delete:Product
         - apiKeyAuth:
             - delete:Product
+        - personalTokenAuth:
+            - delete:Product
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -12788,6 +13271,8 @@ paths:
         - bearerAuth:
             - delete:Product
         - apiKeyAuth:
+            - delete:Product
+        - personalTokenAuth:
             - delete:Product
         - cookieAuth: []
       parameters:
@@ -12848,6 +13333,8 @@ paths:
             - delete:Product
         - apiKeyAuth:
             - delete:Product
+        - personalTokenAuth:
+            - delete:Product
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -12889,6 +13376,7 @@ paths:
         - {}
         - bearerAuth: []
         - apiKeyAuth: []
+        - personalTokenAuth: []
         - cookieAuth: []
       x-alias-of: listProducts
       requestBody:
@@ -13810,6 +14298,8 @@ paths:
             - read:Stats
         - apiKeyAuth:
             - read:Stats
+        - personalTokenAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -13868,6 +14358,8 @@ paths:
         - bearerAuth:
             - read:Stats
         - apiKeyAuth:
+            - read:Stats
+        - personalTokenAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -13932,6 +14424,8 @@ paths:
         - bearerAuth:
             - read:Stats
         - apiKeyAuth:
+            - read:Stats
+        - personalTokenAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -13999,6 +14493,8 @@ paths:
             - read:Stats
         - apiKeyAuth:
             - read:Stats
+        - personalTokenAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - name: productId
@@ -14065,6 +14561,8 @@ paths:
             - read:Stats
         - apiKeyAuth:
             - read:Stats
+        - personalTokenAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14122,6 +14620,8 @@ paths:
         - bearerAuth:
             - read:Stats
         - apiKeyAuth:
+            - read:Stats
+        - personalTokenAuth:
             - read:Stats
         - cookieAuth: []
       parameters:
@@ -14181,6 +14681,8 @@ paths:
             - read:Stats
         - apiKeyAuth:
             - read:Stats
+        - personalTokenAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14239,6 +14741,8 @@ paths:
             - read:Stats
         - apiKeyAuth:
             - read:Stats
+        - personalTokenAuth:
+            - read:Stats
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/StatsFromParam"
@@ -14296,6 +14800,8 @@ paths:
         - bearerAuth:
             - read:Stats
         - apiKeyAuth:
+            - read:Stats
+        - personalTokenAuth:
             - read:Stats
         - cookieAuth: []
       responses:
@@ -14567,6 +15073,8 @@ paths:
             - read:Task
         - apiKeyAuth:
             - read:Task
+        - personalTokenAuth:
+            - read:Task
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -14670,6 +15178,8 @@ paths:
             - read:Task
         - apiKeyAuth:
             - read:Task
+        - personalTokenAuth:
+            - read:Task
         - cookieAuth: []
       requestBody:
         required: true
@@ -14733,6 +15243,8 @@ paths:
             - read:Task
         - apiKeyAuth:
             - read:Task
+        - personalTokenAuth:
+            - read:Task
         - cookieAuth: []
       responses:
         "200":
@@ -14784,6 +15296,8 @@ paths:
         - bearerAuth:
             - read:Task
         - apiKeyAuth:
+            - read:Task
+        - personalTokenAuth:
             - read:Task
         - cookieAuth: []
       parameters:
@@ -14840,6 +15354,8 @@ paths:
             - delete:Task
         - apiKeyAuth:
             - delete:Task
+        - personalTokenAuth:
+            - delete:Task
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -14883,6 +15399,8 @@ paths:
         - bearerAuth:
             - update:Task
         - apiKeyAuth:
+            - update:Task
+        - personalTokenAuth:
             - update:Task
         - cookieAuth: []
       parameters:
@@ -14943,6 +15461,8 @@ paths:
             - update:Task
         - apiKeyAuth:
             - update:Task
+        - personalTokenAuth:
+            - update:Task
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -15002,6 +15522,8 @@ paths:
         - bearerAuth:
             - update:Task
         - apiKeyAuth:
+            - update:Task
+        - personalTokenAuth:
             - update:Task
         - cookieAuth: []
       parameters:
@@ -15064,6 +15586,8 @@ paths:
         - bearerAuth:
             - update:Task
         - apiKeyAuth:
+            - update:Task
+        - personalTokenAuth:
             - update:Task
         - cookieAuth: []
       parameters:
@@ -15136,6 +15660,8 @@ paths:
             - update:Task
         - apiKeyAuth:
             - update:Task
+        - personalTokenAuth:
+            - update:Task
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -15196,6 +15722,8 @@ paths:
         - bearerAuth:
             - update:Task
         - apiKeyAuth:
+            - update:Task
+        - personalTokenAuth:
             - update:Task
         - cookieAuth: []
       parameters:
@@ -15264,6 +15792,8 @@ paths:
         - bearerAuth:
             - read:TaxRule
         - apiKeyAuth:
+            - read:TaxRule
+        - personalTokenAuth:
             - read:TaxRule
         - cookieAuth: []
       parameters:
@@ -15386,6 +15916,8 @@ paths:
             - read:TaxRule
         - apiKeyAuth:
             - read:TaxRule
+        - personalTokenAuth:
+            - read:TaxRule
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -15506,6 +16038,8 @@ paths:
         - bearerAuth:
             - read:TaxRule
         - apiKeyAuth:
+            - read:TaxRule
+        - personalTokenAuth:
             - read:TaxRule
         - cookieAuth: []
       parameters:
@@ -15630,6 +16164,8 @@ paths:
             - read:User
         - apiKeyAuth:
             - read:User
+        - personalTokenAuth:
+            - read:User
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/PageParam"
@@ -15720,6 +16256,8 @@ paths:
             - create:User
         - apiKeyAuth:
             - create:User
+        - personalTokenAuth:
+            - create:User
         - cookieAuth: []
       requestBody:
         required: true
@@ -15798,6 +16336,8 @@ paths:
             - read:User
         - apiKeyAuth:
             - read:User
+        - personalTokenAuth:
+            - read:User
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -15857,6 +16397,8 @@ paths:
         - bearerAuth:
             - update:User
         - apiKeyAuth:
+            - update:User
+        - personalTokenAuth:
             - update:User
         - cookieAuth: []
       parameters:
@@ -15932,6 +16474,8 @@ paths:
         - bearerAuth:
             - update:User
         - apiKeyAuth:
+            - update:User
+        - personalTokenAuth:
             - update:User
         - cookieAuth: []
       parameters:
@@ -16203,6 +16747,8 @@ paths:
             - ban:User
         - apiKeyAuth:
             - ban:User
+        - personalTokenAuth:
+            - ban:User
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -16254,7 +16800,7 @@ paths:
       tags:
         - Users
       summary: Deactivate user
-      description: Locks the account out and ends every session it holds in the same save, so activating it later does not bring the old tokens back. Answers 409 `USER_ALREADY_INACTIVE` when it is deactivated already. Needs `ban:User`. Audited as `admin.user.banned`.
+      description: Locks the account out and ends every session it holds in the same transaction, so activating it later does not bring the old tokens back. Answers 409 `USER_ALREADY_INACTIVE` when it is deactivated already. Needs `ban:User`. Audited as `admin.user.banned`.
       operationId: deactivateUserById
       x-error-codes:
         "401":
@@ -16269,6 +16815,8 @@ paths:
         - bearerAuth:
             - ban:User
         - apiKeyAuth:
+            - ban:User
+        - personalTokenAuth:
             - ban:User
         - cookieAuth: []
       parameters:
@@ -16439,6 +16987,8 @@ paths:
             - read:User
         - apiKeyAuth:
             - read:User
+        - personalTokenAuth:
+            - read:User
         - cookieAuth: []
       requestBody:
         required: true
@@ -16505,6 +17055,8 @@ paths:
         - bearerAuth:
             - read:WebhookSubscription
         - apiKeyAuth:
+            - read:WebhookSubscription
+        - personalTokenAuth:
             - read:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -16598,6 +17150,8 @@ paths:
             - create:WebhookSubscription
         - apiKeyAuth:
             - create:WebhookSubscription
+        - personalTokenAuth:
+            - create:WebhookSubscription
         - cookieAuth: []
       requestBody:
         required: true
@@ -16671,6 +17225,8 @@ paths:
             - read:WebhookSubscription
         - apiKeyAuth:
             - read:WebhookSubscription
+        - personalTokenAuth:
+            - read:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -16736,6 +17292,8 @@ paths:
         - bearerAuth:
             - update:WebhookSubscription
         - apiKeyAuth:
+            - update:WebhookSubscription
+        - personalTokenAuth:
             - update:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -16813,6 +17371,8 @@ paths:
             - update:WebhookSubscription
         - apiKeyAuth:
             - update:WebhookSubscription
+        - personalTokenAuth:
+            - update:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -16882,6 +17442,8 @@ paths:
             - delete:WebhookSubscription
         - apiKeyAuth:
             - delete:WebhookSubscription
+        - personalTokenAuth:
+            - delete:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -16934,6 +17496,8 @@ paths:
         - bearerAuth:
             - update:WebhookSubscription
         - apiKeyAuth:
+            - update:WebhookSubscription
+        - personalTokenAuth:
             - update:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -17002,6 +17566,8 @@ paths:
         - bearerAuth:
             - update:WebhookSubscription
         - apiKeyAuth:
+            - update:WebhookSubscription
+        - personalTokenAuth:
             - update:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -17079,6 +17645,8 @@ paths:
             - update:WebhookSubscription
         - apiKeyAuth:
             - update:WebhookSubscription
+        - personalTokenAuth:
+            - update:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -17137,6 +17705,8 @@ paths:
             - update:WebhookSubscription
         - apiKeyAuth:
             - update:WebhookSubscription
+        - personalTokenAuth:
+            - update:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -17182,6 +17752,8 @@ paths:
         - bearerAuth:
             - read:WebhookSubscription
         - apiKeyAuth:
+            - read:WebhookSubscription
+        - personalTokenAuth:
             - read:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -17247,6 +17819,8 @@ paths:
         - bearerAuth:
             - read:WebhookSubscription
         - apiKeyAuth:
+            - read:WebhookSubscription
+        - personalTokenAuth:
             - read:WebhookSubscription
         - cookieAuth: []
       parameters:
@@ -17318,6 +17892,8 @@ paths:
             - update:WebhookSubscription
         - apiKeyAuth:
             - update:WebhookSubscription
+        - personalTokenAuth:
+            - update:WebhookSubscription
         - cookieAuth: []
       parameters:
         - $ref: "#/components/parameters/IdPathParam"
@@ -17376,6 +17952,8 @@ paths:
         - bearerAuth:
             - read:WebhookSubscription
         - apiKeyAuth:
+            - read:WebhookSubscription
+        - personalTokenAuth:
             - read:WebhookSubscription
         - cookieAuth: []
       responses:
@@ -17626,11 +18204,15 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
+      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
     apiKeyAuth:
       type: http
       scheme: bearer
       description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
+    personalTokenAuth:
+      type: http
+      scheme: bearer
+      description: An opaque `pat_...` personal token, made by a person in their own account. It acts as that person, holding at most the rules it was made with and at most what the person holds at the moment of each call; it never counts as a fresh login.
     cookieAuth:
       type: apiKey
       in: cookie
@@ -17639,7 +18221,7 @@ components:
     metricsBearer:
       type: http
       scheme: bearer
-      description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token and not an `sk_...` key.
+      description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token, not an `sk_...` key and not a `pat_...` token.
   parameters:
     PageParam:
       name: page
@@ -20059,7 +20641,7 @@ components:
           type: string
         actorCredentialId:
           type: string
-          description: The API key the action was done with, or, on a refused key, the key that was presented (only when its secret was right). Absent when a person did it themselves.
+          description: The API key or personal token the action was done with, or, on a refused credential, the one that was presented (only when its secret was right). Absent when a person did it with a session.
         actorRole:
           type: string
           enum:
@@ -22229,6 +22811,48 @@ components:
         updatedAt:
           type: string
           format: date-time
+    PersonalTokenStatus:
+      type: string
+      enum:
+        - active
+        - expired
+        - revoked
+        - suspended
+      description: "Whether the token works right now, decided by the server. `revoked` and `expired` are final. `suspended` means its owner may not sign in (banned, removed or waiting for deletion): the token is refused with 401 and comes back by itself when the account does. Checked in that order, so a revoked token never reads as `suspended`."
+    ExportPersonalToken:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - permissions
+        - status
+        - expiresAt
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        status:
+          $ref: "#/components/schemas/PersonalTokenStatus"
+        permissions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        lastUsedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
     ReturnStatus:
       type: string
       enum:
@@ -22684,6 +23308,7 @@ components:
         - orderTimeline
         - purchaseHold
         - payments
+        - personalTokens
         - returns
         - stockAlerts
         - tasks
@@ -22784,6 +23409,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExportPayment"
+        personalTokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportPersonalToken"
         returns:
           type: array
           items:
@@ -27297,6 +27926,171 @@ components:
           description: "Which refund the event is about, when it is about one (Stripe's `refund.updated`, `refund.failed`, `charge.refunded`). Still only a pointer: the server re-reads that refund's own status from the provider, so a refund that settled and then bounced is noticed even days later."
         dispute:
           $ref: "#/components/schemas/DisputeReport"
+    PersonalTokenSort:
+      type: array
+      minItems: 1
+      maxItems: 3
+      items:
+        type: string
+        enum:
+          - createdAt
+          - -createdAt
+          - expiresAt
+          - -expiresAt
+          - lastUsedAt
+          - -lastUsedAt
+    PersonalTokenActions:
+      type: object
+      additionalProperties: false
+      required:
+        - revoke
+      description: What the requesting caller may do to this token, decided by the server.
+      properties:
+        revoke:
+          type: boolean
+          description: Whether revoking this token would change anything for this caller. False for a token that is revoked already, and for a caller who may not revoke it.
+    PersonalToken:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - publicPrefix
+        - permissions
+        - status
+        - expiresAt
+        - createdAt
+        - updatedAt
+        - actions
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        publicPrefix:
+          type: string
+          description: The token's non-secret prefix, e.g. `a1b2c3d4`; the audit trail names the token `pat_` plus this.
+        status:
+          $ref: "#/components/schemas/PersonalTokenStatus"
+        owner:
+          type: object
+          additionalProperties: false
+          required:
+            - id
+            - username
+          description: Who the token acts for. Present on the staff list only.
+          properties:
+            id:
+              $ref: "#/components/schemas/Id"
+            username:
+              type: string
+        permissions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: The rules the token was made with, each spelled `<action>:<Subject>`. At every call it holds these AND only what its owner holds at that moment.
+        lastUsedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        actions:
+          $ref: "#/components/schemas/PersonalTokenActions"
+    PersonalTokensResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - meta
+        - maxExpiresAt
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonalToken"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        maxExpiresAt:
+          type: string
+          format: date-time
+          description: The latest `expiresAt` a creation accepts right now (one calendar year from this response), so a form can bound its date picker without copying the rule.
+    CreatePersonalTokenRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - permissions
+        - expiresAt
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: A label — what this token is for, shown back in the list.
+        permissions:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+          minItems: 1
+          description: The rules to make the token with, each spelled `<action>:<Subject>`. Each must be one the caller holds now and one a token can hold, or the request is refused with 422 naming the refused rules.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Required, in the future, and at most one year from now (422 otherwise). Once past, the token is refused exactly like a revoked one.
+    PersonalTokenCreated:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - publicPrefix
+        - permissions
+        - expiresAt
+        - secret
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: string
+        publicPrefix:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        lastUsedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        secret:
+          type: string
+          description: The new token in plaintext, `pat_<prefix>_<secret>`. Shown here once, on creation, and never again.
     ProductSort:
       type: array
       minItems: 1
@@ -31829,6 +32623,9 @@ x-error-codes:
   PAYMENT_REFUND_NOT_OPEN:
     status: 409
     description: The refund was already settled (another operator confirmed it first).
+  PERSONAL_TOKEN_LIMIT_REACHED:
+    status: 409
+    description: This person already holds the most live personal tokens allowed; revoke one first.
   PRECONDITION_FAILED:
     scope: app
     status: 412
@@ -32025,6 +32822,7 @@ x-tagGroups:
       - Notes
       - Notifications
       - Observability
+      - PersonalTokens
       - Tasks
       - Users
       - Webhooks
