@@ -103,6 +103,26 @@ const DEBIT: OrderDocument = {
     reversible: false
 };
 
+/** The credit note a refund issued by itself, and one on a sale record order. */
+const REFUND_NOTE: OrderDocument = {
+    ...GOODWILL,
+    id: 'cn2',
+    number: 'CN-2',
+    issuedAt: '2026-03-05T10:00:00.000Z',
+    grandTotal: '15.00',
+    reason: 'refund',
+    reversible: false
+};
+
+const REFUND_RECORD: OrderDocument = {
+    ...REFUND_NOTE,
+    id: 'cr1',
+    kind: 'credit_record',
+    number: 'SR-1-2',
+    issuedAt: '2026-03-06T10:00:00.000Z',
+    grandTotal: '5.00'
+};
+
 const REJECTED: OrderDocument = {
     id: 'd2',
     kind: 'invoice',
@@ -325,6 +345,39 @@ describe('issuing a credit note by hand', () => {
     });
 });
 
+describe('what the credit-note dialog says about refunds', () => {
+    it('tells staff to stop while a refund is still to be made', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel().then(({ wrapper }) => {
+            expect(wrapper.get('[data-test=credit-note-stop]').text()).toBe(
+                'If you still have to refund, stop: refund or receive the return, and the credit note is issued by itself. Use this only when no refund will follow.'
+            );
+            expect(wrapper.get('[data-test=credit-note-dialog]').text()).not.toContain(
+                'refund on the payment'
+            );
+        });
+    });
+
+    it('lists what refunds already credited, each by its own kind, and nothing else', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel([INVOICE, GOODWILL, REFUND_NOTE, REFUND_RECORD]).then(({ wrapper }) => {
+            expect(wrapper.get('[data-test=credit-note-refund-notes]').text()).toBe(
+                'Already credited by refunds on this order: Credit note CN-2 (€15.00, 3/5/2026); Credit record SR-1-2 (€5.00, 3/6/2026).'
+            );
+        });
+    });
+
+    it('writes no refund line when no refund issued a note', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper }) => {
+            expect(wrapper.find('[data-test=credit-note-refund-notes]').exists()).toBe(false);
+        });
+    });
+});
+
 describe('reversing a credit note', () => {
     it('offers Reverse on the reversible row only, and only to whoever may create a credit note', () => {
         signIn([['readAll', 'Payment']]);
@@ -489,6 +542,68 @@ describe('reversing a credit note', () => {
                     expect(wrapper.find('[data-test=goodwill-vat-warning]').exists()).toBe(true);
                 })
         );
+    });
+});
+
+describe('reading the page again after a write', () => {
+    it('asks for the notes and the history again once a note was issued by hand', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel().then(({ wrapper, store }) => {
+            vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+            return wrapper
+                .get('[data-test=credit-note-quantity-p1] input')
+                .setValue('1')
+                .then(() =>
+                    wrapper.get('[data-test=credit-note-reason] textarea').setValue('Broken')
+                )
+                .then(() => wrapper.get('[data-test=credit-note-dialog] form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    // The revision is what the order page's note lists and history read again on.
+                    expect(store.documentsRevision).toBe(1);
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                });
+        });
+    });
+
+    it('asks for the notes and the history again once a note was reversed', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper, store }) => {
+            vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+            return wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(store.documentsRevision).toBe(1);
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                });
+        });
+    });
+
+    it('asks for the notes and the history again once a line’s VAT category was fixed', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel().then(({ wrapper, store }) => {
+            vi.spyOn(store, 'fixLineCategory').mockResolvedValue(INVOICE);
+            const pick = (testId: string, value: string) =>
+                wrapper.get(`[data-test=${testId}]`).setValue(value);
+            return wrapper
+                .get('[data-test=order-fix-line-category]')
+                .trigger('click')
+                .then(() => pick('line-category-line', 'p2'))
+                .then(() => pick('line-category-category', 'Z'))
+                .then(() => wrapper.get('[data-test=line-category-dialog] form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(store.documentsRevision).toBe(1);
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                });
+        });
     });
 });
 

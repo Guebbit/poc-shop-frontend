@@ -915,3 +915,51 @@ describe('the proof of sending', () => {
         expect(text).toContain('RR1IT');
     });
 });
+
+describe('the credit note the refund issues by itself', () => {
+    const HINT = 'If a refund opens, it issues its own credit note: do not issue one by hand too.';
+    const receivable = {
+        approve: false,
+        decline: false,
+        receive: true,
+        recordProof: false,
+        close: false,
+        cancel: false
+    };
+    const proofable = { ...receivable, receive: false, recordProof: true };
+
+    it('is announced on receiving a withdrawal', () => {
+        const { wrapper } = mountActions(aReturn({ actions: receivable }));
+
+        expect(wrapper.get('[data-test=return-receive-credit-note-hint]').text()).toBe(HINT);
+    });
+
+    it.each(['repair', 'replace'])(
+        'is not announced when a faulty item gets a %s',
+        async (remedy) => {
+            const { wrapper } = mountActions(aReturn({ reason: 'defective', actions: receivable }));
+            expect(wrapper.find('[data-test=return-receive-credit-note-hint]').exists()).toBe(true);
+
+            await wrapper.get(`[data-test=return-receive-remedy-${remedy}] input`).setValue(true);
+
+            expect(wrapper.find('[data-test=return-receive-credit-note-hint]').exists()).toBe(
+                false
+            );
+        }
+    );
+
+    it('is announced on the proof of a withdrawal, which opens the refund', () => {
+        const { wrapper } = mountActions(aReturn({ actions: proofable }));
+
+        expect(wrapper.get('[data-test=return-proof-credit-note-hint]').text()).toBe(HINT);
+    });
+
+    it('is announced on a faulty item\u2019s proof only once "refund on proof" is ticked', async () => {
+        const { wrapper } = mountActions(aReturn({ reason: 'defective', actions: proofable }));
+        expect(wrapper.find('[data-test=return-proof-credit-note-hint]').exists()).toBe(false);
+
+        await wrapper.get('[data-test=return-proof-refund-on-proof] input').setValue(true);
+
+        expect(wrapper.get('[data-test=return-proof-credit-note-hint]').text()).toBe(HINT);
+    });
+});

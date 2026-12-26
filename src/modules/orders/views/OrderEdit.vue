@@ -651,6 +651,9 @@ const asideFields = computed<DetailFieldRow[]>(() => [
                     <OrderDisputes v-if="id" :order-id="id" />
                     <h3 class="text-lg font-semibold">{{ t('order-edit-page.actions-title') }}</h3>
                     <p class="mt-1 mb-3 opacity-75">{{ t('order-edit-page.actions-hint') }}</p>
+                    <p v-if="canRefund" class="mb-3 opacity-75" data-test="refund-credit-note-hint">
+                        {{ t('order-edit-page.hint-refund-credit-note') }}
+                    </p>
 
                     <GoodwillVatWarning v-if="canRefund" :until="goodwillVatUntil" />
                     <v-text-field

@@ -336,8 +336,9 @@ const PDF_DOWNLOAD_TIMEOUT_MS = 35_000;
 export const useOrdersStore = defineStore('orders', () => {
     /**
      * Bumped whenever the server may have just issued documents for an order, so a page showing the
-     * documents or the history reads them again. Only a billing correction does it today: the
-     * invoice is cancelled and reissued off an event, after the answer.
+     * documents or the history reads them again. A billing correction does it (the invoice is
+     * cancelled and reissued off an event, after the answer), and so do a credit note issued by
+     * hand, a reversal and a line's VAT category fix, from the documents panel.
      */
     const documentsRevision = ref(0);
 

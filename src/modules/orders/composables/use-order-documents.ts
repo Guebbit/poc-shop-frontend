@@ -182,7 +182,7 @@ export const useOrderDocuments = (
             invoiceAvailable.value,
             currentOrder.value?.status,
             currentOrder.value?.paymentStatus,
-            // A correction reissues the invoice after its answer: the list is read again then.
+            // A correction, a VAT category fix, a note by hand or its reversal: the lists are read again.
             ordersStore.documentsRevision
         ],
         () => Promise.all([loadCreditNotes(), loadDebitNotes()]),

@@ -294,6 +294,18 @@ describe('PaymentDrawer', () => {
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false]);
     });
 
+    it('says in the confirmation that the refund issues its own credit note', async () => {
+        const confirm = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
+        const wrapper = mountDrawer(FULL);
+
+        await wrapper.get('[data-test="drawer-refund"]').trigger('click');
+        await flushPromises();
+
+        expect(confirm.mock.calls[0]?.[0].message).toContain(
+            'The refund issues its own credit note, if the invoice has anything left.'
+        );
+    });
+
     it('stays open when the provider refused the refund, so Mark returned is in reach', async () => {
         const store = usePaymentsStore();
         vi.spyOn(store, 'refundPayment').mockResolvedValue({

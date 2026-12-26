@@ -195,7 +195,7 @@
         "cancel-refund-done": "Rimborso annullato. Non è stato inviato nulla e nessuno è stato avvisato.",
         "button-open-payment": "Apri pagamento",
         "button-open-order": "Apri l'ordine",
-        "confirm-refund": "Rimborsare tutto ciò che è ancora rimborsabile sull'ordine {order}? Il denaro torna al cliente.",
+        "confirm-refund": "Rimborsare tutto ciò che è ancora rimborsabile sull'ordine {order}? Il denaro torna al cliente. Il rimborso emette da solo la sua nota di credito, se sulla fattura resta qualcosa.",
         "refund-done": "Rimborso richiesto",
         "attention-kind-dispute_needs_response": "Contestazione a cui rispondere nella dashboard del gestore",
         "attention-dispute-due-left": "Ultimo giorno per inviare le prove | Resta {count} giorno per inviare le prove | Restano {count} giorni per inviare le prove",

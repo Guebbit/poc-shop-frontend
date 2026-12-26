@@ -12,9 +12,10 @@ export default {
 /**
  * @module
  * Staff issuing a credit note by hand: the returned goods (a quantity per line) or a goodwill
- * amount, plus the reason. No money moves here; a refund, when there is one, is made on the
- * payment. A goodwill note past the payment's VAT window shows the same warning as the refund
- * screens (never a block). The server answers when the invoice has less left than asked.
+ * amount, plus the reason. No money moves here, and a refund issues its own note, so the dialog
+ * says to stop while one is still to be made and lists the notes refunds already issued. A
+ * goodwill note past the payment's VAT window shows the same warning as the refund screens (never
+ * a block). The server answers when the invoice has less left than asked.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
@@ -24,9 +25,11 @@ import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
+import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts';
 import { GoodwillVatWarning } from '@/modules/payments';
 import { useOrdersStore } from '../store.ts';
 import { creditNoteFormSchema } from '../schemas.ts';
+import type { OrderDocument } from '@types';
 
 /**
  * Whether the dialog is open.
@@ -34,12 +37,13 @@ import { creditNoteFormSchema } from '../schemas.ts';
 const open = defineModel<boolean>({ default: false });
 
 /**
- * The order, its lines (what can come back) and the payment's last day for a goodwill note to
- * carry its VAT back.
+ * The order, its lines (what can come back), the credit notes or records refunds issued, and the
+ * payment's last day for a goodwill note to carry its VAT back.
  */
-const { orderId, lines, goodwillVatUntil } = defineProps<{
+const { orderId, lines, refundNotes, goodwillVatUntil } = defineProps<{
     orderId: string;
     lines: { productId: string; title: string; quantity: number }[];
+    refundNotes: OrderDocument[];
     goodwillVatUntil?: string | undefined;
 }>();
 
@@ -101,6 +105,22 @@ const modeItems = computed(() => [
 ]);
 
 /**
+ * The refunds' notes in one line, each by its kind: a sale record's documents are records.
+ */
+const refundNoteList = computed(() =>
+    refundNotes
+        .map((note) =>
+            t('credit-note-dialog.refund-note', {
+                kind: t(`order-documents.kind-${note.kind}`),
+                number: note.number,
+                amount: formatCurrency(note.grandTotal, note.currency),
+                date: formatDate(note.issuedAt)
+            })
+        )
+        .join('; ')
+);
+
+/**
  * Sends the note: the goods with a quantity, or the goodwill amount.
  */
 const submitForm = () =>
@@ -141,6 +161,16 @@ const submitForm = () =>
                 {{ t('credit-note-dialog.title') }}
             </h2>
             <p class="mb-3 text-sm">{{ t('credit-note-dialog.note') }}</p>
+            <p class="mb-3 text-sm" data-test="credit-note-stop">
+                {{ t('credit-note-dialog.stop') }}
+            </p>
+            <p
+                v-if="refundNotes.length > 0"
+                class="mb-3 text-sm"
+                data-test="credit-note-refund-notes"
+            >
+                {{ t('credit-note-dialog.refund-notes', { notes: refundNoteList }) }}
+            </p>
             <form novalidate @submit.prevent="submitForm">
                 <v-radio-group
                     v-model="form.mode"

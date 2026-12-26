@@ -76,6 +76,7 @@
         "hint-proof": "The carrier's document the buyer showed for the parcel they sent back. It is recorded once. On a withdrawal it opens the refund now, before the parcel arrives; on a faulty or wrong item it only records, and you choose the remedy when the goods arrive, unless you tick the box below.",
         "label-refund-on-proof": "Refund on proof",
         "hint-refund-on-proof": "Tick only when you accept that the buyer ends the contract. The refund opens now, as on a withdrawal, and a repair or replacement is no longer possible at receipt.",
+        "hint-refund-credit-note": "If a refund opens, it issues its own credit note: do not issue one by hand too.",
         "label-proof-sent-at": "Date on the document",
         "label-proof-carrier": "Carrier",
         "label-proof-reference": "Reference",

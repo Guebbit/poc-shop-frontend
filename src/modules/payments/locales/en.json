@@ -195,7 +195,7 @@
         "cancel-refund-done": "Refund canceled. Nothing was sent and nobody was notified.",
         "button-open-payment": "Open payment",
         "button-open-order": "Open the order",
-        "confirm-refund": "Refund everything still refundable on order {order}? The money goes back to the customer.",
+        "confirm-refund": "Refund everything still refundable on order {order}? The money goes back to the customer. The refund issues its own credit note, if the invoice has anything left.",
         "refund-done": "Refund requested",
         "attention-kind-dispute_needs_response": "Dispute to answer in the provider's dashboard",
         "attention-dispute-due-left": "Last day to send evidence | {count} day left to send evidence | {count} days left to send evidence",

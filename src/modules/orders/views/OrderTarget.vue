@@ -176,7 +176,7 @@ const timelineRefreshKey = computed(() =>
         currentOrder.value?.returnStatus,
         detail.value?.updatedAt,
         reportCount.value,
-        // A billing correction reissues the invoice after its answer: the history is read again then.
+        // A billing correction, a VAT category fix, a note by hand or its reversal: read the history again.
         documentsRevision.value
     ].join('|')
 );

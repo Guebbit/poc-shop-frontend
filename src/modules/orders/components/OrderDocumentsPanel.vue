@@ -146,6 +146,20 @@ const startReversal = (note: OrderDocument) => {
     reverseOpen.value = true;
 };
 
+/**
+ * The notes refunds issued by themselves: the credit note dialog shows them, so staff do not
+ * credit the same money twice.
+ */
+const refundNotes = computed(() => documents.value.filter(({ reason }) => reason === 'refund'));
+
+/**
+ * A credit note was issued or reversed, or a line's VAT category fixed: each changes the documents,
+ * the page's note lists and its history, so all of them read again.
+ */
+const rereadPage = () => {
+    ordersStore.documentsRevision += 1;
+};
+
 const canCredit = computed(() => session.can('create', 'CreditNote'));
 
 const canSend = computed(() => session.can('updateAll', 'Order'));
@@ -232,8 +246,9 @@ const canSend = computed(() => session.can('updateAll', 'Order'));
             v-model="creditNoteOpen"
             :order-id="orderId"
             :lines="lines"
+            :refund-notes="refundNotes"
             :goodwill-vat-until="goodwillVatUntil"
-            @issued="load"
+            @issued="rereadPage"
         />
         <ReverseCreditNoteDialog
             v-if="canCredit"
@@ -241,14 +256,14 @@ const canSend = computed(() => session.can('updateAll', 'Order'));
             :order-id="orderId"
             :note="reversing"
             :goodwill-vat-until="goodwillVatUntil"
-            @reversed="load"
+            @reversed="rereadPage"
         />
         <LineCategoryDialog
             v-if="canCredit"
             v-model="lineCategoryOpen"
             :order-id="orderId"
             :lines="lines"
-            @fixed="load"
+            @fixed="rereadPage"
         />
     </section>
 </template>

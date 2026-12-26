@@ -320,6 +320,33 @@ describe('the goodwill-VAT warning above the refund', () => {
     });
 });
 
+describe('the credit note a refund issues by itself', () => {
+    it.each([
+        [
+            'with a refund open',
+            true,
+            'A refund issues its own credit note: do not issue one by hand too.'
+        ],
+        ['with nothing to refund', false, undefined]
+    ])('is announced only %s', (_name, refundable, text) => {
+        signInAsAdmin();
+        mockCanRefund.value = refundable;
+        const { wrapper } = mountFromListCache(
+            anOrder({
+                status: OrderStatus.pending,
+                actions: anAction({ cancel: true, pay: false })
+            })
+        );
+
+        return nextTick()
+            .then(() => nextTick())
+            .then(() => {
+                const hint = wrapper.find('[data-test=refund-credit-note-hint]');
+                expect(hint.exists() ? hint.text() : undefined).toBe(text);
+            });
+    });
+});
+
 /** An admin's order with an open refund, mounted and settled. */
 const mountRefundable = () => {
     signInAsAdmin();
