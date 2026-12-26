@@ -23,7 +23,7 @@ import { storeToRefs } from 'pinia';
 import { formatCurrency, formatDateTime, EMPTY_VALUE } from '@/infrastructure/utils/formatters.ts';
 import { boundOf, compareDecimals } from '@/infrastructure/utils/money.ts';
 import { endOfDayInstant, startOfDayInstant } from '@/infrastructure/utils/day-range.ts';
-import { loadShop, shopTimeZone } from '@/modules/shop';
+import { endOfShopDay, loadShop, shopTimeZone, startOfShopDay } from '@/modules/shop';
 import { sortFieldsOf, sortTokensOf } from '@/infrastructure/utils/sort.ts';
 import { PaymentDisplayStatus, PaymentMethodKind, PaymentSortItem } from '../enums.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
@@ -117,8 +117,8 @@ const { page, pageTotal, loadFailed, load } = usePagedTable(paymentsTotal, (page
             provider: filters.value.provider?.trim() || undefined,
             createdFrom: startOfDayInstant(filters.value.createdFrom),
             createdTo: endOfDayInstant(filters.value.createdTo),
-            receivedFrom: startOfDayInstant(filters.value.receivedFrom, shopTimeZone.value),
-            receivedTo: endOfDayInstant(filters.value.receivedTo, shopTimeZone.value),
+            receivedFrom: startOfShopDay(filters.value.receivedFrom, shopTimeZone.value),
+            receivedTo: endOfShopDay(filters.value.receivedTo, shopTimeZone.value),
             amountMin: boundOf(filters.value.amountMin, getCurrentLocale()),
             amountMax: boundOf(filters.value.amountMax, getCurrentLocale()),
             orderId: filters.value.orderId?.trim() || undefined,

@@ -18,13 +18,14 @@ import { aProblem } from '../../../../tests/support/unit/fixtures.ts';
 wireModulesIntoCore();
 
 /**
- * The shop's zone is the one thing read from the shop module; its load is answered at once, so the
- * form's request is what a test sees.
+ * The shop's zone and its load are faked, the day helpers are the real ones; the load is answered at
+ * once, so the form's request is what a test sees. The zone is far from any browser's (UTC+14), so a
+ * caller that drops it goes red.
  */
 vi.mock('@/modules/shop', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/modules/shop')>()),
     loadShop: () => Promise.resolve(undefined),
-    shopTimeZone: { value: 'Europe/Rome' }
+    shopTimeZone: { value: 'Pacific/Kiritimati' }
 }));
 
 /**
@@ -148,7 +149,7 @@ describe('RecordOfflinePaymentForm', () => {
             .then(() => {
                 expect(payments.recordOfflinePayment).toHaveBeenCalledWith(
                     'order-1',
-                    expect.objectContaining({ receivedAt: '2026-01-04T23:00:00.000Z' })
+                    expect.objectContaining({ receivedAt: '2026-01-04T10:00:00.000Z' })
                 );
             });
     });

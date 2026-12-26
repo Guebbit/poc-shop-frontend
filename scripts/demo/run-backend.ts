@@ -21,7 +21,6 @@ import { spawn } from 'node:child_process';
 import { resolveBackendDemoCommand } from '../pairing/paired-backend-path';
 import { createDemoScratchDirectory, removeDemoScratchDirectory } from './scratch-directory';
 import { ANTIBOT_BACKEND_ENV, wantsAntibotBackend } from '../e2e/antibot-backend';
-import { EINVOICE_NETWORK_ENV, wantsEInvoiceNetwork } from '../e2e/einvoice-network';
 import { appOriginEnvironment, backendPort, webhookSinkPort } from '../e2e/ports';
 import { sinkUrlForPort } from '../e2e/webhook-sink';
 
@@ -77,8 +76,6 @@ const boot = (argv: readonly string[]) => {
              * seeded subscription points at it, and the SSRF guard exempts exactly its host.
              */
             NODE_WEBHOOK_DEMO_SINK_URL: sinkUrlForPort(webhookSinkPort()),
-            // `npm run backend:demo -- --einvoice-network`: the fake e-invoice network, which a journey can steer.
-            ...(wantsEInvoiceNetwork(process.argv.slice(2)) ? EINVOICE_NETWORK_ENV : {}),
             // `npm run backend:demo -- --antibot`: the human-challenge provider on (`antibot-backend.ts`).
             ...(wantsAntibotBackend(process.argv.slice(2)) ? ANTIBOT_BACKEND_ENV : {})
         }

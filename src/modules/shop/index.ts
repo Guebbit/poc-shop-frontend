@@ -12,4 +12,5 @@
  */
 
 export * from './shop';
+export * from './zoned-day';
 export { default as ShopLanding } from './components/ShopLanding.vue';
