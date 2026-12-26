@@ -225,6 +225,27 @@ describe('describeTimelineEntry', () => {
         ).toBe('order-timeline.detail-number(INV-1)');
     });
 
+    it.each([
+        ['debit_note_issued', 'order-timeline.detail-cancels'],
+        ['debit_record_issued', 'order-timeline.detail-cancels-record']
+    ] as const)('prints the number of a %s and the document it cancels', (type, cancels) => {
+        expect(
+            describeTimelineEntry(
+                {
+                    ...row,
+                    type,
+                    data: {
+                        debitNoteId: 'd1',
+                        number: 'DN-1',
+                        creditNoteId: 'c1',
+                        creditNoteNumber: 'CN-1'
+                    }
+                },
+                tools
+            ).detail
+        ).toBe(`order-timeline.detail-number(DN-1) · ${cancels}(CN-1)`);
+    });
+
     it('prints the new invoice and the credit note that cancelled the old one on a correction', () => {
         expect(
             describeTimelineEntry(

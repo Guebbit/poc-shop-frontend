@@ -13,6 +13,8 @@ import OrderDocumentsPanel from '../components/OrderDocumentsPanel.vue';
 import { useOrdersStore } from '../store.ts';
 import { useProductsStore } from '@/modules/products';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
@@ -73,7 +75,32 @@ const INVOICE: OrderDocument = {
     currency: 'EUR',
     grandTotal: '122.00',
     transmission: { status: 'accepted', attempts: 1 },
-    sendable: false
+    sendable: false,
+    reversible: false
+};
+
+/** A goodwill credit note the server says staff may reverse, and the debit note that reverses it. */
+const GOODWILL: OrderDocument = {
+    id: 'cn1',
+    kind: 'credit_note',
+    number: 'CN-1',
+    issuedAt: '2026-03-03T10:00:00.000Z',
+    currency: 'EUR',
+    grandTotal: '20.00',
+    reason: 'goodwill',
+    sendable: false,
+    reversible: true
+};
+
+const DEBIT: OrderDocument = {
+    id: 'dn1',
+    kind: 'debit_note',
+    number: 'INV-3',
+    issuedAt: '2026-03-04T10:00:00.000Z',
+    currency: 'EUR',
+    grandTotal: '20.00',
+    sendable: false,
+    reversible: false
 };
 
 const REJECTED: OrderDocument = {
@@ -89,7 +116,8 @@ const REJECTED: OrderDocument = {
         rejectionReason: 'Wrong address',
         attempts: 2
     },
-    sendable: true
+    sendable: true,
+    reversible: false
 };
 
 /**
@@ -297,6 +325,173 @@ describe('issuing a credit note by hand', () => {
     });
 });
 
+describe('reversing a credit note', () => {
+    it('offers Reverse on the reversible row only, and only to whoever may create a credit note', () => {
+        signIn([['readAll', 'Payment']]);
+
+        return mountPanel([INVOICE, GOODWILL, DEBIT])
+            .then(({ wrapper }) => {
+                expect(wrapper.findAll('[data-test=order-document-reverse]')).toHaveLength(0);
+            })
+            .then(() => {
+                signIn([['create', 'CreditNote']]);
+                return mountPanel([INVOICE, GOODWILL, DEBIT]);
+            })
+            .then(({ wrapper }) => {
+                const buttons = wrapper.findAll('[data-test=order-document-reverse]');
+                expect(buttons).toHaveLength(1);
+                expect(wrapper.findAll('[data-test=order-document-row]')[2]?.text()).toContain(
+                    'Debit note INV-3'
+                );
+            });
+    });
+
+    it('reverses the picked note, points at the to-do first and reads the documents again', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper, store }) => {
+            vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+            return wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.get('[data-test=reverse-credit-note-read-first]').text()).toBe(
+                        'If a VAT category fix was refused, read its to-do before you reverse: it gives the steps, or tells you to ask your accountant first.'
+                    );
+                    return wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click');
+                })
+                .then(flushPromises)
+                .then(() => {
+                    expect(store.reverseCreditNote).toHaveBeenCalledExactlyOnceWith('o1', 'cn1');
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                });
+        });
+    });
+
+    it.each([
+        {
+            on: 'an invoice',
+            document: GOODWILL,
+            title: 'Reverse credit note CN-1',
+            explains:
+                'A debit note cancels this credit note: the invoice has again what the note took off it.',
+            button: 'Reverse credit note',
+            done: 'The credit note was reversed.'
+        },
+        {
+            on: 'a sale record',
+            document: { ...GOODWILL, kind: 'credit_record' as const, number: 'SR-1-1' },
+            title: 'Reverse credit record SR-1-1',
+            explains:
+                'A debit record cancels this credit record: the sale record has again what the credit record took off it.',
+            button: 'Reverse credit record',
+            done: 'The credit record was reversed.'
+        }
+    ])('names the documents of $on by their own kind', ({ document, ...words }) => {
+        signIn([['create', 'CreditNote']]);
+        const addMessage = vi.spyOn(useNotificationsStore(), 'addMessage');
+
+        return mountPanel([INVOICE, document]).then(({ wrapper, store }) => {
+            vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+            return wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    const dialog = wrapper.get('[data-test=reverse-credit-note-dialog]');
+                    expect(dialog.get('h2').text()).toBe(words.title);
+                    expect(dialog.text()).toContain(words.explains);
+                    const button = dialog.get('[data-test=reverse-credit-note-submit]');
+                    expect(button.text()).toBe(words.button);
+                    return button.trigger('click');
+                })
+                .then(flushPromises)
+                .then(() => {
+                    expect(addMessage).toHaveBeenCalledWith(words.done);
+                });
+        });
+    });
+
+    it('still words the toast by the reversed document when Cancel closes the dialog before the answer', () => {
+        signIn([['create', 'CreditNote']]);
+        const addMessage = vi.spyOn(useNotificationsStore(), 'addMessage');
+        const record = { ...GOODWILL, kind: 'credit_record' as const, number: 'SR-1-1' };
+        let answer: ((document: OrderDocument) => void) | undefined;
+
+        return mountPanel([INVOICE, record]).then(({ wrapper, store }) => {
+            vi.spyOn(store, 'reverseCreditNote').mockReturnValue(
+                new Promise((resolve) => {
+                    answer = resolve;
+                })
+            );
+            return wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click'))
+                .then(() =>
+                    wrapper
+                        .get('[data-test=reverse-credit-note-dialog]')
+                        .findAll('button')
+                        .find((button) => button.text() === 'Cancel')
+                        ?.trigger('click')
+                )
+                .then(flushPromises)
+                .then(() => {
+                    answer?.(DEBIT);
+                    return flushPromises();
+                })
+                .then(() => {
+                    expect(addMessage).toHaveBeenCalledExactlyOnceWith(
+                        'The credit record was reversed.'
+                    );
+                });
+        });
+    });
+
+    it('blocks the dialog in place when the reversal is refused', () => {
+        signIn([['create', 'CreditNote']]);
+
+        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper, store }) => {
+            vi.spyOn(store, 'reverseCreditNote').mockRejectedValue(
+                aProblem(409, [
+                    {
+                        code: 'ORDER_CREDIT_NOTE_ALREADY_REVERSED',
+                        message: 'This credit note was already reversed.'
+                    }
+                ])
+            );
+            return wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click'))
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.get('[data-test=reverse-credit-note-error]').text()).toContain(
+                        'already reversed'
+                    );
+                });
+        });
+    });
+
+    it('warns in the dialog only past the payment’s goodwill VAT window', () => {
+        signIn([['create', 'CreditNote']]);
+        mockGoodwillVatUntil.value = '2020-01-31';
+
+        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper }) =>
+            wrapper
+                .get('[data-test=order-document-reverse]')
+                .trigger('click')
+                .then(flushPromises)
+                .then(() => {
+                    expect(wrapper.find('[data-test=goodwill-vat-warning]').exists()).toBe(true);
+                })
+        );
+    });
+});
+
 describe("fixing a line's VAT category", () => {
     /** Today's reasons, as `GET /products/tax-options` answers them: the dialog reads only these. */
     const OPTIONS: ProductTaxOptions = {
@@ -391,6 +586,37 @@ describe("fixing a line's VAT category", () => {
                         category: 'E',
                         reasonKey: 'export'
                     });
+                });
+        });
+    });
+
+    it('shows the server’s refusal as a warning, with no error report: an expected state, not a failure', () => {
+        signIn([['create', 'CreditNote']]);
+        const captureException = vi.spyOn(useObservabilityStore(), 'captureException');
+
+        return mountPanel().then(({ wrapper, store }) => {
+            vi.spyOn(store, 'fixLineCategory').mockRejectedValue(
+                aProblem(409, [
+                    {
+                        code: 'ORDER_INVOICE_LINE_ALREADY_DISCOUNTED',
+                        message: 'CN-1 put an amount with no product on this row. Reverse it first.'
+                    }
+                ])
+            );
+            const pick = (testId: string, value: string) =>
+                wrapper.get(`[data-test=${testId}]`).setValue(value);
+            return wrapper
+                .get('[data-test=order-fix-line-category]')
+                .trigger('click')
+                .then(() => pick('line-category-line', 'p2'))
+                .then(() => pick('line-category-category', 'Z'))
+                .then(() => wrapper.get('[data-test=line-category-dialog] form').trigger('submit'))
+                .then(flushPromises)
+                .then(() => {
+                    const alert = wrapper.get('[data-test=line-category-error]');
+                    expect(alert.text()).toContain('Reverse it first.');
+                    expect(alert.classes().join(' ')).toContain('warning');
+                    expect(captureException).not.toHaveBeenCalled();
                 });
         });
     });

@@ -27,8 +27,8 @@ module renders no button instead of a dead one.
 The page asks one question — _what happened between these two days?_ — and shows the backend's
 answer. **Nothing here computes a figure.** Net sales, reversals, the average order value and the
 change against the previous period all arrive finished, because the backend takes its money from the
-invoices and credit notes, which are the shop's frozen record. A second implementation of "net
-sales" here would be a second thing that can disagree with them.
+invoices, credit notes and debit notes, which are the shop's frozen record. A second
+implementation of "net sales" here would be a second thing that can disagree with them.
 
 ```mermaid
 sequenceDiagram
@@ -100,12 +100,12 @@ needs no server route and no step-up; a cell a spreadsheet would read as a formu
 
 The words this module uses, as it means them.
 
-| Term          | What it means here                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Net sales** | Goods sold, net of VAT, minus reversals. Computed by the backend from invoices and credit notes, never here. |
-| **Reversal**  | The goods part of a credit note, dated when it was issued.                                                   |
-| **Bucket**    | One day, week (Monday) or month of a series, edged at the shop's local midnight.                             |
-| **Period**    | Two calendar days and a bucket size: the one question every stats page asks.                                 |
+| Term          | What it means here                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Net sales** | Goods sold, net of VAT, minus reversals. Computed by the backend from invoices, credit notes and debit notes, never here. |
+| **Reversal**  | The goods part of a credit note, dated when it was issued.                                                                |
+| **Bucket**    | One day, week (Monday) or month of a series, edged at the shop's local midnight.                                          |
+| **Period**    | Two calendar days and a bucket size: the one question every stats page asks.                                              |
 
 ## State
 

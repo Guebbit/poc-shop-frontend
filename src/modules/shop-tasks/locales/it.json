@@ -203,7 +203,7 @@
         },
         "invoice_reissue_review": {
             "title": "Fattura riemessa da controllare",
-            "body": "La fattura {number} ne ha sostituita una annullata e contiene righe di rettifica: {lines}. Falla controllare al commercialista. La pagina dell'ordine ha l'azione di nota di credito che la corregge.",
+            "body": "La fattura {number} ne ha sostituita una annullata e contiene righe di rettifica: {lines}. Falla controllare al commercialista. Se serve una nota di credito, la pagina dell'ordine ha \"Emetti nota di credito\".",
             "line": "{amount} a {category} {rate}"
         },
         "tax_category_review": {
@@ -212,11 +212,20 @@
             "line": "prodotto {productId} ({taxClass})",
             "line-since": "prodotto {productId} ({taxClass}, 0% dal {day})"
         },
+        "line_category_blocked": {
+            "title": "Correzione della categoria IVA rifiutata",
+            "body": "\"{title}\" della fattura {number} non è passato a {category}: sulla sua riga IVA al {rate} c'è un importo senza prodotto, che resterebbe con la vecchia IVA. Bloccano la correzione: {blockers}.",
+            "steps": "Nella pagina dell'ordine, in quest'ordine: 1. Storna ogni nota di credito indicata qui. 2. Correggi di nuovo la categoria IVA della riga. 3. Emetti di nuovo ognuna per il suo importo intero con \"Emetti nota di credito\". Si può stornare anche dopo la finestra IVA di cortesia; la pagina dell'ordine dice quando è finita. Risolvi questo task quando hai finito.",
+            "accountant": "Chiedi al commercialista prima di stornare qualsiasi documento: l'app non può stornarli tutti. La sistemazione si fa fuori dall'app, e qui la correzione resta rifiutata anche dopo, perché l'app non può registrarla. Risolvi questo task quando il commercialista ha finito.",
+            "note": "nota di credito {number}, {total} in tutto, di cui {amount} su questa riga",
+            "adjustment": "la riga di rettifica della fattura {number} ({amount})"
+        },
         "stamp_outside_sdi": {
             "title": "Bollo da assolvere fuori da SdI",
             "body": "Il documento {number} ha un bollo e non è passato da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task.",
             "invoice": "La fattura {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task.",
-            "credit_note": "La nota di credito {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task."
+            "credit_note": "La nota di credito {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task.",
+            "debit_note": "La nota di debito {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task."
         }
     },
     "task-outcome": {
@@ -238,6 +247,7 @@
         "fulfillment_order": "Ordine di evasione",
         "return": "Reso",
         "tax_class": "Classe IVA",
-        "year": "Anno"
+        "year": "Anno",
+        "product": "Prodotto"
     }
 }

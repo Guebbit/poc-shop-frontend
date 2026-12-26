@@ -130,6 +130,21 @@ const EVERY_REVIEW: Record<TaskReason, TaskReview> = {
     stamp_outside_sdi: {
         reason: 'stamp_outside_sdi',
         params: { number: '2026/9', documentKind: 'credit_note' }
+    },
+    line_category_blocked: {
+        reason: 'line_category_blocked',
+        params: {
+            number: '2026/10',
+            title: 'Blue mug',
+            category: 'Z',
+            rate: 0.22,
+            currency: 'EUR',
+            notes: [
+                { number: 'CN-1', amount: '26.67', total: '40.00', reversible: true },
+                { number: 'CN-2', amount: '3.00', total: '12.00', reversible: false }
+            ],
+            adjustment: '-1.22'
+        }
     }
 };
 
@@ -479,6 +494,12 @@ describe('the other figures', () => {
         );
     });
 
+    it('points at the credit-note button only if the reissued invoice needs a credit', () => {
+        expect(say(EVERY_REVIEW.invoice_reissue_review)).toContain(
+            'Have your accountant check it. If it needs a credit, the order page has "Issue credit note".'
+        );
+    });
+
     it('lists each line, with its 0 % start only where the class has one', () => {
         const text = say(EVERY_REVIEW.tax_category_review);
 
@@ -493,6 +514,92 @@ describe('the other figures', () => {
         expect(text).toContain('The credit note 2026/9');
         expect(text).toContain("Ask the shop's accountant how the stamp duty on this document");
         expect(text).not.toContain('LEGAL TEXT');
+    });
+
+    it('names a stamped debit note as one', () => {
+        const review = {
+            reason: 'stamp_outside_sdi',
+            params: { number: '2026/11', documentKind: 'debit_note' }
+        } as const;
+
+        expect(say(review)).toContain('The debit note 2026/11 carries a stamp duty');
+    });
+});
+
+/** A goodwill note of 40.00 EUR with 26.67 EUR of it on the refused line's row. */
+const GOODWILL_NOTE = { number: 'CN-1', amount: '26.67', total: '40.00', reversible: true };
+
+/** How the goodwill note reads as a blocker. */
+const goodwillBlocker = () =>
+    `credit note CN-1, ${formatCurrency('40.00', 'EUR')} in all, ${formatCurrency('26.67', 'EUR')} of it on this row`;
+
+/**
+ * The body of a refused fix with these blockers.
+ *
+ * @param blockers - The notes on the row and, if the invoice has one, its adjustment line.
+ */
+const refused = (
+    blockers: Pick<
+        Extract<TaskReview, { reason: 'line_category_blocked' }>['params'],
+        'notes' | 'adjustment'
+    >
+) =>
+    say({
+        reason: 'line_category_blocked',
+        params: {
+            number: '2026/10',
+            title: 'Blue mug',
+            category: 'Z',
+            rate: 0.22,
+            currency: 'EUR',
+            ...blockers
+        }
+    });
+
+describe('a refused VAT category fix', () => {
+    it('gives the steps, and the whole note to issue again, when every blocker can be reversed', () => {
+        const text = refused({ notes: [GOODWILL_NOTE] });
+
+        expect(text).toContain(
+            `"Blue mug" on invoice 2026/10 could not be moved to Z: an amount with no product sits on its ${formatPercent(0.22)} VAT row and would stay at the old VAT. In the way: ${goodwillBlocker()}.`
+        );
+        expect(text).toContain('3. Issue each one again for its full amount');
+        expect(text).not.toContain('Ask your accountant');
+    });
+
+    it('sends staff to the accountant, with no steps, when one note cannot be reversed', () => {
+        const text = refused({
+            notes: [
+                GOODWILL_NOTE,
+                { number: 'CN-2', amount: '3.00', total: '12.00', reversible: false }
+            ]
+        });
+
+        expect(text).toContain(
+            `In the way: ${goodwillBlocker()}; credit note CN-2, ${formatCurrency('12.00', 'EUR')} in all, ${formatCurrency('3.00', 'EUR')} of it on this row.`
+        );
+        expect(text).toContain('Ask your accountant before you reverse anything');
+        expect(text).not.toContain('in this order');
+    });
+
+    it('sends staff to the accountant when an adjustment line stands beside reversible notes', () => {
+        const text = refused({ notes: [GOODWILL_NOTE], adjustment: '-1.22' });
+
+        expect(text).toContain(
+            `In the way: ${goodwillBlocker()}; the adjustment line of invoice 2026/10 (${formatCurrency('-1.22', 'EUR')}).`
+        );
+        expect(text).toContain('Ask your accountant');
+        expect(text).not.toContain('in this order');
+    });
+
+    it('names the invoice’s adjustment line, which no one can reverse', () => {
+        const text = refused({ notes: [], adjustment: '-1.22' });
+
+        expect(text).toContain(
+            `In the way: the adjustment line of invoice 2026/10 (${formatCurrency('-1.22', 'EUR')}).`
+        );
+        expect(text).toContain('Ask your accountant');
+        expect(text).not.toContain('in this order');
     });
 });
 

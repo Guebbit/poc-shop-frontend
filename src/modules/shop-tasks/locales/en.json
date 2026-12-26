@@ -203,7 +203,7 @@
         },
         "invoice_reissue_review": {
             "title": "Reissued invoice to check",
-            "body": "Invoice {number} replaced a canceled one and carries adjustment lines: {lines}. Have your accountant check it. The order page has the credit-note action that corrects it.",
+            "body": "Invoice {number} replaced a canceled one and carries adjustment lines: {lines}. Have your accountant check it. If it needs a credit, the order page has \"Issue credit note\".",
             "line": "{amount} at {category} {rate}"
         },
         "tax_category_review": {
@@ -212,11 +212,20 @@
             "line": "product {productId} ({taxClass})",
             "line-since": "product {productId} ({taxClass}, 0% since {day})"
         },
+        "line_category_blocked": {
+            "title": "A VAT category fix was refused",
+            "body": "\"{title}\" on invoice {number} could not be moved to {category}: an amount with no product sits on its {rate} VAT row and would stay at the old VAT. In the way: {blockers}.",
+            "steps": "On the order page, in this order: 1. Reverse each credit note named here. 2. Fix the line's VAT category again. 3. Issue each one again for its full amount with \"Issue credit note\". Reversing is allowed after the goodwill VAT window; the order page says when it ended. Resolve this when done.",
+            "accountant": "Ask your accountant before you reverse anything: the app cannot reverse all of these. The repair is made outside the app, and the fix stays refused here even after it, because the app cannot record it. Resolve this when the accountant is done.",
+            "note": "credit note {number}, {total} in all, {amount} of it on this row",
+            "adjustment": "the adjustment line of invoice {number} ({amount})"
+        },
         "stamp_outside_sdi": {
             "title": "Stamp duty to settle outside SdI",
             "body": "Document {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
             "invoice": "The invoice {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
-            "credit_note": "The credit note {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do."
+            "credit_note": "The credit note {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
+            "debit_note": "The debit note {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do."
         }
     },
     "task-outcome": {
@@ -238,6 +247,7 @@
         "fulfillment_order": "Fulfillment order",
         "return": "Return",
         "tax_class": "VAT class",
-        "year": "Year"
+        "year": "Year",
+        "product": "Product"
     }
 }

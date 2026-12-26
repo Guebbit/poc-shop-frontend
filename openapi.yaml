@@ -88,7 +88,7 @@ tags:
     description: Stock counters and the holds placed against them.
   - name: Invoicing
     x-family: Buying
-    description: The frozen invoice and credit-note PDFs — issued at payment and at refund, never before.
+    description: The frozen invoice, credit-note and debit-note PDFs — issued at payment, at refund and when staff reverse a credit note, never before.
   - name: Locales
     x-family: Core
     description: Supported languages, and the translations a deployment serves for its API messages, client screens and entities.
@@ -6192,12 +6192,199 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailableReplayable"
       x-module: invoicing
+  /orders/{id}/credit-notes/{creditNoteId}/reverse:
+    post:
+      tags:
+        - Invoicing
+      summary: Reverse a credit note (staff)
+      description: "Cancels the credit note `{creditNoteId}` with a debit note (a TD05): a numbered document that mirrors the credit note's lines, delivery, VAT and totals, so the VAT of the two cancels to the cent and the invoice has again what the note took off it. On an order that has only a sale record it writes a debit record instead. It is the first of three steps that repair a line's VAT category once a credit note put an amount with no product on its row (`POST /orders/{id}/invoice/line-category` refuses with 409 `ORDER_INVOICE_LINE_ALREADY_DISCOUNTED`): reverse the note, fix the category, issue the credit note again. Only a note on the live invoice for goodwill or with no goods can be reversed (`OrderDocument.reversible`); one note is reversed once. Allowed after the goodwill VAT window too. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same debit note and issues no second one."
+      operationId: reverseOrderCreditNote
+      x-error-codes:
+        "401":
+          - REAUTH_REQUIRED
+        "403":
+          - FORBIDDEN
+          - SECOND_FACTOR_ENROLLMENT_REQUIRED
+        "404":
+          - ORDER_INVOICE_NOT_ISSUED
+          - ORDER_CREDIT_NOTE_NOT_ISSUED
+        "409":
+          - ORDER_CREDIT_NOTE_NOT_REVERSIBLE
+          - ORDER_CREDIT_NOTE_ALREADY_REVERSED
+          - IDEMPOTENCY_IN_FLIGHT
+        "422":
+          - IDEMPOTENCY_KEY_MISMATCH
+      security:
+        - bearerAuth:
+            - create:CreditNote
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - name: creditNoteId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+          description: The credit note to reverse, from `GET /orders/{id}/documents`
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      responses:
+        "201":
+          description: The debit note, as a document row
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/Idempotent-Replayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDocument"
+        "401":
+          $ref: "#/components/responses/UnauthorizedReplayable"
+        "403":
+          $ref: "#/components/responses/ForbiddenReplayable"
+        "404":
+          $ref: "#/components/responses/NotFoundReplayable"
+        "409":
+          $ref: "#/components/responses/ConflictReplayable"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaTypeReplayable"
+        "422":
+          $ref: "#/components/responses/ValidationErrorReplayable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalErrorReplayable"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableReplayable"
+      x-module: invoicing
+  /orders/{id}/debit-notes:
+    get:
+      tags:
+        - Invoicing
+      summary: List the order's debit notes
+      description: |-
+        Every debit document of the order, oldest first: one per credit note staff reversed (`POST /orders/{id}/credit-notes/{creditNoteId}/reverse`). On an order that has only a sale record they are debit records. Empty for an order with none, or whose money the caller may not read: the buyer sees their own, and staff need the payments staff read (`readAll:Payment`). `id` is what `GET /orders/{id}/debit-notes/{debitNoteId}` downloads.
+        Unpaged: at most one per credit note of this order.
+      operationId: listOrderDebitNotes
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+      responses:
+        "200":
+          description: The debit notes issued for the order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNotesResponse"
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
+  /orders/{id}/debit-notes/{debitNoteId}:
+    get:
+      x-cache: no-store
+      tags:
+        - Invoicing
+      summary: Download one debit note (PDF)
+      description: The frozen debit note `{debitNoteId}` of the order `{id}`, as a binary PDF. Refuses with `404` for a debit note that does not exist, belongs to another order, or sits on an order whose money the caller may not read (staff without `readAll:Payment`) — all indistinguishable on purpose.
+      operationId: getOrderDebitNote
+      x-error-codes:
+        "404":
+          - ORDER_DEBIT_NOTE_NOT_ISSUED
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdPathParam"
+        - name: debitNoteId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+          description: The debit note, from `GET /orders/{id}/debit-notes`
+      responses:
+        "200":
+          description: Debit note PDF
+          headers:
+            Content-Disposition:
+              description: '`inline; filename="debit-note-<debit note number>.pdf"`, e.g. `debit-note-2026-000043.pdf`.'
+              schema:
+                type: string
+            Cache-Control:
+              description: "`no-store`: no cache, shared or private, may keep the answer."
+              schema:
+                type: string
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+            Content-Language:
+              $ref: "#/components/headers/ContentLanguage"
+            Vary:
+              $ref: "#/components/headers/Vary"
+            RateLimit-Policy:
+              $ref: "#/components/headers/RateLimit-Policy"
+            RateLimit:
+              $ref: "#/components/headers/RateLimit"
+            ETag:
+              $ref: "#/components/headers/EntityTag"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+      x-module: invoicing
   /orders/{id}/invoice/line-category:
     post:
       tags:
         - Invoicing
       summary: Fix one line's VAT category (staff)
-      description: "The staff tool for a line the payment day left unresolved (`tax_category_review`): cancels the live invoice and issues a new one in which the named line is at 0 % under the picked category, its gross kept and net and VAT split again; the order's line and VAT summary follow in the same step, so the order and the invoice never disagree. For `E` a reason key in force on the invoice's day is required. `E` and its reason are for holders of `read:TaxRule` only. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same invoice and issues no second correction."
+      description: "The staff tool for a line the payment day left unresolved (`tax_category_review`): cancels the live invoice and issues a new one in which the named line is at 0 % under the picked category, its gross kept and net and VAT split again; the order's line and VAT summary follow in the same step, so the order and the invoice never disagree. For `E` a reason key in force on the invoice's day is required. `E` and its reason are for holders of `read:TaxRule` only. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same invoice and issues no second correction. Refused with a 409 when a credit note (or an earlier reissue's adjustment line) put an amount with no product on the line's VAT row: the message names the documents and the steps, and a to-do tells the staff."
       operationId: fixOrderLineCategory
       x-error-codes:
         "401":
@@ -6208,6 +6395,7 @@ paths:
         "404":
           - ORDER_INVOICE_NOT_ISSUED
         "409":
+          - ORDER_INVOICE_LINE_ALREADY_DISCOUNTED
           - IDEMPOTENCY_IN_FLIGHT
         "422":
           - IDEMPOTENCY_KEY_MISMATCH
@@ -6436,7 +6624,7 @@ paths:
       tags:
         - Invoicing
       summary: List the order's tax documents (staff)
-      description: "Every document issued for the order, oldest first: its invoices (a corrected one stays beside its replacement), its sale record, its credit notes and credit records. Each row carries the number, the kind, the date, the total and, for an invoice, its sending status. Staff only: needs `readAll:Payment`. `id` is what `GET /orders/{id}/documents/{documentId}` reads and `POST /orders/{id}/documents/{documentId}/send` sends again."
+      description: "Every document issued for the order, oldest first: its invoices (a corrected one stays beside its replacement), its sale record, its credit notes and credit records, its debit notes and debit records. Each row carries the number, the kind, the date, the total and, for an invoice, its sending status. A credit note's row says why it was issued (`reason`) and whether staff may reverse it (`reversible`). Staff only: needs `readAll:Payment`. `id` is what `GET /orders/{id}/documents/{documentId}` reads and `POST /orders/{id}/documents/{documentId}/send` sends again."
       operationId: listOrderDocuments
       security:
         - bearerAuth:
@@ -6491,7 +6679,7 @@ paths:
       tags:
         - Invoicing
       summary: Read one tax document of the order (staff)
-      description: One row of `GET /orders/{id}/documents`, looked up across invoices, sale records and credit notes. A document of another order is a 404. Needs `readAll:Payment`.
+      description: One row of `GET /orders/{id}/documents`, looked up across invoices, sale records, credit notes and debit notes. A document of another order is a 404. Needs `readAll:Payment`.
       operationId: getOrderDocument
       security:
         - bearerAuth:
@@ -14352,7 +14540,7 @@ paths:
       tags:
         - Stats
       summary: Stamp duty by quarter (staff)
-      description: "The stamp duty frozen on the year's invoices and credit notes, four quarters of the shop's calendar. Each quarter has two figures: \"via SdI\", the stamps of documents the e-invoice network accepted (what the tax agency asks the shop to pay each quarter), and \"frozen, not sent\", every other frozen stamp (unsent, pending or rejected documents). A stamp is never part of the buyer's total. Credit notes count with a minus. Needs `read:Stats`. Never cached."
+      description: "The stamp duty frozen on the year's invoices, credit notes and debit notes, four quarters of the shop's calendar. Each quarter has two figures: \"via SdI\", the stamps of documents the e-invoice network accepted (what the tax agency asks the shop to pay each quarter), and \"frozen, not sent\", every other frozen stamp (unsent, pending or rejected documents). A stamp is never part of the buyer's total. Credit notes count with a minus. Needs `read:Stats`. Never cached."
       operationId: getStampDutyStats
       security:
         - bearerAuth:
@@ -14674,7 +14862,7 @@ paths:
       tags:
         - Stats
       summary: Operations rates (staff)
-      description: Cancellation rate as a cohort (orders placed in the period that ended canceled, including an order whose every parcel was lost and refunded), return rate (units returned ÷ units ordered, Shopify's `returned_quantity_rate`) and refund rate (credit notes ÷ invoices, VAT included). Needs `read:Stats`.
+      description: Cancellation rate as a cohort (orders placed in the period that ended canceled, including an order whose every parcel was lost and refunded), return rate (units returned ÷ units ordered, Shopify's `returned_quantity_rate`) and refund rate (credit notes ÷ invoices and debit notes, VAT included). Needs `read:Stats`.
       operationId: getOperationsStats
       security:
         - bearerAuth:
@@ -22469,6 +22657,43 @@ components:
                 - credit_note_issued
             data:
               $ref: "#/components/schemas/OrderTimelineDataCreditNoteIssued"
+    OrderTimelineDataDebitNoteIssued:
+      type: object
+      additionalProperties: false
+      required:
+        - debitNoteId
+        - number
+        - creditNoteId
+        - creditNoteNumber
+      description: "A debit note (or, on a sale record, a debit record) cancelled a credit note: staff reversed it."
+      properties:
+        debitNoteId:
+          $ref: "#/components/schemas/Id"
+        number:
+          type: string
+          description: The debit note number.
+        creditNoteId:
+          $ref: "#/components/schemas/Id"
+          description: The credit note it cancels.
+        creditNoteNumber:
+          type: string
+          description: The cancelled credit note's number.
+    OrderTimelineExportEntryDebitIssued:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: "#/components/schemas/OrderTimelineExportEntryBase"
+        - type: object
+          required:
+            - type
+            - data
+          properties:
+            type:
+              type: string
+              enum:
+                - debit_note_issued
+                - debit_record_issued
+            data:
+              $ref: "#/components/schemas/OrderTimelineDataDebitNoteIssued"
     OrderTimelineDataInvoiceCorrected:
       type: object
       additionalProperties: false
@@ -22592,6 +22817,7 @@ components:
         - $ref: "#/components/schemas/OrderTimelineExportEntryReturnClosed"
         - $ref: "#/components/schemas/OrderTimelineExportEntryInvoiceIssued"
         - $ref: "#/components/schemas/OrderTimelineExportEntryCreditNoteIssued"
+        - $ref: "#/components/schemas/OrderTimelineExportEntryDebitIssued"
         - $ref: "#/components/schemas/OrderTimelineExportEntryInvoiceCorrected"
         - $ref: "#/components/schemas/OrderTimelineExportEntryReleaseDateMoved"
         - $ref: "#/components/schemas/OrderTimelineExportEntryDelayNoticeSent"
@@ -22631,6 +22857,8 @@ components:
           return_closed: "#/components/schemas/OrderTimelineExportEntryReturnClosed"
           invoice_issued: "#/components/schemas/OrderTimelineExportEntryInvoiceIssued"
           credit_note_issued: "#/components/schemas/OrderTimelineExportEntryCreditNoteIssued"
+          debit_note_issued: "#/components/schemas/OrderTimelineExportEntryDebitIssued"
+          debit_record_issued: "#/components/schemas/OrderTimelineExportEntryDebitIssued"
           invoice_corrected: "#/components/schemas/OrderTimelineExportEntryInvoiceCorrected"
           release_date_moved: "#/components/schemas/OrderTimelineExportEntryReleaseDateMoved"
           delay_notice_sent: "#/components/schemas/OrderTimelineExportEntryDelayNoticeSent"
@@ -23053,6 +23281,7 @@ components:
         - $ref: "#/components/schemas/TaskReviewDigitalCountryUnverified"
         - $ref: "#/components/schemas/TaskReviewInvoiceReissueReview"
         - $ref: "#/components/schemas/TaskReviewTaxCategoryReview"
+        - $ref: "#/components/schemas/TaskReviewLineCategoryBlocked"
         - $ref: "#/components/schemas/TaskReviewStampOutsideSdi"
       discriminator:
         propertyName: reason
@@ -23078,6 +23307,7 @@ components:
           digital_country_unverified: "#/components/schemas/TaskReviewDigitalCountryUnverified"
           invoice_reissue_review: "#/components/schemas/TaskReviewInvoiceReissueReview"
           tax_category_review: "#/components/schemas/TaskReviewTaxCategoryReview"
+          line_category_blocked: "#/components/schemas/TaskReviewLineCategoryBlocked"
           stamp_outside_sdi: "#/components/schemas/TaskReviewStampOutsideSdi"
     TaskLinkType:
       type: string
@@ -23092,6 +23322,7 @@ components:
         - return
         - tax_class
         - year
+        - product
     TaskLink:
       type: object
       additionalProperties: false
@@ -23454,12 +23685,17 @@ components:
           required:
             - invoices
             - creditNotes
+            - debitNotes
           properties:
             invoices:
               type: array
               items:
                 $ref: "#/components/schemas/ExportInvoiceDocument"
             creditNotes:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExportInvoiceDocument"
+            debitNotes:
               type: array
               items:
                 $ref: "#/components/schemas/ExportInvoiceDocument"
@@ -25287,26 +25523,6 @@ components:
         goodwillAmount:
           $ref: "#/components/schemas/NonNegativeDecimalAmount"
           description: A gross amount credited with no goods coming back.
-    FixLineCategoryRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - productId
-        - category
-      properties:
-        productId:
-          $ref: "#/components/schemas/Id"
-          description: The order line, named by its product.
-        category:
-          type: string
-          enum:
-            - Z
-            - E
-        reasonKey:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: The exemption reason's key. Required with `E`, refused with `Z`.
     DocumentKind:
       type: string
       enum:
@@ -25314,7 +25530,9 @@ components:
         - sale_record
         - credit_note
         - credit_record
-      description: "`invoice` and `credit_note` are fiscal documents with their own gap-free numbers. `sale_record` is the non-fiscal record of a sale the shop does not invoice; `credit_record` is its non-fiscal reversal, numbered by the sale record's number plus a sequence."
+        - debit_note
+        - debit_record
+      description: "`invoice`, `credit_note` and `debit_note` are fiscal documents with their own gap-free numbers (a debit note takes the invoice series). `sale_record` is the non-fiscal record of a sale the shop does not invoice; `credit_record` is its non-fiscal reversal and `debit_record` the non-fiscal reversal of a credit record, both numbered by the sale record's number plus a sequence."
     TransmissionStatus:
       type: string
       enum:
@@ -25334,6 +25552,7 @@ components:
         - currency
         - grandTotal
         - sendable
+        - reversible
       properties:
         id:
           $ref: "#/components/schemas/Id"
@@ -25368,9 +25587,88 @@ components:
             attempts:
               type: integer
               minimum: 0
+        reason:
+          type: string
+          enum:
+            - refund
+            - correction
+            - goodwill
+            - return
+          description: Why a credit note or credit record was issued, as on `CreditNoteSummary`. Absent on every other kind.
         sendable:
           type: boolean
           description: Whether `POST /orders/{id}/documents/{documentId}/send` would send it again.
+        reversible:
+          type: boolean
+          description: "Whether `POST /orders/{id}/credit-notes/{creditNoteId}/reverse` would reverse it: a credit note or credit record on the live invoice, for goodwill or with no goods, not reversed yet. The server's rule, like `sendable`."
+    DebitNoteSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - kind
+        - number
+        - issuedAt
+        - currency
+        - grandTotal
+        - creditNoteId
+        - creditNoteNumber
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        kind:
+          type: string
+          enum:
+            - debit_note
+            - debit_record
+          description: "`debit_note` is a fiscal debit note (TD05). `debit_record` is the non-fiscal reversal of a credit record: its `number` is its return code, the sale record's number plus a sequence."
+        number:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/CurrencyCode"
+          description: ISO-4217 currency code (e.g. EUR)
+        grandTotal:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+          description: The gross amount of the credit note it cancels.
+        creditNoteId:
+          $ref: "#/components/schemas/Id"
+          description: The credit note it cancels.
+        creditNoteNumber:
+          type: string
+    DebitNotesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DebitNoteSummary"
+    FixLineCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - productId
+        - category
+      properties:
+        productId:
+          $ref: "#/components/schemas/Id"
+          description: The order line, named by its product.
+        category:
+          type: string
+          enum:
+            - Z
+            - E
+        reasonKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The exemption reason's key. Required with `E`, refused with `Z`.
     InvoicingPolicy:
       type: string
       enum:
@@ -27099,6 +27397,22 @@ components:
                 - credit_note_issued
             data:
               $ref: "#/components/schemas/OrderTimelineDataCreditNoteIssued"
+    OrderTimelineEntryDebitIssued:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: "#/components/schemas/OrderTimelineEntryBase"
+        - type: object
+          required:
+            - type
+            - data
+          properties:
+            type:
+              type: string
+              enum:
+                - debit_note_issued
+                - debit_record_issued
+            data:
+              $ref: "#/components/schemas/OrderTimelineDataDebitNoteIssued"
     OrderTimelineEntryInvoiceCorrected:
       unevaluatedProperties: false
       allOf:
@@ -27168,6 +27482,7 @@ components:
         - $ref: "#/components/schemas/OrderTimelineEntryReturnClosed"
         - $ref: "#/components/schemas/OrderTimelineEntryInvoiceIssued"
         - $ref: "#/components/schemas/OrderTimelineEntryCreditNoteIssued"
+        - $ref: "#/components/schemas/OrderTimelineEntryDebitIssued"
         - $ref: "#/components/schemas/OrderTimelineEntryInvoiceCorrected"
         - $ref: "#/components/schemas/OrderTimelineEntryReleaseDateMoved"
         - $ref: "#/components/schemas/OrderTimelineEntryDelayNoticeSent"
@@ -27207,6 +27522,8 @@ components:
           return_closed: "#/components/schemas/OrderTimelineEntryReturnClosed"
           invoice_issued: "#/components/schemas/OrderTimelineEntryInvoiceIssued"
           credit_note_issued: "#/components/schemas/OrderTimelineEntryCreditNoteIssued"
+          debit_note_issued: "#/components/schemas/OrderTimelineEntryDebitIssued"
+          debit_record_issued: "#/components/schemas/OrderTimelineEntryDebitIssued"
           invoice_corrected: "#/components/schemas/OrderTimelineEntryInvoiceCorrected"
           release_date_moved: "#/components/schemas/OrderTimelineEntryReleaseDateMoved"
           delay_notice_sent: "#/components/schemas/OrderTimelineEntryDelayNoticeSent"
@@ -29627,7 +29944,7 @@ components:
           description: "`unitsOrdered` minus `unitsReversed`."
         grossSales:
           $ref: "#/components/schemas/NonNegativeDecimalAmount"
-          description: Goods net of VAT on invoices issued in the period, before shipping, discounts and reversals.
+          description: Goods net of VAT on invoices and debit notes issued in the period, before shipping, discounts and reversals.
         discounts:
           $ref: "#/components/schemas/NonNegativeDecimalAmount"
           description: Always 0 until a discount exists.
@@ -29733,10 +30050,10 @@ components:
                 maximum: 4
               viaSdi:
                 $ref: "#/components/schemas/DecimalAmount"
-                description: Stamps of documents SdI accepted, credit notes' own stamps included.
+                description: Stamps of documents SdI accepted, credit and debit notes' own stamps included.
               frozenNotSent:
                 $ref: "#/components/schemas/DecimalAmount"
-                description: Every other frozen stamp, credit notes' own stamps included.
+                description: Every other frozen stamp, credit and debit notes' own stamps included.
     ProductSalesRow:
       type: object
       additionalProperties: false
@@ -29969,7 +30286,7 @@ components:
                 $ref: "#/components/schemas/CurrencyCode"
               invoiced:
                 $ref: "#/components/schemas/NonNegativeDecimalAmount"
-                description: Invoices issued in the period, VAT included.
+                description: Invoices and debit notes issued in the period, VAT included.
               credited:
                 $ref: "#/components/schemas/NonNegativeDecimalAmount"
                 description: Credit notes issued in the period, VAT included.
@@ -30101,6 +30418,7 @@ components:
         - digital_country_unverified
         - invoice_reissue_review
         - tax_category_review
+        - line_category_blocked
         - stamp_outside_sdi
     TaskAssigneeFilter:
       type: string
@@ -32695,6 +33013,60 @@ components:
                 type: string
                 format: date
                 description: The day the class's 0 % entry started; absent for the zero class, which has no entry.
+    TaskLineCategoryBlockedParams:
+      type: object
+      additionalProperties: false
+      required:
+        - number
+        - title
+        - category
+        - rate
+        - currency
+        - notes
+      properties:
+        number:
+          type: string
+        title:
+          type: string
+          description: The product's title, as the invoice froze it.
+        category:
+          type: string
+          enum:
+            - Z
+            - E
+        rate:
+          type: number
+          minimum: 0
+          exclusiveMaximum: 1
+          description: A fraction, so 0.22 is 22 %.
+        currency:
+          type: string
+        notes:
+          type: array
+          description: The credit notes with an amount of no product on the line's VAT row.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - number
+              - amount
+              - total
+              - reversible
+            properties:
+              number:
+                type: string
+              amount:
+                type: string
+                description: The note's gross on that row, a decimal.
+              total:
+                type: string
+                description: "The whole note's gross, a decimal: what reversing it cancels."
+              reversible:
+                type: boolean
+                description: Whether staff can reverse the note in the app.
+        adjustment:
+          type: string
+          description: Signed gross of the invoice's own adjustment line on that row; absent when it has none.
     TaskStampParams:
       type: object
       additionalProperties: false
@@ -32709,6 +33081,7 @@ components:
           enum:
             - invoice
             - credit_note
+            - debit_note
     TaskReviewAccountReview:
       type: object
       additionalProperties: false
@@ -32971,6 +33344,20 @@ components:
             - tax_category_review
         params:
           $ref: "#/components/schemas/TaskTaxCategoryParams"
+    TaskReviewLineCategoryBlocked:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - params
+      description: A VAT category fix was refused.
+      properties:
+        reason:
+          type: string
+          enum:
+            - line_category_blocked
+        params:
+          $ref: "#/components/schemas/TaskLineCategoryBlockedParams"
     TaskReviewStampOutsideSdi:
       type: object
       additionalProperties: false
@@ -33274,9 +33661,18 @@ x-error-codes:
   ORDER_BUYER_UNAVAILABLE:
     status: 409
     description: An admin-created order names a buyer whose account is deleted or in its deletion grace period, so there is nobody to sell to.
+  ORDER_CREDIT_NOTE_ALREADY_REVERSED:
+    status: 409
+    description: A debit note already cancelled this credit note.
   ORDER_CREDIT_NOTE_NOT_ISSUED:
     status: 404
     description: The order exists but has no such credit note.
+  ORDER_CREDIT_NOTE_NOT_REVERSIBLE:
+    status: 409
+    description: "The credit note cannot be reversed in the app: it is not on the live invoice, or it is for returned goods or a refund."
+  ORDER_DEBIT_NOTE_NOT_ISSUED:
+    status: 404
+    description: The order exists but has no such debit note.
   ORDER_DOCUMENT_NOT_SENDABLE:
     status: 409
     description: 'The document is not one that can be sent again: only an invoice the e-invoice network rejected as "never issued" can.'
@@ -33292,6 +33688,9 @@ x-error-codes:
   ORDER_INVOICED:
     status: 409
     description: This action is not allowed once an order has been invoiced.
+  ORDER_INVOICE_LINE_ALREADY_DISCOUNTED:
+    status: 409
+    description: An amount with no product (goodwill, a refund with no goods, an earlier adjustment) sits on the line's VAT row, so a category fix would leave it at the old VAT.
   ORDER_INVOICE_NOT_ISSUED:
     status: 404
     description: The order exists but no invoice has been issued for it yet.

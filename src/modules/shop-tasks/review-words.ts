@@ -6,7 +6,8 @@
  * - An absent figure drops its sentence: nothing is printed empty or invented.
  * - A value a newer backend sent has no word: its sentence is left out.
  * - No name or address is in the text: the review's links name the records. The ids that are in it
- *   are product ids, the tax class's code, the refund reference and the provider's payment id.
+ *   are product ids, the tax class's code, the refund reference and the provider's payment id; a
+ *   product's title is in it too.
  *
  * Codes are checked against the dictionary, not the contract's enums: an enum object imported here
  * would ride into the first paint with the whole generated module.
@@ -362,6 +363,44 @@ const reviews = {
                 day: formatDay(paidOn),
                 lines: listed
             });
+        }
+    },
+    line_category_blocked: {
+        describe: (review: ReviewOf<'line_category_blocked'>, { translate }) => {
+            const { number, title, category, rate, currency, notes, adjustment } = review.params;
+            const blockers = notes.map((note) =>
+                translate('review-reason.line_category_blocked.note', {
+                    number: note.number,
+                    total: formatCurrency(note.total, currency),
+                    amount: formatCurrency(note.amount, currency)
+                })
+            );
+            if (adjustment !== undefined)
+                blockers.push(
+                    translate('review-reason.line_category_blocked.adjustment', {
+                        number,
+                        amount: formatCurrency(adjustment, currency)
+                    })
+                );
+            // The steps work only if staff can reverse all that is in the way; the adjustment line
+            // never can be, so with it, as with any other blocker, the accountant comes first.
+            const allReversible =
+                adjustment === undefined &&
+                notes.length > 0 &&
+                notes.every((note) => note.reversible);
+            return sentences(
+                translate('review-reason.line_category_blocked.body', {
+                    title,
+                    number,
+                    category,
+                    rate: formatPercent(rate),
+                    // Not a comma: each blocker holds commas of its own.
+                    blockers: blockers.join('; ')
+                }),
+                translate(
+                    `review-reason.line_category_blocked.${allReversible ? 'steps' : 'accountant'}`
+                )
+            );
         }
     },
     stamp_outside_sdi: {

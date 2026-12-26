@@ -25,3 +25,4 @@ export { default as ShippingAddressForm } from './components/ShippingAddressForm
 export { default as BillingAddressForm } from './components/BillingAddressForm.vue';
 export { default as PurchaseHoldNotice } from './components/PurchaseHoldNotice.vue';
 export { default as UserPurchaseHoldDialog } from './components/UserPurchaseHoldDialog.vue';
+export { default as ReverseCreditNoteDialog } from './components/ReverseCreditNoteDialog.vue';

@@ -343,7 +343,10 @@ const {
     creditNotes,
     creditNoteLoadingId,
     creditNoteError,
-    downloadCreditNote
+    downloadCreditNote,
+    debitNotes,
+    debitNoteLoadingId,
+    downloadDebitNote
 } = useOrderDocuments(currentOrder, () => id);
 
 /**
@@ -853,6 +856,51 @@ watchOrder(() => id, { onError: onMissingRecord });
                         >
                             <Download :size="16" class="mr-1" aria-hidden="true" />
                             {{ t('order-target-page.button-download-credit-note') }}
+                        </v-btn>
+                    </li>
+                </ul>
+                <ul
+                    v-if="debitNotes.length > 0"
+                    class="w-full flex flex-col gap-2"
+                    data-test="order-debit-notes"
+                >
+                    <li
+                        v-for="note in debitNotes"
+                        :key="note.id"
+                        class="flex flex-wrap items-center gap-2"
+                        data-test="order-debit-note-row"
+                    >
+                        <span class="text-sm">
+                            {{
+                                t(
+                                    note.kind === 'debit_record'
+                                        ? 'order-target-page.label-debit-record'
+                                        : 'order-target-page.label-debit-note',
+                                    {
+                                        number: note.number,
+                                        creditNote: note.creditNoteNumber,
+                                        date: formatDate(note.issuedAt),
+                                        amount: formatCurrency(note.grandTotal, note.currency)
+                                    }
+                                )
+                            }}
+                        </span>
+                        <v-btn
+                            variant="tonal"
+                            color="tertiary"
+                            data-test="order-download-debit-note"
+                            :disabled="loading || debitNoteLoadingId !== undefined"
+                            :loading="debitNoteLoadingId === note.id"
+                            @click="downloadDebitNote(note)"
+                        >
+                            <Download :size="16" class="mr-1" aria-hidden="true" />
+                            {{
+                                t(
+                                    note.kind === 'debit_record'
+                                        ? 'order-target-page.button-download-debit-record'
+                                        : 'order-target-page.button-download-debit-note'
+                                )
+                            }}
                         </v-btn>
                     </li>
                 </ul>

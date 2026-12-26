@@ -1,21 +1,22 @@
 /**
  * @module
- * The order's downloadable documents — the invoice and its credit notes — as one composable: what
- * exists (read from the order's `actions` and the credit-note list), the requests that fetch the
+ * The order's downloadable documents — the invoice, its credit notes and the debit notes that
+ * cancel some of them — as one composable: what exists (read from the order's `actions` and the
+ * credit-note and debit-note lists), the requests that fetch the
  * PDFs, and each action's own loading and blocked state. The page only renders what this returns.
  */
 import { computed, ref, watch, type Ref } from 'vue';
 import { saveDownload } from '@/infrastructure/http/download.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useOrdersStore } from '../store.ts';
-import type { CreditNoteSummary, Order, OrderListItem } from '@types';
+import type { CreditNoteSummary, DebitNoteSummary, Order, OrderListItem } from '@types';
 
 /**
- * Invoice and credit-note state and actions for one order.
+ * Invoice, credit-note and debit-note state and actions for one order (reversing a note is the store's `reverseCreditNote`).
  *
  * @param currentOrder - The order shown, read for `actions.invoice` and the fields a refund moves.
  * @param targetId - The routed order id, read reactively so a navigation reloads the notes.
- * @returns Whether an invoice exists, the invoice and credit-note actions, and their states.
+ * @returns Whether an invoice exists, the invoice, credit-note and debit-note actions, and their states.
  */
 export const useOrderDocuments = (
     currentOrder: Ref<Order | OrderListItem | undefined>,
@@ -26,7 +27,8 @@ export const useOrderDocuments = (
      */
     const ordersStore = useOrdersStore();
 
-    const { fetchInvoice, fetchCreditNotes, fetchCreditNote } = ordersStore;
+    const { fetchInvoice, fetchCreditNotes, fetchCreditNote, fetchDebitNotes, fetchDebitNote } =
+        ordersStore;
 
     /**
      * Whether the server has actually issued this order's invoice — read from the server rather
@@ -118,6 +120,16 @@ export const useOrderDocuments = (
     } = useBlockingError();
 
     /**
+     * The order's debit notes, oldest first — one per credit note staff reversed.
+     */
+    const debitNotes = ref<DebitNoteSummary[]>([]);
+
+    /**
+     * Which debit note is being downloaded, so only that row's button spins. `undefined` when none.
+     */
+    const debitNoteLoadingId = ref<string>();
+
+    /**
      * Reloads {@link creditNotes}. Runs for invoiced orders only — a credit note reverses an
      * invoice, so an order without one has none. A failure empties the list: the section is
      * supplementary, and the order itself is still fully usable.
@@ -140,6 +152,27 @@ export const useOrderDocuments = (
     };
 
     /**
+     * Reloads {@link debitNotes}, for invoiced orders only, as {@link loadCreditNotes} does: a
+     * failure empties the list.
+     *
+     * @returns A promise resolving once the list is replaced.
+     */
+    const loadDebitNotes = () => {
+        const id = targetId();
+        if (!id || !invoiceAvailable.value) {
+            debitNotes.value = [];
+            return Promise.resolve();
+        }
+        return fetchDebitNotes(id)
+            .then((list) => {
+                debitNotes.value = list;
+            })
+            .catch(() => {
+                debitNotes.value = [];
+            });
+    };
+
+    /**
      * Refetches the notes whenever the order's invoiced/refunded state moves. The refund path
      * writes the note after the response, so this reacts to the order changing, not to a click.
      */
@@ -152,7 +185,7 @@ export const useOrderDocuments = (
             // A correction reissues the invoice after its answer: the list is read again then.
             ordersStore.documentsRevision
         ],
-        loadCreditNotes,
+        () => Promise.all([loadCreditNotes(), loadDebitNotes()]),
         { immediate: true }
     );
 
@@ -178,6 +211,28 @@ export const useOrderDocuments = (
             });
     };
 
+    /**
+     * Downloads one debit note as a PDF file — one note per click, since each download counts
+     * against the invoicing rate limit. Blocks on the credit notes' error state: both lists share one alert.
+     *
+     * @param note - The note the visitor picked.
+     * @returns A promise resolving once the download has been triggered.
+     */
+    const downloadDebitNote = (note: DebitNoteSummary) => {
+        const id = targetId();
+        if (!id) return;
+        debitNoteLoadingId.value = note.id;
+        clearCreditNoteError();
+        return fetchDebitNote(id, note.id)
+            .then((blob) => {
+                if (blob) saveDownload(blob);
+            })
+            .catch((error: unknown) => reportCreditNoteError(error))
+            .finally(() => {
+                debitNoteLoadingId.value = undefined;
+            });
+    };
+
     return {
         invoiceAvailable,
         invoiceLoading,
@@ -187,6 +242,9 @@ export const useOrderDocuments = (
         creditNotes,
         creditNoteLoadingId,
         creditNoteError,
-        downloadCreditNote
+        downloadCreditNote,
+        debitNotes,
+        debitNoteLoadingId,
+        downloadDebitNote
     };
 };

@@ -8,7 +8,7 @@ import { enabledModules } from '@/modules';
 
 /**
  * Runs the `setup` of `notifications` (the core's codes) and `shop-tasks` (the shop's codes, which
- * it registers through a lazy import), then waits for that import to land. Once per spec file: the
+ * it registers through lazy imports), then waits for those imports to land. Once per spec file: the
  * registry refuses a code registered twice.
  *
  * @returns A promise settling once every code is registered.
@@ -17,6 +17,9 @@ export const wireNotices = (): Promise<void> => {
     for (const appModule of enabledModules)
         if (appModule.name === 'notifications' || appModule.name === 'shop-tasks')
             appModule.setup?.();
-    // A second import of the same module settles after the one `shop-tasks` started.
-    return import('@/modules/notifications').then(() => undefined);
+    // A second import of the same modules settles after the ones `shop-tasks` started.
+    return Promise.all([
+        import('@/modules/notifications'),
+        import('@/modules/shop-tasks/notices')
+    ]).then(() => undefined);
 };

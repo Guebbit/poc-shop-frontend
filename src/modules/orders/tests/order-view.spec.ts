@@ -14,7 +14,13 @@ import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import Order from '../views/OrderTarget.vue';
 import { useOrdersStore } from '../store';
 import { useSessionStore } from '@/infrastructure/session.ts';
-import { reorder as apiReorder, listOrderCreditNotes, getOrderCreditNote } from '@api';
+import {
+    reorder as apiReorder,
+    listOrderCreditNotes,
+    getOrderCreditNote,
+    listOrderDebitNotes,
+    getOrderDebitNote
+} from '@api';
 import { downloadBlob } from '@guebbit/js-toolkit';
 import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -45,6 +51,10 @@ vi.mock('@api', async (importOriginal) => {
         // The server names the file (`Content-Disposition`); the HTTP layer hands it over as a File.
         getOrderCreditNote: vi.fn(() =>
             Promise.resolve(new File(['%PDF-1.4'], 'credit-note-CN-2026-0002.pdf'))
+        ),
+        listOrderDebitNotes: vi.fn(() => Promise.resolve({ items: [] })),
+        getOrderDebitNote: vi.fn(() =>
+            Promise.resolve(new File(['%PDF-1.4'], 'debit-note-DN-2026-0003.pdf'))
         )
     };
 });
@@ -303,6 +313,88 @@ describe('the credit notes', () => {
         await flushPromises();
 
         await wrapper.get('[data-test=order-download-credit-note]').trigger('click');
+        await flushPromises();
+
+        expect(downloadBlob).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-test=order-credit-note-error]').text()).not.toBe('');
+    });
+});
+
+describe('the debit notes', () => {
+    const DEBIT = {
+        id: 'dn1',
+        number: 'DN-2026-0003',
+        kind: 'debit_note' as const,
+        issuedAt: '2026-10-02T10:00:00.000Z',
+        currency: 'EUR',
+        grandTotal: '9.99',
+        creditNoteId: 'cn1',
+        creditNoteNumber: 'CN-2026-0001'
+    };
+
+    beforeEach(() => {
+        vi.mocked(listOrderDebitNotes).mockClear();
+        vi.mocked(getOrderDebitNote).mockClear();
+        vi.mocked(downloadBlob).mockClear();
+    });
+
+    it('are not requested for an order with no invoice', async () => {
+        const wrapper = mountOrder({ ...BASE_ORDER, items: [lineWith()] });
+        await flushPromises();
+
+        expect(listOrderDebitNotes).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-test=order-debit-note-row]').exists()).toBe(false);
+    });
+
+    it('list a row naming the credit note it cancels, and download it under the name the server gives', async () => {
+        vi.mocked(listOrderDebitNotes).mockResolvedValueOnce({ items: [DEBIT] });
+        const wrapper = mountOrder(invoicedOrder());
+        await flushPromises();
+
+        const row = wrapper.get('[data-test=order-debit-note-row]');
+        expect(row.text()).toContain('DN-2026-0003');
+        expect(row.text()).toContain('cancels credit note CN-2026-0001');
+
+        await row.get('[data-test=order-download-debit-note]').trigger('click');
+        await flushPromises();
+
+        expect(getOrderDebitNote).toHaveBeenCalledExactlyOnceWith('o1', 'dn1', {
+            timeout: 35_000
+        });
+        expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(
+            expect.any(File),
+            'debit-note-DN-2026-0003.pdf'
+        );
+    });
+
+    it('name a sale record’s debit record and the credit record it cancels', async () => {
+        vi.mocked(listOrderDebitNotes).mockResolvedValueOnce({
+            items: [
+                {
+                    ...DEBIT,
+                    kind: 'debit_record',
+                    number: '2026-14-2',
+                    creditNoteNumber: '2026-14-1'
+                }
+            ]
+        });
+        const wrapper = mountOrder(invoicedOrder());
+        await flushPromises();
+
+        const row = wrapper.get('[data-test=order-debit-note-row]');
+        expect(row.text()).toContain('Debit record 2026-14-2 (cancels credit record 2026-14-1)');
+        expect(row.get('[data-test=order-download-debit-note]').text()).toBe(
+            'Download debit record'
+        );
+    });
+
+    it('block the download in place when the server refuses it', async () => {
+        vi.mocked(listOrderDebitNotes).mockResolvedValueOnce({ items: [DEBIT] });
+        vi.mocked(getOrderDebitNote).mockRejectedValueOnce(new Error('rate limited'));
+        const wrapper = mountOrder(invoicedOrder());
+        await flushPromises();
+
+        await wrapper.get('[data-test=order-download-debit-note]').trigger('click');
         await flushPromises();
 
         expect(downloadBlob).not.toHaveBeenCalled();
