@@ -79,6 +79,9 @@
         "column-legal": "Riferimento normativo",
         "stamp-summary": "{amount} da {threshold} di importo senza IVA (Natura {codes})"
     },
+    "permission-subject": {
+        "TaxRule": "Regole IVA"
+    },
     "navigation": {
         "label-tax-rates": "Aliquote IVA",
         "label-tax-country-rules": "Regole IVA del paese"

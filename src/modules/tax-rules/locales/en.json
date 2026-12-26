@@ -79,6 +79,9 @@
         "column-legal": "Legal reference",
         "stamp-summary": "{amount} from {threshold} of VAT-free amount (Natura {codes})"
     },
+    "permission-subject": {
+        "TaxRule": "VAT rules"
+    },
     "navigation": {
         "label-tax-rates": "VAT rates",
         "label-tax-country-rules": "Country VAT rules"

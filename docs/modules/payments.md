@@ -8,7 +8,7 @@ group: supporting
 
 ::: tip At a glance
 **Owns** — the staff payments page (four tabs and a drawer), and the payment behind an order, as components: `PaymentPanel`, `PaymentMethodSelector`, `TransferInstructionsPanel`, `RecordOfflinePaymentForm`, `OrderReferenceSearch`, and the `useOrderRefund` composable.
-**Depends on** — nothing. It is mounted, it does not mount.
+**Depends on** — [`shop`](./shop.md), for the shop's time zone and today. It is mounted, it does not mount.
 **Breaks if you change** — those components' props. [`orders`](./orders.md) mounts the panel and the staff forms; [`cart`](./cart.md) mounts `PaymentMethodSelector`.
 :::
 

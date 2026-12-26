@@ -331,8 +331,8 @@ const creditNoteLabelKey = (note: CreditNoteSummary) =>
         : 'order-target-page.label-credit-note';
 
 /**
- * The invoice and its credit notes: whether they exist, the download/view actions, and each
- * action's own loading and blocked state.
+ * The invoice, its credit notes and its debit notes: whether they exist, the download/view actions,
+ * and each action's own loading and blocked state.
  */
 const {
     invoiceAvailable,

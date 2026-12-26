@@ -1,9 +1,9 @@
 /**
  * @module
  * Staff's tax-document panel on the order page: the list with each e-invoice status, "Send again"
- * only where the server says it would work, and the two actions that write (a credit note by hand,
- * a line's VAT category). The store's own calls are spied: what is proven is what the panel and its
- * dialogs send and show.
+ * only where the server says it would work, and the three actions that write (a credit note by
+ * hand, its reversal, a line's VAT category). The store's own calls are spied: what is proven is
+ * what the panel and its dialogs send and show.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';

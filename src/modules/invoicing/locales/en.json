@@ -33,6 +33,10 @@
         "column-stop-mark": "Stop mark",
         "column-added-by": "Added by"
     },
+    "permission-subject": {
+        "CreditNote": "Credit notes",
+        "InvoicingSetting": "Invoicing settings"
+    },
     "navigation": {
         "label-invoicing-settings": "Invoicing settings"
     },

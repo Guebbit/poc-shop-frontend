@@ -33,6 +33,10 @@
         "column-stop-mark": "Soglia di blocco",
         "column-added-by": "Aggiunta da"
     },
+    "permission-subject": {
+        "CreditNote": "Note di credito",
+        "InvoicingSetting": "Impostazioni di fatturazione"
+    },
     "navigation": {
         "label-invoicing-settings": "Impostazioni di fatturazione"
     },

@@ -86,6 +86,6 @@ Nothing in this domain needs a page of its own — the story above is the whole 
 
 ## Related pages
 
-- [`orders`](./orders.md) — the staff's tax-documents panel, the credit-note and line-category dialogs
+- [`orders`](./orders.md) — the staff's tax-documents panel, the credit-note, reversal and line-category dialogs
 - [`addresses`](./addresses.md) — the address dialog carries the buyer IDs
 - [Sitemap & Access Control](../understand/sitemap.md) — the `meta.can` gate on the route here
