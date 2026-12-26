@@ -80,8 +80,9 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
  * throws. The page renders raw keys, and only a human reading the screen in that language notices.
  *
  * The co-owned namespaces are the deliberate exception. `navigation` takes a `label-*` slice from
- * every module; `task-kind`, `task-category` and `task-link` take one key per value of a contract
- * enum, from whichever module owns that value (the core, or the shop); `audit-flag` takes one key
+ * every module; `task-kind`, `review-reason`, `task-outcome`, `task-category` and `task-link` take
+ * one key per value of a contract enum, from whichever module owns that value (the core, or the
+ * shop); `audit-flag` takes one key
  * per flag, from the module that raises it; `figure` takes one key per overview total, nested under
  * the module that adds it; `permission-subject` takes one key per permission subject, from the
  * module that owns the subject; `consultation` one per kind of record staff open, from the module
@@ -95,6 +96,8 @@ describe.each(moduleCases)('module %s', (_name, appModule) => {
 const CO_OWNED_NAMESPACES = [
     'navigation',
     'task-kind',
+    'review-reason',
+    'task-outcome',
     'task-category',
     'task-link',
     'audit-flag',

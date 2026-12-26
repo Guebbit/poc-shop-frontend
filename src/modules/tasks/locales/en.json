@@ -57,6 +57,8 @@
         "source-system": "System",
         "filter-kind": "Kind",
         "filter-kind-any": "Any kind",
+        "filter-reason": "Reason",
+        "filter-reason-any": "Any reason",
         "filter-overdue": "Overdue only",
         "sort-due": "Due soonest",
         "label-due": "Due {date}",
@@ -87,13 +89,27 @@
         "success-note": "Note added.",
         "heading-earlier": "Earlier tasks about the same record",
         "label-record": "About",
+        "link": "{type} {id}",
         "button-give-back": "Give back",
         "success-give-back": "Task given back."
     },
     "task-kind": {
         "contact": "Contact message",
-        "export_failed": "Data export failed",
+        "review": "To review",
         "unknown": "Task"
+    },
+    "review-reason": {
+        "export_failed": {
+            "title": "Data export failed",
+            "body": "The data export of this account failed. The person is owed their file within a month: ask them to request it again, or find out why it failed."
+        },
+        "unknown": {
+            "title": "To-do"
+        }
+    },
+    "task-outcome": {
+        "replaced": "Replaced by a newer to-do.",
+        "unknown": "Closed by the app."
     },
     "task-category": {
         "none": "Uncategorised",
@@ -103,7 +119,8 @@
     },
     "task-link": {
         "user": "Account",
-        "export": "Data export"
+        "export": "Data export",
+        "unknown": "Record"
     },
     "permission-subject": {
         "Task": "Tasks"

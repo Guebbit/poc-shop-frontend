@@ -38,29 +38,191 @@
         "shipment-lost-damaged": "Un pacco del tuo ordine n. {order} è stato danneggiato durante il viaggio. Lo spediremo di nuovo, oppure ti rimborseremo se preferisci.",
         "shipment-lost-owed": "Dobbiamo rifornire una parte: {titles} è atteso intorno al {expected}.",
         "shipment-lost-message": "Il negozio scrive: {message}",
-        "stock-alert": "Buone notizie: {name} si può ordinare di nuovo."
+        "stock-alert": "Buone notizie: {name} si può ordinare di nuovo.",
+        "legal": {
+            "withdrawal": "Termine di legge per il rimborso (recesso): {day}.",
+            "faulty": "Termine di legge per il rimborso (articolo difettoso): rimborsa subito.",
+            "other": "Termine di legge per il rimborso: {day}."
+        },
+        "after-dispute": {
+            "held": "Questo rimborso di {amount} è stato bloccato da una contestazione.",
+            "owed-again": "Questo rimborso di {amount} è di nuovo dovuto dopo una contestazione.",
+            "marked-returned": "Il rimborso era segnato come restituito perché la banca aveva trattenuto il denaro, ma poi la contestazione è stata vinta: la banca ha ripreso il denaro dall'acquirente, quindi gli è di nuovo dovuto. Concorda un modo con l'acquirente, paga fuori dall'app, poi chiudi questo task.",
+            "bank-kept": "La contestazione è finita e la banca ha trattenuto il denaro, quindi l'acquirente lo ha già: non pagare di nuovo, segna soltanto il rimborso come restituito. Se il pagamento ha più contestazioni, controllale prima una per una nella dashboard del provider: l'app non sa dire quale di esse ha bloccato questo rimborso."
+        },
+        "failure-reason": {
+            "declined": "La banca ha rifiutato il rimborso",
+            "insufficient_funds": "Fondi insufficienti",
+            "expired_or_canceled_card": "La carta è scaduta o è stata annullata",
+            "lost_or_stolen_card": "La carta risulta smarrita o rubata",
+            "provider_removed": "Il gestore dei pagamenti non è più installato",
+            "provider_unavailable": "Il provider di pagamento non era disponibile",
+            "unknown": "Il provider non ha indicato un motivo utilizzabile",
+            "canceled": "Annullato dallo staff: non è stato inviato nulla",
+            "disputed": "La banca dell'acquirente ha ripreso il denaro con una contestazione"
+        },
+        "dispute-reason": {
+            "bank_cannot_process": "La banca non ha potuto elaborare il pagamento",
+            "check_returned": "Un assegno è stato restituito",
+            "credit_not_processed": "L'acquirente dice che un accredito non è stato elaborato",
+            "customer_initiated": "L'acquirente ha avviato la contestazione",
+            "debit_not_authorized": "L'addebito non era autorizzato",
+            "duplicate": "L'acquirente dice di essere stato addebitato due volte",
+            "fraudulent": "L'acquirente dice di non aver fatto il pagamento",
+            "general": "Contestazione generica",
+            "incorrect_account_details": "Dati del conto errati",
+            "insufficient_funds": "Fondi insufficienti sul conto dell'acquirente",
+            "product_not_received": "L'acquirente dice che la merce non è arrivata",
+            "product_unacceptable": "L'acquirente dice che la merce non era come descritta",
+            "subscription_canceled": "L'acquirente dice che un abbonamento era stato annullato",
+            "unrecognized": "L'acquirente non riconosce l'addebito"
+        },
+        "dispute-status": {
+            "needs_response": "In attesa di prove",
+            "under_review": "In revisione",
+            "won": "Vinta",
+            "lost": "Persa",
+            "accepted": "Accettata",
+            "closed": "Chiusa"
+        },
+        "mismatch-field": {
+            "amount": "importo",
+            "currency": "valuta",
+            "paymentId": "id del pagamento",
+            "chargedAt": "data di addebito"
+        },
+        "other-currency": "Una contestazione su questo pagamento era in {disputeCurrency}, non in {paymentCurrency} come il pagamento, quindi l'app non l'ha sottratta: controlla l'importo nella dashboard del provider prima di qualsiasi rimborso o reso.",
+        "reason-given": "Motivo indicato: {reason}.",
+        "issue-credit-note": "Se è dovuta, emetti una nota di credito dalla pagina dell'ordine."
     },
-    "task-kind": {
-        "account_review": "Account in verifica",
-        "manual_refund_owed": "Rimborso da fare a mano",
-        "refund_refused": "Rimborso rifiutato",
-        "amount_mismatch": "Importo del pagamento non corrispondente",
-        "dispute": "Contestazione di pagamento",
-        "refund_reversed": "Rimborso restituito dalla banca",
-        "dispute_awaiting_bank": "Contestazione: in attesa della banca",
-        "paid_without_hold": "Ordine pagato senza riserva di stock",
-        "consent_due": "Consenso dell'acquirente al ritardo da ottenere",
-        "refund_unrecorded": "Rimborso fatto presso il provider, non registrato",
-        "return_refund_short": "Rimborso del reso inferiore al dovuto",
-        "tax_rate_missing": "Vendite bloccate: manca l'aliquota IVA",
-        "credit_note_review": "Nota di credito inferiore al rimborso",
-        "einvoice_rejected": "Fattura elettronica rifiutata",
-        "digital_cross_border_paused": "Vendite digitali verso altri paesi UE in pausa",
-        "digital_cross_border_near_pause": "Vendite digitali vicine alla soglia di blocco",
-        "digital_country_unverified": "Vendita digitale: paese della carta non verificato",
-        "invoice_reissue_review": "Fattura riemessa da controllare",
-        "tax_category_review": "Una riga di fattura richiede la categoria IVA",
-        "stamp_outside_sdi": "Bollo da assolvere fuori da SdI"
+    "review-reason": {
+        "account_review": {
+            "title": "Account in verifica",
+            "body": "Questo account ha annullato ordini pagati oltre il limite. Controllalo: applica un blocco acquisti oppure togli la segnalazione. Anche chiudere a mano questo task toglie la segnalazione."
+        },
+        "manual_refund_owed": {
+            "title": "Rimborso da fare a mano",
+            "body": "Questo rimborso di {amount} riguarda un pagamento fatto a mano. Restituisci il denaro, poi segna il rimborso come restituito."
+        },
+        "refund_refused": {
+            "title": "Rimborso rifiutato",
+            "body": "Questo rimborso è stato rifiutato in via definitiva. Restituisci il denaro in un altro modo, poi segna il rimborso come restituito.",
+            "disputed": "La causa è una contestazione e nessuna è aperta: controllala prima nella dashboard del provider. Se la banca ha trattenuto il denaro, paga l'eventuale piccolo resto fuori dall'app, poi segna il rimborso come restituito; se il negozio ha vinto, annulla il rimborso e rimborsa sulla carta.",
+            "flip": "La contestazione è stata prima persa e poi vinta, quindi il denaro è tornato al negozio e l'indicazione precedente di segnare il rimborso come restituito non vale più. Annulla il rimborso, poi rimborsa l'acquirente sulla carta.",
+            "nothing-kept": "La contestazione è finita e la banca non ha trattenuto nulla, quindi il denaro è rimasto al negozio. Annulla il rimborso, poi rimborsa l'acquirente sulla carta."
+        },
+        "refund_reversed": {
+            "title": "Rimborso restituito dalla banca",
+            "body": "Questo rimborso era andato a buon fine, ma la banca lo ha restituito. Concorda un modo con l'acquirente, paga, poi segna il rimborso come restituito.",
+            "disputed": "La causa è una contestazione e nessuna è aperta: controllala prima nella dashboard del provider. Non pagare due volte: se la banca ha trattenuto il denaro, l'acquirente lo ha già.",
+            "flip": "La contestazione è stata prima persa e poi vinta, quindi il denaro è tornato al negozio e l'indicazione precedente di segnare il rimborso come restituito non vale più. Concorda un modo con l'acquirente, paga, poi segna il rimborso come restituito.",
+            "nothing-kept": "La contestazione è finita e la banca non ha trattenuto nulla, quindi il denaro è rimasto al negozio. Concorda un modo con l'acquirente, paga, poi segna il rimborso come restituito."
+        },
+        "amount_mismatch": {
+            "title": "Importo del pagamento non corrispondente",
+            "body": "Il provider ha segnalato un successo che non corrisponde al pagamento di questo ordine.",
+            "fields": "Differisce o manca: {fields}.",
+            "expected": "Atteso: {amount}.",
+            "received": "Ricevuto: {amount}.",
+            "received-amount": "Importo ricevuto: {amount}.",
+            "received-currency": "Valuta ricevuta: {currency}.",
+            "received-id": "Id del pagamento indicato dal provider: {id}.",
+            "canceled-original": "L'ordine è stato annullato. Il rimborso viene tentato con gli importi originali ({amount}) e il provider può rifiutarlo; l'app lo ritenta, e un rifiuto definitivo apre un task a parte.",
+            "canceled": "L'ordine è stato annullato e il denaro viene restituito da solo: l'app ritenta, e un rifiuto definitivo apre un task a parte.",
+            "next": "Poi: controlla i rimborsi del pagamento per vedere se il denaro è tornato, risincronizzali con il provider, cerca la voce payment.amount_mismatch nel registro di audit e chiedi al provider perché gli importi differiscono. Chiudi questo task quando sai perché."
+        },
+        "refund_unrecorded": {
+            "title": "Rimborso fatto presso il provider, non registrato",
+            "body": "Un rimborso di {amount} ({ref}) è stato fatto presso il provider e il negozio non lo ha registrato.",
+            "lost_race": "Premi \"Risincronizza rimborsi\" sul pagamento, poi chiudi questo task.",
+            "other_currency": "È in una valuta diversa da quella del pagamento, quindi \"Risincronizza rimborsi\" non lo importa: registralo fuori dall'app (con il tuo commercialista), poi chiudi questo task. Una successiva risincronizzazione o un rimborso su questo pagamento te lo ricorda di nuovo."
+        },
+        "return_refund_short": {
+            "title": "Rimborso del reso inferiore al dovuto",
+            "body": "Per questo reso erano dovuti {asked} e se ne sono potuti inviare {opened}.",
+            "chargeback_lost": "Per questo reso erano dovuti {asked}. La banca dell'acquirente ha già restituito il denaro (chargeback perso). Non rimborsare di nuovo. Chiudi il reso. Chiedi al commercialista se serve una nota di credito.",
+            "no_payment": "Dietro l'ordine non c'è un pagamento riuscito, quindi non è stato inviato nulla.",
+            "used_up": "Il resto del pagamento è già tornato in un altro modo.",
+            "check": "Controlla se l'acquirente ha ricevuto quanto dovuto per questo reso e paga l'eventuale resto fuori dall'app. Un reso ancora ricevuto resta aperto finché non premi \"Chiudi il reso\", che chiude anche questo task; altrimenti chiudilo tu."
+        },
+        "dispute_needs_proof": {
+            "title": "Contestazione: servono le prove",
+            "body": "La banca dell'acquirente ha aperto una contestazione su questo pagamento.",
+            "inquiry": "La banca dell'acquirente ha aperto una richiesta di informazioni su questo pagamento.",
+            "chargeback": "La banca dell'acquirente ha aperto un chargeback su questo pagamento.",
+            "evidence": "Invia le prove nella dashboard del provider entro la scadenza.",
+            "due": "Le prove vanno inviate entro il {date}."
+        },
+        "dispute_awaiting_bank": {
+            "title": "Contestazione: in attesa della banca",
+            "body": "Prove inviate. In attesa della decisione della banca su questo pagamento. Non c'è nulla da fare, a meno che non tardi."
+        },
+        "paid_without_hold": {
+            "title": "Ordine pagato senza riserva di stock",
+            "body": "Questo ordine è pagato ma nessuna unità è stata messa da parte. Trova la merce oppure annullalo e rimborsalo."
+        },
+        "tax_rate_missing": {
+            "title": "Vendite bloccate: manca un'aliquota IVA",
+            "body": "Una classe IVA non ha un'aliquota in vigore, quindi i suoi prodotti non si possono vendere. Aggiungi un'aliquota nella pagina Aliquote IVA.",
+            "named": "I prodotti della classe IVA \"{taxClass}\" non si possono vendere: il negozio non ha un'aliquota in vigore per questa classe. Aggiungi un'aliquota nella pagina Aliquote IVA."
+        },
+        "consent_due": {
+            "title": "Consenso dell'acquirente al ritardo da ottenere",
+            "body": "Questo ordine non partirà entro la data che l'acquirente conosce. Chiedigli se accetta il ritardo; se rifiuta o non risponde, annulla e rimborsa l'ordine entro il {day} (16 CFR 435.2)."
+        },
+        "credit_note_short": {
+            "title": "Nota di credito inferiore al rimborso",
+            "body": "Un rimborso di {asked} era più alto di quanto restava sulla fattura: la nota di credito copre {credited}, {uncovered} non ne ha.",
+            "over-refunded": "Il pagamento risulta anche rimborsato oltre il dovuto: controllalo nella pagina dei pagamenti."
+        },
+        "canceled_without_refund": {
+            "title": "Ordine annullato senza rimborso",
+            "body": "Questo ordine è stato annullato dallo staff senza rimborso e la sua fattura resta valida."
+        },
+        "einvoice_rejected": {
+            "title": "Fattura elettronica rifiutata",
+            "body": "La fattura {number} è stata rifiutata dalla rete di fatturazione elettronica.",
+            "network": "La rete riporta: {reason}.",
+            "never_issued": "Non è mai stata emessa: correggi i dati segnalati, poi inviala di nuovo dalla pagina dell'ordine (stesso numero, stessa data).",
+            "refused_by_buyer": "L'ha rifiutata il destinatario: correggi l'indirizzo di fatturazione sull'ordine, che annulla la fattura e ne emette una nuova."
+        },
+        "digital_cross_border_paused": {
+            "title": "Vendite digitali verso altri paesi UE in pausa",
+            "body": "Il checkout rifiuta le vendite digitali verso altri paesi UE.",
+            "last_year_over_threshold": "L'anno scorso ({lastYear}) le vendite digitali transfrontaliere hanno superato la soglia valida in tutta l'UE, quindi il checkout le rifiuta.",
+            "stop_mark": "Quest'anno ({year}) le vendite digitali transfrontaliere hanno raggiunto la soglia di blocco delle impostazioni di fatturazione, quindi il checkout le rifiuta.",
+            "advice": "Chiedi al commercialista se registrarti allo sportello unico UE (OSS), poi cambia la soglia di blocco nelle impostazioni di fatturazione quando è deciso."
+        },
+        "digital_cross_border_near_pause": {
+            "title": "Vendite digitali vicine alla soglia di blocco",
+            "body": "All'apertura di questo task le vendite digitali transfrontaliere nette di quest'anno erano {sales}, vicine alla soglia di blocco di {stopMark}. Alla soglia il checkout le mette in pausa. Chiedi prima al commercialista se registrarti allo sportello unico UE (OSS)."
+        },
+        "digital_country_unverified": {
+            "title": "Vendita digitale: paese della carta non verificato",
+            "body": "Questo ordine contiene beni digitali ed è stato pagato senza un paese della carta con cui controllare il paese di fatturazione. Verifica dove vive l'acquirente e correggi l'indirizzo di fatturazione se è sbagliato."
+        },
+        "invoice_reissue_review": {
+            "title": "Fattura riemessa da controllare",
+            "body": "La fattura {number} ne ha sostituita una annullata e contiene righe di rettifica: {lines}. Falla controllare al commercialista. La pagina dell'ordine ha l'azione di nota di credito che la corregge.",
+            "line": "{amount} a {category} {rate}"
+        },
+        "tax_category_review": {
+            "title": "Una riga di fattura richiede la categoria IVA",
+            "body": "Pagato il {day}. Quel giorno queste righe erano allo 0% di IVA e hanno mantenuto l'aliquota di vendita: {lines}. Chiedi al commercialista se ciascuna è a aliquota zero o esente, poi scegli la categoria nella pagina dell'ordine; la fattura viene riemessa. Risolvi questo task quando hai finito.",
+            "line": "prodotto {productId} ({taxClass})",
+            "line-since": "prodotto {productId} ({taxClass}, 0% dal {day})"
+        },
+        "stamp_outside_sdi": {
+            "title": "Bollo da assolvere fuori da SdI",
+            "body": "Il documento {number} ha un bollo e non è passato da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task.",
+            "invoice": "La fattura {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task.",
+            "credit_note": "La nota di credito {number} ha un bollo e non è passata da SdI. Chiedi al commercialista del negozio come si paga il bollo su questo documento. Annota cosa hai fatto in una nota sull'ordine, poi risolvi questo task."
+        }
+    },
+    "task-outcome": {
+        "proof_sent": "Prove inviate; la banca sta decidendo.",
+        "dispute_ended": "La contestazione è finita: {status}.",
+        "dispute_ended-plain": "La contestazione è finita."
     },
     "task-category": {
         "order": "Ordine",
@@ -75,6 +237,7 @@
         "dispute": "Contestazione",
         "fulfillment_order": "Ordine di evasione",
         "return": "Reso",
-        "tax_class": "Classe IVA"
+        "tax_class": "Classe IVA",
+        "year": "Anno"
     }
 }

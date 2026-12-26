@@ -1,13 +1,14 @@
 // requires-module: tasks
 /**
- * Typed factories for the `tasks` module's contract entities: `aTask` and `aTaskListItem`. Typed
+ * Typed factories for the `tasks` module's contract entities: `aTask`, `aReview` (a to-do the
+ * system opened) and `aTaskListItem`. Typed
  * against the generated contract types and parsed through `GetTaskResponse`, so a value a spec
  * overrides with one the contract refuses fails at the factory; the result is the original object,
  * never the parse. Deleted with the module (its header names it).
  */
 import { GetTaskResponse } from '@api/schemas';
 import { contractBody } from './orval-fixture-schema.ts';
-import type { Task, TaskListItem } from '@types';
+import type { Task, TaskListItem, TaskReview } from '@types';
 
 /**
  * A new, unassigned visitor task the way the API answers it; a case overrides what it needs.
@@ -37,6 +38,24 @@ export const aTask = (overrides: Partial<Task> = {}): Task =>
         message: 'About the cats',
         status: 'new',
         createdAt: '2026-01-01T00:00:00.000Z',
+        ...overrides
+    });
+
+/**
+ * A to-do the system opened: a reason and its figures, no subject, message or sender.
+ *
+ * @param review - The reason and, for the reasons that have them, its figures.
+ * @param overrides - Fields to replace.
+ * @returns A task that passes the response schema.
+ */
+export const aReview = (review: TaskReview, overrides: Partial<Task> = {}): Task =>
+    aTask({
+        source: 'system',
+        kind: 'review',
+        email: undefined,
+        subject: undefined,
+        message: undefined,
+        review,
         ...overrides
     });
 

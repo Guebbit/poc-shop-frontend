@@ -1,20 +1,21 @@
 /**
  * @module
  * Shop-tasks module manifest. Declares no routes and no menu entry: it is the shop's words and
- * links for the notices the core's bell shows, plus the shop's half of the task labels
- * (`task-kind`, `task-category`, `task-link`), which the tasks screens read, and the feed of the
- * staff nav badge counts (`GET /shop-tasks/summary`, read by the screens through `@/kernel/work-counts`).
+ * links for the notices the core's bell shows, plus the shop's half of the task words
+ * (`review-reason`, `task-outcome`, `task-category`, `task-link` and the review bodies), which the
+ * tasks screens read, and the feed of the staff nav badge counts (`GET /shop-tasks/summary`, read
+ * by the screens through `@/kernel/work-counts`).
  */
 import { defineAsyncComponent } from 'vue';
 import { dictionary } from '@/kernel/registry';
 import type { AppModule } from '@/kernel/registry';
 import { logger } from '@/infrastructure/utils/logger.ts';
-import { registerRecordRoutes } from '@/modules/tasks';
+import { registerRecordRoutes, registerReviewWords } from '@/modules/tasks';
 import { shopNotices } from './notices';
 
 /**
  * The shop's to-dos and notices on the client: how each `shop-tasks.*` notification code reads and
- * where it links, and the labels of the shop's task kinds, categories and link types.
+ * where it links, how each shop review reads, and the labels of its categories and link types.
  *
  * Depends on `notifications` and `tasks`, whose registries it fills from `setup`. A link names a
  * sibling's route and the bell binds it only when this build ships that route, so removing that
@@ -41,9 +42,18 @@ export default {
           ]
         : undefined,
     routes: [],
-    // The shop's notification codes, and the staff pages a task linked to an order or a return opens.
+    // The shop's notification codes, review words, and the staff pages a task linked to an order or a
+    // return opens.
     setup: () => {
         registerRecordRoutes({ order: 'OrderTarget', return: 'ReturnTarget' });
+        // Lazy, as the notices below: the sentences stay out of the entry chunk.
+        import('./review-words')
+            .then(({ shopReviewWords }) => {
+                registerReviewWords(shopReviewWords);
+            })
+            .catch((error: unknown) => {
+                logger.error('[ShopTasks] Could not register the shop review words:', error);
+            });
         // Lazy: the notifications barrel carries the bell's store, which the first-paint budget
         // (`tests/cross-cutting/entry-chunk-budget.spec.ts`) keeps out of the entry. The registry is
         // reactive, so a row rendered before this lands is worded once it does.

@@ -18,8 +18,9 @@ import { enabledModules } from '@/modules';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
 import tasksModule from '../module';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
-import { aTask } from '../../../../tests/support/unit/fixtures-tasks.ts';
-import type { Task } from '@types';
+import { aReview, aTask } from '../../../../tests/support/unit/fixtures-tasks.ts';
+import type { Task, TaskLink } from '@types';
+import { asStub } from '../../../../tests/support/stub.ts';
 import { signInForTest } from '../../../../tests/support/unit/fake-session.ts';
 
 wireModulesIntoCore();
@@ -88,16 +89,65 @@ describe('TaskDetail reference', () => {
 
 describe('TaskDetail record link', () => {
     it('opens the account page for a to-do linked to an account, worded with its own label', () =>
-        openDetail(aTask({ kind: 'export_failed', link: { type: 'user', id: 'u9' } })).then(
-            (wrapper) => {
-                const link = wrapper.get('[data-test=task-link] a');
-                expect(link.text()).toBe('Account u9');
-                expect(link.attributes('href')).toBe('/en/users/u9');
-                expect(wrapper.get('[data-test=task-detail]').text()).toContain(
-                    'Data export failed'
-                );
-            }
-        ));
+        openDetail(
+            aReview({ reason: 'export_failed' }, { links: [{ type: 'user', id: 'u9' }] })
+        ).then((wrapper) => {
+            const link = wrapper.get('[data-test=task-link] a');
+            expect(link.text()).toBe('Account u9');
+            expect(link.attributes('href')).toBe('/en/users/u9');
+            expect(wrapper.get('[data-test=task-detail]').text()).toContain('Data export failed');
+        }));
+});
+
+describe('TaskDetail review', () => {
+    it('shows the title and body worded from the reason, with no stored text', () =>
+        openDetail(aReview({ reason: 'export_failed' })).then((wrapper) => {
+            expect(wrapper.get('h1').text()).toBe('Data export failed');
+            expect(wrapper.get('[data-test=task-body]').text()).toContain(
+                'ask them to request it again'
+            );
+            const text = wrapper.get('[data-test=task-detail]').text();
+            expect(text).toContain('To review ·');
+        }));
+
+    it('lists every link: a record with a page as a link, any other as text', () =>
+        openDetail(
+            aReview(
+                { reason: 'export_failed' },
+                {
+                    links: [
+                        { type: 'user', id: 'u9' },
+                        { type: 'export', id: 'x1' },
+                        { type: 'year', id: '2026' }
+                    ]
+                }
+            )
+        ).then((wrapper) => {
+            const links = wrapper.findAll('[data-test=task-link]');
+            expect(links.map((link) => link.text())).toEqual([
+                'Account u9',
+                'Data export x1',
+                'Year 2026'
+            ]);
+            expect(links.map((link) => link.find('a').exists())).toEqual([true, false, false]);
+        }));
+
+    it('says how the system closed it', () =>
+        openDetail(
+            aReview(
+                { reason: 'export_failed' },
+                { status: 'resolved', outcome: { code: 'replaced' } }
+            )
+        ).then((wrapper) => {
+            expect(wrapper.get('[data-test=task-outcome]').text()).toBe(
+                'Replaced by a newer to-do.'
+            );
+        }));
+
+    it('shows no outcome line on a task that has none', () =>
+        openDetail(aReview({ reason: 'export_failed' })).then((wrapper) => {
+            expect(wrapper.find('[data-test=task-outcome]').exists()).toBe(false);
+        }));
 });
 
 describe('TaskDetail unknown kind', () => {
@@ -120,6 +170,24 @@ describe('TaskDetail unknown kind', () => {
             const text = wrapper.get('[data-test=task-detail]').text();
             expect(text).toContain('Task ·');
             expect(text).not.toContain('task-kind.');
+        }));
+
+    it('words a reason, link type and outcome from a newer backend neutrally, never as keys', () =>
+        openDetail({
+            ...aReview({ reason: 'export_failed' }),
+            // Each from a newer backend, so the fixture's contract check cannot see them.
+            review: asStub<NonNullable<Task['review']>>({ reason: 'reason_from_the_future' }),
+            links: [asStub<TaskLink>({ type: 'link_from_the_future', id: 'z1' })],
+            outcome: asStub<NonNullable<Task['outcome']>>({ code: 'code_from_the_future' })
+        }).then((wrapper) => {
+            const text = wrapper.get('[data-test=task-detail]').text();
+            expect(wrapper.get('h1').text()).toBe('To-do');
+            expect(wrapper.find('[data-test=task-body]').exists()).toBe(false);
+            expect(wrapper.get('[data-test=task-link]').text()).toBe('Record z1');
+            expect(wrapper.get('[data-test=task-outcome]').text()).toBe('Closed by the app.');
+            expect(text).not.toContain('review-reason.');
+            expect(text).not.toContain('task-link.');
+            expect(text).not.toContain('task-outcome.');
         }));
 });
 

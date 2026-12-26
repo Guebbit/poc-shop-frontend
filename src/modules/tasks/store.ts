@@ -92,6 +92,7 @@ export const useTasksStore = defineStore('tasks', () => {
                     category: filters.category,
                     source: filters.source,
                     kind: filters.kind,
+                    reason: filters.reason,
                     assignee: filters.assignee,
                     overdue: filters.overdue,
                     email: filters.email

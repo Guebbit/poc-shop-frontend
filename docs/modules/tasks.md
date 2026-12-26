@@ -7,9 +7,9 @@ group: generic
 # tasks
 
 ::: tip At a glance
-**Owns** — the public contact form, the admin inbox behind it and the page of one task, and the core's half of the `task-kind` / `task-category` / `task-link` labels.
-**Depends on** — nothing. [`notifications`](./notifications.md) depends on it, for the task kinds and categories its notices word.
-**Breaks if you change** — the `TaskKind` and `TaskCategory` exports of its barrel, which [`notifications`](./notifications.md) imports to word its notices.
+**Owns** — the public contact form, the admin inbox behind it and the page of one task, and the core's half of the task words (`task-kind`, `review-reason`, `task-outcome`, `task-category`, `task-link`).
+**Depends on** — nothing. [`notifications`](./notifications.md) depends on it, for the task words its notices use.
+**Breaks if you change** — the `TaskKind`, `TaskCategory` and `reviewTitleKey` exports of its barrel, which [`notifications`](./notifications.md) imports, and `registerReviewWords`, which [`shop-tasks`](./shop-tasks.md) calls.
 :::
 
 | Fact          | This module                                                         |
@@ -17,7 +17,7 @@ group: generic
 | **Subdomain** | `generic` — A solved problem. Modelling effort here would be waste. |
 
 ::: info One module depends on it
-[`notifications`](./notifications.md) depends on this one, for the `TaskKind` and `TaskCategory` labels its notices word, and this one depends on none. Deleting the folder and its line in `src/modules.ts` breaks that import.
+[`notifications`](./notifications.md) depends on this one, for the words its notices use, and this one depends on none. Deleting the folder and its line in `src/modules.ts` breaks that import.
 :::
 
 ## Its neighbourhood
@@ -26,12 +26,25 @@ group: generic
 
 ## The story
 
-**Labels are co-owned.** The kind, category and link-type words live in three dictionary
-namespaces, one key per value of the contract's enum: `task-kind.*`, `task-category.*` and
-`task-link.*`. This module owns the core's values (the ones the contract's `TaskKind`, `TaskCategory` and
-`TaskLinkType` enums mark as the core's, plus the `unknown` fallback kind). [`shop-tasks`](./shop-tasks.md) owns the shop's, so a build without it lists the
-values it ships and nothing else. The cross-cutting registry spec checks that no entry has two
-owners. The contact picker's "no category" option is `contact-page.category-none`, the visitor's
+**A task is a contact message or a review.** A review is a to-do the system opened: the server
+stores a `reason` and typed figures for it, never a subject or a message, so this app words it
+(`review-words.ts`).
+
+| What                   | Where its words come from                                             |
+| ---------------------- | --------------------------------------------------------------------- |
+| title                  | `review-reason.<reason>.title`                                        |
+| body and typed outcome | builders the owning module registers with `registerReviewWords`       |
+| link type              | `task-link.<type>`, the record itself a link when a module has a page |
+
+A reason, link type or outcome this build has no word for reads a neutral word ("To-do",
+"Record", "Closed by the app."), never a raw key.
+
+**Labels are co-owned.** The words live in dictionary namespaces, one key per value of the
+contract's enum: `task-kind.*`, `review-reason.*`, `task-outcome.*`, `task-category.*` and
+`task-link.*`. This module owns the core's values (the `export_failed` reason, the `replaced`
+outcome, the `user` and `export` links, and the `unknown` fallbacks).
+[`shop-tasks`](./shop-tasks.md) owns the shop's, so a build without it lists the values it ships and
+nothing else. The cross-cutting registry spec checks that no entry has two owners. The contact picker's "no category" option is `contact-page.category-none`, the visitor's
 wording ("Not sure"), distinct from the staff label `task-category.none`.
 
 A task references no other domain's records, and every screen talks only to this module's own
@@ -54,15 +67,16 @@ The backend module has answered these endpoints all along. This is the frontend 
 which is worth noticing, because it is the shape a new domain arrives in: the server exists first,
 and a client module is one folder and one registry line away from using it.
 
-**One task is its own page.** `TaskDetail` shows the sender or subject, the deadline, the
-assignment, the thread and the composer. Every status change is a door the server offers on the
+**One task is its own page.** `TaskDetail` shows the sender or subject (a review's worded title and
+body, the records it links and how the system closed it), the deadline, the assignment, the thread
+and the composer. Every status change is a door the server offers on the
 task's `actions` (resolve, mark as spam, reopen, assign, unassign, add a note): the button exists
 only when its action is true, and each door answers the task as it now stands, so the page swaps the
 answer in and never re-reads. "Take" assigns the task to the viewer and reads "Take over" when
 someone else holds it. The task's `#ref` (its id's last eight characters) is shown on the page and
 on the inbox row: the same text the support mailbox's mails carry in their subject.
 
-A task that names a record links to that record's staff page when a module declared one: each module
+A review's links go to the record's staff page when a module declared one: each module
 registers the route of the pages it owns with `registerRecordRoutes` in its `setup`, keyed by the
 task link type (`tasks` registers `user`, `shop-tasks` registers `order` and `return`). The registry
 refuses a type two modules both register. A type nobody registers shows as plain text.
@@ -76,8 +90,9 @@ other admin list. `pageTotal` comes from the server's own `meta.totalPages` (`us
 never from the rows already cached.
 
 A row is a `TaskListItem`: the sender, subject, status and a `messagePreview` of the first 160
-characters. The whole message and the staff notes are `TaskDetail`'s, behind the row's Open button:
-that read is the audited one, so the inbox itself carries no whole message.
+characters. A review's row takes its title and its first lines from the reason instead, and the inbox
+filters by reason. The whole message and the staff notes are `TaskDetail`'s, behind the row's Open
+button: that read is the audited one, so the inbox itself carries no whole message.
 
 Every page is read through `POST /tasks/search`, never `GET /tasks`: the GET answers
 `Cache-Control: private, max-age=30`, so a reload right after a delete could be a browser cache hit

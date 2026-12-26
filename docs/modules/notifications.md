@@ -8,7 +8,7 @@ group: supporting
 
 ::: tip At a glance
 **Owns** — the signed-in visitor's inbox: the bell in the app bar, its panel, the live stream that keeps it current, and the wording of the core's codes (`notifications.staff.*`, in `notices.ts`).
-**Depends on** — `tasks`, for the task kinds and categories its notices word. The server writes the notifications; this module only reads and renders them. Every other code is worded and linked by the module that owns it, through the registry in `notice-registry.ts`.
+**Depends on** — `tasks`, for the task words its notices use. The server writes the notifications; this module only reads and renders them. Every other code is worded and linked by the module that owns it, through the registry in `notice-registry.ts`.
 **Breaks if you change** — the shape of `AppNotice` / `NoticeTarget` (`notice-registry.ts`) and the core's codes. A code no enabled module declares reads as a generic message.
 :::
 
@@ -101,9 +101,10 @@ Who is told of a code, and whether it also mails, is the server's routing and no
 The `params` of a code are in the contract (`contracts/rest.generated/schemas.zod.ts`).
 Each module registers the copy and the link of its own codes through `registerNotices`.
 
-A task notice reads "{kind}" (a contact message adds its category). Kind and category are closed
-codes the server sends; their words are the co-owned `task-kind.*` and `task-category.*`
-dictionary namespaces, which the tasks screens read too (see [`tasks`](./tasks.md)).
+A task notice reads a review's reason title, else "{kind}" (a contact message adds its category).
+Reason, kind and category are closed codes the server sends; their words are the co-owned
+`review-reason.*`, `task-kind.*` and `task-category.*` dictionary namespaces, which the tasks screens
+read too (see [`tasks`](./tasks.md)).
 
 **Work notices.** Every row also carries `audience`: `own`, or `staff` for a work notice the backend
 sent because the reader's role does that work (the backend decides who sees what, at read time: its `notifications` page,

@@ -228,6 +228,8 @@ describe('the inbox search', () => {
             text: 'cats',
             status: 'new',
             category: 'privacy',
+            kind: 'review',
+            reason: 'export_failed',
             email: 'curious@example.com'
         };
 
@@ -239,6 +241,8 @@ describe('the inbox search', () => {
                     text: 'cats',
                     status: 'new',
                     category: 'privacy',
+                    kind: 'review',
+                    reason: 'export_failed',
                     email: 'curious@example.com'
                 });
             });

@@ -5,7 +5,7 @@
  * names these codes' wording or routes.
  */
 import { eventTargetRouteOf } from '@/kernel/record-routes.ts';
-import { TaskCategory, TaskKind } from '@/modules/tasks';
+import { reviewTitleKey, TaskCategory, TaskKind } from '@/modules/tasks';
 import type { AppNotice, NoticeContext, NoticeTarget } from './notice-registry';
 import type { Notification } from '@types';
 import { shortRef } from '@/infrastructure/utils/formatters.ts';
@@ -25,11 +25,12 @@ const isOneOf = (values: readonly string[], value: string | undefined): value is
     value !== undefined && values.includes(value);
 
 /**
- * The sentence of a task notice: what kind of task, and for a contact message its category. Kind
- * and category are closed codes the server sends; their words are this client's own, shared with
- * the task screens (`task-kind.*`, `task-category.*`).
+ * The sentence of a task notice: a review's title from its reason, else what kind of task, with the
+ * category of a contact message. Reason, kind and category are closed codes the server sends; their
+ * words are this client's own, shared with the task screens (`review-reason.*`, `task-kind.*`,
+ * `task-category.*`).
  *
- * @param notice - The task notice whose kind and params pick the words.
+ * @param notice - The task notice whose kind, reason and category pick the words.
  * @param context - Translate function.
  * @returns The finished text.
  */
@@ -46,14 +47,17 @@ const describeTask = (
     const { kind, taskId } = params;
     // Only a contact task's opener can carry a category; the assigned notice never does.
     const category = 'category' in params ? params.category : undefined;
+    const reason = 'reason' in params ? params.reason : undefined;
     const kindText = translate(
         isOneOf(Object.values(TaskKind), kind) ? `task-kind.${kind}` : 'task-kind.unknown'
     );
     const categoryText = translate(
         `task-category.${isOneOf(Object.values(TaskCategory), category) ? category : 'none'}`
     );
+    // Only a review has a reason; its title says more than "To review".
+    const reviewText = reason === undefined ? kindText : translate(reviewTitleKey(reason));
     return translate(code, {
-        what: kind === TaskKind.contact ? `${kindText} · ${categoryText}` : kindText,
+        what: kind === TaskKind.contact ? `${kindText} · ${categoryText}` : reviewText,
         // Two tasks of one kind read alike; the ref (as in the mail subject) tells them apart.
         ref: shortRef(taskId)
     });

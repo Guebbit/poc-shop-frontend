@@ -13,6 +13,7 @@
 
 export * from './describe';
 export * from './notices';
+export * from './review-words';
 export * from './store';
 export * from './composables/use-shop-work-feed';
 export { default as ShopWorkFeed } from './components/ShopWorkFeed.vue';

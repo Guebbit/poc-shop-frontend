@@ -13,7 +13,8 @@ export default {
  * @module
  * Staff inbox: the store's paginated search wired to a filter form and a pager, like every other
  * admin list. Each row offers the status doors the server says the viewer may use (`actions`),
- * and links to the detail page where the thread and the assignment live.
+ * and links to the detail page where the thread and the assignment live. A review carries no
+ * text, so its title and preview are worded from its reason.
  */
 import ListEmptyState from '@/ui/molecules/ListEmptyState.vue';
 import { computed } from 'vue';
@@ -24,6 +25,8 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { useTasksStore } from '../store.ts';
 import { taskRef } from '../task-ref.ts';
 import { taskKindKey } from '../task-kind.ts';
+import { reviewBody, reviewTitleKey, taskTitle } from '../review-words.ts';
+import { translate } from '@/i18n';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { notifyErrorMessages } from '@/infrastructure/utils/errors.ts';
@@ -39,7 +42,7 @@ import SortSelect from '@/ui/molecules/SortSelect.vue';
 import ListPagination from '@/ui/molecules/ListPagination.vue';
 import PageSizeSelect from '@/ui/molecules/PageSizeSelect.vue';
 import ListSearchActions from '@/ui/molecules/ListSearchActions.vue';
-import { TaskCategory, TaskKind, TaskSource, TaskStatus } from '../enums.ts';
+import { TaskCategory, TaskKind, TaskReason, TaskSource, TaskStatus } from '../enums.ts';
 import type { TaskListItem } from '@types';
 
 /**
@@ -192,6 +195,27 @@ const kindChoice = useAnyFilterChoice(
 );
 
 /**
+ * The reason filter's choices: one row per reason the system opens a review for.
+ */
+const filterReasonOptions = computed(() => [
+    { value: null, title: t('tasks-page.filter-reason-any') },
+    ...Object.values(TaskReason).map((reason) => ({
+        value: reason,
+        title: t(reviewTitleKey(reason))
+    }))
+]);
+
+/**
+ * The reason select's model.
+ */
+const reasonChoice = useAnyFilterChoice(
+    () => filters.value.reason,
+    (value) => {
+        filters.value.reason = value;
+    }
+);
+
+/**
  * Whether any filter is narrowing the inbox — picks the empty state's wording.
  */
 const isFiltered = computed(() =>
@@ -212,6 +236,7 @@ const { sync: syncUrl } = useListUrlState({
         category: Object.values(TaskCategory),
         source: Object.values(TaskSource),
         kind: Object.values(TaskKind),
+        reason: Object.values(TaskReason),
         assignee: 'string',
         overdue: 'boolean',
         sort: 'string'
@@ -299,6 +324,17 @@ const handleDoor = (move: (id: string) => Promise<unknown>, requestId: string) =
     });
 
 /**
+ * The first lines of a row: a visitor's message as the server cut it, else the review's body,
+ * which the row clamps.
+ *
+ * @param request - The row.
+ */
+const previewOf = (request: TaskListItem) =>
+    request.review
+        ? reviewBody(request.review, { translate, links: request.links ?? [] })
+        : request.messagePreview;
+
+/**
  * Takes a task: assigns it to the viewer, which also starts it.
  *
  * @param request - Which task.
@@ -316,8 +352,8 @@ const handleTake = (request: TaskListItem) =>
  * request goes through, once an operator has found the rows by search.
  *
  * @param requestId - Which task.
- * @param subject - Named in the confirmation, so declining or accepting is about a specific
- * task rather than "the one I last clicked".
+ * @param subject - The task's title, named in the confirmation, so declining or accepting is about
+ * a specific task rather than "the one I last clicked".
  * @returns Nothing; a failure blocks the list in place ({@link rowActionError}).
  */
 const handleDelete = (requestId: string, subject: string) =>
@@ -391,6 +427,15 @@ const handleDelete = (requestId: string, subject: string) =>
                         item-value="value"
                         hide-details
                     />
+                    <v-select
+                        v-model="reasonChoice"
+                        data-test="filter-reason"
+                        :label="t('tasks-page.filter-reason')"
+                        :items="filterReasonOptions"
+                        item-title="title"
+                        item-value="value"
+                        hide-details
+                    />
                     <v-checkbox
                         v-model="filters.overdue"
                         data-test="filter-overdue"
@@ -439,7 +484,7 @@ const handleDelete = (requestId: string, subject: string) =>
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                        <h2 class="text-lg font-semibold">{{ request.subject }}</h2>
+                        <h2 class="text-lg font-semibold">{{ taskTitle(request, translate) }}</h2>
                         <p class="text-sm opacity-muted">
                             {{ request.name || t('tasks-page.anonymous') }} —
                             {{ request.email ?? t(taskKindKey(request.kind)) }} ·
@@ -523,8 +568,13 @@ const handleDelete = (requestId: string, subject: string) =>
                         </v-chip>
                     </div>
                 </div>
-                <p class="mt-3 whitespace-pre-line" data-test="task-message-preview">
-                    {{ request.messagePreview }}
+                <p
+                    v-if="previewOf(request)"
+                    class="mt-3 whitespace-pre-line"
+                    :class="{ 'line-clamp-3': request.review }"
+                    data-test="task-message-preview"
+                >
+                    {{ previewOf(request) }}
                 </p>
 
                 <div class="mt-3 flex flex-wrap gap-2">
@@ -546,7 +596,7 @@ const handleDelete = (requestId: string, subject: string) =>
                         data-test="task-resolve"
                         :aria-label="
                             t('tasks-page.button-resolve-named', {
-                                subject: request.subject
+                                subject: taskTitle(request, translate)
                             })
                         "
                         @click="handleDoor(resolve, request.id)"
@@ -560,7 +610,9 @@ const handleDelete = (requestId: string, subject: string) =>
                         :disabled="loading"
                         data-test="task-spam"
                         :aria-label="
-                            t('tasks-page.button-spam-named', { subject: request.subject })
+                            t('tasks-page.button-spam-named', {
+                                subject: taskTitle(request, translate)
+                            })
                         "
                         @click="handleDoor(markSpam, request.id)"
                     >
@@ -573,7 +625,9 @@ const handleDelete = (requestId: string, subject: string) =>
                         :disabled="loading"
                         data-test="task-reopen"
                         :aria-label="
-                            t('tasks-page.button-reopen-named', { subject: request.subject })
+                            t('tasks-page.button-reopen-named', {
+                                subject: taskTitle(request, translate)
+                            })
                         "
                         @click="handleDoor(reopen, request.id)"
                     >
@@ -595,10 +649,12 @@ const handleDelete = (requestId: string, subject: string) =>
                         color="error"
                         data-test="task-delete"
                         :aria-label="
-                            t('tasks-page.button-delete-named', { subject: request.subject })
+                            t('tasks-page.button-delete-named', {
+                                subject: taskTitle(request, translate)
+                            })
                         "
                         :disabled="loading"
-                        @click="handleDelete(request.id, request.subject)"
+                        @click="handleDelete(request.id, taskTitle(request, translate))"
                     >
                         {{ t('tasks-page.button-delete') }}
                     </v-btn>
