@@ -214,7 +214,7 @@
         "type-shipment_lost": "Pacco smarrito in viaggio",
         "type-fulfillment_held": "Spedizione messa in attesa",
         "type-fulfillment_released": "Spedizione sbloccata",
-        "type-remainder_canceled": "Resto dell'ordine annullato",
+        "type-remainder_canceled": "Articoli non ancora spediti annullati: una parte dell'ordine",
         "type-return_requested": "Reso richiesto",
         "type-return_approved": "Reso approvato",
         "type-return_declined": "Reso rifiutato",

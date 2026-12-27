@@ -214,7 +214,7 @@
         "type-shipment_lost": "Parcel lost in transit",
         "type-fulfillment_held": "Shipping put on hold",
         "type-fulfillment_released": "Shipping hold released",
-        "type-remainder_canceled": "Rest of the order cancelled",
+        "type-remainder_canceled": "Items not yet shipped cancelled: part of the order",
         "type-return_requested": "Return requested",
         "type-return_approved": "Return approved",
         "type-return_declined": "Return declined",

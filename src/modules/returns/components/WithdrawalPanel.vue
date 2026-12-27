@@ -20,7 +20,7 @@ export default {
  * (`Order.actions.withdraw`) and asks once more before it acts: the directive wants a confirmation
  * step, not a single click, and no reason.
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -28,6 +28,7 @@ import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import { routerLinkI18n } from '@/i18n/router-link.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
+import { refocusIfLost } from '@/ui/composables/use-refocus.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { formatCurrency, formatUtcDate } from '@/infrastructure/utils/formatters.ts';
@@ -36,6 +37,7 @@ import { useReturnsStore } from '../store.ts';
 import CancelRemainderDialog from './CancelRemainderDialog.vue';
 import RecordWithdrawalDialog from './RecordWithdrawalDialog.vue';
 import ReturnRequestForm from './ReturnRequestForm.vue';
+import type { ComponentPublicInstance } from 'vue';
 import type {
     CancelableFulfillmentOrder,
     ReturnListItem,
@@ -57,17 +59,20 @@ const props = defineProps<{
     withdrawBlocked?: WithdrawBlockedReason;
     /** `Order.withdrawUntil` — the end of the last day a withdrawal is announced valid (UTC), once the clock runs. Shown as a date only. */
     withdrawUntil?: string;
-    /** The order's number, for the "contact us" link that names it. */
+    /** The order's number: the question and the "contact us" link name the order by it. */
     orderNumber?: string;
+    /** Something has already left: the button then opens a return, and cancels nothing. */
+    partlyShipped?: boolean;
 }>();
 
 /**
- * Emitted once a withdrawal or return was opened, so the owning page re-reads the order: a
- * withdrawal before dispatch cancels it, and the panel's own state does not show that.
+ * Emitted once a withdrawal or return was opened, or a withdrawal refused, so the owning page
+ * re-reads the order: before dispatch all of it or part of it may now be canceled, even behind a
+ * refusal, and the panel's own state does not show that.
  */
 const emit = defineEmits<
     /**
-     * A withdrawal, or a return, went through.
+     * A withdrawal or a return went through, or a withdrawal was refused.
      */
     (event: 'opened') => void
 >();
@@ -172,6 +177,35 @@ const formReasons = computed(() =>
 );
 
 /**
+ * The goods of some remainders as one sentence, `2 × Shirt, 1 × Mug`.
+ *
+ * @param groups - the remainders to name
+ */
+const namedGoods = (groups: CancelableFulfillmentOrder[]) =>
+    groups
+        .flatMap((group) => group.lines)
+        .map(({ quantity, title }) => `${quantity} × ${title}`)
+        .join(', ');
+
+/**
+ * What a withdrawal cancels and what stays, when it takes only some of the goods: nothing has left
+ * and the server marks some groups `cancel: false`. `undefined` means the whole-order wording.
+ * Returnable goods count as shipped too, for an order that moved since the page read it.
+ */
+const partialWithdrawal = computed(() => {
+    if (props.partlyShipped || returnLines.value.length > 0) return;
+    const groups = options.value?.cancelable ?? [];
+    const canceled = namedGoods(groups.filter(({ cancel }) => cancel));
+    const kept = namedGoods(groups.filter(({ cancel }) => !cancel));
+    return canceled && kept ? { canceled, kept } : undefined;
+});
+
+/**
+ * The withdrawal button, to hand the focus back once the read at the press re-enables it.
+ */
+const withdrawButton = ref<ComponentPublicInstance>();
+
+/**
  * The remainder whose cancel dialog is open, if any.
  */
 const cancelling = ref<CancelableFulfillmentOrder>();
@@ -197,42 +231,90 @@ const {
 } = useBlockingError();
 
 /**
- * Loads this order's returns and what is still on offer; a failed read leaves them empty rather
+ * Loads this order's returns and what is still on offer; a failed read gives the fallback rather
  * than blocking the button (the options read is refused to callers without the right).
  *
+ * @param fallbackReturns - kept when the returns read fails: none, unless some are loaded
+ * @param fallbackOptions - kept when the options read fails: nothing, unless some are loaded
  * @returns A promise settling once both are loaded.
  */
-const loadOpened = () =>
+const loadOpened = (fallbackReturns: ReturnListItem[] = [], fallbackOptions?: ReturnOptions) =>
     Promise.all([
-        fetchOrderReturns(props.orderId).catch(() => []),
-        fetchReturnOptions(props.orderId).catch(() => undefined)
+        fetchOrderReturns(props.orderId).catch(() => fallbackReturns),
+        fetchReturnOptions(props.orderId).catch(() => fallbackOptions)
     ]).then(([items, loadedOptions]) => {
         opened.value = items;
         options.value = loadedOptions;
     });
 
 /**
- * Asks for confirmation, then withdraws from the whole order. A repeat press while the first is
- * still asking or writing does nothing.
+ * Set once the panel is gone: a read still running must not open its question on another page.
+ */
+let left = false;
+
+onBeforeUnmount(() => {
+    left = true;
+});
+
+/**
+ * Reads the options again, asks for confirmation, then withdraws. A repeat press while the first
+ * is still reading, asking or writing does nothing.
+ *
+ * The fresh read is what the question is built from, since staff may have started, shipped or
+ * canceled since the page opened; a failed one asks from what was loaded and never stops the press.
  *
  * @returns A promise settling once the withdrawal was sent; a refusal blocks the button in place.
  */
 const handleWithdraw = singleFlight(() =>
-    useDialogStore()
-        .confirm({
-            message: t('withdrawal-panel.confirm', { id: props.orderId }),
-            color: 'error'
+    fetchReturnOptions(props.orderId)
+        .catch(() => undefined)
+        .then((fresh) => {
+            options.value = fresh ?? options.value;
+            // The button is live again only after the next render.
+            return nextTick();
         })
-        .then((accepted) => {
-            if (!accepted) return;
-            clearWithdrawError();
-            return openReturn({ orderId: props.orderId, reason: 'withdrawal' })
-                .then(() => {
-                    addMessage(t('withdrawal-panel.success'));
-                    emit('opened');
-                    return loadOpened();
+        .then(() => {
+            if (left) return;
+            // Narrowing cast: a Vuetify button's root element is the native `<button>`.
+            refocusIfLost(withdrawButton.value?.$el as HTMLElement | undefined);
+            const partial = partialWithdrawal.value;
+            return useDialogStore()
+                .confirm({
+                    title: t('withdrawal-panel.confirm-title'),
+                    message: partial
+                        ? t('withdrawal-panel.confirm-partial', {
+                              id: props.orderNumber ?? props.orderId,
+                              ...partial
+                          })
+                        : t('withdrawal-panel.confirm', {
+                              id: props.orderNumber ?? props.orderId
+                          }),
+                    confirmLabel: t('withdrawal-panel.confirm-label'),
+                    cancelLabel: t('withdrawal-panel.cancel-label'),
+                    color: 'error'
                 })
-                .catch((error: unknown) => reportWithdrawError(error));
+                .then((accepted) => {
+                    if (!accepted) return;
+                    clearWithdrawError();
+                    return openReturn({ orderId: props.orderId, reason: 'withdrawal' })
+                        .then((created) => {
+                            // A `return` means the order moved on: nothing is claimed to stay.
+                            addMessage(
+                                partial && created?.kind === 'cancellation'
+                                    ? t('withdrawal-panel.success-partial', partial)
+                                    : t('withdrawal-panel.success')
+                            );
+                            emit('opened');
+                            return loadOpened();
+                        })
+                        .catch((error: unknown) => {
+                            reportWithdrawError(error);
+                            // Groups are canceled one by one, so part may have gone through.
+                            emit('opened');
+                            // A dropped connection fails these reads too: keep what is on screen.
+                            return loadOpened(opened.value, options.value);
+                        });
+                });
         })
 );
 
@@ -277,6 +359,7 @@ onMounted(loadOpened);
         v-if="
             canWithdraw ||
             withdrawBlocked ||
+            withdrawError ||
             canRecordWithdrawal ||
             opened.length > 0 ||
             returnLines.length > 0 ||
@@ -296,6 +379,7 @@ onMounted(loadOpened);
                 }}
             </p>
             <v-btn
+                ref="withdrawButton"
                 color="error"
                 variant="tonal"
                 data-test="withdraw-button"
@@ -304,7 +388,6 @@ onMounted(loadOpened);
             >
                 {{ t('withdrawal-panel.button') }}
             </v-btn>
-            <InlineErrorAlert :message="withdrawError" data-test="withdraw-error" />
         </template>
         <template v-else-if="withdrawBlocked">
             <!-- Disabled, not hidden: the server says why, and a way out stays one click away. -->
@@ -337,6 +420,9 @@ onMounted(loadOpened);
                 </router-link>
             </p>
         </template>
+
+        <!-- Outside the button's own branch: the re-read after a refusal can take the button away. -->
+        <InlineErrorAlert :message="withdrawError" data-test="withdraw-error" />
 
         <template v-if="canRecordWithdrawal">
             <p class="m-0 text-sm opacity-75" data-test="record-withdrawal-hint">
