@@ -2,9 +2,10 @@
  * @module
  * Cart line-quantity composable. Debounces per-product stepper clicks into one
  * trailing API call each, while a local `pending` map answers the visitor's own
- * last click so the UI never waits on the round trip.
+ * last click so the UI never waits on the round trip. `isStepPending` says when a
+ * step has not been answered yet, so checkout can wait for it.
  */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { debounce } from 'lodash-es';
 import { steppedQuantity } from '../domain';
 
@@ -51,16 +52,18 @@ export const useLineQuantity = (
     const senders = new Map<string, ReturnType<typeof debounce<() => void>>>();
 
     /**
-     * The request a line's debounced sender currently has in flight, if any — what
-     * {@link settle} awaits after flushing. `flushPending` alone fires the requests but does not
-     * wait for them, which is what let a late step land after checkout had already read the cart
-     * as empty and cleared it.
-     *
-     * Resolves to whether the send actually succeeded, never rejects: `onError` already reports a
-     * failure inline, so nothing here should also produce an unhandled rejection for a request
-     * `settle()` may never even be asked to await.
+     * How many sends are on the wire. `pending` alone cannot say: with two requests out for one
+     * line, the answer to either may clear its entry while the other is still unanswered.
      */
-    const inFlight = new Map<string, Promise<boolean>>();
+    const sending = ref(0);
+
+    /**
+     * Whether any step still waits for its debounce or for the server's answer. A failed send, an
+     * offline one included, ends it too.
+     */
+    const isStepPending = computed(
+        () => sending.value > 0 || Object.keys(pending.value).length > 0
+    );
 
     /**
      * Drops a line's pending entry without touching its timer.
@@ -89,31 +92,18 @@ export const useLineQuantity = (
         const send = debounce(() => {
             const quantity = pending.value[productId];
             if (quantity === undefined) return;
-            const request: Promise<boolean> = update(productId, quantity)
-                /**
-                 * `update`'s own resolved value is not this composable's to know — only whether
-                 * the request succeeded, which is all `settle()` needs.
-                 */
-                .then(() => true)
-                .catch((error: unknown) => {
-                    onError(error);
-                    return false;
-                })
+            sending.value += 1;
+            void update(productId, quantity)
+                .catch(onError)
                 .finally(() => {
+                    sending.value -= 1;
                     /*
                      * Only if it has not been superseded. A click made WHILE the request was in
                      * flight left a newer number here, and clearing unconditionally would drop it
                      * — the debounce losing the very data it was added to protect.
                      */
                     if (pending.value[productId] === quantity) forgetPending(productId);
-                    /**
-                     * Same reasoning, for `inFlight`: an older request finishing AFTER a newer one
-                     * has already started must not delete the newer one's entry — that is what let
-                     * `settle()` stop waiting on a request that was still on the wire.
-                     */
-                    if (inFlight.get(productId) === request) inFlight.delete(productId);
                 });
-            inFlight.set(productId, request);
         }, delayMs);
 
         senders.set(productId, send);
@@ -191,35 +181,13 @@ export const useLineQuantity = (
         pending.value = {};
     };
 
-    /**
-     * Flushes every outstanding step and waits for each one's request to actually land —
-     * unlike {@link flushPending}, which fires them but does not wait.
-     *
-     * For checkout: reading the cart, then emptying it, then navigating away all have to happen
-     * AFTER any step still in the debounce window, or that step either lands on a cart the server
-     * already emptied (recreating a ghost line) or the server sees lines the visitor's last click
-     * never intended.
-     *
-     * @returns A promise resolving once every in-flight request has settled successfully, and
-     *  REJECTING if any one of them failed — `onError` has already reported the failure
-     *  itself; this is only the signal a caller like checkout needs to stop rather than proceed
-     *  on a line the server never actually got the visitor's last quantity for.
-     */
-    const settle = (): Promise<void> => {
-        flushPending();
-        return Promise.all(inFlight.values()).then((results) => {
-            if (results.some((succeeded) => !succeeded))
-                throw new Error('a cart line quantity failed to reach the server');
-        });
-    };
-
     return {
         quantityOf,
+        isStepPending,
         stepQuantity,
         forget,
         forgetAll,
         flushPending,
-        sendPendingKeepalive,
-        settle
+        sendPendingKeepalive
     };
 };

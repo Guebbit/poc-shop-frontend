@@ -14,8 +14,20 @@ export default {
  * Cart page. Renders the store's lines and summary, and layers a debounced local
  * stepper (`useLineQuantity`) on top of the store's own quantity update so rapid
  * clicks collapse into one request per line.
+ *
+ * What is on screen at the press is what is sent: "Place order" waits for a pending step, and the
+ * order's own fields are locked until the answer.
+ * @see docs/modules/cart-checkout.md#what-you-see
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+    type ComponentPublicInstance
+} from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
@@ -385,14 +397,20 @@ const openOrderTargets = computed(() =>
 
 /**
  * Whether an order is being placed, from the first instant of the press. Set synchronously, which
- * `loading` is not (it flips inside the store, a task later), so a second press in the same task
- * and the steppers are both shut out for the whole call. See `docs/modules/cart-checkout.md`.
+ * `loading` is not (it flips inside the store, a task later), so a second press in the same task,
+ * the steppers and the order's own fields are all shut out for the whole call.
+ * See `docs/modules/cart-checkout.md`.
  */
 const placing = ref(false);
 
 /**
- * The checkout request itself, once {@link checkout} has confirmed no line-quantity step is still
- * in the debounce window. A refusal goes to {@link handleRefusal}.
+ * The "Place order" button, where focus goes back after a refusal.
+ */
+const checkoutButton = ref<ComponentPublicInstance>();
+
+/**
+ * The checkout request itself, its body read from the screen as it stands. A refusal goes to
+ * {@link handleRefusal}.
  *
  * @returns A promise resolving once the flow settles: a success toast and a navigation to the new
  *  order's own page, or the refusal's own reaction.
@@ -452,33 +470,27 @@ const runCheckout = () =>
         .catch(handleRefusal);
 
 /**
- * Places an order from the current cart.
+ * Places an order from the current cart, unless one is already going out or a quantity step is
+ * still pending: the total on screen would not be the one the order names.
  *
- * Awaits {@link settle} first: a line-quantity step still in the debounce window when
- * checkout reads the cart could otherwise land after the server already emptied it, either
- * re-creating a line in an already-completed order's aftermath or racing the read itself.
+ * A browser drops focus to the page body when the focused button is disabled, so it is given back
+ * once the button is live again.
  *
- * `settle` rejects when a flushed step failed to reach the server — `useLineQuantity`'s own
- * `onError` has already reported that failure, so this only needs to skip {@link runCheckout}
- * rather than place the order at whatever stale quantity the cart still holds.
- *
- * @returns Same as {@link runCheckout}, or nothing when settling failed.
+ * @returns Same as {@link runCheckout}, or nothing when the press was refused.
  */
 const checkout = () => {
-    if (placing.value) return Promise.resolve();
+    if (placing.value || isStepPending.value) return Promise.resolve();
     placing.value = true;
     resetRefusals();
-    return (
-        settle()
-            /**
-             * Only `settle`'s rejection is absorbed: `useLineQuantity`'s `onError` already
-             * reported it, and the order must not be placed at a stale quantity.
-             */
-            .then(runCheckout, () => undefined)
-            .finally(() => {
-                placing.value = false;
-            })
-    );
+    return runCheckout().finally(() => {
+        placing.value = false;
+        return nextTick(() => {
+            if (document.activeElement !== document.body) return;
+            // Narrowing cast: a Vuetify button's root element is the native `<button>`.
+            const button = checkoutButton.value?.$el as HTMLElement | undefined;
+            button?.focus({ preventScroll: true });
+        });
+    });
 };
 
 /**
@@ -497,8 +509,15 @@ const {
  * number the visitor stopped on — rather than three racing requests whose last answer wins. The
  * reason that mattered, and why the delay is invisible, is in the composable.
  */
-const { quantityOf, stepQuantity, forget, forgetAll, flushPending, sendPendingKeepalive, settle } =
-    useLineQuantity(updateCartItem, (error: unknown) => reportLineActionError(error));
+const {
+    quantityOf,
+    isStepPending,
+    stepQuantity,
+    forget,
+    forgetAll,
+    flushPending,
+    sendPendingKeepalive
+} = useLineQuantity(updateCartItem, (error: unknown) => reportLineActionError(error));
 
 /**
  * @param item - The cart line.
@@ -834,86 +853,89 @@ onMounted(() =>
                         <dd class="text-right font-medium">{{ cartSummary.totalQuantity }}</dd>
                     </dl>
                     <v-divider class="my-3" />
-                    <!--
-                        A basket with nothing to ship (every line digital) has no method to
-                        choose, so the selector is replaced by one plain line rather than shown as
-                        an empty heading. The line promises nothing about how a digital good
-                        arrives: no channel delivers one yet.
-                    -->
-                    <p
-                        v-if="cartShipping && !cartShipping.required"
-                        class="opacity-80"
-                        data-test="cart-no-shipping"
-                    >
-                        {{ t('cart-page.no-shipping-needed') }}
-                    </p>
-                    <ShippingSelector
-                        v-else
-                        v-model="shippingMethodId"
-                        v-model:requires-address="shippingMethodRequiresAddress"
-                        v-model:ship-to-countries="shipToCountries"
-                        :options="cartShipping?.options ?? []"
-                        :currency="cartSummary.currency"
-                    />
-                    <p
-                        v-if="cartShipping?.required && hasLaterLine"
-                        class="mt-2 text-sm opacity-muted"
-                        data-test="cart-ship-later-notice"
-                    >
-                        {{ t('cart-page.ship-later-notice') }}
-                    </p>
-                    <!--
-                        Only asked when the chosen method actually needs one — a digital-only
-                        basket, or `pickup`, never renders this at all.
-                    -->
-                    <AddressPicker
-                        v-if="shipsToAddress"
-                        v-model="addressId"
-                        :ship-to-countries="shipToCountries"
-                        class="mt-3"
-                    />
-                    <!--
-                        Every order carries a billing address for its invoice, so this is always
-                        asked: "same as the shipping address" when something ships to one, the
-                        book's entries alone otherwise. It binds no ship-to list — an invoice may
-                        go anywhere.
-                    -->
-                    <AddressPicker
-                        v-model="billingAddressId"
-                        purpose="billing"
-                        :same-as-shipping="shipsToAddress"
-                        class="mt-3"
-                    />
-                    <v-checkbox
-                        v-if="asksForInvoice"
-                        v-model="invoiceRequested"
-                        :label="t('cart-page.label-invoice-requested')"
-                        density="compact"
-                        hide-details
-                        data-test="cart-invoice-requested"
-                    />
-                    <v-checkbox
-                        v-if="hasDigitalLine && billingCountry"
-                        v-model="confirmCardCountry"
-                        :label="
-                            t('cart-page.label-confirm-card-country', {
-                                country: countryLabel(billingCountry, locale)
-                            })
-                        "
-                        density="compact"
-                        hide-details
-                        data-test="cart-confirm-card-country"
-                    />
-                    <PaymentMethodSelector v-model="paymentMethodId" />
-                    <v-textarea
-                        v-model="notes"
-                        :label="t('cart-page.label-notes')"
-                        rows="2"
-                        auto-grow
-                        class="mt-3"
-                        data-test="cart-notes"
-                        data-tour="checkout-notes"
-                    />
+                    <!-- What the order carries, locked while it is out: see the module header. -->
+                    <fieldset :disabled="placing" class="m-0 min-w-0 border-0 p-0">
+                        <!--
+                            A basket with nothing to ship (every line digital) has no method to
+                            choose, so the selector is replaced by one plain line rather than shown as
+                            an empty heading. The line promises nothing about how a digital good
+                            arrives: no channel delivers one yet.
+                        -->
+                        <p
+                            v-if="cartShipping && !cartShipping.required"
+                            class="opacity-80"
+                            data-test="cart-no-shipping"
+                        >
+                            {{ t('cart-page.no-shipping-needed') }}
+                        </p>
+                        <ShippingSelector
+                            v-else
+                            v-model="shippingMethodId"
+                            v-model:requires-address="shippingMethodRequiresAddress"
+                            v-model:ship-to-countries="shipToCountries"
+                            :options="cartShipping?.options ?? []"
+                            :currency="cartSummary.currency"
+                        />
+                        <p
+                            v-if="cartShipping?.required && hasLaterLine"
+                            class="mt-2 text-sm opacity-muted"
+                            data-test="cart-ship-later-notice"
+                        >
+                            {{ t('cart-page.ship-later-notice') }}
+                        </p>
+                        <!--
+                            Only asked when the chosen method actually needs one — a digital-only
+                            basket, or `pickup`, never renders this at all.
+                        -->
+                        <AddressPicker
+                            v-if="shipsToAddress"
+                            v-model="addressId"
+                            :ship-to-countries="shipToCountries"
+                            class="mt-3"
+                        />
+                        <!--
+                            Every order carries a billing address for its invoice, so this is always
+                            asked: "same as the shipping address" when something ships to one, the
+                            book's entries alone otherwise. It binds no ship-to list — an invoice may
+                            go anywhere.
+                        -->
+                        <AddressPicker
+                            v-model="billingAddressId"
+                            purpose="billing"
+                            :same-as-shipping="shipsToAddress"
+                            class="mt-3"
+                        />
+                        <v-checkbox
+                            v-if="asksForInvoice"
+                            v-model="invoiceRequested"
+                            :label="t('cart-page.label-invoice-requested')"
+                            density="compact"
+                            hide-details
+                            data-test="cart-invoice-requested"
+                        />
+                        <v-checkbox
+                            v-if="hasDigitalLine && billingCountry"
+                            v-model="confirmCardCountry"
+                            :label="
+                                t('cart-page.label-confirm-card-country', {
+                                    country: countryLabel(billingCountry, locale)
+                                })
+                            "
+                            density="compact"
+                            hide-details
+                            data-test="cart-confirm-card-country"
+                        />
+                        <PaymentMethodSelector v-model="paymentMethodId" />
+                        <v-textarea
+                            v-model="notes"
+                            :label="t('cart-page.label-notes')"
+                            rows="2"
+                            auto-grow
+                            class="mt-3"
+                            data-test="cart-notes"
+                            data-tour="checkout-notes"
+                        />
+                    </fieldset>
                     <v-divider class="my-3" />
                     <dl class="grid grid-cols-summary gap-y-1">
                         <dt class="opacity-muted">{{ t('cart-page.label-items-total') }}</dt>
@@ -940,7 +962,11 @@ onMounted(() =>
                             data-test="cart-total"
                             data-tour="checkout-total"
                         >
-                            {{ formatCurrency(cartSummary.totalPrice, cartSummary.currency) }}
+                            {{
+                                isStepPending
+                                    ? t('cart-page.label-total-updating')
+                                    : formatCurrency(cartSummary.totalPrice, cartSummary.currency)
+                            }}
                         </span>
                     </div>
                     <!-- The key terms (withdrawal, delivery) in front of the buyer right before the order
@@ -991,13 +1017,14 @@ onMounted(() =>
                         </template>
                     </i18n-t>
                     <v-btn
+                        ref="checkoutButton"
                         color="primary"
                         size="large"
                         block
                         class="mt-2"
                         data-test="cart-checkout"
                         data-tour="checkout-place-order"
-                        :disabled="!canCheckout || loading || placing"
+                        :disabled="!canCheckout || loading || placing || isStepPending"
                         @click="checkout"
                     >
                         {{ t('cart-page.button-checkout') }}

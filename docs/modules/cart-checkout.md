@@ -31,7 +31,7 @@ domain lives. The screens and the flow are load-bearing; the arithmetic is not h
 flowchart TD
     A["the cart screen<br/><i>lines, from the store</i>"] --> C["pick a shipping method<br/><i>ShippingSelector, mounted</i>"]
     C -->|"needs an address"| B["pick an address<br/><i>the addresses module's saved book</i>"]
-    C -->|"no address needed"| S["settle<br/><i>flush any pending quantity step first</i>"]
+    C -->|"no address needed"| S["Place order waits for any quantity step"]
     B --> S
     S --> D["POST /cart/checkout"]
     D --> E["store replaces the cart<br/><i>with the empty one</i>"]
@@ -51,6 +51,14 @@ flowchart TD
     class D api;
     class G,H,I,J,K,L bad;
 ```
+
+## What is on screen is what is sent {#what-you-see}
+
+| When                                    | What the screen does                                                                                                                                             |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a quantity step waits or is on the wire | "Place order" is grey and the total reads "Updating…", announced politely. A failed save brings back the old quantity and total, with its error, and the button. |
+| the order is out                        | Shipping, addresses, invoice boxes, payment choice, note and steppers are locked. The request carries what was on screen at the press.                           |
+| the order is refused                    | The fields unlock. Focus that fell to the page body goes back to "Place order".                                                                                  |
 
 ## The invoice box and the card-country tick {#invoice-and-card-country}
 

@@ -17,6 +17,7 @@
         "label-items-total": "Items",
         "label-shipping-cost": "Shipping",
         "label-total": "Total",
+        "label-total-updating": "Updating…",
         "no-shipping-needed": "Nothing in this cart needs shipping.",
         "ship-later-notice": "Items marked Preorder or Backorder ship later, as shown. Choosing Express does not bring them forward.",
         "label-notes": "Order notes (optional)",

@@ -183,89 +183,78 @@ describe('useLineQuantity — the ways a debounce loses data', () => {
     });
 });
 
-describe('useLineQuantity — checkout and clear must not race a pending step', () => {
-    it('settle flushes the pending step immediately, then waits for it to land', async () => {
-        const { update, calls, settleAll } = makeUpdate();
+describe('useLineQuantity — whether a step is still pending', () => {
+    it('is pending from the click, through the debounce and the request, until the answer', async () => {
+        const { update, settleAll } = makeUpdate();
         const lines = useLineQuantity(update, vi.fn(), DELAY);
+        expect(lines.isStepPending.value).toBe(false);
 
         lines.stepQuantity('p1', 1, 1);
-        let settled = false;
-        const done = lines.settle().then(() => {
-            settled = true;
-        });
-
-        /**
-         * Flushed synchronously — the request is already out — but nothing has answered it yet.
-         * flushPending alone would stop right here, which is the bug this composable had.
-         */
-        expect(calls).toEqual([['p1', 2]]);
-        expect(settled).toBe(false);
+        expect(lines.isStepPending.value).toBe(true);
+        await vi.advanceTimersByTimeAsync(DELAY);
+        expect(lines.isStepPending.value).toBe(true);
 
         settleAll();
-        await done;
-        expect(settled).toBe(true);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lines.isStepPending.value).toBe(false);
     });
 
-    it('settle resolves immediately when nothing is pending', () =>
-        expect(
-            useLineQuantity(makeUpdate().update, vi.fn(), DELAY).settle()
-        ).resolves.toBeUndefined());
-
-    it('settle rejects when a flushed step failed to reach the server', async () => {
-        const onError = vi.fn();
-        const update = vi.fn(() => Promise.reject(new Error('nope')));
-        const lines = useLineQuantity(update, onError, DELAY);
-
-        lines.stepQuantity('p1', 1, 1);
-        /**
-         * `settle` flushes synchronously, so the rejection is attached in the same tick it is
-         * produced — no gap where nothing has claimed it yet.
-         */
-        await expect(lines.settle()).rejects.toThrow();
-        /**
-         * The per-line toast is still `onError`'s job — settle rejecting is only the signal a
-         * caller like checkout needs to stop, not a second report of the same failure.
-         */
-        expect(onError).toHaveBeenCalledOnce();
-    });
-
-    it('does not stop waiting on a newer request because an older one for the same line just landed', async () => {
-        const { update, calls, resolvers } = makeUpdate();
+    it('stops being pending when the send fails, offline included', async () => {
+        // Offline is a rejection like any other: a request with no answer.
+        const update = vi.fn(() => Promise.reject(new Error('Network Error')));
         const lines = useLineQuantity(update, vi.fn(), DELAY);
 
         lines.stepQuantity('p1', 1, 1);
         await vi.advanceTimersByTimeAsync(DELAY);
-        /**
-         * Request A ("p1", 2) is now out, unresolved. A second click arrives before it answers,
-         * and is flushed immediately rather than waiting out another whole debounce window — the
-         * overlap this bug needs: two requests for the same line in flight at once.
-         */
-        lines.stepQuantity('p1', 2, 1);
-        lines.flushPending();
-        expect(calls).toEqual([
-            ['p1', 2],
-            ['p1', 3]
-        ]);
 
-        /**
-         * Request A resolves first. `inFlight`'s entry by now holds request B, not A, so an
-         * unconditional delete here would leave a later `settle()` not waiting for B at all.
-         */
-        resolvers[0]?.(undefined);
-        await vi.advanceTimersByTimeAsync(0);
-
-        let settled = false;
-        const done = lines.settle().then(() => {
-            settled = true;
-        });
-        await vi.advanceTimersByTimeAsync(0);
-        expect(settled).toBe(false);
-
-        resolvers[1]?.(undefined);
-        await done;
-        expect(settled).toBe(true);
+        expect(lines.isStepPending.value).toBe(false);
     });
 
+    it('is pending until both of two lines are answered', async () => {
+        const { update, resolvers } = makeUpdate();
+        const lines = useLineQuantity(update, vi.fn(), DELAY);
+
+        lines.stepQuantity('p1', 1, 1);
+        lines.stepQuantity('p2', 5, -1);
+        await vi.advanceTimersByTimeAsync(DELAY);
+        resolvers[0]?.(undefined);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lines.isStepPending.value).toBe(true);
+
+        resolvers[1]?.(undefined);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lines.isStepPending.value).toBe(false);
+    });
+
+    it('is not pending for a line removed during its wait', () => {
+        const lines = useLineQuantity(makeUpdate().update, vi.fn(), DELAY);
+
+        lines.stepQuantity('p1', 1, 1);
+        lines.forget('p1');
+
+        expect(lines.isStepPending.value).toBe(false);
+    });
+
+    it('stays pending while an older request for the same line is still out', async () => {
+        const { update, resolvers } = makeUpdate();
+        const lines = useLineQuantity(update, vi.fn(), DELAY);
+
+        lines.stepQuantity('p1', 1, 1);
+        await vi.advanceTimersByTimeAsync(DELAY);
+        lines.stepQuantity('p1', 1, 1);
+        await vi.advanceTimersByTimeAsync(DELAY);
+        // The newer one is answered first.
+        resolvers[1]?.(undefined);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lines.isStepPending.value).toBe(true);
+
+        resolvers[0]?.(undefined);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(lines.isStepPending.value).toBe(false);
+    });
+});
+
+describe('useLineQuantity — a clear must not race a pending step', () => {
     it('forgetAll cancels every line, so none of them fire after a clear', () => {
         const { update } = makeUpdate();
         const lines = useLineQuantity(update, vi.fn(), DELAY);

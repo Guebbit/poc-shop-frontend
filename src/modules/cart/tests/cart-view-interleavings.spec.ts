@@ -1,7 +1,7 @@
 /**
  * @module
  * The cart page over the real store, in the orders of events that hold: the shipping radio seeded
- * from the server, a step settled before the order leaves, a lost answer retried as the same request.
+ * from the server, an order held back while a step is pending, a lost answer retried as the same request.
  *
  * Answers crossed or arriving for another person are covered by `store-stale-answer.spec.ts` and
  * `store-late-answer.spec.ts`; the shipping radio's own cases by `cart-view-shipping-radio.spec.ts`.
@@ -118,38 +118,49 @@ describe('the shipping radio', () => {
 });
 
 describe('a quantity step and the order that follows it', () => {
-    it('is sent, and answered, before the order leaves', async () => {
+    it('is answered before the order can leave, which then goes once at the total shown', async () => {
         vi.mocked(getCart).mockResolvedValue(answered(aCart([['p1', 2]])));
         const page = await mountCartPage(aCart([['p1', 2]]));
         await page.pickShipping('pickup', false);
         const step = gate<Answer<typeof updateCartItemByProductId>>();
         vi.mocked(updateCartItemByProductId).mockReturnValueOnce(step.promise);
         vi.mocked(apiCheckout).mockResolvedValue(answered(anOrder({ id: 'o1' })));
+        const button = () => page.wrapper.get('[data-test=cart-checkout]');
 
         await page.wrapper.get('[data-test=cart-increase]').trigger('click');
-        await page.wrapper.get('[data-test=cart-checkout]').trigger('click');
+        expect(button().attributes('disabled')).toBeDefined();
+        await button().trigger('click');
         await calledOnce(updateCartItemByProductId);
-        // The order waits for the step's answer: nothing has been placed while it is out.
         await flushPromises();
         expect(apiCheckout).not.toHaveBeenCalled();
 
-        step.resolve(answered(aCart([['p1', 3]])));
+        step.resolve(answered(aCart([['p1', 3]], 'pickup')));
+        await flushPromises();
+        await button().trigger('click');
         await calledOnce(apiCheckout);
 
         expect(vi.mocked(updateCartItemByProductId).mock.calls[0]).toEqual(['p1', { quantity: 3 }]);
+        expect(vi.mocked(apiCheckout).mock.calls[0]?.[0]).toMatchObject({
+            expectedTotal: { amount: '30.00', currency: 'EUR' }
+        });
     });
 
-    it('stops the order when the step did not reach the server, so it is not placed at the old quantity', async () => {
+    it('places no order when the step did not reach the server, and shows the old quantity', async () => {
         vi.mocked(getCart).mockResolvedValue(answered(aCart([['p1', 2]])));
         const page = await mountCartPage(aCart([['p1', 2]]));
         await page.pickShipping('pickup', false);
         vi.mocked(updateCartItemByProductId).mockRejectedValueOnce({ status: 503, errors: [] });
+        const button = () => page.wrapper.get('[data-test=cart-checkout]');
 
         await page.wrapper.get('[data-test=cart-increase]').trigger('click');
-        await page.wrapper.get('[data-test=cart-checkout]').trigger('click');
+        await button().trigger('click');
+        await calledOnce(updateCartItemByProductId);
         await flushPromises();
 
         expect(apiCheckout).not.toHaveBeenCalled();
+        expect(page.wrapper.get('[data-test=cart-total]').text()).toContain('20.00');
+        expect(page.wrapper.find('[data-test=cart-line-action-error]').exists()).toBe(true);
+        expect(button().attributes('disabled')).toBeUndefined();
     });
 });
 

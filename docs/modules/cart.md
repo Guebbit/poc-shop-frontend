@@ -117,10 +117,12 @@ wire for the previous person lands nowhere, and neither does their merge report.
 summary read has its own ordering, kept apart so a summary answered first can never make a write's
 answer stale. The wishlist store uses the same helper.
 
-The cart page adds two guards of its own. A `placing` flag, set synchronously on the first press of
-"Place order", shuts out a second press in the same task and disables the steppers, so no step can
-fire against a basket the order already consumed. On success the page forgets every pending step
-for the same reason. The shipping radio follows `cart.shipping.selected` whenever it changes, so
+The cart page adds three guards of its own. A `placing` flag, set synchronously on the first press of
+"Place order", shuts out a second press in the same task, disables the steppers, so no step can
+fire against a basket the order already consumed, and locks the fields from shipping to note until
+the answer. On success the page forgets every pending step for the same reason. "Place order" also
+waits while a quantity step is pending:
+[what is on screen is what is sent](./cart-checkout.md#what-you-see). The shipping radio follows `cart.shipping.selected` whenever it changes, so
 a late read can neither wipe a pick nor leave a method the server dropped.
 
 ### The checkout key
