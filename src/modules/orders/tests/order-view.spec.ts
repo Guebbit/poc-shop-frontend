@@ -13,6 +13,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
 import Order from '../views/OrderTarget.vue';
 import { useOrdersStore } from '../store';
+import { useReturnsStore } from '@/modules/returns';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import {
     reorder as apiReorder,
@@ -80,9 +81,10 @@ const router = createRouter({
  * Mounts the detail page with `order` already the store's `currentOrder`, `actions` included.
  *
  * @param order - The shape under test.
+ * @param stubs - Stubs to change: `false` mounts the real component.
  * @returns The mounted wrapper.
  */
-const mountOrder = (order: OrderType) => {
+const mountOrder = (order: OrderType, stubs: Record<string, boolean> = {}) => {
     const store = useOrdersStore();
     vi.spyOn(store, 'watchOrder').mockImplementation(() => noopWatchHandle());
     store.addOrder(order);
@@ -102,7 +104,8 @@ const mountOrder = (order: OrderType) => {
                 ShipmentPanel: true,
                 WithdrawalPanel: true,
                 // Its own spec reads it; here only that the page mounts it.
-                OrderTimeline: true
+                OrderTimeline: true,
+                ...stubs
             }
         }
     });
@@ -778,6 +781,36 @@ describe('the withdrawal panel', () => {
             canWithdraw: true,
             withdrawUntil: '2026-10-01T10:00:00Z'
         });
+    });
+
+    it.each([
+        ['partially_fulfilled', true],
+        ['in_progress', false]
+    ] as const)('is told whether something has left: %s', (fulfillmentStatus, partlyShipped) => {
+        const wrapper = mountOrder({ ...BASE_ORDER, fulfillmentStatus, items: [lineWith()] });
+
+        expect(wrapper.findComponent({ name: 'WithdrawalPanel' }).props('partlyShipped')).toBe(
+            partlyShipped
+        );
+    });
+
+    it('reads the next order’s options when the page moves to another order', async () => {
+        const returns = useReturnsStore();
+        vi.spyOn(returns, 'fetchOrderReturns').mockResolvedValue([]);
+        const readOptions = vi.spyOn(returns, 'fetchReturnOptions').mockResolvedValue(undefined);
+        const wrapper = mountOrder(
+            { ...BASE_ORDER, items: [lineWith()] },
+            { WithdrawalPanel: false }
+        );
+        await flushPromises();
+
+        const orders = useOrdersStore();
+        orders.addOrder({ ...BASE_ORDER, id: 'o2', items: [lineWith()] });
+        orders.selectedOrderId = 'o2';
+        await wrapper.setProps({ id: 'o2' });
+        await flushPromises();
+
+        expect(readOptions).toHaveBeenLastCalledWith('o2');
     });
 });
 

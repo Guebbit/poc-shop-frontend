@@ -702,13 +702,16 @@ watchOrder(() => id, { onError: onMissingRecord });
                             @moved="reloadAfterReport(currentOrder.id)"
                         />
                     </div>
+                    <!-- Keyed: the panel reads once per order, and the page is reused between them. -->
                     <WithdrawalPanel
                         v-if="currentOrder"
+                        :key="currentOrder.id"
                         :order-id="currentOrder.id"
                         :can-withdraw="currentOrder.actions?.withdraw ?? false"
                         :withdraw-blocked="currentOrder.actions?.withdrawBlocked"
                         :withdraw-until="detail?.withdrawUntil"
                         :order-number="currentOrder.orderNumber"
+                        :partly-shipped="currentOrder.fulfillmentStatus === 'partially_fulfilled'"
                         @opened="reloadAfterReport(currentOrder.id)"
                     />
                     <ItemDetailField

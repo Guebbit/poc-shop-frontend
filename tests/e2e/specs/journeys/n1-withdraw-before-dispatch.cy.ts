@@ -9,6 +9,9 @@
  * Before dispatch there are no goods to send back, so the return that records the withdrawal is
  * born closed with no lines (BE `returns`' `create` service): the order page lists it as a closed
  * withdrawal and offers no button any more. After dispatch the return is approved instead (N2).
+ *
+ * Once the shop has started on a mixed order, the question, the message after it and the mail name
+ * what goes and what stays. The mail is the backend's, so that case needs both halves.
  */
 import {
     addOpenProductToCart,
@@ -16,6 +19,7 @@ import {
     centsOf,
     eventually,
     idFromLocation,
+    orderMailTo,
     orderNumberShown,
     searchAndOpenProduct,
     paymentOfOrder
@@ -28,6 +32,11 @@ interface PaymentLike {
     status: string;
     amount: string;
     amountRefunded: string;
+}
+
+/** The slice of `GET /returns/options` this story reads: each live group, and whether it goes. */
+interface OptionsLike {
+    cancelable: { cancel: boolean; lines: { title: string; quantity: number }[] }[];
 }
 
 describe('N1 · Withdraw before dispatch', { tags: '@smoke' }, () => {
@@ -164,6 +173,80 @@ describe('N1 · Withdraw before dispatch', { tags: '@smoke' }, () => {
             });
         });
         cy.get('[data-test=withdraw-button]').should('not.exist');
+    });
+
+    it('names what goes and what stays when the shop has started on a mixed order', () => {
+        cy.step('the customer buys an ordinary product and a made-to-order one, and pays');
+        cy.loginAs('user');
+        cy.navigateTo('/en/products');
+        searchAndOpenProduct('product.barebones');
+        addOpenProductToCart();
+        cy.navigateTo('/en/products');
+        searchAndOpenProduct('product.noWithdrawal');
+        addOpenProductToCart();
+        cy.goToCart();
+        cy.get('[data-test=shipping-method-standard]').click();
+        cy.get('[data-test=cart-checkout]').should('not.be.disabled').click();
+        cy.get('#order-target').should('exist');
+        cy.payWith('Card that pays');
+        cy.get('[data-test=payment-status]').should('contain.text', 'Succeeded');
+
+        idFromLocation().then((orderId) => {
+            cy.step('staff start on the order');
+            cy.switchUser('admin');
+            cy.visit(`/en/orders/${orderId}`);
+            cy.get('[data-test=mark-started]').click();
+            cy.get('[data-test=mark-started]').should('not.exist');
+
+            cy.step('the question names what the withdrawal cancels and what stays');
+            cy.switchUser('user');
+            cy.apiAs<OptionsLike>('user', 'GET', `/returns/options?orderId=${orderId}`).then(
+                (options) => {
+                    const groups = options?.cancelable ?? [];
+                    expect(groups, 'one group goes and one stays').to.have.length(2);
+                    const named = (cancel: boolean) =>
+                        groups
+                            .filter((group) => group.cancel === cancel)
+                            .flatMap((group) => group.lines)
+                            .map((line) => `${line.quantity} × ${line.title}`)
+                            .join(', ');
+                    const goes = named(true);
+                    const stays = named(false);
+                    expect(goes, 'a group goes').not.to.equal('');
+                    expect(stays, 'a group stays').not.to.equal('');
+
+                    cy.visit(`/en/orders/${orderId}`);
+                    cy.get('[data-test=withdraw-button]').click();
+                    cy.get('[data-test=app-dialog-message]')
+                        .should('contain.text', `This cancels: ${goes}`)
+                        .and('contain.text', `stay in your order: ${stays}`);
+                    cy.get('[data-test=app-dialog-confirm]').click();
+
+                    cy.step('the message after it names what stays, and the order stays open');
+                    cy.contains(`Still in your order: ${stays}`).should('exist');
+                    cy.apiAs<{ status: string }>('user', 'GET', `/orders/${orderId}`).should(
+                        (order) => {
+                            expect(order?.status).to.equal('processing');
+                        }
+                    );
+
+                    cy.step('the acknowledgement mail names both');
+                    orderMailTo('user', orderId, 'We received your withdrawal').then((mail) => {
+                        expect(mailMentions(mail, goes), 'what is cancelled').to.equal(true);
+                        expect(mailMentions(mail, stays), 'what stays').to.equal(true);
+                        expect(mailMentions(mail, 'Your order still includes')).to.equal(true);
+                    });
+
+                    cy.step('a second press is refused, and the page says why');
+                    cy.get('[data-test=withdraw-button]').should('not.be.disabled').click();
+                    cy.get('[data-test=app-dialog-confirm]').click();
+                    cy.get('[data-test=withdraw-error]').should(
+                        'contain.text',
+                        'There is nothing more to cancel here'
+                    );
+                }
+            );
+        });
     });
 
     it('shows the button disabled, with the reason, on an order made only of made-to-order goods', () => {

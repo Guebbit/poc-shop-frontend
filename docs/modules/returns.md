@@ -51,23 +51,32 @@ is `POST /returns`, which always answers 201 and a `Return` (one endpoint, one r
 route table's one-schema-per-route rule holds). `openReturn` resolves with that `Return`; where the
 goods are only changes what it looks like:
 
-| Order was       | The `Return`                                                                          |
-| --------------- | ------------------------------------------------------------------------------------- |
-| shipped         | `approved`, with the lines coming back                                                |
-| before dispatch | `closed` at birth, no `lines`: the backend cancelled and refunded the order meanwhile |
+| Order was                        | The `Return`                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| shipped                          | `approved`, with the lines coming back                                                |
+| before dispatch                  | `closed` at birth, no `lines`: the backend cancelled and refunded the order meanwhile |
+| before dispatch, some goods stay | `closed` at birth, `kind: cancellation`, one per cancelled group, with its `lines`    |
 
-After a withdrawal the panel emits `opened`, the order page re-reads the order (now cancelled), and
-the panel lists the new `Return` like any other. The return page says "no goods are expected back"
-where its lines would be.
+After a withdrawal the panel emits `opened`, the order page re-reads the order (now cancelled, or
+still in progress when some of its goods stay), and the panel lists the new `Return` like any other.
+On a record with no lines the return page says "no goods are expected back" where they would be.
 
 **The button is server-driven.** `WithdrawalPanel` shows it when `Order.actions.withdraw` is true and
 prints `Order.actions.withdrawUntil` as a UTC date only ("until the end of 5 December", no time of day; the shop accepts one more day, which the client never shows); it never counts the withdrawal period. Clicking asks once more —
 the directive wants a confirmation step — and the backend mails the acknowledgement with the date and
-time. A withdrawal takes no reason and covers the whole order. The panel also lists the returns
-already opened on that order, so a customer sees what became of a withdrawal.
+time. A withdrawal takes no reason and covers the whole order, except that on an order in progress
+from which nothing has left, the goods the server marks `cancel: false` stay: the question then names
+what is cancelled and what stays, and so does the message after it when the answer is a
+`cancellation`. A refusal can follow a part that did go through, so the panel re-reads after one too.
+The panel also lists the returns already opened on that order, so a customer sees what became of a
+withdrawal.
 
-**What can still be done comes from `GET /returns/options`.** The panel reads it once per order and
-counts nothing itself: `returnable` is what has shipped and not yet come back, `cancelable` is each
+The confirming button reads "Confirm withdrawal", a name taken from
+[Directive (EU) 2023/2673](https://eur-lex.europa.eu/eli/dir/2023/2673/oj).
+
+**What can still be done comes from `GET /returns/options`.** The panel reads it once per order, and
+again at the press of the withdrawal button, so the question is not built from an old page (a failed
+read asks from what was loaded). It counts nothing itself: `returnable` is what has shipped and not yet come back, `cancelable` is each
 fulfillment order that still has a remainder, with the refund cancelling it would owe (the delivery
 included when it takes the last unit). Both doors below are fed by it, and it is re-read after
 each move.
