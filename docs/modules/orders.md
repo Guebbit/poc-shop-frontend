@@ -122,7 +122,7 @@ Staff who may read every payment see **Tax documents** on the order page (`Order
 invoice the network never issued (`updateAll:Order`). Whoever holds `create:CreditNote` also gets three actions, each behind a fresh sign-in:
 
 - **Issue credit note** (`CreditNoteDialog`): returned goods (a quantity per line) or a goodwill amount, plus a reason. Past the payment's goodwill-VAT day the same warning as on the refund screens shows, never a block.
-  No money moves. A refund issues its own credit note, so the dialog says to stop while one is still to be made, and lists the notes refunds already issued; the refund screens say the same.
+  No money moves. A refund issues its own credit note, so the dialog says to stop while one is still to be made; the refund screens say the same. It also shows [what was already credited](#already-credited).
 - **Reverse** (`ReverseCreditNoteDialog`), on a credit note row the server marks `reversible`: a numbered debit note cancels the note, and the invoice has again what the note took off it (on a sale record a debit record cancels the credit record, and the dialog says so). The dialog gives no repair steps: it points at the to-do of a
   refused VAT category fix, which gives them or says to ask the accountant first. It shows the same goodwill-VAT warning, never a block. A refusal (the note cannot be reversed, or already was) blocks the dialog in place. Its own idempotency scope,
   keyed by order and note, so a lost answer resends the same key.
@@ -136,6 +136,26 @@ The order page lists the debit notes beside the credit notes (`GET /orders/{id}/
 
 The order's VAT summary reads Subtotal, Shipping and Total, then one "of which VAT" line per taxed rate. A shopper sees no 0 % line; staff who may edit the order see them labelled
 "Exempt" or "Not taxable". The staff billing correction carries the buyer IDs (`invoicing`'s `BuyerIdFields`).
+
+### What the credit-note window shows as already credited {#already-credited}
+
+The server refuses a note only past what the invoice has left. With two units bought and one back, a second note for the same unit still passes, so the window shows what is there:
+
+- every credit note and credit record on the order, oldest first, with its source (by hand or by a refund) and its products. Reversed notes and invoice corrections are left out.
+- under each line, how many were bought and how many of them are already credited.
+
+It reads the documents again when it opens and at every press, before it sends:
+
+```mermaid
+flowchart TD
+    press[Press: the body is built from the form] --> read[Read the documents again]
+    read -->|the read failed| failed[Say so, send nothing]
+    read -->|the window was closed meanwhile| cancelled[Send nothing]
+    read -->|a note is new on the list| warn[Show it, send nothing]
+    read -->|nothing new| send[Send the note]
+```
+
+It is a warning, not a lock: a note issued while the person types their password still passes.
 
 ## The timeline
 

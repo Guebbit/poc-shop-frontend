@@ -4,8 +4,9 @@
  * OP47 · Staff issue a credit note by hand. Whoever may create a credit note opens the paid
  * order the to-do points at (`staffPages.order`), reads its tax documents, and issues a credit note
  * for the returned goods: the reason is required, the quantity cannot be nothing, and a note for
- * a line the order has lands in the document list and in the buyer's own list. No refund is made
- * here: the note is the document, the money is the payment's.
+ * a line the order has lands in the document list and in the buyer's own list. Opened again, the
+ * window lists that note and counts its unit as credited. No refund is made here: the note is the
+ * document, the money is the payment's.
  *
  * The order is the seeded `order.paidInvoiced` (paid with "I want an invoice" ticked), so it
  * carries a numbered invoice. Demo only: the seed is the scenario's.
@@ -61,6 +62,23 @@ describe('OP47 · Staff issue a credit note by hand', () => {
             creditNotesOf('user', orderId).should((answer) =>
                 expect(answer?.items).to.have.length(1)
             );
+
+            cy.step('the window names the note issued by hand, and counts its unit as credited');
+            cy.get('[data-test=order-issue-credit-note]').click();
+            cy.get('[data-test^=credit-note-quantity-]')
+                .first()
+                .should('contain.text', '1 bought, 1 already credited')
+                .find('label')
+                .first()
+                .invoke('text')
+                .then((title) => {
+                    cy.get('[data-test=credit-note-earlier-note]')
+                        .should('have.length', 1)
+                        .and('contain.text', 'returned goods, by hand')
+                        .and('contain.text', `1 × ${title.trim()}`);
+                });
+            cy.get('[data-test=credit-note-dialog]').contains('button', 'Cancel').click();
+            cy.get('[data-test=credit-note-dialog]').should('not.exist');
         });
     });
 });

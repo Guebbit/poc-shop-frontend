@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
+import CreditNoteDialog from '../components/CreditNoteDialog.vue';
 import OrderDocumentsPanel from '../components/OrderDocumentsPanel.vue';
 import { useOrdersStore } from '../store.ts';
 import { useProductsStore } from '@/modules/products';
@@ -88,6 +89,8 @@ const GOODWILL: OrderDocument = {
     currency: 'EUR',
     grandTotal: '20.00',
     reason: 'goodwill',
+    goods: [],
+    reversed: false,
     sendable: false,
     reversible: true
 };
@@ -120,8 +123,37 @@ const REFUND_RECORD: OrderDocument = {
     kind: 'credit_record',
     number: 'SR-1-2',
     issuedAt: '2026-03-06T10:00:00.000Z',
-    grandTotal: '5.00'
+    grandTotal: '5.00',
+    goods: [
+        { productId: 'p1', title: 'Widget', units: 2 },
+        { productId: 'p2', title: 'Gadget', units: 1 }
+    ]
 };
+
+/** A note staff issued by hand for one returned Widget. */
+const HAND_RETURN: OrderDocument = {
+    ...GOODWILL,
+    id: 'cn3',
+    number: 'CN-3',
+    issuedAt: '2026-03-07T10:00:00.000Z',
+    grandTotal: '30.00',
+    reason: 'return',
+    goods: [{ productId: 'p1', title: 'Widget', units: 1 }],
+    reversible: false
+};
+
+/** A second note by hand for one more Widget. */
+const HAND_RETURN_AGAIN: OrderDocument = { ...HAND_RETURN, id: 'cn6', number: 'CN-6' };
+
+/** An invoice correction and a reversed note, both naming a Widget: neither counts as credited. */
+const CORRECTION: OrderDocument = {
+    ...HAND_RETURN,
+    id: 'cn4',
+    number: 'CN-4',
+    reason: 'correction'
+};
+
+const REVERSED: OrderDocument = { ...HAND_RETURN, id: 'cn5', number: 'CN-5', reversed: true };
 
 const REJECTED: OrderDocument = {
     id: 'd2',
@@ -358,24 +390,410 @@ describe('what the credit-note dialog says about refunds', () => {
             );
         });
     });
+});
 
-    it('lists what refunds already credited, each by its own kind, and nothing else', () => {
+/** The wrapper of a mounted panel. */
+type Panel = Awaited<ReturnType<typeof mountPanel>>['wrapper'];
+
+/**
+ * Opens the credit-note window, which reads the documents again.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once the read settled or is held.
+ */
+const openWindow = (wrapper: Panel) =>
+    wrapper.get('[data-test=order-issue-credit-note]').trigger('click').then(flushPromises);
+
+/**
+ * Closes the credit-note window by its Cancel button.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once the window saw the close.
+ */
+const cancelWindow = (wrapper: Panel) =>
+    wrapper
+        .get('[data-test=credit-note-dialog]')
+        .findAll('button')
+        .find((button) => button.text() === 'Cancel')
+        ?.trigger('click')
+        .then(flushPromises);
+
+/**
+ * Presses the window's button.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once everything that could settle has.
+ */
+const press = (wrapper: Panel) =>
+    wrapper.get('[data-test=credit-note-dialog] form').trigger('submit').then(flushPromises);
+
+/**
+ * Fills the window for one returned Widget.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once both fields hold their text.
+ */
+const fillGoods = (wrapper: Panel) =>
+    wrapper
+        .get('[data-test=credit-note-quantity-p1] input')
+        .setValue('1')
+        .then(() => wrapper.get('[data-test=credit-note-reason] textarea').setValue('Broken'));
+
+/**
+ * The listed notes, as text.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns One string per row.
+ */
+const listed = (wrapper: Panel) =>
+    wrapper.findAll('[data-test=credit-note-earlier-note]').map((row) => row.text());
+
+/**
+ * The hint under a product's quantity field.
+ *
+ * @param wrapper - The mounted panel.
+ * @param productId - The line's product.
+ * @returns The hint's text.
+ */
+const hint = (wrapper: Panel, productId: string) =>
+    wrapper.get(`[data-test=credit-note-quantity-${productId}] .v-messages`).text();
+
+/**
+ * Whether the window's button is disabled.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns `true` while it cannot be pressed.
+ */
+const isHeld = (wrapper: Panel) =>
+    wrapper.get('[data-test=credit-note-submit]').attributes('disabled') !== undefined;
+
+describe('the earlier notes in the credit-note window', () => {
+    it('lists each note that still counts, with its source and products, oldest first', async () => {
         signIn([['create', 'CreditNote']]);
+        const { wrapper } = await mountPanel([
+            INVOICE,
+            GOODWILL,
+            REVERSED,
+            REFUND_NOTE,
+            CORRECTION,
+            REFUND_RECORD,
+            HAND_RETURN
+        ]);
 
-        return mountPanel([INVOICE, GOODWILL, REFUND_NOTE, REFUND_RECORD]).then(({ wrapper }) => {
-            expect(wrapper.get('[data-test=credit-note-refund-notes]').text()).toBe(
-                'Already credited by refunds on this order: Credit note CN-2 (€15.00, 3/5/2026); Credit record SR-1-2 (€5.00, 3/6/2026).'
+        await openWindow(wrapper);
+
+        expect(wrapper.get('[data-test=credit-note-earlier-notes] h3').text()).toBe(
+            'Already credited on this order'
+        );
+        expect(listed(wrapper)).toEqual([
+            'Credit note CN-1, 3/3/2026, €20.00, goodwill, by hand: no product named',
+            'Credit note CN-2, 3/5/2026, €15.00, by a refund: no product named',
+            'Credit record SR-1-2, 3/6/2026, €5.00, by a refund: 2 × Widget, 1 × Gadget',
+            'Credit note CN-3, 3/7/2026, €30.00, returned goods, by hand: 1 × Widget'
+        ]);
+    });
+
+    it('writes no list when no earlier note counts', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper } = await mountPanel([INVOICE, REVERSED, CORRECTION, DEBIT]);
+
+        await openWindow(wrapper);
+
+        expect(wrapper.find('[data-test=credit-note-earlier-notes]').exists()).toBe(false);
+    });
+
+    it.each([
+        ['nothing credited', [REVERSED, CORRECTION], '3 bought'],
+        ['one note', [HAND_RETURN, REVERSED], '3 bought, 1 already credited'],
+        ['two notes', [HAND_RETURN, HAND_RETURN_AGAIN], '3 bought, 2 already credited']
+    ])(
+        'says beside a product how many were bought and credited: %s',
+        async (_name, notes, text) => {
+            signIn([['create', 'CreditNote']]);
+            const { wrapper } = await mountPanel([INVOICE, ...notes]);
+
+            await openWindow(wrapper);
+
+            expect(hint(wrapper, 'p1')).toBe(text);
+            expect(hint(wrapper, 'p2')).toBe('1 bought');
+        }
+    );
+
+    it('reads again on opening, so a note issued since the page loaded is listed', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, HAND_RETURN]);
+
+        await openWindow(wrapper);
+
+        expect(listed(wrapper)).toHaveLength(1);
+        expect(hint(wrapper, 'p1')).toBe('3 bought, 1 already credited');
+    });
+});
+
+describe('pressing the credit-note button', () => {
+    it('sends nothing when a note is new, shows it, keeps the text, and sends on the next press', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, HAND_RETURN]);
+
+        await press(wrapper);
+
+        expect(issue).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-test=credit-note-error]').text()).toBe(
+            'Not on this list until now: Credit note CN-3. Nothing was sent. Check the list, then press again if you still want to issue this credit note.'
+        );
+        expect(listed(wrapper)).toHaveLength(1);
+        expect(wrapper.get('[data-test=credit-note-reason] textarea').element).toHaveProperty(
+            'value',
+            'Broken'
+        );
+
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            HAND_RETURN,
+            HAND_RETURN_AGAIN
+        ]);
+        await press(wrapper);
+
+        expect(issue).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-test=credit-note-error]').text()).toContain('CN-6');
+
+        await press(wrapper);
+
+        expect(issue).toHaveBeenCalledExactlyOnceWith('o1', {
+            reason: 'Broken',
+            goods: [{ productId: 'p1', quantity: 1 }]
+        });
+    });
+
+    it('stops a goodwill note the same way', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await wrapper.get('[data-test=credit-note-mode-goodwill] input').setValue(true);
+        await wrapper.get('[data-test=credit-note-goodwill-amount] input').setValue('12,50');
+        await wrapper.get('[data-test=credit-note-reason] textarea').setValue('Late');
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, GOODWILL]);
+
+        await press(wrapper);
+
+        expect(issue).not.toHaveBeenCalled();
+        expect(listed(wrapper)).toHaveLength(1);
+
+        await press(wrapper);
+
+        expect(issue).toHaveBeenCalledExactlyOnceWith('o1', {
+            reason: 'Late',
+            goodwillAmount: '12.50'
+        });
+    });
+
+    it('sends when a note only left the list', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, HAND_RETURN]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE]);
+
+        await press(wrapper);
+
+        expect(issue).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends what was on the form at the press, not an edit made while it read', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+
+        await press(wrapper);
+        await wrapper.get('[data-test=credit-note-quantity-p1] input').setValue('3');
+        read.resolve([INVOICE]);
+        await flushPromises();
+
+        expect(issue).toHaveBeenCalledExactlyOnceWith('o1', {
+            reason: 'Broken',
+            goods: [{ productId: 'p1', quantity: 1 }]
+        });
+    });
+
+    it('sends nothing when the window is closed during the read, and works when opened again', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+
+        await press(wrapper);
+        await cancelWindow(wrapper);
+        await openWindow(wrapper);
+
+        // The cancelled press still counts until its read answers.
+        expect(isHeld(wrapper)).toBe(true);
+
+        read.resolve([INVOICE]);
+        await flushPromises();
+
+        expect(issue).not.toHaveBeenCalled();
+        expect(isHeld(wrapper)).toBe(false);
+
+        await fillGoods(wrapper);
+        await press(wrapper);
+
+        expect(issue).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing when the panel is left during the read', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+
+        await press(wrapper);
+        wrapper.unmount();
+        read.resolve([INVOICE]);
+        await flushPromises();
+
+        expect(issue).not.toHaveBeenCalled();
+    });
+
+    it('still says a note was issued, and closes nothing, when the window was closed during the send', async () => {
+        signIn([['create', 'CreditNote']]);
+        const addMessage = vi.spyOn(useNotificationsStore(), 'addMessage');
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const send = Promise.withResolvers<CreditNoteSummary>();
+        vi.spyOn(store, 'issueCreditNote').mockReturnValue(send.promise);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+
+        await press(wrapper);
+        await cancelWindow(wrapper);
+        await openWindow(wrapper);
+        send.resolve(CREDIT_NOTE);
+        await flushPromises();
+
+        expect(addMessage).toHaveBeenCalledExactlyOnceWith('Credit note issued.');
+        expect(store.documentsRevision).toBe(1);
+        expect(wrapper.findComponent(CreditNoteDialog).props('modelValue')).toBe(true);
+    });
+
+    it('does not show a refusal in a window opened after the one that sent', async () => {
+        signIn([['create', 'CreditNote']]);
+        const captureException = vi.spyOn(useObservabilityStore(), 'captureException');
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const send = Promise.withResolvers<CreditNoteSummary>();
+        vi.spyOn(store, 'issueCreditNote').mockReturnValue(send.promise);
+        await openWindow(wrapper);
+        await fillGoods(wrapper);
+
+        await press(wrapper);
+        await cancelWindow(wrapper);
+        await openWindow(wrapper);
+        const refusal = aProblem(422, [
+            { code: 'CREDIT_EXCEEDS_INVOICE', message: 'The invoice has less left.' }
+        ]);
+        send.reject(refusal);
+        await flushPromises();
+
+        expect(wrapper.find('[data-test=credit-note-error]').exists()).toBe(false);
+        expect(captureException).toHaveBeenCalledExactlyOnceWith(refusal);
+    });
+
+    it('holds the button during the opening read, the press’s read and the send', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE]);
+        const send = Promise.withResolvers<CreditNoteSummary>();
+        vi.spyOn(store, 'issueCreditNote').mockReturnValue(send.promise);
+        const opening = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(opening.promise);
+
+        await openWindow(wrapper);
+        expect(isHeld(wrapper)).toBe(true);
+        opening.resolve([INVOICE]);
+        await flushPromises();
+        expect(isHeld(wrapper)).toBe(false);
+
+        await fillGoods(wrapper);
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+        await press(wrapper);
+        expect(isHeld(wrapper)).toBe(true);
+        read.resolve([INVOICE]);
+        await flushPromises();
+        expect(isHeld(wrapper)).toBe(true);
+        send.resolve(CREDIT_NOTE);
+        await flushPromises();
+        expect(isHeld(wrapper)).toBe(false);
+    });
+
+    it.each(['answers', 'fails'])(
+        'ignores an older opening read that %s after a later one',
+        async (outcome) => {
+            signIn([['create', 'CreditNote']]);
+            const { wrapper, store } = await mountPanel([INVOICE]);
+            const older = Promise.withResolvers<OrderDocument[]>();
+            vi.mocked(store.fetchDocuments)
+                .mockReturnValueOnce(older.promise)
+                .mockResolvedValueOnce([INVOICE, HAND_RETURN]);
+
+            await openWindow(wrapper);
+            await cancelWindow(wrapper);
+            await openWindow(wrapper);
+            if (outcome === 'answers') older.resolve([INVOICE]);
+            else older.reject(new Error('boom'));
+            await flushPromises();
+
+            expect(listed(wrapper)).toHaveLength(1);
+            expect(wrapper.find('[data-test=credit-note-read-error]').exists()).toBe(false);
+        }
+    );
+
+    it.each(['opening', 'the press'])(
+        'says a read that failed at %s, keeps the list, sends nothing and reads again',
+        async (moment) => {
+            signIn([['create', 'CreditNote']]);
+            const captureException = vi.spyOn(useObservabilityStore(), 'captureException');
+            const { wrapper, store } = await mountPanel([INVOICE, HAND_RETURN]);
+            const issue = vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+            const boom = new Error('boom');
+            const read = vi.mocked(store.fetchDocuments);
+            if (moment === 'opening') read.mockRejectedValueOnce(boom);
+            await openWindow(wrapper);
+            await fillGoods(wrapper);
+            if (moment === 'the press') {
+                read.mockRejectedValueOnce(boom);
+                await press(wrapper);
+            }
+            expect(issue).not.toHaveBeenCalled();
+
+            const alert = wrapper.get('[data-test=credit-note-read-error]');
+            expect(alert.attributes('role')).toBe('alert');
+            expect(alert.text()).toBe(
+                'We could not read the credit notes already issued. Nothing is sent until we do: press the button again.'
             );
-        });
-    });
+            expect(listed(wrapper)).toHaveLength(1);
+            expect(captureException).toHaveBeenCalledExactlyOnceWith(boom);
 
-    it('writes no refund line when no refund issued a note', () => {
-        signIn([['create', 'CreditNote']]);
+            await press(wrapper);
 
-        return mountPanel([INVOICE, GOODWILL]).then(({ wrapper }) => {
-            expect(wrapper.find('[data-test=credit-note-refund-notes]').exists()).toBe(false);
-        });
-    });
+            expect(wrapper.find('[data-test=credit-note-read-error]').exists()).toBe(false);
+            expect(issue).toHaveBeenCalledTimes(1);
+        }
+    );
 });
 
 describe('reversing a credit note', () => {
@@ -562,7 +980,8 @@ describe('reading the page again after a write', () => {
                 .then(() => {
                     // The revision is what the order page's note lists and history read again on.
                     expect(store.documentsRevision).toBe(1);
-                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                    // The page's read, the press's, and the page's again.
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(3);
                 });
         });
     });
