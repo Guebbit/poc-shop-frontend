@@ -6109,7 +6109,7 @@ paths:
       tags:
         - Invoicing
       summary: Issue a credit note by hand (staff)
-      description: "Issues a credit note for goods that came back, or for a goodwill amount, plus a reason. No money moves: the refund, when there is one, is made on the payment. The note stays inside what the invoice has left per VAT category and rate; a request over it is a 422. On an order that has only a sale record it writes a credit record instead. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same note and issues no second one."
+      description: "Issues a credit note for goods that came back, or for a goodwill amount, plus a reason. No money moves: a refund issues its own credit note, so this is for a credit no refund will follow. The note stays inside what the invoice has left per VAT category and rate; a request over it is a 422. On an order that has only a sale record it writes a credit record instead. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same note and issues no second one."
       operationId: createOrderCreditNote
       x-error-codes:
         "401":
@@ -23330,6 +23330,7 @@ components:
         - $ref: "#/components/schemas/TaskReviewTaxRateMissing"
         - $ref: "#/components/schemas/TaskReviewConsentDue"
         - $ref: "#/components/schemas/TaskReviewCreditNoteShort"
+        - $ref: "#/components/schemas/TaskReviewCreditedTwice"
         - $ref: "#/components/schemas/TaskReviewCanceledWithoutRefund"
         - $ref: "#/components/schemas/TaskReviewEinvoiceRejected"
         - $ref: "#/components/schemas/TaskReviewDigitalCrossBorderPaused"
@@ -23356,6 +23357,7 @@ components:
           tax_rate_missing: "#/components/schemas/TaskReviewTaxRateMissing"
           consent_due: "#/components/schemas/TaskReviewConsentDue"
           credit_note_short: "#/components/schemas/TaskReviewCreditNoteShort"
+          credited_twice: "#/components/schemas/TaskReviewCreditedTwice"
           canceled_without_refund: "#/components/schemas/TaskReviewCanceledWithoutRefund"
           einvoice_rejected: "#/components/schemas/TaskReviewEinvoiceRejected"
           digital_cross_border_paused: "#/components/schemas/TaskReviewDigitalCrossBorderPaused"
@@ -30500,6 +30502,7 @@ components:
         - tax_rate_missing
         - consent_due
         - credit_note_short
+        - credited_twice
         - canceled_without_refund
         - einvoice_rejected
         - digital_cross_border_paused
@@ -32984,6 +32987,7 @@ components:
         - uncovered
         - currency
         - overRefunded
+        - byHandNotes
       properties:
         asked:
           type: string
@@ -32995,6 +32999,76 @@ components:
           type: string
         overRefunded:
           type: boolean
+        byHandNotes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - number
+              - total
+              - reversible
+            properties:
+              number:
+                type: string
+              total:
+                type: string
+              reversible:
+                type: boolean
+                description: Whether staff can reverse the note with a debit note; false once the refunds returned the whole payment.
+    TaskCreditedTwiceParams:
+      type: object
+      additionalProperties: false
+      required:
+        - currency
+        - notes
+        - units
+      properties:
+        currency:
+          type: string
+        notes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - number
+              - issuedAt
+              - total
+              - byHand
+              - reversible
+            properties:
+              number:
+                type: string
+              issuedAt:
+                type: string
+                format: date-time
+              total:
+                type: string
+              byHand:
+                type: boolean
+              reversible:
+                type: boolean
+                description: Whether staff could reverse the note when the event was written.
+        units:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - title
+              - credited
+              - back
+            properties:
+              title:
+                type: string
+              credited:
+                type: integer
+              back:
+                type: integer
+        uncovered:
+          type: string
+          description: Gross of the refund left without a credit note; absent when there is none.
     TaskEinvoiceRejectedParams:
       type: object
       additionalProperties: false
@@ -33341,6 +33415,20 @@ components:
             - credit_note_short
         params:
           $ref: "#/components/schemas/TaskCreditNoteShortParams"
+    TaskReviewCreditedTwice:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - params
+      description: A refund's credit note may repeat a note staff issued by hand.
+      properties:
+        reason:
+          type: string
+          enum:
+            - credited_twice
+        params:
+          $ref: "#/components/schemas/TaskCreditedTwiceParams"
     TaskReviewCanceledWithoutRefund:
       type: object
       additionalProperties: false

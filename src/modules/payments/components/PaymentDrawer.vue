@@ -23,7 +23,7 @@ export default {
  * refund its import gave up on), offered when `actions.syncRefunds` says so. The server decides what
  * is offered; this renders it.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
@@ -34,6 +34,7 @@ import { formatCurrency, formatDateTime, EMPTY_VALUE } from '@/infrastructure/ut
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
 import { useReturnFocus } from '@/ui/composables/use-return-focus.ts';
+import { hideFormNotice } from '@/ui/composables/use-form-notice.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 import type { Payment, Refund } from '@types';
@@ -68,6 +69,13 @@ const open = defineModel<boolean>({ default: false });
  * dialog pattern). A row the reload has since replaced is gone, and focus is left alone.
  */
 useReturnFocus(() => open.value);
+
+/*
+ * A closed drawer leaves its form: the "fix the errors" notice goes with it.
+ */
+watch(open, (isOpen) => {
+    if (!isOpen) hideFormNotice();
+});
 
 /**
  * Emitted after a refund call settled, so the list reloads what the drawer changed.
@@ -465,7 +473,10 @@ const handleSyncRefunds = singleFlight(() => {
                         v-if="cancelling === refund.id"
                         :busy="refunding"
                         @submit="(note) => handleCancelRefund(refund, note)"
-                        @dismiss="cancelling = undefined"
+                        @dismiss="
+                            cancelling = undefined;
+                            hideFormNotice();
+                        "
                     />
                 </li>
             </ul>

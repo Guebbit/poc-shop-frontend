@@ -15,6 +15,7 @@
 import { i18n } from '@/i18n';
 import {
     formatCurrency,
+    formatDate,
     formatDateTime,
     formatDay,
     formatPercent
@@ -99,6 +100,15 @@ const afterDisputeSentences = (
         translate(`review-reason.${reason}.${after.followsFlip ? 'flip' : 'nothing-kept'}`)
     );
 };
+
+/**
+ * The question staff answer before they reverse a note issued by hand, worded for one or several.
+ *
+ * @param notesByHand - How many there are, reversible or not.
+ * @param context - Translate function.
+ */
+const creditQuestion = (notesByHand: number, { translate }: ReviewContext): string =>
+    translate(notesByHand > 1 ? 'shop-tasks.credit-question-each' : 'shop-tasks.credit-question');
 
 /**
  * A refused or returned refund: what happened and the provider's reason, else what the end of a
@@ -268,18 +278,68 @@ const reviews = {
             })
     },
     credit_note_short: {
-        describe: (review: ReviewOf<'credit_note_short'>, { translate }) => {
-            const { asked, credited, uncovered, currency, overRefunded } = review.params;
+        describe: (review: ReviewOf<'credit_note_short'>, context) => {
+            const { translate } = context;
+            const { uncovered, currency, overRefunded, byHandNotes } = review.params;
+            const missing = formatCurrency(uncovered, currency);
+            const over = overRefunded
+                ? translate('review-reason.credit_note_short.over-refunded')
+                : undefined;
+            // With no note to reverse, the invoice can take no further credit note at all.
+            if (byHandNotes.every((note) => !note.reversible))
+                return sentences(
+                    over,
+                    translate('shop-tasks.credit-refused', { uncovered: missing })
+                );
+            const notes = byHandNotes
+                .map(({ number, total }) => `${number} (${formatCurrency(total, currency)})`)
+                .join('; ');
             return sentences(
-                translate('review-reason.credit_note_short.body', {
-                    asked: formatCurrency(asked, currency),
-                    credited: formatCurrency(credited, currency),
-                    uncovered: formatCurrency(uncovered, currency)
-                }),
-                overRefunded
-                    ? translate('review-reason.credit_note_short.over-refunded')
-                    : undefined,
-                translate('shop-tasks.issue-credit-note')
+                translate('shop-tasks.credit-uncovered', { uncovered: missing }),
+                translate('review-reason.credit_note_short.by-hand', { notes }),
+                over,
+                creditQuestion(byHandNotes.length, context)
+            );
+        }
+    },
+    credited_twice: {
+        describe: (review: ReviewOf<'credited_twice'>, context) => {
+            const { translate } = context;
+            const { currency, notes, units, uncovered } = review.params;
+            const listed = notes
+                .map(({ number, issuedAt, total, byHand }) =>
+                    translate(`review-reason.credited_twice.${byHand ? 'by-hand' : 'refund'}`, {
+                        number,
+                        date: formatDate(issuedAt),
+                        total: formatCurrency(total, currency)
+                    })
+                )
+                // Not a comma: each note holds commas of its own.
+                .join('; ');
+            const found = sentences(
+                translate('review-reason.credited_twice.body', { notes: listed }),
+                ...units.map(({ title, credited, back }) =>
+                    translate('review-reason.credited_twice.units', { title, credited, back })
+                )
+            );
+            const byHandNotes = notes.filter((note) => note.byHand);
+            if (uncovered === undefined)
+                return sentences(
+                    found,
+                    translate(
+                        `review-reason.credited_twice.${byHandNotes.every((note) => note.reversible) ? 'reverse' : 'accountant'}`
+                    )
+                );
+            const missing = formatCurrency(uncovered, currency);
+            if (byHandNotes.every((note) => !note.reversible))
+                return sentences(
+                    found,
+                    translate('shop-tasks.credit-refused', { uncovered: missing })
+                );
+            return sentences(
+                found,
+                translate('shop-tasks.credit-uncovered', { uncovered: missing }),
+                creditQuestion(byHandNotes.length, context)
             );
         }
     },

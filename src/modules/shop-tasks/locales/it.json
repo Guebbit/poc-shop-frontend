@@ -93,7 +93,11 @@
         },
         "other-currency": "Una contestazione su questo pagamento era in {disputeCurrency}, non in {paymentCurrency} come il pagamento, quindi l'app non l'ha sottratta: controlla l'importo nella dashboard del provider prima di qualsiasi rimborso o reso.",
         "reason-given": "Motivo indicato: {reason}.",
-        "issue-credit-note": "Se è dovuta, emetti una nota di credito dalla pagina dell'ordine."
+        "issue-credit-note": "Se è dovuta, emetti una nota di credito dalla pagina dell'ordine.",
+        "credit-uncovered": "{uncovered} del rimborso non ha nota di credito, e sulla fattura o sulla registrazione di vendita di questo ordine non resta nulla da accreditare.",
+        "credit-question": "L'acquirente ha avuto i soldi della nota emessa a mano anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+        "credit-question-each": "Per ogni nota emessa a mano: l'acquirente ha avuto il suo importo anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo; se non ha il pulsante Storna, chiedi al commercialista. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+        "credit-refused": "{uncovered} del rimborso non ha nota di credito, e sulla fattura o sulla registrazione di vendita di questo ordine non resta nulla, quindi l'app rifiuta un'altra nota di credito. Chiedi al commercialista come documentare il resto. Risolvi questo task quando hai finito."
     },
     "review-reason": {
         "account_review": {
@@ -172,8 +176,17 @@
         },
         "credit_note_short": {
             "title": "Nota di credito inferiore al rimborso",
-            "body": "Un rimborso di {asked} era più alto di quanto restava sulla fattura: la nota di credito copre {credited}, {uncovered} non ne ha.",
-            "over-refunded": "Il pagamento risulta anche rimborsato oltre il dovuto: controllalo nella pagina dei pagamenti."
+            "over-refunded": "Il pagamento risulta rimborsato oltre il dovuto: controllalo nella pagina dei pagamenti.",
+            "by-hand": "Emesse a mano: {notes}."
+        },
+        "credited_twice": {
+            "title": "Possibile doppio accredito",
+            "body": "Questo ordine potrebbe essere accreditato due volte: {notes}.",
+            "by-hand": "{number}, emessa a mano il {date}, {total}",
+            "refund": "{number}, emessa da un rimborso il {date}, {total}",
+            "units": "\"{title}\": accreditati {credited}, rientrati o annullati prima della spedizione {back}.",
+            "reverse": "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, premi Storna su quella nota, nella pagina dell'ordine. Se tutte le note sono giuste, non stornare nulla. Se una nota non l'hai emessa tu, chiedi a chi l'ha emessa; se hai ancora dubbi, chiedi al commercialista. Risolvi questo task quando hai finito.",
+            "accountant": "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, un accredito è di troppo, e l'app non può sistemare tutto. Se tutte le note sono giuste, non c'è nulla da sistemare. Se la nota non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito."
         },
         "canceled_without_refund": {
             "title": "Ordine annullato senza rimborso",

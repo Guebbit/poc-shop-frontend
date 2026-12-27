@@ -282,6 +282,21 @@ export const orderNumberShown = (): Cypress.Chainable<string> =>
         .invoke('text')
         .then((text) => String(text.trim().split(/\s+/).at(-1)));
 
+/**
+ * On an order page, issues a goodwill credit note through the dialog.
+ *
+ * @param amount - the amount given, as typed
+ * @param reason - the reason written on it
+ */
+export const giveGoodwill = (amount: string, reason: string): void => {
+    cy.get('[data-test=order-issue-credit-note]').click();
+    cy.get('[data-test=credit-note-mode-goodwill] input').check({ force: true });
+    cy.get('[data-test=credit-note-goodwill-amount] input').type(amount);
+    cy.get('[data-test=credit-note-reason] textarea').type(reason);
+    cy.get('[data-test=credit-note-submit]').click();
+    cy.contains('Credit note issued.').should('exist');
+};
+
 /** How many times {@link eventually} reads before it gives up. */
 const EVENTUALLY_ATTEMPTS = 20;
 

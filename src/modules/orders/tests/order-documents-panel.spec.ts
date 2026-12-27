@@ -5,7 +5,7 @@
  * hand, its reversal, a line's VAT category). The store's own calls are spied: what is proven is
  * what the panel and its dialogs send and show.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
@@ -794,6 +794,74 @@ describe('pressing the credit-note button', () => {
             expect(issue).toHaveBeenCalledTimes(1);
         }
     );
+});
+
+/**
+ * Presses with the read held, over a panel in the document. The button has the focus at the
+ * press and loses it to the page body, as in a browser once it is disabled; jsdom does not do
+ * that, so the test blurs.
+ *
+ * @returns The wrapper, the store, the held read and the button.
+ */
+const pressFocused = async () => {
+    signIn([['create', 'CreditNote']]);
+    const { wrapper, store } = await mountPanel([INVOICE]);
+    document.body.append(wrapper.get('[data-test=order-documents]').element);
+    await openWindow(wrapper);
+    await fillGoods(wrapper);
+    const read = Promise.withResolvers<OrderDocument[]>();
+    vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+    const submit = wrapper.get<HTMLElement>('[data-test=credit-note-submit]').element;
+    submit.focus();
+    await press(wrapper);
+    submit.blur();
+    expect(document.activeElement).toBe(document.body);
+    return { wrapper, store, read, submit };
+};
+
+describe('focus after a press that left the window open', () => {
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    it.each(['a new note', 'a failed read', 'a refusal'])(
+        'goes back to the button after %s',
+        async (stop) => {
+            const { store, read, submit } = await pressFocused();
+            vi.spyOn(store, 'issueCreditNote').mockRejectedValue(
+                aProblem(422, [
+                    { code: 'CREDIT_EXCEEDS_INVOICE', message: 'The invoice has less left.' }
+                ])
+            );
+
+            if (stop === 'a failed read') read.reject(new Error('boom'));
+            else read.resolve(stop === 'a new note' ? [INVOICE, HAND_RETURN] : [INVOICE]);
+            await flushPromises();
+
+            expect(document.activeElement).toBe(submit);
+        }
+    );
+
+    it('stays on the field it was moved to during the read', async () => {
+        const { wrapper, read } = await pressFocused();
+        const reason = wrapper.get<HTMLElement>('[data-test=credit-note-reason] textarea').element;
+        reason.focus();
+
+        read.resolve([INVOICE, HAND_RETURN]);
+        await flushPromises();
+
+        expect(document.activeElement).toBe(reason);
+    });
+
+    it('is left alone when the window was closed during the read', async () => {
+        const { wrapper, read } = await pressFocused();
+        await cancelWindow(wrapper);
+
+        read.resolve([INVOICE]);
+        await flushPromises();
+
+        expect(document.activeElement).toBe(document.body);
+    });
 });
 
 describe('reversing a credit note', () => {

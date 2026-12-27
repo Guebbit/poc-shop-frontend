@@ -93,7 +93,11 @@
         },
         "other-currency": "A dispute on this payment was in {disputeCurrency}, not the payment's {paymentCurrency}, so the app did not subtract it: check the amount in the provider's dashboard before any refund or return.",
         "reason-given": "Reason given: {reason}.",
-        "issue-credit-note": "Issue a credit note on the order page if one is owed."
+        "issue-credit-note": "Issue a credit note on the order page if one is owed.",
+        "credit-uncovered": "{uncovered} of the refund has no credit note, and this order's invoice or sale record has nothing left to credit.",
+        "credit-question": "Did the buyer also get the money of the note issued by hand another way, such as cash or a card dispute you lost? If not, press Reverse on that note, on the order page, then ask your accountant how much to issue again. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.",
+        "credit-question-each": "For each note issued by hand: did the buyer also get its money another way, such as cash or a card dispute you lost? If not, press Reverse on it, on the order page, then ask your accountant how much to issue again; if it has no Reverse button, ask your accountant. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.",
+        "credit-refused": "{uncovered} of the refund has no credit note, and this order's invoice or sale record has nothing left, so the app refuses another credit note. Ask your accountant how the rest is documented. Resolve this when done."
     },
     "review-reason": {
         "account_review": {
@@ -172,8 +176,17 @@
         },
         "credit_note_short": {
             "title": "Credit note smaller than the refund",
-            "body": "A refund of {asked} was bigger than what the invoice had left: the credit note covers {credited}, {uncovered} has none.",
-            "over-refunded": "The payment is also over-refunded: see it on the payments page."
+            "over-refunded": "The payment is over-refunded: see it on the payments page.",
+            "by-hand": "Issued by hand: {notes}."
+        },
+        "credited_twice": {
+            "title": "Possible double credit",
+            "body": "This order may be credited twice: {notes}.",
+            "by-hand": "{number}, issued by hand on {date}, {total}",
+            "refund": "{number}, issued by a refund on {date}, {total}",
+            "units": "\"{title}\": credited {credited}, came back or were cancelled before shipping {back}.",
+            "reverse": "If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, press Reverse on that note, on the order page. If every note is right, reverse nothing. If you did not issue a note, ask who did; if you are still not sure, ask your accountant. Resolve this when done.",
+            "accountant": "If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, one credit is too many, and the app cannot repair all of this. If every note is right, there is nothing to repair. If you did not issue the note, ask who did, then ask your accountant. Resolve this when done."
         },
         "canceled_without_refund": {
             "title": "Order canceled without a refund",
