@@ -147,12 +147,6 @@ const startReversal = (note: OrderDocument) => {
 };
 
 /**
- * The notes refunds issued by themselves: the credit note dialog shows them, so staff do not
- * credit the same money twice.
- */
-const refundNotes = computed(() => documents.value.filter(({ reason }) => reason === 'refund'));
-
-/**
  * A credit note was issued or reversed, or a line's VAT category fixed: each changes the documents,
  * the page's note lists and its history, so all of them read again.
  */
@@ -246,7 +240,7 @@ const canSend = computed(() => session.can('updateAll', 'Order'));
             v-model="creditNoteOpen"
             :order-id="orderId"
             :lines="lines"
-            :refund-notes="refundNotes"
+            :documents="documents"
             :goodwill-vat-until="goodwillVatUntil"
             @issued="rereadPage"
         />
