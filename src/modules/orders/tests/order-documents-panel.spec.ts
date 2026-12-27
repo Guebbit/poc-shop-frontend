@@ -1636,6 +1636,54 @@ describe('the notice on the order page after a reversal', () => {
         ]);
     });
 
+    it('keeps what the window last read when the lost answer is retried from a new opening', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, ONE_SENTENCE]);
+        vi.spyOn(store, 'reverseCreditNote')
+            .mockRejectedValueOnce(new Error('Network Error'))
+            .mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            { ...GOODWILL, reversible: false, reversed: true },
+            DEBIT
+        ]);
+
+        await cancelReverse(wrapper);
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+
+        expect(noticeLines(wrapper)).toEqual([
+            'After reversing CN-1, issue again by hand:',
+            AMOUNT_SENTENCE
+        ]);
+    });
+
+    it('drops the figures of an earlier opening once the page reads the documents again', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, ONE_SENTENCE]);
+        vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        await cancelReverse(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            { ...ONE_SENTENCE, issueAgainAmount: '55.00' }
+        ]);
+        store.documentsRevision += 1;
+        await flushPromises();
+        vi.mocked(store.fetchDocuments).mockResolvedValue(AFTER_REVERSAL);
+
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+
+        expect(noticeLines(wrapper)).toEqual([
+            'After reversing CN-1, issue again by hand:',
+            AMOUNT_SENTENCE.replace('€40.00', '€55.00')
+        ]);
+    });
+
     it('goes on Done', async () => {
         const { wrapper } = await reverseNote(TWO_SENTENCES);
 
