@@ -64,6 +64,18 @@ describe('ProfileConsultations', () => {
         expect(listAccountConsultations).toHaveBeenCalledWith({ page: 1, pageSize: 5 });
     });
 
+    it('words a debit note staff downloaded', async () => {
+        vi.mocked(listAccountConsultations).mockReturnValue(
+            pageOf([consultation('debit_note', 'handling your debit note')])
+        );
+
+        const wrapper = await mountCard();
+
+        expect(wrapper.get('[data-test=consultation-row]').text()).toContain(
+            'Your debit note, to handle it'
+        );
+    });
+
     it('shows the server’s own sentence for a kind it has no words for', async () => {
         vi.mocked(listAccountConsultations).mockReturnValue(
             pageOf([consultation('parcel', 'handling your parcel')])

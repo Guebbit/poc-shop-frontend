@@ -70,7 +70,7 @@ const EXPORT_DOCUMENT = contractBody(schemas.DownloadAccountExportResponse, {
     orders: [],
     orderTimeline: [],
     payments: [],
-    invoicing: { invoices: [], creditNotes: [] },
+    invoicing: { invoices: [], creditNotes: [], debitNotes: [] },
     shipments: [],
     fulfillmentOrders: [],
     returns: [],

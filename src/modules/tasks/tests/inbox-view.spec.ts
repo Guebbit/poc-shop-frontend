@@ -14,6 +14,9 @@ import TaskInbox from '../views/TaskInbox.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
 import { useSessionStore } from '@/infrastructure/session.ts';
+import { useDialogStore } from '@/ui/dialog.ts';
+import type { VSelect } from 'vuetify/components';
+import { TaskReason } from '../enums.ts';
 import { collectModuleRoutes } from '@/kernel/registry';
 import { enabledModules } from '@/modules';
 import { server } from '../../../../tests/support/unit/msw-server.ts';
@@ -139,6 +142,127 @@ describe('TaskInbox message', () => {
                 'The checkout button does nothi…'
             );
             expect(wrapper.get('[data-test=task-open]').attributes('href')).toContain('/tasks/t1');
+        });
+    });
+});
+
+/**
+ * A row for a to-do the system opened: a reason, no subject and no message preview.
+ */
+const reviewRow = () =>
+    aTaskListItem({
+        source: 'system',
+        kind: 'review',
+        email: undefined,
+        subject: undefined,
+        messagePreview: undefined,
+        review: { reason: 'export_failed' },
+        actions: { ...aTaskListItem().actions, resolve: true, reopen: true, delete: true }
+    });
+
+describe('TaskInbox review', () => {
+    beforeEach(() => {
+        server.use(
+            http.post('*/tasks/search', async ({ request }) => {
+                searchBodies.push((await request.json()) as Record<string, unknown>);
+                return HttpResponse.json({
+                    items: [reviewRow()],
+                    meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                });
+            })
+        );
+    });
+
+    it('titles and previews the row from the reason', () =>
+        openInbox('/en/tasks').then((wrapper) => {
+            expect(wrapper.get('[data-test=task-item] h2').text()).toBe('Data export failed');
+            expect(wrapper.get('[data-test=task-message-preview]').text()).toContain(
+                'ask them to request it again'
+            );
+            expect(wrapper.get('[data-test=task-item]').text()).toContain('To review');
+        }));
+
+    it('names the row by its worded title in every button', () =>
+        openInbox('/en/tasks').then((wrapper) => {
+            expect(
+                ['task-resolve', 'task-spam', 'task-reopen', 'task-delete'].map((name) =>
+                    wrapper.get(`[data-test=${name}]`).attributes('aria-label')
+                )
+            ).toEqual([
+                'Resolve "Data export failed"',
+                'Mark as spam: Data export failed',
+                'Reopen "Data export failed"',
+                'Delete "Data export failed"'
+            ]);
+        }));
+
+    it('confirms a delete by the worded title', () => {
+        const confirm = vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(false);
+
+        return openInbox('/en/tasks')
+            .then((wrapper) => wrapper.get('[data-test=task-delete]').trigger('click'))
+            .then(flushPromises)
+            .then(() => {
+                expect(confirm).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        message: 'Permanently delete "Data export failed"? This cannot be undone.'
+                    })
+                );
+            });
+    });
+
+    it('sends the reason named in the address with the first search', () =>
+        openInbox('/en/tasks?kind=review&reason=export_failed').then(() => {
+            expect(searchBodies[0]).toMatchObject({ kind: 'review', reason: 'export_failed' });
+        }));
+
+    it('offers the reason filter, one option per reason plus any', () =>
+        openInbox('/en/tasks?reason=export_failed').then((wrapper) => {
+            const select = wrapper.getComponent<typeof VSelect>('[data-test=filter-reason]');
+            const titles = (select.props('items') as { title: string }[]).map(({ title }) => title);
+            expect(titles).toHaveLength(Object.values(TaskReason).length + 1);
+            expect(titles).toContain('Any reason');
+            expect(titles).toContain('Data export failed');
+            expect(titles.join(' ')).not.toContain('review-reason.');
+        }));
+});
+
+describe('TaskInbox unknown reason', () => {
+    beforeEach(() => {
+        vi.stubEnv('PROD', true);
+        vi.stubEnv('VITE_CONTRACT_THROW', '');
+    });
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it('titles the row "To-do" and leaves the preview empty, never a key', () => {
+        server.use(
+            http.post('*/tasks/search', () =>
+                HttpResponse.json({
+                    items: [
+                        {
+                            ...aTaskListItem({
+                                source: 'system',
+                                kind: 'review',
+                                email: undefined,
+                                subject: undefined,
+                                messagePreview: undefined
+                            }),
+                            // A newer backend's reason: the fixture's contract check would refuse it.
+                            review: { reason: 'reason_from_the_future' }
+                        }
+                    ],
+                    meta: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 }
+                })
+            )
+        );
+
+        return openInbox('/en/tasks').then((wrapper) => {
+            expect(wrapper.get('[data-test=task-item] h2').text()).toBe('To-do');
+            expect(wrapper.get('[data-test=task-item]').text()).not.toContain('review-reason.');
+            expect(wrapper.find('[data-test=task-message-preview]').exists()).toBe(false);
         });
     });
 });

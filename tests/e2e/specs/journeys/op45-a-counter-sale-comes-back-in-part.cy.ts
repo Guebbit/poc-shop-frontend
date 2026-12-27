@@ -41,7 +41,10 @@ interface TaskListLike {
 
 /** The open and resolved "refund owed by hand" to-dos, as staff see them. */
 const refundTasks = (): Cypress.Chainable<TaskListLike | null> =>
-    cy.apiAs<TaskListLike>('admin', 'POST', '/tasks/search', { kind: 'manual_refund_owed' });
+    cy.apiAs<TaskListLike>('admin', 'POST', '/tasks/search', {
+        kind: 'review',
+        reason: 'manual_refund_owed'
+    });
 
 describe('OP45 · A counter sale comes back in part', () => {
     beforeEach(() => {

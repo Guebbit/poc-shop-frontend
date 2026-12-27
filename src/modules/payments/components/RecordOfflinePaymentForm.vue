@@ -26,8 +26,7 @@ import { usePaymentsStore } from '../store.ts';
 import { offlineReferenceMax } from '../schemas.ts';
 import { useRecordOfflinePayment } from '../composables/use-record-offline-payment.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
-import { startOfDayInstant } from '@/infrastructure/utils/day-range.ts';
-import { loadShop, shopTimeZone } from '@/modules/shop';
+import { loadShop, shopTimeZone, startOfShopDay } from '@/modules/shop';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
 
 /**
@@ -134,7 +133,7 @@ const submitForm = () =>
                 recordOfflinePayment({
                     method,
                     reference: reference || undefined,
-                    receivedAt: startOfDayInstant(receivedAt, shopTimeZone.value)
+                    receivedAt: startOfShopDay(receivedAt, shopTimeZone.value)
                 })
             )
             .then(() => {

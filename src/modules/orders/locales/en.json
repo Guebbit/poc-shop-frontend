@@ -76,6 +76,10 @@
         "button-download-invoice": "Download invoice",
         "button-view-invoice": "View invoice",
         "button-download-credit-note": "Download credit note",
+        "button-download-debit-note": "Download debit note",
+        "button-download-debit-record": "Download debit record",
+        "label-debit-note": "Debit note {number} (cancels credit note {creditNote}) · {date} · {amount}",
+        "label-debit-record": "Debit record {number} (cancels credit record {creditNote}) · {date} · {amount}",
         "label-credit-note": "Credit note {number} · {date} · {amount}",
         "label-credit-note-correction": "Credit note {number} (invoice corrected) · {date} · {amount}",
         "label-billing-vat-number": "Buyer VAT number",
@@ -152,6 +156,7 @@
         "record-offline-hint": "Money that arrived outside the card provider — cash at the counter, a phone order paid by transfer.",
         "actions-title": "Cancellation and refund",
         "actions-hint": "Each control is enabled only while the API would accept it.",
+        "hint-refund-credit-note": "A refund issues its own credit note: do not issue one by hand too.",
         "button-cancel-only": "Cancel order",
         "label-refund-amount": "Amount to refund (optional)",
         "hint-refund-amount": "Leave empty to refund everything still refundable.",
@@ -218,6 +223,8 @@
         "type-return_canceled": "Return canceled",
         "type-proof_of_sending_recorded": "Proof of sending recorded",
         "type-invoice_issued": "Invoice issued",
+        "type-debit_note_issued": "Debit note issued",
+        "type-debit_record_issued": "Debit record issued",
         "type-credit_note_issued": "Credit note issued",
         "type-release_date_moved": "Release date changed",
         "type-delay_notice_sent": "Delay notice sent",
@@ -241,6 +248,8 @@
         "detail-shipment": "Shipment {value}",
         "detail-tracking": "Tracking {value}",
         "detail-number": "No. {value}",
+        "detail-cancels": "Cancels credit note {value}",
+        "detail-cancels-record": "Cancels credit record {value}",
         "detail-cancelled-by": "Cancelled by credit note {value}",
         "detail-expected": "Now expected {value}",
         "date-none": "no date",
@@ -396,7 +405,8 @@
     "consultation": {
         "order": "Your order, to handle it",
         "invoice": "Your invoice, to handle it",
-        "credit_note": "Your credit note, to handle it"
+        "credit_note": "Your credit note, to handle it",
+        "debit_note": "Your debit note, to handle it"
     },
     "order-documents": {
         "title": "Tax documents",
@@ -406,6 +416,8 @@
         "kind-credit_note": "Credit note",
         "kind-sale_record": "Sale record",
         "kind-credit_record": "Credit record",
+        "kind-debit_note": "Debit note",
+        "kind-debit_record": "Debit record",
         "status-not_sent": "Not sent",
         "status-pending": "Sent, waiting for the network",
         "status-accepted": "Accepted by the e-invoice network",
@@ -414,11 +426,15 @@
         "button-send-again": "Send again",
         "sent-again": "Sent again.",
         "button-credit-note": "Issue credit note",
+        "button-reverse": "Reverse",
         "button-line-category": "Fix a line's VAT category"
     },
     "credit-note-dialog": {
         "title": "Issue a credit note",
-        "note": "Credits goods that came back, or a goodwill amount. No money moves here: refund on the payment if one is owed.",
+        "note": "Credits goods that came back, or a goodwill amount. No money moves here.",
+        "stop": "If you still have to refund, stop: refund or receive the return, and the credit note is issued by itself. Use this only when no refund will follow.",
+        "refund-notes": "Already credited by refunds on this order: {notes}.",
+        "refund-note": "{kind} {number} ({amount}, {date})",
         "label-mode": "What the credit note takes back",
         "mode-goods": "Returned goods",
         "mode-goodwill": "Goodwill amount",
@@ -431,6 +447,21 @@
         "error-reason-too-long": "The reason is too long (500 characters at most)",
         "error-amount-invalid": "Write a plain amount above zero, such as 12.50",
         "error-goods-invalid": "Give a whole quantity for at least one line"
+    },
+    "reverse-credit-note-dialog": {
+        "credit_note": {
+            "title": "Reverse credit note {number}",
+            "note": "A debit note cancels this credit note: the invoice has again what the note took off it. Nothing is refunded or charged.",
+            "button-submit": "Reverse credit note",
+            "success": "The credit note was reversed."
+        },
+        "credit_record": {
+            "title": "Reverse credit record {number}",
+            "note": "A debit record cancels this credit record: the sale record has again what the credit record took off it. Nothing is refunded or charged.",
+            "button-submit": "Reverse credit record",
+            "success": "The credit record was reversed."
+        },
+        "read-first": "If a VAT category fix was refused, read its to-do before you reverse: it gives the steps, or tells you to ask your accountant first."
     },
     "line-category-dialog": {
         "title": "Fix a line's VAT category",

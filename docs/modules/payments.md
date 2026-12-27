@@ -149,7 +149,7 @@ automatically and the only trace is an audit row, so the tab points at the audit
 ## Money date, goodwill and the offline form {#money-date}
 
 - **The received day is the shop's day.** `RecordOfflinePaymentForm` reads the shop's time zone (`loadShop`, so `payments` depends on `shop`) and sends the day staff typed as the start of that day in that zone
-  (`startOfDayInstant` in `src/infrastructure/utils/day-range.ts`, which re-reads the offset at the corrected instant so a day that crosses a daylight-saving change still lands on midnight).
+  (`startOfShopDay` in `src/modules/shop/zoned-day.ts`, which re-reads the offset at the corrected instant so a day that crosses a daylight-saving change still lands on midnight).
   The received-day filter of the table is bounded the same way. A `422` on `receivedAt` (no rate in force that day) lands on the field.
 - **A late goodwill refund warns, never blocks.** The drawer shows `GoodwillVatWarning` when the payment's staff-only `goodwillVatUntil` is past; the order's refund block shows the same one. The words are
   [LEGAL TEXT NEEDED: the late-goodwill refund warning, EN + IT. Who writes it: the shop's lawyer. Lorem ipsum dolor sit amet, consectetur adipiscing elit.]

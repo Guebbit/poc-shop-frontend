@@ -30,6 +30,7 @@ import {
     createOrder,
     correctOrderBillingAddress,
     fixOrderLineCategory,
+    reverseOrderCreditNote,
     exportOrders
 } from '@api';
 import * as schemas from '@api/schemas';
@@ -123,6 +124,7 @@ vi.mock('@api', () => ({
     createOrder: vi.fn(() => Promise.resolve(ORDER)),
     correctOrderBillingAddress: vi.fn(() => Promise.resolve(RESPONSES.billingCorrected)),
     fixOrderLineCategory: vi.fn(() => Promise.resolve(INVOICE)),
+    reverseOrderCreditNote: vi.fn(() => Promise.resolve(INVOICE)),
     exportOrders: vi.fn(() =>
         Promise.resolve(
             new File(['createdAt,orderNumber\n'], 'orders-2026-10-27.csv', { type: 'text/csv' })
@@ -473,6 +475,54 @@ describe('useOrdersStore', () => {
                     expect(keyOf(0)).toEqual(expect.any(String));
                     expect(keyOf(1)).toBe(keyOf(0));
                     expect(keyOf(2)).not.toBe(keyOf(1));
+                });
+        });
+    });
+
+    describe('reverseCreditNote', () => {
+        it('resends the same Idempotency-Key for a lost answer, and a fresh one after any answer', () => {
+            const store = useOrdersStore();
+            vi.mocked(reverseOrderCreditNote).mockRejectedValueOnce(new Error('network down'));
+            const keyOf = (call: number) =>
+                (
+                    vi.mocked(reverseOrderCreditNote).mock.calls[call][2]?.headers as Record<
+                        string,
+                        string
+                    >
+                )['Idempotency-Key'];
+
+            return store
+                .reverseCreditNote('o1', 'cn1')
+                .catch(() => store.reverseCreditNote('o1', 'cn1'))
+                .then(() => store.reverseCreditNote('o1', 'cn1'))
+                .then(() => {
+                    expect(vi.mocked(reverseOrderCreditNote).mock.calls[0].slice(0, 2)).toEqual([
+                        'o1',
+                        'cn1'
+                    ]);
+                    expect(keyOf(0)).toEqual(expect.any(String));
+                    expect(keyOf(1)).toBe(keyOf(0));
+                    expect(keyOf(2)).not.toBe(keyOf(1));
+                });
+        });
+
+        it('keeps a key per note: another note on the same order is another reversal', () => {
+            const store = useOrdersStore();
+            vi.mocked(reverseOrderCreditNote).mockClear();
+            vi.mocked(reverseOrderCreditNote).mockRejectedValueOnce(new Error('network down'));
+            const keyOf = (call: number) =>
+                (
+                    vi.mocked(reverseOrderCreditNote).mock.calls[call][2]?.headers as Record<
+                        string,
+                        string
+                    >
+                )['Idempotency-Key'];
+
+            return store
+                .reverseCreditNote('o1', 'cn1')
+                .catch(() => store.reverseCreditNote('o1', 'cn2'))
+                .then(() => {
+                    expect(keyOf(1)).not.toBe(keyOf(0));
                 });
         });
     });

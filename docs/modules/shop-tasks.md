@@ -7,8 +7,8 @@ group: supporting
 # shop-tasks
 
 ::: tip At a glance
-**Owns** — the words and links of the shop's notification codes (`shop-tasks.*`, in `notices.ts`), the shop's half of the `task-kind`, `task-category` and `task-link` labels, and the feed of the staff nav badges.
-**Depends on** — `notifications` and `tasks`. From its `setup` it registers its record routes with the task page's registry, and its notices with the bell's through a lazy import (the notifications barrel carries the bell's store, which stays out of the first paint); the bell names no shop code.
+**Owns** — the words and links of the shop's notification codes (`shop-tasks.*`, in `notices.ts`), the shop's half of the task words (review reasons and outcomes, `task-category`, `task-link`), and the feed of the staff nav badges.
+**Depends on** — `notifications` and `tasks`. From its `setup` it registers its record routes with the task page's registry, and, each through a lazy import, its review words with `tasks` and its notices with the bell's (the notifications barrel carries the bell's store, which stays out of the first paint); the bell names no shop code.
 **Breaks if you change** — the `shop-tasks.*` codes and their `params` (the contract's union). A code this build has no entry for reads as a generic notification.
 :::
 
@@ -20,16 +20,17 @@ group: supporting
 ## Its neighbourhood
 
 `shop-tasks` imports `notifications` (`registerNotices`, the notice types) and `tasks`
-(`registerRecordRoutes`), and its `module.yaml` lists both. Its links name sibling routes
-(`OrderTarget`, `UserTarget`, `ReturnTarget`, `SalesOrders`, `PaymentsList`, `SalesReturns`,
-`PreordersBoard`, `InventoryLedger`); the bell binds a link only when this build ships that route,
-so removing one of those siblings removes the link and nothing else.
+(`registerRecordRoutes`, `registerReviewWords`, the review types), and its `module.yaml` lists
+both. Its links name sibling routes (`OrderTarget`, `UserTarget`, `ReturnTarget`, `ProductTarget`,
+`SalesOrders`, `PaymentsList`, `SalesReturns`, `PreordersBoard`, `InventoryLedger`); the bell binds
+a link only when this build ships that route, so removing one of those siblings removes the link
+and nothing else.
 
 ## The story
 
 The core ships a bell and a to-do inbox that know no shop. This module is what a shop adds:
-the sentences of its buyer notices, the screens its staff summaries open, and the labels of its
-task kinds.
+the sentences of its buyer notices, the screens its staff summaries open, and the words of the
+reviews it opens.
 
 ```mermaid
 flowchart LR
@@ -112,12 +113,22 @@ flowchart LR
     T --> U["users, webhooks<br/>own list totals"]
 ```
 
-### Task labels
+### Task words
 
-`task-kind.*`, `task-category.*` and `task-link.*` are co-owned namespaces, one key per contract
-value. This module owns the shop's values (the ones in `locales/*.json` under those namespaces); the
-core's are in [`tasks`](./tasks.md). The values themselves are the contract's `TaskKind`,
-`TaskCategory` and `TaskLinkType` enums.
+`review-reason.*`, `task-outcome.*`, `task-category.*` and `task-link.*` are co-owned namespaces,
+one key per contract value. This module owns the shop's values (the ones in `locales/*.json` under
+those namespaces); the core's are in [`tasks`](./tasks.md). The values themselves are the contract's
+`TaskReason`, `TaskOutcome`, `TaskCategory` and `TaskLinkType`.
+
+The bodies are built from each reason's figures in `review-words.ts`, which `setup` registers in
+`tasks`. The rules every one follows:
+
+- An absent figure drops its sentence: nothing is printed empty or invented.
+- A value a newer backend sent has no word, so its sentence is left out.
+- No name or address is in the text: the review's links name the records. The ids that are in it
+  are the product ids, a product's title, the tax class's code, the refund reference and the
+  provider's payment id.
+- The backend words only the task mails, by the reason's label.
 
 ## Files
 

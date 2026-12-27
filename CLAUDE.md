@@ -18,6 +18,21 @@ The only standing containers are the project's own compose stack, named after it
 unrelated projects, and a prune deletes their data with no undo. Remove only the items you created, by name.
 Anything else needs the user's yes for that exact item.
 
+## Temporary files
+
+Ignored files belong to the folder, not to the branch. A worktree reused for another tier keeps the
+previous tier's ignored state, and a tool that reads it works on the wrong tier.
+
+- **2brain** commits what costs money to make again: its pages, the saved AI answers
+  (`graphify-out/cache/semantic/`) and the module notes (`modules/.modules-cache.json`). The graph,
+  its manifest and its labels stay ignored: `2brain .` and `2brain graph .` rebuild them. After a tier
+  change run one of the two before `2brain wiki`.
+- On a merge each tier keeps its own answers and notes (`.gitattributes`); for the pages, keep the
+  receiving tier's. Commit with `git add -- .2brain`, never `-f`.
+- What 2brain reads: `.graphifyignore` leaves a file out of everything, `.2brainignore` only out of
+  the wiki and the search.
+- **Never delete `graphify-out/cache/`**: it holds AI results already paid for.
+
 ## Changing a contract
 
 The backend owns the contract. This repo never edits it.
@@ -140,11 +155,15 @@ can offer a sibling. See `docs/understand/strategic-ddd.md` §5.
   - Before changing kernel or infrastructure here, ask whether it belongs on core: if it does,
     build it on core, in `boilerplate-vue-frontend`, and merge `core` into the shop.
   - If it stays shop-only, put it in a shop-only file where you can, and write the reason in
-    `tier-parity.yaml`.
+    the commit message.
 - **Edge cases: tell the staff, don't automate.** A rare case, especially one about money, stock or
   a legal document, is not handled by the code on its own. The app notices it, opens a to-do for
   the staff who can act, says what happened and what to do, and gives them the tool to do it.
   Automate a case only once it is frequent and its handling is known.
+- **Deadlines:** no timezone or end-of-day edge may cut a legal time limit. A window the customer
+  holds gets extra time (the withdrawal window is 30 days for the legal 14); a duty the shop owes is
+  due at least one day before the limit. This is for deadlines only: a recorded date keeps the shop's
+  exact time zone.
 
 ## Async and error handling
 
@@ -216,6 +235,9 @@ The `commit-msg` hook checks the format and says what it refused. What it cannot
 - Scope is the module or area. The subject says what the change does for the user or system.
 - Small unrelated items may share one commit: the header takes the type of the largest, the body
   lists each as `- type(scope): subject`.
+- Two last lines, beside `Co-Authored-By`, only when they apply: `Fork: <what a fork must do>` and
+  `Security: <what it closes>`. No check catches a forgotten one.
+  See the backend's `docs/understand/branches-and-forks.md`, "Keeping a fork up to date".
 - MUST stage explicit pathspecs, never `git add -A` or `git add .`. Commit with
   `git commit -m "…" -- <paths>`. After a failed hook, run `git status` before retrying.
   - Untracking a file (`git rm --cached`) is the one exception: a pathspec commit re-adds the

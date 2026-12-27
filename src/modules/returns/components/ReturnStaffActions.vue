@@ -274,15 +274,17 @@ const setRestock = (productId: string, value: string) => {
 const paidOutside = ref<PaidOutside>();
 
 /**
- * Whether the statement is offered: the caller may refund (`create:Refund`, which the server
- * demands for it on top of `receive:Return`), and the remedy is a refund — a replacement or a
- * repair moves no money.
+ * Whether receiving the goods refunds: a replacement or a repair moves no money.
  */
-const canPayOutside = computed(
-    () =>
-        session.can('create', 'Refund') &&
-        (!underGuarantee.value || receiveForm.value.remedy === 'refund')
+const receiveRefunds = computed(
+    () => !underGuarantee.value || receiveForm.value.remedy === 'refund'
 );
+
+/**
+ * Whether the statement is offered: the receipt refunds, and the caller may refund
+ * (`create:Refund`, which the server demands for it on top of `receive:Return`).
+ */
+const canPayOutside = computed(() => session.can('create', 'Refund') && receiveRefunds.value);
 
 /**
  * The proof-of-sending form's element.
@@ -659,6 +661,13 @@ const submitCancel = () =>
                     persistent-hint
                     data-test="return-proof-refund-on-proof"
                 />
+                <p
+                    v-if="proofOpensRefund"
+                    class="m-0 text-sm opacity-75"
+                    data-test="return-proof-credit-note-hint"
+                >
+                    {{ t('return-staff-actions.hint-refund-credit-note') }}
+                </p>
             </fieldset>
             <v-btn type="submit" color="primary" data-test="return-proof" :disabled="loading">
                 {{
@@ -748,6 +757,13 @@ const submitCancel = () =>
                 hide-details="auto"
                 data-test="return-receive-deduction"
             />
+            <p
+                v-if="receiveRefunds"
+                class="m-0 w-full text-sm opacity-75"
+                data-test="return-receive-credit-note-hint"
+            >
+                {{ t('return-staff-actions.hint-refund-credit-note') }}
+            </p>
             <!-- The refund is recorded as paid by hand and no card is asked: the buyer was paid already. -->
             <PaidOutsideFields v-if="canPayOutside" v-model="paidOutside" class="w-full" />
             <v-btn type="submit" color="primary" data-test="return-receive" :disabled="loading">

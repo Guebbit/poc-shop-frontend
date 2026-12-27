@@ -13,8 +13,9 @@ export default {
  * @module
  * One task: who sent it or what it is about, its deadline, the assignment, the status doors the
  * server offers (`actions`), the staff thread with its composer, and the earlier tasks about the
- * same record. Every door answers the task as it now stands, so the page swaps it in and never
- * re-reads.
+ * same record. A review (a to-do the system opened) carries no text: its title and body are worded
+ * from its reason, and it lists the records it links and how the system closed it. Every door
+ * answers the task as it now stands, so the page swaps it in and never re-reads.
  */
 import { computed, ref, watch } from 'vue';
 import { useHistoryLink } from '@/kernel/history-link.ts';
@@ -24,6 +25,8 @@ import { storeToRefs } from 'pinia';
 import { useTasksStore } from '../store.ts';
 import { taskRef } from '../task-ref.ts';
 import { taskKindKey } from '../task-kind.ts';
+import { outcomeText, reviewBody, taskLinkKey, taskTitle } from '../review-words.ts';
+import { translate } from '@/i18n';
 import { useRowActions } from '@/ui/composables/use-row-actions.ts';
 import { useMissingRecord } from '@/infrastructure/utils/use-missing-record.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
@@ -99,16 +102,37 @@ const { message: actionError, report, clear } = useBlockingError();
 const { run } = useRowActions({ report, clear });
 
 /**
- * The page a link to the task's record opens, when this build ships one.
+ * What the task is about: a review's body from its reason and figures, or the visitor's message.
+ */
+const body = computed(() => {
+    const current = task.value;
+    if (!current?.review) return current?.message;
+    return reviewBody(current.review, { translate, links: current.links ?? [] });
+});
+
+/**
+ * How the system closed it, when it did so with a code.
+ */
+const outcome = computed(() =>
+    task.value?.outcome ? outcomeText(task.value.outcome, { translate }) : undefined
+);
+
+/**
+ * The records the task links, each with the page that shows it when this build ships one.
  *
  * Only the record types a module registered a staff page for are linked (`registerRecordRoutes`); the rest
  * show as plain text.
  */
-const recordLink = computed(() => {
-    const link = task.value?.link;
-    const routeName = link ? recordRouteOf(link.type) : undefined;
-    return link && routeName ? linkIfRouted(router, routeName, { id: link.id }) : undefined;
-});
+const links = computed(() =>
+    (task.value?.links ?? []).map((link) => {
+        const routeName = recordRouteOf(link.type);
+        return {
+            key: `${link.type}:${link.id}`,
+            label: t('task-detail-page.link', { type: t(taskLinkKey(link.type)), id: link.id }),
+            to: routeName ? linkIfRouted(router, routeName, { id: link.id }) : undefined
+        };
+    })
+);
 
 /**
  * Whether someone other than the viewer holds the task: the take button then reads "take over".
@@ -148,7 +172,7 @@ const handleNote = () =>
         <v-card v-if="task" class="p-5" data-test="task-detail">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h1 class="text-xl font-semibold">{{ task.subject }}</h1>
+                    <h1 class="text-xl font-semibold">{{ taskTitle(task, translate) }}</h1>
                     <p class="text-sm opacity-muted">
                         {{ t(taskKindKey(task.kind)) }} ·
                         <span data-test="task-ref">#{{ taskRef(task.id) }}</span> ·
@@ -180,17 +204,19 @@ const handleNote = () =>
                 {{ task.name || t('tasks-page.anonymous') }} —
                 <a :href="`mailto:${task.email}`">{{ task.email }}</a>
             </div>
-            <p class="mt-3 whitespace-pre-line">{{ task.message }}</p>
+            <p v-if="body" class="mt-3 whitespace-pre-line" data-test="task-body">{{ body }}</p>
 
-            <p v-if="task.link" class="mt-3 text-sm" data-test="task-link">
-                {{ t('task-detail-page.label-record') }}:
-                <router-link v-if="recordLink" :to="recordLink">
-                    {{ t(`task-link.${task.link.type}`) }} {{ task.link.id }}
-                </router-link>
-                <template v-else>
-                    {{ t(`task-link.${task.link.type}`) }} {{ task.link.id }}
-                </template>
-            </p>
+            <p v-if="outcome" class="mt-3 text-sm" data-test="task-outcome">{{ outcome }}</p>
+
+            <div v-if="links.length > 0" class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span>{{ t('task-detail-page.label-record') }}:</span>
+                <ul class="flex flex-wrap gap-x-4 gap-y-1">
+                    <li v-for="link in links" :key="link.key" data-test="task-link">
+                        <router-link v-if="link.to" :to="link.to">{{ link.label }}</router-link>
+                        <template v-else>{{ link.label }}</template>
+                    </li>
+                </ul>
+            </div>
 
             <p v-if="task.assigneeName" class="mt-3 text-sm" data-test="task-assignee">
                 {{ t('tasks-page.label-assignee', { name: task.assigneeName }) }}

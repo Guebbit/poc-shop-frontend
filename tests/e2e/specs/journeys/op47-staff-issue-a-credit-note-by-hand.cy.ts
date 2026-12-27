@@ -32,6 +32,13 @@ describe('OP47 · Staff issue a credit note by hand', () => {
 
             cy.step('a note with no goods and no reason is refused, and nothing is issued');
             cy.get('[data-test=order-issue-credit-note]').click();
+
+            cy.step('the dialog says to stop while a refund is still to be made');
+            cy.get('[data-test=credit-note-stop]').should(
+                'contain.text',
+                'If you still have to refund, stop'
+            );
+
             cy.get('[data-test=credit-note-submit]').click();
             cy.get('[data-test=credit-note-dialog]').should(
                 'contain.text',

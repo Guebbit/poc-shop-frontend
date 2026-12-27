@@ -38,29 +38,200 @@
         "shipment-lost-damaged": "A parcel of your order no. {order} was damaged on the way. We will send it again, or refund you if you prefer.",
         "shipment-lost-owed": "We have to restock part of it: {titles} is expected around {expected}.",
         "shipment-lost-message": "The shop says: {message}",
-        "stock-alert": "Good news: {name} can be ordered again."
+        "stock-alert": "Good news: {name} can be ordered again.",
+        "legal": {
+            "withdrawal": "Legal refund deadline (withdrawal): {day}.",
+            "faulty": "Legal refund deadline (faulty item): refund now.",
+            "other": "Legal refund deadline: {day}."
+        },
+        "after-dispute": {
+            "held": "This refund of {amount} was held back by a dispute.",
+            "owed-again": "This refund of {amount} is owed again after a dispute.",
+            "marked-returned": "The refund was marked returned because the bank had kept the money, but the dispute was then won: the bank took the money back from the buyer, so they are owed it again. Agree a way with the buyer, pay outside the app, then close this to-do.",
+            "bank-kept": "The dispute ended and the bank kept the money, so the buyer already has it: pay nothing again, just mark the refund returned. If the payment has several disputes, check each one in the provider's dashboard first: the app cannot tell which of them held this refund."
+        },
+        "failure-reason": {
+            "declined": "The bank declined the refund",
+            "insufficient_funds": "Insufficient funds",
+            "expired_or_canceled_card": "The card has expired or was canceled",
+            "lost_or_stolen_card": "The card was reported lost or stolen",
+            "provider_removed": "The payment provider is no longer installed",
+            "provider_unavailable": "The payment provider was unavailable",
+            "unknown": "The provider gave no usable reason",
+            "canceled": "Canceled by staff: nothing was sent",
+            "disputed": "The buyer's bank took the money back in a dispute"
+        },
+        "dispute-reason": {
+            "bank_cannot_process": "The bank could not process the payment",
+            "check_returned": "A check was returned",
+            "credit_not_processed": "The buyer says a credit was not processed",
+            "customer_initiated": "The buyer started the dispute",
+            "debit_not_authorized": "The debit was not authorized",
+            "duplicate": "The buyer says they were charged twice",
+            "fraudulent": "The buyer says they did not make the payment",
+            "general": "General dispute",
+            "incorrect_account_details": "Incorrect account details",
+            "insufficient_funds": "The buyer's account had insufficient funds",
+            "product_not_received": "The buyer says the goods did not arrive",
+            "product_unacceptable": "The buyer says the goods were not as described",
+            "subscription_canceled": "The buyer says a subscription was canceled",
+            "unrecognized": "The buyer does not recognise the charge"
+        },
+        "dispute-status": {
+            "needs_response": "Waiting for evidence",
+            "under_review": "Under review",
+            "won": "Won",
+            "lost": "Lost",
+            "accepted": "Accepted",
+            "closed": "Closed"
+        },
+        "mismatch-field": {
+            "amount": "amount",
+            "currency": "currency",
+            "paymentId": "payment id",
+            "chargedAt": "capture time"
+        },
+        "other-currency": "A dispute on this payment was in {disputeCurrency}, not the payment's {paymentCurrency}, so the app did not subtract it: check the amount in the provider's dashboard before any refund or return.",
+        "reason-given": "Reason given: {reason}.",
+        "issue-credit-note": "Issue a credit note on the order page if one is owed."
     },
-    "task-kind": {
-        "account_review": "Account under review",
-        "manual_refund_owed": "Refund owed by hand",
-        "refund_refused": "Refund refused",
-        "amount_mismatch": "Payment amount mismatch",
-        "dispute": "Payment dispute",
-        "refund_reversed": "Refund sent back by the bank",
-        "dispute_awaiting_bank": "Dispute: waiting for the bank",
-        "paid_without_hold": "Paid order without a stock hold",
-        "consent_due": "Buyer consent to the delay due",
-        "refund_unrecorded": "Refund made at the provider, not recorded",
-        "return_refund_short": "Return refund smaller than owed",
-        "tax_rate_missing": "Sales blocked: no VAT rate",
-        "credit_note_review": "Credit note smaller than the refund",
-        "einvoice_rejected": "E-invoice rejected",
-        "digital_cross_border_paused": "Digital sales to other EU countries paused",
-        "digital_cross_border_near_pause": "Digital sales close to the stop mark",
-        "digital_country_unverified": "Digital sale: card country not verified",
-        "invoice_reissue_review": "Reissued invoice to check",
-        "tax_category_review": "Invoice line needs a VAT category",
-        "stamp_outside_sdi": "Stamp duty to settle outside SdI"
+    "review-reason": {
+        "account_review": {
+            "title": "Account under review",
+            "body": "This account canceled paid orders over the limit. Review it: place a purchase hold, or lift the flag. Closing this to-do by hand also clears the flag."
+        },
+        "manual_refund_owed": {
+            "title": "Refund owed by hand",
+            "body": "This refund of {amount} is for a payment made by hand. Send the money back, then mark the refund returned."
+        },
+        "refund_refused": {
+            "title": "Refund refused",
+            "body": "This refund was refused for good. Return the money another way, then mark the refund returned.",
+            "disputed": "A dispute caused this and none is open: check it in the provider's dashboard first. If the bank kept the money, pay any small rest outside the app, then mark the refund returned; if the shop won, void the refund and refund by card.",
+            "flip": "The dispute was first lost, then won, so the money is back with the shop and any earlier advice to mark this returned is out of date. Void the refund, then refund the buyer by card.",
+            "nothing-kept": "The dispute ended and the bank kept nothing, so the money stayed with the shop. Void the refund, then refund the buyer by card."
+        },
+        "refund_reversed": {
+            "title": "Refund sent back by the bank",
+            "body": "This refund settled, but the bank returned it. Agree a way with the buyer, pay, then mark the refund returned.",
+            "disputed": "A dispute caused this and none is open: check it in the provider's dashboard first. Do not pay twice: if the bank kept the money, the buyer already has it.",
+            "flip": "The dispute was first lost, then won, so the money is back with the shop and any earlier advice to mark this returned is out of date. Agree a way with the buyer, pay, then mark the refund returned.",
+            "nothing-kept": "The dispute ended and the bank kept nothing, so the money stayed with the shop. Agree a way with the buyer, pay, then mark the refund returned."
+        },
+        "amount_mismatch": {
+            "title": "Payment amount mismatch",
+            "body": "The provider reported a success that is not the payment of this order.",
+            "fields": "It disagrees on or left out: {fields}.",
+            "expected": "Expected: {amount}.",
+            "received": "Received: {amount}.",
+            "received-amount": "Received amount: {amount}.",
+            "received-currency": "Received currency: {currency}.",
+            "received-id": "Payment id reported by the provider: {id}.",
+            "canceled-original": "The order was canceled. The refund is attempted with the original figures ({amount}) and the provider may refuse it; the app retries it, and a final refusal opens its own to-do.",
+            "canceled": "The order was canceled and the money is being returned by itself: the app retries it, and a final refusal opens its own to-do.",
+            "next": "Next: check the payment's refunds to see whether the money went back, re-sync its refunds with the provider, look up the payment.amount_mismatch entry in the audit log, and ask the provider why the figures differ. Close this once you know why."
+        },
+        "refund_unrecorded": {
+            "title": "Refund made at the provider, not recorded",
+            "body": "A refund of {amount} ({ref}) was made at the provider, and the shop has not recorded it.",
+            "lost_race": "Press \"Re-sync refunds\" on the payment, then close this.",
+            "other_currency": "It is in another currency than the payment, so \"Re-sync refunds\" will not import it: record it outside the app (your accountant), then close this. A later re-sync or refund on this payment reminds you again."
+        },
+        "return_refund_short": {
+            "title": "Return refund smaller than owed",
+            "body": "{asked} was owed for this return, and {opened} could be sent.",
+            "chargeback_lost": "{asked} was owed for this return. The buyer's bank already gave the money back (lost chargeback). Do not refund again. Close the return. Ask your accountant whether a credit note is needed.",
+            "no_payment": "No succeeded payment stands behind the order, so nothing was sent.",
+            "used_up": "The rest of the payment already went back another way.",
+            "check": "Check whether the buyer got what this return is owed and pay any rest outside the app. A return that is still received stays open until you press \"Close return\" on it, which clears this; otherwise close this yourself."
+        },
+        "dispute_needs_proof": {
+            "title": "Dispute: evidence needed",
+            "body": "The buyer's bank opened a dispute on this payment.",
+            "inquiry": "The buyer's bank opened an inquiry on this payment.",
+            "chargeback": "The buyer's bank opened a chargeback on this payment.",
+            "evidence": "Send the evidence in the provider's dashboard before the deadline.",
+            "due": "The evidence is due by {date}."
+        },
+        "dispute_awaiting_bank": {
+            "title": "Dispute: waiting for the bank",
+            "body": "Proof sent. Waiting for the bank's decision on this payment. Nothing to do unless it runs late."
+        },
+        "paid_without_hold": {
+            "title": "Paid order without a stock hold",
+            "body": "This order is paid but no units were set aside for it. Find stock or cancel and refund it."
+        },
+        "tax_rate_missing": {
+            "title": "Sales blocked: no VAT rate",
+            "body": "A tax class has no VAT rate in force, so its products cannot be sold. Add a rate on the VAT rates screen.",
+            "named": "Products in the \"{taxClass}\" tax class cannot be sold: the shop has no VAT rate in force for it. Add a rate on the VAT rates screen."
+        },
+        "consent_due": {
+            "title": "Buyer consent to the delay due",
+            "body": "This order will not ship by the date the buyer holds. Ask them whether they accept the delay; if they refuse or do not answer, cancel and refund the order by {day} (16 CFR 435.2)."
+        },
+        "credit_note_short": {
+            "title": "Credit note smaller than the refund",
+            "body": "A refund of {asked} was bigger than what the invoice had left: the credit note covers {credited}, {uncovered} has none.",
+            "over-refunded": "The payment is also over-refunded: see it on the payments page."
+        },
+        "canceled_without_refund": {
+            "title": "Order canceled without a refund",
+            "body": "This order was canceled by staff with no refund, and its invoice still stands."
+        },
+        "einvoice_rejected": {
+            "title": "E-invoice rejected",
+            "body": "Invoice {number} was rejected by the e-invoice network.",
+            "network": "The network says: {reason}.",
+            "never_issued": "It was never issued: fix the data it complains about, then send it again from the order page (same number, same date).",
+            "refused_by_buyer": "The buyer's side refused it: correct the billing address on the order, which cancels the invoice and issues a new one."
+        },
+        "digital_cross_border_paused": {
+            "title": "Digital sales to other EU countries paused",
+            "body": "Checkout refuses digital sales to other EU countries.",
+            "last_year_over_threshold": "Last year ({lastYear}) the cross-border digital sales went over the EU-wide threshold, so checkout refuses them.",
+            "stop_mark": "This year ({year}) the cross-border digital sales reached the stop mark in the invoicing settings, so checkout refuses them.",
+            "advice": "Ask your accountant whether to register for the EU one-stop shop (OSS), then change the stop mark in the invoicing settings when it is decided."
+        },
+        "digital_cross_border_near_pause": {
+            "title": "Digital sales close to the stop mark",
+            "body": "When this to-do opened, this year's net cross-border digital sales were {sales}, close to the stop mark of {stopMark}. At the stop mark checkout pauses them. Ask your accountant whether to register for the EU one-stop shop (OSS) before then."
+        },
+        "digital_country_unverified": {
+            "title": "Digital sale: card country not verified",
+            "body": "This order has digital goods and was paid without a card country to check the billing country against. Check where the buyer lives and correct the billing address if it is wrong."
+        },
+        "invoice_reissue_review": {
+            "title": "Reissued invoice to check",
+            "body": "Invoice {number} replaced a canceled one and carries adjustment lines: {lines}. Have your accountant check it. If it needs a credit, the order page has \"Issue credit note\".",
+            "line": "{amount} at {category} {rate}"
+        },
+        "tax_category_review": {
+            "title": "Invoice line needs a VAT category",
+            "body": "Paid on {day}. These lines were at 0% VAT that day and kept the rate they were sold at: {lines}. Ask your accountant whether each is zero-rated or exempt, then pick it on the order page; that reissues the invoice. Resolve this when done.",
+            "line": "product {productId} ({taxClass})",
+            "line-since": "product {productId} ({taxClass}, 0% since {day})"
+        },
+        "line_category_blocked": {
+            "title": "A VAT category fix was refused",
+            "body": "\"{title}\" on invoice {number} could not be moved to {category}: an amount with no product sits on its {rate} VAT row and would stay at the old VAT. In the way: {blockers}.",
+            "steps": "On the order page, in this order: 1. Reverse each credit note named here. 2. Fix the line's VAT category again. 3. Issue each one again for its full amount with \"Issue credit note\". Reversing is allowed after the goodwill VAT window; the order page says when it ended. Resolve this when done.",
+            "accountant": "Ask your accountant before you reverse anything: the app cannot reverse all of these. The repair is made outside the app, and the fix stays refused here even after it, because the app cannot record it. Resolve this when the accountant is done.",
+            "note": "credit note {number}, {total} in all, {amount} of it on this row",
+            "adjustment": "the adjustment line of invoice {number} ({amount})"
+        },
+        "stamp_outside_sdi": {
+            "title": "Stamp duty to settle outside SdI",
+            "body": "Document {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
+            "invoice": "The invoice {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
+            "credit_note": "The credit note {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do.",
+            "debit_note": "The debit note {number} carries a stamp duty and did not go through SdI. Ask the shop's accountant how the stamp duty on this document is paid. Record what you did in a note on the order, then resolve this to-do."
+        }
+    },
+    "task-outcome": {
+        "proof_sent": "Proof sent; the bank is deciding.",
+        "dispute_ended": "The dispute ended: {status}.",
+        "dispute_ended-plain": "The dispute ended."
     },
     "task-category": {
         "order": "Order",
@@ -75,6 +246,8 @@
         "dispute": "Dispute",
         "fulfillment_order": "Fulfillment order",
         "return": "Return",
-        "tax_class": "VAT class"
+        "tax_class": "VAT class",
+        "year": "Year",
+        "product": "Product"
     }
 }

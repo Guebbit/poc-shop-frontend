@@ -190,6 +190,20 @@ const documentNumber: DetailBuilder<{ number: string }> = (tools, { number }) =>
 ];
 
 /**
+ * A debit document's number and the document it cancels, which the row's type names: a debit note
+ * cancels a credit note, a debit record a credit record.
+ *
+ * @param cancels - The dictionary key naming the cancelled document.
+ * @returns The builder of the two fragments.
+ */
+const debitIssued =
+    (cancels: string): DetailBuilder<{ number: string; creditNoteNumber: string }> =>
+    (tools, { number, creditNoteNumber }) => [
+        plain(tools, number, 'order-timeline.detail-number'),
+        plain(tools, creditNoteNumber, cancels)
+    ];
+
+/**
  * A moved release date, as `from → to`; a date that is absent (first date, or cleared) reads as
  * "no date".
  *
@@ -262,6 +276,8 @@ const DETAILS: { readonly [T in OrderTimelineType]?: DetailBuilder<DataOf<T>> } 
     return_approved: returnReason,
     invoice_issued: documentNumber,
     credit_note_issued: documentNumber,
+    debit_note_issued: debitIssued('order-timeline.detail-cancels'),
+    debit_record_issued: debitIssued('order-timeline.detail-cancels-record'),
     invoice_corrected: (tools, { number, creditNoteNumber }) => [
         plain(tools, number, 'order-timeline.detail-number'),
         plain(tools, creditNoteNumber, 'order-timeline.detail-cancelled-by')

@@ -44,7 +44,7 @@ const entryOf = (notice: Pick<Notification, 'code'>) => {
  *
  * @param parameters - the kind, and a contact message's category
  */
-const opened = (parameters: { kind: string; category?: string }) =>
+const opened = (parameters: { kind: string; reason?: string; category?: string }) =>
     asStub<Notification>({
         code: 'notifications.staff.task-opened',
         params: { taskId: 't1', ...parameters }
@@ -165,9 +165,21 @@ describe('a task notice', () => {
         expect(said(opened({ kind: 'contact' }))).toContain('task-category.none');
     });
 
-    it('names a system task by its kind alone, even when a category were sent', () => {
-        expect(said(opened({ kind: 'export_failed', category: 'privacy' }))).toBe(
-            'notifications.staff.task-opened|what=task-kind.export_failed|ref=t1'
+    it('names a to-do the system opened by its reason, even when a category were sent', () => {
+        expect(said(opened({ kind: 'review', reason: 'export_failed', category: 'privacy' }))).toBe(
+            'notifications.staff.task-opened|what=review-reason.export_failed.title|ref=t1'
+        );
+    });
+
+    it('reads a reason from a newer backend as a plain to-do, never as its key', () => {
+        expect(said(opened({ kind: 'review', reason: 'from_the_future' }))).toBe(
+            'notifications.staff.task-opened|what=review-reason.unknown.title|ref=t1'
+        );
+    });
+
+    it('calls a review with no reason by its kind', () => {
+        expect(said(opened({ kind: 'review' }))).toBe(
+            'notifications.staff.task-opened|what=task-kind.review|ref=t1'
         );
     });
 
@@ -190,10 +202,10 @@ describe('a task notice', () => {
     ])('says %s the way the opener does, and opens the task page', (code) => {
         const notice = asStub<Notification>({
             code,
-            params: { taskId: 't2', kind: 'export_failed' }
+            params: { taskId: 't2', kind: 'review', reason: 'export_failed' }
         });
 
-        expect(said(notice)).toBe(`${code}|what=task-kind.export_failed|ref=t2`);
+        expect(said(notice)).toBe(`${code}|what=review-reason.export_failed.title|ref=t2`);
         expect(entryOf(notice).target?.(notice)).toEqual({
             route: 'TaskDetail',
             params: { id: 't2' }
@@ -203,7 +215,7 @@ describe('a task notice', () => {
     it('links the screen the opener names for the work, query kept, over the task page', () => {
         const withWork = asStub<Notification>({
             code: 'notifications.staff.task-opened',
-            params: { taskId: 't1', kind: 'export_failed', work: 'tasks?tab=open' }
+            params: { taskId: 't1', kind: 'review', work: 'tasks?tab=open' }
         });
 
         expect(entryOf(withWork).target?.(withWork)).toEqual({
@@ -212,7 +224,7 @@ describe('a task notice', () => {
     });
 
     it('falls back to the task page when the opener names no work screen', () => {
-        const notice = opened({ kind: 'export_failed' });
+        const notice = opened({ kind: 'review' });
 
         expect(entryOf(notice).target?.(notice)).toEqual({
             route: 'TaskDetail',

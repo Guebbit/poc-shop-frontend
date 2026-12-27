@@ -57,6 +57,8 @@
         "source-system": "Sistema",
         "filter-kind": "Tipo",
         "filter-kind-any": "Qualsiasi tipo",
+        "filter-reason": "Motivo",
+        "filter-reason-any": "Qualsiasi motivo",
         "filter-overdue": "Solo in ritardo",
         "sort-due": "Scadenza più vicina",
         "label-due": "Scade {date}",
@@ -87,13 +89,27 @@
         "success-note": "Nota aggiunta.",
         "heading-earlier": "Task precedenti sullo stesso elemento",
         "label-record": "Riguarda",
+        "link": "{type} {id}",
         "button-give-back": "Restituisci",
         "success-give-back": "Task restituito."
     },
     "task-kind": {
         "contact": "Messaggio di contatto",
-        "export_failed": "Esportazione dati non riuscita",
+        "review": "Da verificare",
         "unknown": "Task"
+    },
+    "review-reason": {
+        "export_failed": {
+            "title": "Esportazione dati non riuscita",
+            "body": "L'esportazione dei dati di questo account non è riuscita. La persona ha diritto al suo file entro un mese: chiedile di richiederlo di nuovo, oppure scopri perché è fallita."
+        },
+        "unknown": {
+            "title": "Da fare"
+        }
+    },
+    "task-outcome": {
+        "replaced": "Sostituito da un task più recente.",
+        "unknown": "Chiuso dall'app."
     },
     "task-category": {
         "none": "Senza categoria",
@@ -103,7 +119,8 @@
     },
     "task-link": {
         "user": "Account",
-        "export": "Esportazione dati"
+        "export": "Esportazione dati",
+        "unknown": "Elemento"
     },
     "permission-subject": {
         "Task": "Attività"

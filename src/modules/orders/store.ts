@@ -2,7 +2,7 @@
  * @module
  * Pinia store built on `useStructureCrudApi` for orders CRUD and paginated
  * search, plus hand-written actions (`cancelOrder`, `fetchInvoice`, `fetchCreditNotes`,
- * `fetchCreditNote`, `fetchTimeline`, `addNote`, `deleteNote`, `exportOrdersCsv`, `createOrder`)
+ * `fetchCreditNote`, `fetchDebitNotes`, `fetchDebitNote`, `reverseCreditNote`, `fetchTimeline`, `addNote`, `deleteNote`, `exportOrdersCsv`, `createOrder`)
  * for endpoints that don't fit the toolkit's record-shaped primitives.
  */
 import { ref, toValue } from 'vue';
@@ -27,6 +27,9 @@ import {
     listOrderCreditNotes,
     getOrderCreditNote,
     createOrderCreditNote,
+    reverseOrderCreditNote,
+    listOrderDebitNotes,
+    getOrderDebitNote,
     fixOrderLineCategory,
     listOrderDocuments,
     sendOrderDocument,
@@ -50,6 +53,7 @@ import type {
     OrderBillingAddress,
     OrderStatus,
     CreditNoteSummary,
+    DebitNoteSummary,
     CreateCreditNoteRequest,
     FixLineCategoryRequest,
     OrderDocument,
@@ -219,6 +223,25 @@ const issueCreditNote = (
     );
 
 /**
+ * One idempotency scope per reversal: the same note on the same order is the same debit note, so a
+ * lost answer resends the same key and no second one is issued.
+ */
+const reverseIdempotencyKeys = useIdempotencyKeys();
+
+/**
+ * Reverses a credit note — `POST /orders/{id}/credit-notes/{creditNoteId}/reverse`
+ * (`create:CreditNote`, step-up): a debit note cancels it.
+ *
+ * @param orderId - Identifier of the order.
+ * @param creditNoteId - The note to reverse, from {@link listDocuments}.
+ * @returns A promise resolving with the debit note's row; a 409 means the note cannot be reversed or already was.
+ */
+const reverseCreditNote = (orderId: string, creditNoteId: string): Promise<OrderDocument> =>
+    sendKeyed(reverseIdempotencyKeys.forSubject(`${orderId}\n${creditNoteId}`), (options) =>
+        reverseOrderCreditNote(orderId, creditNoteId, options)
+    );
+
+/**
  * One idempotency scope per line-category fix: the same line and category on the same order is the
  * same correction, so a lost answer resends the same key and no second invoice is issued.
  */
@@ -278,6 +301,16 @@ const listCreditNotes = (orderId: string): Promise<CreditNoteSummary[]> =>
     listOrderCreditNotes(orderId).then((response) => response.items);
 
 /**
+ * Lists the debit notes of an order, oldest first — one per credit note staff reversed, `[]` for an
+ * order with none. A background read, outside `fetchAny`, like {@link listCreditNotes}.
+ *
+ * @param orderId - Identifier of the order.
+ * @returns A promise resolving with the note summaries.
+ */
+const listDebitNotes = (orderId: string): Promise<DebitNoteSummary[]> =>
+    listOrderDebitNotes(orderId).then((response) => response.items);
+
+/**
  * How long after a billing correction the documents are read once more: the reissue runs off an
  * outbox event, which the relay delivers within moments of the answer.
  */
@@ -303,8 +336,9 @@ const PDF_DOWNLOAD_TIMEOUT_MS = 35_000;
 export const useOrdersStore = defineStore('orders', () => {
     /**
      * Bumped whenever the server may have just issued documents for an order, so a page showing the
-     * documents or the history reads them again. Only a billing correction does it today: the
-     * invoice is cancelled and reissued off an event, after the answer.
+     * documents or the history reads them again. A billing correction does it (the invoice is
+     * cancelled and reissued off an event, after the answer), and so do a credit note issued by
+     * hand, a reversal and a line's VAT category fix, from the documents panel.
      */
     const documentsRevision = ref(0);
 
@@ -591,6 +625,18 @@ export const useOrdersStore = defineStore('orders', () => {
             getOrderCreditNote(orderId, creditNoteId, { timeout: PDF_DOWNLOAD_TIMEOUT_MS })
         );
 
+    /**
+     * Fetches one debit note's frozen PDF, as {@link fetchCreditNote} does a credit note's.
+     *
+     * @param orderId - Identifier of the order.
+     * @param debitNoteId - Which note, from `fetchDebitNotes`.
+     * @returns A promise resolving with the PDF bytes.
+     */
+    const fetchDebitNote = (orderId: string, debitNoteId: string) =>
+        fetchAny(() =>
+            getOrderDebitNote(orderId, debitNoteId, { timeout: PDF_DOWNLOAD_TIMEOUT_MS })
+        );
+
     return {
         orders,
         ordersList,
@@ -621,7 +667,9 @@ export const useOrdersStore = defineStore('orders', () => {
         restoreOrder,
         fetchInvoice,
         fetchCreditNotes: listCreditNotes,
+        fetchDebitNotes: listDebitNotes,
         issueCreditNote,
+        reverseCreditNote,
         fixLineCategory,
         fetchDocuments: listDocuments,
         sendDocument,
@@ -630,6 +678,7 @@ export const useOrdersStore = defineStore('orders', () => {
         deleteNote,
         createOrder,
         exportOrdersCsv,
-        fetchCreditNote
+        fetchCreditNote,
+        fetchDebitNote
     };
 });

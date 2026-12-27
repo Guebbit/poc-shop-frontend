@@ -91,7 +91,8 @@ describe('OP46 · A counter sale is refunded by bank transfer', () => {
                         cy.contains('No messages yet').should('be.visible');
                         cy.get('[data-test=task-item]').should('not.exist');
                         cy.apiAs<{ items: unknown[] }>('admin', 'POST', '/tasks/search', {
-                            kind: 'manual_refund_owed'
+                            kind: 'review',
+                            reason: 'manual_refund_owed'
                         })
                             .its('items')
                             .should('have.length', 0);

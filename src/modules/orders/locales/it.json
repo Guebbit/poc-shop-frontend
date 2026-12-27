@@ -76,6 +76,10 @@
         "button-download-invoice": "Scarica fattura",
         "button-view-invoice": "Visualizza fattura",
         "button-download-credit-note": "Scarica nota di credito",
+        "button-download-debit-note": "Scarica nota di debito",
+        "button-download-debit-record": "Scarica documento di addebito",
+        "label-debit-note": "Nota di debito {number} (annulla la nota di credito {creditNote}) · {date} · {amount}",
+        "label-debit-record": "Documento di addebito {number} (annulla la registrazione di storno {creditNote}) · {date} · {amount}",
         "label-credit-note": "Nota di credito {number} · {date} · {amount}",
         "label-credit-note-correction": "Nota di credito {number} (fattura corretta) · {date} · {amount}",
         "label-billing-vat-number": "Partita IVA dell'acquirente",
@@ -152,6 +156,7 @@
         "record-offline-hint": "Denaro arrivato al di fuori del provider della carta — contanti alla cassa, un ordine telefonico pagato con bonifico.",
         "actions-title": "Annullamento e rimborso",
         "actions-hint": "Ogni comando è attivo solo finché l'API lo accetterebbe.",
+        "hint-refund-credit-note": "Un rimborso emette da solo la sua nota di credito: non emetterne un'altra a mano.",
         "button-cancel-only": "Annulla ordine",
         "label-refund-amount": "Importo da rimborsare (facoltativo)",
         "hint-refund-amount": "Lascia vuoto per rimborsare tutto il rimborsabile.",
@@ -218,6 +223,8 @@
         "type-return_canceled": "Reso annullato",
         "type-proof_of_sending_recorded": "Prova di spedizione registrata",
         "type-invoice_issued": "Fattura emessa",
+        "type-debit_note_issued": "Nota di debito emessa",
+        "type-debit_record_issued": "Documento di addebito emesso",
         "type-credit_note_issued": "Nota di credito emessa",
         "type-release_date_moved": "Data di uscita cambiata",
         "type-delay_notice_sent": "Avviso di ritardo inviato",
@@ -241,6 +248,8 @@
         "detail-shipment": "Spedizione {value}",
         "detail-tracking": "Tracking {value}",
         "detail-number": "N. {value}",
+        "detail-cancels": "Annulla la nota di credito {value}",
+        "detail-cancels-record": "Annulla la registrazione di storno {value}",
         "detail-cancelled-by": "Annullata dalla nota di credito {value}",
         "detail-expected": "Ora prevista il {value}",
         "date-none": "nessuna data",
@@ -396,7 +405,8 @@
     "consultation": {
         "order": "Il tuo ordine, per gestirlo",
         "invoice": "La tua fattura, per gestirla",
-        "credit_note": "La tua nota di credito, per gestirla"
+        "credit_note": "La tua nota di credito, per gestirla",
+        "debit_note": "La tua nota di debito, per gestirla"
     },
     "order-documents": {
         "title": "Documenti fiscali",
@@ -406,6 +416,8 @@
         "kind-credit_note": "Nota di credito",
         "kind-sale_record": "Registrazione di vendita",
         "kind-credit_record": "Registrazione di storno",
+        "kind-debit_note": "Nota di debito",
+        "kind-debit_record": "Documento di addebito",
         "status-not_sent": "Non inviato",
         "status-pending": "Inviato, in attesa della rete",
         "status-accepted": "Accettato dalla rete di fatturazione elettronica",
@@ -414,11 +426,15 @@
         "button-send-again": "Invia di nuovo",
         "sent-again": "Inviato di nuovo.",
         "button-credit-note": "Emetti nota di credito",
+        "button-reverse": "Storna",
         "button-line-category": "Correggi la categoria IVA di una riga"
     },
     "credit-note-dialog": {
         "title": "Emetti una nota di credito",
-        "note": "Accredita la merce tornata indietro, oppure un importo di cortesia. Qui non si muove denaro: rimborsa dal pagamento se è dovuto.",
+        "note": "Accredita la merce tornata indietro, oppure un importo di cortesia. Qui non si muove denaro.",
+        "stop": "Se devi ancora rimborsare, fermati: fai il rimborso o ricevi il reso, e la nota di credito viene emessa da sola. Usa questa finestra solo se non seguirà nessun rimborso.",
+        "refund-notes": "Già accreditato dai rimborsi di questo ordine: {notes}.",
+        "refund-note": "{kind} {number} ({amount}, {date})",
         "label-mode": "Cosa riprende la nota di credito",
         "mode-goods": "Merce resa",
         "mode-goodwill": "Importo di cortesia",
@@ -431,6 +447,21 @@
         "error-reason-too-long": "Il motivo è troppo lungo (massimo 500 caratteri)",
         "error-amount-invalid": "Scrivi un importo semplice maggiore di zero, ad esempio 12.50",
         "error-goods-invalid": "Indica una quantità intera per almeno una riga"
+    },
+    "reverse-credit-note-dialog": {
+        "credit_note": {
+            "title": "Storna la nota di credito {number}",
+            "note": "Una nota di debito annulla questa nota di credito: la fattura ha di nuovo quanto la nota le aveva tolto. Nessun rimborso e nessun addebito.",
+            "button-submit": "Storna la nota di credito",
+            "success": "La nota di credito è stata stornata."
+        },
+        "credit_record": {
+            "title": "Storna la registrazione di storno {number}",
+            "note": "Un documento di addebito annulla questa registrazione di storno: la registrazione di vendita ha di nuovo quanto la registrazione di storno le aveva tolto. Nessun rimborso e nessun addebito.",
+            "button-submit": "Storna la registrazione di storno",
+            "success": "La registrazione di storno è stata stornata."
+        },
+        "read-first": "Se una correzione della categoria IVA è stata rifiutata, leggi il suo task prima di stornare: dà i passaggi, o dice di chiedere prima al commercialista."
     },
     "line-category-dialog": {
         "title": "Correggi la categoria IVA di una riga",

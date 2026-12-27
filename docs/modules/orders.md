@@ -118,12 +118,21 @@ correction is listed as "invoice corrected": it names no refund. A refusal that 
 
 ## Tax documents, credit notes and line categories {#tax-documents}
 
-Staff who may read every payment see **Tax documents** on the order page (`OrderDocumentsPanel`): every document with its number, date, total and e-invoice status, and **Send again** on an
-invoice the network never issued (`updateAll:Order`). Whoever holds `create:CreditNote` also gets two actions, each behind a fresh sign-in:
+Staff who may read every payment see **Tax documents** on the order page (`OrderDocumentsPanel`): every document (invoices, credit notes, debit notes) with its number, date, total and e-invoice status, and **Send again** on an
+invoice the network never issued (`updateAll:Order`). Whoever holds `create:CreditNote` also gets three actions, each behind a fresh sign-in:
 
 - **Issue credit note** (`CreditNoteDialog`): returned goods (a quantity per line) or a goodwill amount, plus a reason. Past the payment's goodwill-VAT day the same warning as on the refund screens shows, never a block.
-  No money moves; a refund is made on the payment.
+  No money moves. A refund issues its own credit note, so the dialog says to stop while one is still to be made, and lists the notes refunds already issued; the refund screens say the same.
+- **Reverse** (`ReverseCreditNoteDialog`), on a credit note row the server marks `reversible`: a numbered debit note cancels the note, and the invoice has again what the note took off it (on a sale record a debit record cancels the credit record, and the dialog says so). The dialog gives no repair steps: it points at the to-do of a
+  refused VAT category fix, which gives them or says to ask the accountant first. It shows the same goodwill-VAT warning, never a block. A refusal (the note cannot be reversed, or already was) blocks the dialog in place. Its own idempotency scope,
+  keyed by order and note, so a lost answer resends the same key.
 - **Fix a line's VAT category** (`LineCategoryDialog`): the line, `Z` or `E` and, for `E`, the legal reason, from `GET /products/tax-options`. `E` and the reasons are offered only to whoever holds `read:TaxRule`.
+  A fix the server refuses with `ORDER_INVOICE_LINE_ALREADY_DISCOUNTED` (money with no product sits on the line's VAT row) is an expected state: the server's message, which says what is in the way and what to do, shows as a
+  warning in the dialog and nothing is sent to the error monitor (`line-category-blocked.ts`).
+
+After a note is issued by hand or reversed, or a line's VAT category is fixed, the page reads its documents, its credit and debit note lists and the history again.
+
+The order page lists the debit notes beside the credit notes (`GET /orders/{id}/debit-notes`), each with a download, for the buyer and for staff alike (`useOrderDocuments`).
 
 The order's VAT summary reads Subtotal, Shipping and Total, then one "of which VAT" line per taxed rate. A shopper sees no 0 % line; staff who may edit the order see them labelled
 "Exempt" or "Not taxable". The staff billing correction carries the buyer IDs (`invoicing`'s `BuyerIdFields`).

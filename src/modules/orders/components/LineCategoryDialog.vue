@@ -12,10 +12,10 @@ export default {
 /**
  * @module
  * Staff fixing the VAT category of one invoice line (the to-do `tax_category_review` asks for it):
- * the line, `Z` or `E` and, for `E`, the law's reason. The invoice is cancelled and a new one
- * issued by the server, which also checks the reason against the invoice's day. The exempt
- * category and the reason list are offered only to whoever holds `read:TaxRule` (today the
- * administrator); everyone else picks among the non-exempt categories.
+ * the line, `Z` or `E` and, for `E`, the law's reason. The server cancels the invoice, issues a new
+ * one and checks the reason against the invoice's day. `E` and its reasons are offered only to
+ * whoever holds `read:TaxRule` (today the administrator). A refusal because money with no product
+ * sits on the line's VAT row is an expected state: its message shows as a warning, not a failure.
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
@@ -25,6 +25,7 @@ import { storeToRefs } from 'pinia';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
+import { getErrorMessage } from '@/infrastructure/utils/errors.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
 import { useAmbientError } from '@/infrastructure/utils/use-ambient-error.ts';
@@ -32,6 +33,7 @@ import { useProductsStore } from '@/modules/products';
 import type { FixLineCategoryRequestCategory } from '@types';
 import { useOrdersStore } from '../store.ts';
 import { lineCategoryFormSchema } from '../schemas.ts';
+import { isLineCategoryBlocked } from '../line-category-blocked.ts';
 
 /**
  * Whether the dialog is open.
@@ -84,7 +86,9 @@ const { form, formErrors, showFormErrors, handleSubmit, setForm, applyServerErro
 
 const {
     message: submitError,
+    type: submitErrorType,
     report: reportSubmitError,
+    warn: warnSubmitError,
     clear: clearSubmitError
 } = useBlockingError();
 
@@ -148,6 +152,10 @@ const submitForm = () =>
                 emit('fixed');
             })
             .catch((error: unknown) => {
+                if (isLineCategoryBlocked(error)) {
+                    warnSubmitError(getErrorMessage(error));
+                    return;
+                }
                 applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
             });
     });
@@ -186,7 +194,11 @@ const submitForm = () =>
                     data-test="line-category-reason"
                     hide-details="auto"
                 />
-                <InlineErrorAlert :message="submitError" data-test="line-category-error" />
+                <InlineErrorAlert
+                    :message="submitError"
+                    :type="submitErrorType"
+                    data-test="line-category-error"
+                />
                 <div class="mt-2 flex justify-end gap-2">
                     <v-btn variant="text" @click="open = false">{{ t('generic.cancel') }}</v-btn>
                     <v-btn

@@ -11,9 +11,10 @@ export default {
 <script setup lang="ts">
 /**
  * @module
- * Staff's view of an order's tax documents (invoice, credit notes, sale and credit records) with
- * their e-invoice status, "Send again" for an invoice the network never issued, and the two staff
- * actions on them: issue a credit note by hand, fix a line's VAT category. The list is read again
+ * Staff's view of an order's tax documents (invoice, credit and debit notes, sale, credit and debit
+ * records) with their e-invoice status, "Send again" for an invoice the network never issued, "Reverse"
+ * on a credit note the server says can be reversed, and the two staff actions on the order: issue a
+ * credit note by hand, fix a line's VAT category. The list is read again
  * when the order's documents change (a correction reissues the invoice a moment after its answer).
  */
 import { computed, ref, watch } from 'vue';
@@ -29,6 +30,7 @@ import type { OrderDocument } from '@types';
 import { useOrdersStore } from '../store.ts';
 import CreditNoteDialog from './CreditNoteDialog.vue';
 import LineCategoryDialog from './LineCategoryDialog.vue';
+import ReverseCreditNoteDialog from './ReverseCreditNoteDialog.vue';
 
 /**
  * The order and its lines, by product.
@@ -126,6 +128,38 @@ const creditNoteOpen = ref(false);
 
 const lineCategoryOpen = ref(false);
 
+/**
+ * The credit note the Reverse dialog is for. Kept after a close: an answer still on its way is
+ * worded by it, and the closing dialog keeps its title.
+ */
+const reversing = ref<OrderDocument>();
+
+const reverseOpen = ref(false);
+
+/**
+ * Opens the Reverse dialog on one row.
+ *
+ * @param note - The credit note or record to reverse.
+ */
+const startReversal = (note: OrderDocument) => {
+    reversing.value = note;
+    reverseOpen.value = true;
+};
+
+/**
+ * The notes refunds issued by themselves: the credit note dialog shows them, so staff do not
+ * credit the same money twice.
+ */
+const refundNotes = computed(() => documents.value.filter(({ reason }) => reason === 'refund'));
+
+/**
+ * A credit note was issued or reversed, or a line's VAT category fixed: each changes the documents,
+ * the page's note lists and its history, so all of them read again.
+ */
+const rereadPage = () => {
+    ordersStore.documentsRevision += 1;
+};
+
 const canCredit = computed(() => session.can('create', 'CreditNote'));
 
 const canSend = computed(() => session.can('updateAll', 'Order'));
@@ -158,6 +192,15 @@ const canSend = computed(() => session.can('updateAll', 'Order'));
                 >
                     {{ transmissionText(document) }}
                 </span>
+                <v-btn
+                    v-if="document.reversible && canCredit"
+                    variant="tonal"
+                    color="tertiary"
+                    data-test="order-document-reverse"
+                    @click="startReversal(document)"
+                >
+                    {{ t('order-documents.button-reverse') }}
+                </v-btn>
                 <v-btn
                     v-if="document.sendable && canSend"
                     variant="tonal"
@@ -203,15 +246,24 @@ const canSend = computed(() => session.can('updateAll', 'Order'));
             v-model="creditNoteOpen"
             :order-id="orderId"
             :lines="lines"
+            :refund-notes="refundNotes"
             :goodwill-vat-until="goodwillVatUntil"
-            @issued="load"
+            @issued="rereadPage"
+        />
+        <ReverseCreditNoteDialog
+            v-if="canCredit"
+            v-model="reverseOpen"
+            :order-id="orderId"
+            :note="reversing"
+            :goodwill-vat-until="goodwillVatUntil"
+            @reversed="rereadPage"
         />
         <LineCategoryDialog
             v-if="canCredit"
             v-model="lineCategoryOpen"
             :order-id="orderId"
             :lines="lines"
-            @fixed="load"
+            @fixed="rereadPage"
         />
     </section>
 </template>
