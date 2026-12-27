@@ -130,10 +130,7 @@ describe('FR5 · Shopping on a phone', () => {
         cy.throughFreshPage(() => {
             cy.contains(`${DRAWER} [role=button]`, 'Logout').tap();
         });
-        /**
-         * The drawer closes with the navigation; a tap on the hamburger sent before that would
-         * toggle it shut again instead of opening it.
-         */
+        // The fresh page starts with the drawer closed: wait for it, or the tap comes before the app is up.
         cy.get(DRAWER).should('not.be.visible');
         openDrawer();
         cy.get(`${DRAWER} [data-test=nav-login-link-mobile]`).should('be.visible');

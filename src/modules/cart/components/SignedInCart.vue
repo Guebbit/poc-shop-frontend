@@ -53,6 +53,7 @@ import { useCheckoutRefusals } from '../composables/use-checkout-refusals.ts';
 import { useCartStockPoll } from '../composables/use-cart-stock-poll.ts';
 import { useCartFocusRefresh } from '../composables/use-cart-focus-refresh.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
+import { refocusIfLost } from '@/ui/composables/use-refocus.ts';
 import { singleFlight } from '@/infrastructure/utils/single-flight.ts';
 import {
     clearCheckoutDrafts,
@@ -485,10 +486,8 @@ const checkout = () => {
     return runCheckout().finally(() => {
         placing.value = false;
         return nextTick(() => {
-            if (document.activeElement !== document.body) return;
             // Narrowing cast: a Vuetify button's root element is the native `<button>`.
-            const button = checkoutButton.value?.$el as HTMLElement | undefined;
-            button?.focus({ preventScroll: true });
+            refocusIfLost(checkoutButton.value?.$el as HTMLElement | undefined);
         });
     });
 };

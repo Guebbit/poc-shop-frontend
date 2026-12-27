@@ -20,11 +20,13 @@ export default {
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
+import { refocusIfLost } from '@/ui/composables/use-refocus.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
 import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
@@ -133,6 +135,11 @@ let latestRead = 0;
 let livePress: symbol | undefined;
 
 /**
+ * The window's button, where focus goes back after a press that left the window open.
+ */
+const submitButton = ref<ComponentPublicInstance>();
+
+/**
  * Reads the order's earlier notes again. A failure leaves the list as it was and says so.
  *
  * @returns The notes just read, or `undefined` when the read failed.
@@ -227,8 +234,9 @@ const quantityHint = (line: { productId: string; quantity: number }) => {
  * Reads the earlier notes once more, then sends the note: the goods with a quantity, or the
  * goodwill amount. A note that is new since the list on screen stops the press.
  */
-const submitForm = () =>
-    handleSubmit((values) => {
+const submitForm = () => {
+    const press = Symbol('press');
+    return handleSubmit((values) => {
         clearSubmitError();
         readError.value = undefined;
         // Built before the read: `values` is the live form, and an edit made meanwhile was never validated.
@@ -248,7 +256,6 @@ const submitForm = () =>
                       reason: values.reason,
                       goodwillAmount: values.goodwillAmount.replace(',', '.')
                   };
-        const press = Symbol('press');
         livePress = press;
         const shown = new Set(earlierNotes.value.map(({ id }) => id));
         return readEarlierNotes().then((fresh) => {
@@ -282,7 +289,15 @@ const submitForm = () =>
                     applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
                 });
         });
-    });
+    }).finally(() =>
+        // After the update, so the button is live again. A window closed meanwhile takes no focus.
+        nextTick(() => {
+            if (livePress !== press) return;
+            // Narrowing cast: a Vuetify button's root element is the native `<button>`.
+            refocusIfLost(submitButton.value?.$el as HTMLElement | undefined);
+        })
+    );
+};
 </script>
 
 <template>
@@ -387,6 +402,7 @@ const submitForm = () =>
                 <div class="mt-4 flex justify-end gap-2">
                     <v-btn variant="text" @click="open = false">{{ t('generic.cancel') }}</v-btn>
                     <v-btn
+                        ref="submitButton"
                         type="submit"
                         color="primary"
                         data-test="credit-note-submit"

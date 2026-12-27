@@ -5,7 +5,7 @@
  * last click so the UI never waits on the round trip. `isStepPending` says when a
  * step has not been answered yet, so checkout can wait for it.
  */
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { debounce } from 'lodash-es';
 import { steppedQuantity } from '../domain';
 
@@ -39,9 +39,11 @@ export const useLineQuantity = (
     delayMs = 400
 ) => {
     /**
-     * Quantities the visitor has stepped to and the API has not been told about yet.
+     * Quantities the visitor has stepped to and the API has not been told about yet. Each click
+     * stores a new object, so a sender can tell its own click from a later one for the same number.
+     * Shallow: a deep ref would wrap the objects and break that comparison.
      */
-    const pending = ref<Partial<Record<string, number>>>({});
+    const pending = shallowRef<Partial<Record<string, { quantity: number }>>>({});
 
     /**
      * The debounced senders, one per product, created on first use and kept for the page's life.
@@ -53,7 +55,7 @@ export const useLineQuantity = (
 
     /**
      * How many sends are on the wire. `pending` alone cannot say: with two requests out for one
-     * line, the answer to either may clear its entry while the other is still unanswered.
+     * line, the answer to the newer one clears its entry while the older is still unanswered.
      */
     const sending = ref(0);
 
@@ -79,7 +81,8 @@ export const useLineQuantity = (
      * @returns What the line should display: the visitor's own last click while one is
      *  outstanding, the server's number the rest of the time.
      */
-    const quantityOf = (productId: string, stored: number) => pending.value[productId] ?? stored;
+    const quantityOf = (productId: string, stored: number) =>
+        pending.value[productId]?.quantity ?? stored;
 
     /**
      * @param productId - The line to send.
@@ -90,19 +93,20 @@ export const useLineQuantity = (
         if (existing) return existing;
 
         const send = debounce(() => {
-            const quantity = pending.value[productId];
-            if (quantity === undefined) return;
+            const step = pending.value[productId];
+            if (step === undefined) return;
             sending.value += 1;
-            void update(productId, quantity)
+            void update(productId, step.quantity)
                 .catch(onError)
                 .finally(() => {
                     sending.value -= 1;
                     /*
-                     * Only if it has not been superseded. A click made WHILE the request was in
-                     * flight left a newer number here, and clearing unconditionally would drop it
-                     * — the debounce losing the very data it was added to protect.
+                     * Only if no click came after the one sent, whatever number it asked for. A
+                     * click made WHILE the request was in flight left its own step here, and
+                     * clearing it would drop it — the debounce losing the very data it was added
+                     * to protect.
                      */
-                    if (pending.value[productId] === quantity) forgetPending(productId);
+                    if (pending.value[productId] === step) forgetPending(productId);
                 });
         }, delayMs);
 
@@ -125,7 +129,7 @@ export const useLineQuantity = (
         quantityAvailable?: number
     ) => {
         const next = steppedQuantity(quantityOf(productId, stored), step, quantityAvailable);
-        pending.value = { ...pending.value, [productId]: next };
+        pending.value = { ...pending.value, [productId]: { quantity: next } };
         senderFor(productId)();
     };
 
@@ -162,10 +166,10 @@ export const useLineQuantity = (
      * @param send - delivers one line's quantity to the server
      */
     const sendPendingKeepalive = (send: (productId: string, quantity: number) => void) => {
-        for (const [productId, quantity] of Object.entries(pending.value)) {
-            if (quantity === undefined) continue;
+        for (const [productId, step] of Object.entries(pending.value)) {
+            if (step === undefined) continue;
             senders.get(productId)?.cancel();
-            send(productId, quantity);
+            send(productId, step.quantity);
         }
         pending.value = {};
     };
