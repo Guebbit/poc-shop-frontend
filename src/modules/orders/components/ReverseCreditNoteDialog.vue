@@ -140,6 +140,17 @@ const figuresIn = (list: OrderDocument[]) => {
  */
 let lastReversible: OrderDocument | undefined;
 
+/**
+ * A new row (another note, or the page read the documents again) starts it over. Opening the same
+ * row again does not: the window's last read is newer than what the page holds.
+ */
+watch(
+    () => note,
+    (picked) => {
+        lastReversible = picked;
+    }
+);
+
 const row = computed(() => rowIn(rows.value));
 
 const creditingNotes = computed(() => creditingNotesIn(rows.value));
@@ -162,7 +173,6 @@ watch(open, (isOpen) => {
     if (!isOpen) return;
     clearSubmitError();
     rows.value = documents;
-    lastReversible = note;
     return readDocuments(orderId, show);
 });
 

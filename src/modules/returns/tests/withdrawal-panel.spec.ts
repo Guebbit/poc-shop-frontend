@@ -217,6 +217,35 @@ describe('WithdrawalPanel', () => {
         expect(wrapper.find('[data-test=withdraw-error]').exists()).toBe(true);
     });
 
+    it.each(['goes through', 'is refused'])(
+        'puts the lost focus on the panel’s heading when the withdrawal %s',
+        async (outcome) => {
+            vi.spyOn(useDialogStore(), 'confirm').mockResolvedValue(true);
+            const { wrapper, store } = mountPanel({ canWithdraw: true }, [aReturn()]);
+            await flushPromises();
+            const panel = wrapper.get('[data-test=withdrawal-panel]').element;
+            document.body.append(panel);
+            const button = wrapper.get<HTMLButtonElement>('[data-test=withdraw-button]').element;
+            // What a browser does to a focused button that is disabled or removed; jsdom does not.
+            vi.mocked(store.openReturn).mockImplementation(() => {
+                button.blur();
+                return outcome === 'goes through'
+                    ? Promise.resolve(aReturn())
+                    : Promise.reject(new Error('window closed'));
+            });
+            button.focus();
+
+            await wrapper.get('[data-test=withdraw-button]').trigger('click');
+            await flushPromises();
+
+            const heading = wrapper.get('h3').element;
+            expect(document.activeElement).toBe(heading);
+            await wrapper.setProps({ canWithdraw: false });
+            expect(document.activeElement).toBe(heading);
+            panel.remove();
+        }
+    );
+
     it.each([
         ['all_excluded', /made to your specifications/i],
         ['window_closed', /has ended/i],

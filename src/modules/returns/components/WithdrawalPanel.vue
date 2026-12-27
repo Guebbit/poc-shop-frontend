@@ -206,6 +206,11 @@ const partialWithdrawal = computed(() => {
 const withdrawButton = ref<ComponentPublicInstance>();
 
 /**
+ * The panel's title, which takes the focus a withdrawal lost: the button may be disabled or gone.
+ */
+const heading = ref<HTMLElement>();
+
+/**
  * The remainder whose cancel dialog is open, if any.
  */
 const cancelling = ref<CancelableFulfillmentOrder>();
@@ -313,7 +318,9 @@ const handleWithdraw = singleFlight(() =>
                             emit('opened');
                             // A dropped connection fails these reads too: keep what is on screen.
                             return loadOpened(opened.value, options.value);
-                        });
+                        })
+                        .then(() => nextTick())
+                        .then(() => refocusIfLost(heading.value));
                 });
         })
 );
@@ -368,7 +375,9 @@ onMounted(loadOpened);
         class="flex flex-col gap-3"
         data-test="withdrawal-panel"
     >
-        <h3 class="m-0 text-base font-semibold">{{ t('withdrawal-panel.title') }}</h3>
+        <h3 ref="heading" tabindex="-1" class="m-0 text-base font-semibold">
+            {{ t('withdrawal-panel.title') }}
+        </h3>
 
         <template v-if="canWithdraw">
             <p class="m-0 text-sm opacity-75" data-test="withdrawal-until">

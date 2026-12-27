@@ -185,7 +185,7 @@ flowchart TD
 ```
 
 A note reversed already, or no longer `reversible`, shows no figures and is sent as it is: the server replays its own success, as after a lost answer, or refuses with the reason, shown in place. The notice then keeps the figures of the last read in which the note was reversible.
-**Limit:** a refund that settles while the password is being asked is not seen: the send and the notice use the figures read before it.
+**Limit:** a refund that settles, or a note that is written, while the password is being asked is not seen: the send and the notice use the figures read before it.
 
 The notice is an alert above the panel's buttons, with what to issue again and "Done". It takes the focus once the reload has removed the pressed button, and is not a live region. It goes on "Done", on another reversal, on another order, or once a note is issued if it held one sentence.
 **Limit:** leaving or reloading the page loses it.
