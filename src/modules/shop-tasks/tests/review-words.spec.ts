@@ -7,7 +7,7 @@
  * The last block is the check that every reason, link type and outcome the contract names has its
  * words, in every language.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { i18n, loadLocale, translate } from '@/i18n';
 import {
     outcomeText,
@@ -18,7 +18,12 @@ import {
     TaskReason,
     taskLinkKey
 } from '@/modules/tasks';
-import { formatCurrency, formatDay, formatPercent } from '@/infrastructure/utils/formatters.ts';
+import {
+    formatCurrency,
+    formatDate,
+    formatDay,
+    formatPercent
+} from '@/infrastructure/utils/formatters.ts';
 import { shopReviewWords } from '../review-words.ts';
 import { wireModulesIntoCore } from '../../../../tests/support/unit/wire-modules.ts';
 import { asStub } from '../../../../tests/support/stub.ts';
@@ -92,7 +97,32 @@ const EVERY_REVIEW: Record<TaskReason, TaskReview> = {
             credited: '20.00',
             uncovered: '10.00',
             currency: 'EUR',
-            overRefunded: true
+            overRefunded: true,
+            byHandNotes: [{ number: '2026/12', total: '15.00', reversible: true }]
+        }
+    },
+    credited_twice: {
+        reason: 'credited_twice',
+        params: {
+            currency: 'EUR',
+            notes: [
+                {
+                    number: '2026/12',
+                    issuedAt: '2026-10-01T09:00:00.000Z',
+                    total: '15.00',
+                    byHand: true,
+                    reversible: true
+                },
+                {
+                    number: '2026/13',
+                    issuedAt: '2026-10-03T09:00:00.000Z',
+                    total: '60.00',
+                    byHand: false,
+                    reversible: false
+                }
+            ],
+            units: [{ title: 'Blue mug', credited: 2, back: 1 }],
+            uncovered: '10.00'
         }
     },
     canceled_without_refund: { reason: 'canceled_without_refund' },
@@ -435,27 +465,6 @@ describe('the other figures', () => {
         );
     });
 
-    it('mentions the over-refund only when there is one', () => {
-        const figures = {
-            asked: '30.00',
-            credited: '20.00',
-            uncovered: '10.00',
-            currency: 'EUR'
-        };
-        const over = say({
-            reason: 'credit_note_short',
-            params: { ...figures, overRefunded: true }
-        });
-        const plain = say({
-            reason: 'credit_note_short',
-            params: { ...figures, overRefunded: false }
-        });
-
-        expect(over).toContain('The payment is also over-refunded');
-        expect(plain).not.toContain('over-refunded');
-        expect(plain).toContain(formatCurrency('10.00', 'EUR'));
-    });
-
     it('quotes the network only when it said something', () => {
         expect(say(EVERY_REVIEW.einvoice_rejected)).toContain(
             'The network says: Bad VAT number. It was never issued'
@@ -600,6 +609,247 @@ describe('a refused VAT category fix', () => {
         );
         expect(text).toContain('Ask your accountant');
         expect(text).not.toContain('in this order');
+    });
+});
+
+/** A note staff issued by hand, one a refund issued, and a second hand note that cannot be reversed. */
+const HAND = {
+    number: '2026/12',
+    issuedAt: '2026-10-01T09:00:00.000Z',
+    total: '15.00',
+    byHand: true,
+    reversible: true
+};
+
+const REFUND = {
+    number: '2026/13',
+    issuedAt: '2026-10-03T09:00:00.000Z',
+    total: '60.00',
+    byHand: false,
+    reversible: false
+};
+
+const HAND_FIXED = { ...HAND, number: '2026/14', total: '20.00', reversible: false };
+
+/** The sentences of the two to-dos, as staff must read them. */
+const WORDS = {
+    en: {
+        body: (notes: string) => `This order may be credited twice: ${notes}.`,
+        byHandNote: (number: string, day: string, total: string) =>
+            `${number}, issued by hand on ${day}, ${total}`,
+        refundNote: (number: string, day: string, total: string) =>
+            `${number}, issued by a refund on ${day}, ${total}`,
+        units: (title: string, credited: number, back: number) =>
+            `"${title}": credited ${credited}, came back or were cancelled before shipping ${back}.`,
+        reverse:
+            'If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, press Reverse on that note, on the order page. If every note is right, reverse nothing. If you did not issue a note, ask who did; if you are still not sure, ask your accountant. Resolve this when done.',
+        accountant:
+            'If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, one credit is too many, and the app cannot repair all of this. If every note is right, there is nothing to repair. If you did not issue the note, ask who did, then ask your accountant. Resolve this when done.',
+        uncovered: (amount: string) =>
+            `${amount} of the refund has no credit note, and this order's invoice or sale record has nothing left to credit.`,
+        refused: (amount: string) =>
+            `${amount} of the refund has no credit note, and this order's invoice or sale record has nothing left, so the app refuses another credit note. Ask your accountant how the rest is documented. Resolve this when done.`,
+        listed: (notes: string) => `Issued by hand: ${notes}.`,
+        question:
+            'Did the buyer also get the money of the note issued by hand another way, such as cash or a card dispute you lost? If not, press Reverse on that note, on the order page, then ask your accountant how much to issue again. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
+        questionEach:
+            'For each note issued by hand: did the buyer also get its money another way, such as cash or a card dispute you lost? If not, press Reverse on it, on the order page, then ask your accountant how much to issue again; if it has no Reverse button, ask your accountant. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
+        overRefunded: 'The payment is over-refunded: see it on the payments page.',
+        /** 22:30 UTC on 1 October, as a browser in Rome dates it. */
+        lateDay: '10/2/2026'
+    },
+    it: {
+        body: (notes: string) => `Questo ordine potrebbe essere accreditato due volte: ${notes}.`,
+        byHandNote: (number: string, day: string, total: string) =>
+            `${number}, emessa a mano il ${day}, ${total}`,
+        refundNote: (number: string, day: string, total: string) =>
+            `${number}, emessa da un rimborso il ${day}, ${total}`,
+        units: (title: string, credited: number, back: number) =>
+            `"${title}": accreditati ${credited}, rientrati o annullati prima della spedizione ${back}.`,
+        reverse:
+            "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, premi Storna su quella nota, nella pagina dell'ordine. Se tutte le note sono giuste, non stornare nulla. Se una nota non l'hai emessa tu, chiedi a chi l'ha emessa; se hai ancora dubbi, chiedi al commercialista. Risolvi questo task quando hai finito.",
+        accountant:
+            "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, un accredito è di troppo, e l'app non può sistemare tutto. Se tutte le note sono giuste, non c'è nulla da sistemare. Se la nota non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+        uncovered: (amount: string) =>
+            `${amount} del rimborso non ha nota di credito, e sulla fattura o sulla registrazione di vendita di questo ordine non resta nulla da accreditare.`,
+        refused: (amount: string) =>
+            `${amount} del rimborso non ha nota di credito, e sulla fattura o sulla registrazione di vendita di questo ordine non resta nulla, quindi l'app rifiuta un'altra nota di credito. Chiedi al commercialista come documentare il resto. Risolvi questo task quando hai finito.`,
+        listed: (notes: string) => `Emesse a mano: ${notes}.`,
+        question:
+            "L'acquirente ha avuto i soldi della nota emessa a mano anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+        questionEach:
+            "Per ogni nota emessa a mano: l'acquirente ha avuto il suo importo anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo; se non ha il pulsante Storna, chiedi al commercialista. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+        overRefunded:
+            'Il pagamento risulta rimborsato oltre il dovuto: controllalo nella pagina dei pagamenti.',
+        lateDay: '02/10/2026'
+    }
+};
+
+/** Money as the sentences print it, in the loaded language. */
+const eur = (amount: string) => formatCurrency(amount, 'EUR');
+
+/** A note of a double credit, as its list prints it in one language. */
+const printed = (
+    words: (typeof WORDS)['en'],
+    { number, issuedAt, total, byHand }: typeof HAND
+): string =>
+    (byHand ? words.byHandNote : words.refundNote)(number, formatDate(issuedAt), eur(total));
+
+/** The body and the unit sentence every double credit opens with. */
+const opening = (words: (typeof WORDS)['en'], notes: (typeof HAND)[]) => [
+    words.body(notes.map((note) => printed(words, note)).join('; ')),
+    words.units('Blue mug', 2, 1)
+];
+
+/** A double credit over these notes, with the refund's uncovered part when there is one. */
+const twice = (
+    notes: (typeof HAND)[],
+    over: Partial<Extract<TaskReview, { reason: 'credited_twice' }>['params']> = {}
+) =>
+    say({
+        reason: 'credited_twice',
+        params: {
+            currency: 'EUR',
+            notes,
+            units: [{ title: 'Blue mug', credited: 2, back: 1 }],
+            ...over
+        }
+    });
+
+/** A short credit note: 10.00 EUR uncovered, with these notes by hand. */
+const short = (
+    byHandNotes: { number: string; total: string; reversible: boolean }[],
+    overRefunded = false
+) =>
+    say({
+        reason: 'credit_note_short',
+        params: {
+            asked: '30.00',
+            credited: '20.00',
+            uncovered: '10.00',
+            currency: 'EUR',
+            overRefunded,
+            byHandNotes
+        }
+    });
+
+/** The notes by hand, as a short credit note lists them in one language. */
+const listed = (words: (typeof WORDS)['en'], ...notes: (typeof HAND)[]) =>
+    words.listed(notes.map(({ number, total }) => `${number} (${eur(total)})`).join('; '));
+
+describe.each(['en', 'it'] as const)('the credit to-dos in %s', (locale) => {
+    const words = WORDS[locale];
+
+    beforeEach(() => loadLocale(locale));
+
+    it('dates a note in the browser zone, as the order page does', () => {
+        const RealDateTimeFormat = Intl.DateTimeFormat;
+        vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locales, options) {
+            return new RealDateTimeFormat(locales, { timeZone: 'Europe/Rome', ...options });
+        });
+        const late = { ...HAND, issuedAt: '2026-10-01T22:30:00.000Z' };
+
+        expect(twice([late, REFUND])).toContain(
+            words.byHandNote(late.number, words.lateDay, eur(late.total))
+        );
+    });
+
+    it('says to reverse when the refund is covered and every note by hand can be reversed', () => {
+        expect(twice([HAND, REFUND])).toBe(
+            [...opening(words, [HAND, REFUND]), words.reverse].join(' ')
+        );
+    });
+
+    it('sends to the accountant when the refund is covered and a note by hand cannot be reversed', () => {
+        const notes = [HAND, HAND_FIXED, REFUND];
+
+        expect(twice(notes)).toBe([...opening(words, notes), words.accountant].join(' '));
+    });
+
+    it('asks about the one note by hand when part of the refund has no credit note', () => {
+        expect(twice([HAND, REFUND], { uncovered: '10.00' })).toBe(
+            [...opening(words, [HAND, REFUND]), words.uncovered(eur('10.00')), words.question].join(
+                ' '
+            )
+        );
+    });
+
+    it('asks about each note by hand when there are two, one of them not reversible', () => {
+        const notes = [HAND, HAND_FIXED, REFUND];
+
+        expect(twice(notes, { uncovered: '10.00' })).toBe(
+            [...opening(words, notes), words.uncovered(eur('10.00')), words.questionEach].join(' ')
+        );
+    });
+
+    it('says the app refuses another note when part is uncovered and none can be reversed', () => {
+        expect(twice([HAND_FIXED, REFUND], { uncovered: '10.00' })).toBe(
+            [...opening(words, [HAND_FIXED, REFUND]), words.refused(eur('10.00'))].join(' ')
+        );
+    });
+
+    it('prints one sentence per product, and none when the double credit names no units', () => {
+        const books = { title: 'Book', credited: 3, back: 2 };
+        const mug = { title: 'Blue mug', credited: 2, back: 1 };
+
+        expect(twice([HAND, REFUND], { units: [books, mug] })).toContain(
+            `${words.units('Book', 3, 2)} ${words.units('Blue mug', 2, 1)}`
+        );
+        expect(twice([HAND, REFUND], { units: [] })).toBe(
+            [
+                words.body([HAND, REFUND].map((note) => printed(words, note)).join('; ')),
+                words.reverse
+            ].join(' ')
+        );
+    });
+
+    it('names the one note by hand and asks about it', () => {
+        expect(short([HAND])).toBe(
+            [words.uncovered(eur('10.00')), listed(words, HAND), words.question].join(' ')
+        );
+    });
+
+    it('asks about each of two notes by hand, one of them not reversible', () => {
+        expect(short([HAND, HAND_FIXED])).toBe(
+            [
+                words.uncovered(eur('10.00')),
+                listed(words, HAND, HAND_FIXED),
+                words.questionEach
+            ].join(' ')
+        );
+    });
+
+    it('puts the over-refund before the question', () => {
+        expect(short([HAND], true)).toBe(
+            [
+                words.uncovered(eur('10.00')),
+                listed(words, HAND),
+                words.overRefunded,
+                words.question
+            ].join(' ')
+        );
+    });
+
+    it.each([
+        ['no note was issued by hand', []],
+        ['no note by hand can be reversed', [HAND_FIXED]]
+    ])('says the app refuses another note when %s', (_case, byHandNotes) => {
+        expect(short(byHandNotes)).toBe(words.refused(eur('10.00')));
+        expect(short(byHandNotes, true)).toBe(
+            `${words.overRefunded} ${words.refused(eur('10.00'))}`
+        );
+    });
+});
+
+describe('the advice to issue a credit note', () => {
+    it('is never given for a short credit note, which the app would refuse', () => {
+        expect(say(EVERY_REVIEW.credit_note_short)).not.toContain('Issue a credit note');
+    });
+
+    it('stays for a canceled order, whose invoice still has room', () => {
+        expect(say(EVERY_REVIEW.canceled_without_refund)).toContain(
+            'Issue a credit note on the order page if one is owed.'
+        );
     });
 });
 

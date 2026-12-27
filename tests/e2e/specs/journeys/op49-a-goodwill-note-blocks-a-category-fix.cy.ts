@@ -10,7 +10,7 @@
  *
  * Demo only: the order is the seeded `order.paidInvoiced`, one invoiced unit.
  */
-import { eventually } from '../../../support/e2e/steps';
+import { eventually, giveGoodwill } from '../../../support/e2e/steps';
 
 /** The goodwill amount, the same each time it is given. */
 const GOODWILL = '1.00';
@@ -39,20 +39,6 @@ const blockedReviews = (): Cypress.Chainable<{ items: TaskLike[] } | null> =>
     });
 
 /**
- * Issues a goodwill note through the dialog.
- *
- * @param reason - the reason written on it
- */
-const giveGoodwill = (reason: string): void => {
-    cy.get('[data-test=order-issue-credit-note]').click();
-    cy.get('[data-test=credit-note-mode-goodwill] input').check({ force: true });
-    cy.get('[data-test=credit-note-goodwill-amount] input').type(GOODWILL);
-    cy.get('[data-test=credit-note-reason] textarea').type(reason);
-    cy.get('[data-test=credit-note-submit]').click();
-    cy.contains('Credit note issued.').should('exist');
-};
-
-/**
  * Presses "Fix a line's VAT category" for the order's one line, to zero-rated.
  *
  * @param title - the line's product title
@@ -78,7 +64,7 @@ describe('OP49 · A goodwill note blocks a category fix', () => {
             cy.loginAs('admin');
             cy.visit(`/en/orders/${orderId}`);
             cy.get('[data-test=order-document-row]').should('have.length', 1);
-            giveGoodwill('The parcel was late.');
+            giveGoodwill(GOODWILL, 'The parcel was late.');
             cy.get('[data-test=order-document-row]').should('have.length', 2);
 
             cy.step('fixing the line to zero-rated is refused: the dialog says what to do first');
@@ -117,7 +103,7 @@ describe('OP49 · A goodwill note blocks a category fix', () => {
                 cy.get('[data-test=order-document-row]').should('have.length', 5);
 
                 cy.step('the goodwill note is given again, on the new invoice: six documents');
-                giveGoodwill('The parcel was late, again.');
+                giveGoodwill(GOODWILL, 'The parcel was late, again.');
                 cy.get('[data-test=order-document-row]').should('have.length', 6);
             });
 
