@@ -12,25 +12,17 @@ info:
     Designed for multi-project, multi-language use (client/server stubs, DTOs, SDKs).
 
     Language: every endpoint honours `Accept-Language` (q-weights and region tags
-    included). One language is picked per request, from the languages switched on in
-    `GET /locales` (and, for that staff preview, the draft asked for), and it selects the language of user-facing copy and of translated entity
+    included). One language is picked per request, from the languages the deployment switches on,
+    and it selects the language of user-facing copy and of translated entity
     fields (a record's `title`, `description`) — `errors[].message` — never the response shape, the status code, or a machine-readable field such
     as `errors[].code`. A message the API has no wording for in that language falls back to
     the default language, one message at a time. An unknown or switched-off language falls
     back instead of erroring; `Content-Language` states the language picked, the audience the
     answer is written for (RFC 9110 section 8.5), and `Vary: Accept-Language` is set with it.
-    Exception: a read whose answer carries no words in any language (`GET /config`, the `/locales`
-    reads, and any module's read that says so on its own route) is
-    the same for every caller. Its success sets neither header, and a shared cache keeps one
-    copy; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the
-    language of the path in `Content-Language`. A refusal on those routes is still translated,
-    so it carries both.
-    One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose
-    FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of
-    translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That
-    answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the
-    server never stores it. Anyone else asking for a draft gets the normal pick.
-    `GET /locales` lists what a deployment offers.
+    Exception: a read whose answer carries no words in any language (`GET /config`, and any
+    module's read that says so on its own route) is the same for every caller. Its success sets
+    neither header, and a shared cache keeps one copy. A refusal on those routes is still
+    translated, so it carries both.
 
     Successes: a 2xx answers the resource itself, with no wrapper. A list is an object, never a
     top-level array: `{ items, meta }` when paged (`meta` is `PaginationMeta`), or a named key
@@ -64,10 +56,10 @@ tags:
     description: Public system endpoints (ping, liveness).
   - name: Auth
     x-family: Core
-    description: Sign up, log in, refresh and end a session, and recover or verify an account by email.
+    description: "Sign up, log in, refresh and end a session, and recover or verify an account by email. The bearer credential is an access JWT (`jwt` mode) or an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`)."
   - name: Account
     x-family: Core
-    description: The signed-in user's own account - profile, credentials, two-factor, data export and deletion.
+    description: The signed-in user's own account - profile, credentials, two-factor, data export and deletion. Re-authenticate at `POST /account/reauth` (`REAUTH_REQUIRED`). Enrol an authenticator at `POST /account/2fa/methods/totp/setup` (`SECOND_FACTOR_ENROLLMENT_REQUIRED`). Its wrong-code budget is the 2FA lock (`RATE_LIMITED`). Mails it sends on request spend a per-mailbox budget (`RATE_LIMITED`).
   - name: Antibot
     x-family: Core
     description: The human-check challenge a protected form asks for before it submits.
@@ -91,7 +83,7 @@ tags:
     description: The frozen invoice, credit-note and debit-note PDFs — issued at payment, at refund and when staff reverse a credit note, never before.
   - name: Locales
     x-family: Core
-    description: Supported languages, and the translations a deployment serves for its API messages, client screens and entities.
+    description: "Supported languages, and the translations a deployment serves for its API messages, client screens and entities. `GET /locales` lists what a deployment offers. The `/locales` reads carry no words in any language, so they are the same for every caller; the two dictionary reads (`/locales/{locale}/messages` and `/dictionary`) name the language of the path in `Content-Language`. One exception, for staff: a caller allowed to read draft languages (`readAll:Locale`) whose FIRST `Accept-Language` choice is a switched-off language is answered in it by every read of translated content (the note read, and any module's read that translates its rows): draft text where it exists, the live chain field by field where it does not. That answer says `Content-Language: <draft tag>` and `Cache-Control: private, no-store`, and the server never stores it. Anyone else asking for a draft gets the normal pick. A note's other languages are written through `/locales/translations/note/{id}`."
   - name: Notes
     x-family: Core
     description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
@@ -100,7 +92,7 @@ tags:
     description: The signed-in user's in-app notifications, their own and the site's work notices for staff.
   - name: Observability
     x-family: Core
-    description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role.
+    description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role. Open live streams are capped per account (`RATE_LIMITED`).
   - name: Orders
     x-family: Buying
     description: Placing, reading and managing orders and their lifecycle.
@@ -628,7 +620,7 @@ paths:
       tags:
         - Account
       summary: Request an email change
-      description: Starts a change of the account's sign-in and recovery address. The new address is held as `pendingEmail` until `POST /account/email-change/confirm` proves it, and a notice carrying a 7-day one-time undo link (`POST /account/email-change/undo`) is sent to the OLD address the moment the change is requested. A different address while one is already pending replaces it, revokes the earlier link and mails both addresses again. Needs a fresh session, always; an account with a second factor armed also needs an `otp` proof in it (`401 REAUTH_REQUIRED` with `details.methods`). Answers 409 `EMAIL_ALREADY_CURRENT` for the address the account already has and `EMAIL_CHANGE_ALREADY_PENDING` for the one already pending (nothing is mailed; `POST /account/email-change/resend` mails it again), and 409 `EMAIL_ALREADY_USED` when another account holds it. Answers 429 `EMAIL_CHANGE_TOO_SOON` inside the minute after the previous request. Cancel a pending change with `DELETE /account/email-change`.
+      description: Starts a change of the account's sign-in and recovery address. The new address is held as `pendingEmail` until `POST /account/email-change/confirm` proves it, and a notice is sent to the OLD address the moment the change is requested. An address that was proven gets a 7-day one-time undo link in it (`POST /account/email-change/undo`); an unproven one gets no link. A change still waiting when its undo link ends has ended with it. A different address while one is already pending replaces it, revokes the earlier link and mails both addresses again. Needs a fresh session, always; an account with a second factor armed also needs an `otp` proof in it (`401 REAUTH_REQUIRED` with `details.methods`). Answers 409 `EMAIL_ALREADY_CURRENT` for the address the account already has and `EMAIL_CHANGE_ALREADY_PENDING` for the one already pending (nothing is mailed; `POST /account/email-change/resend` mails it again), and 409 `EMAIL_ALREADY_USED` when another account holds it, or keeps it reserved for its own undo link. After a confirmed change, while that change's undo link lives, a further change answers 409 `EMAIL_CHANGE_FROZEN` with the date it ends; the link is in the old inbox. Answers 429 `EMAIL_CHANGE_TOO_SOON` inside the minute after the previous request. Cancel a pending change with `DELETE /account/email-change`.
       operationId: requestEmailChange
       x-error-codes:
         "401":
@@ -637,6 +629,7 @@ paths:
           - EMAIL_ALREADY_CURRENT
           - EMAIL_ALREADY_USED
           - EMAIL_CHANGE_ALREADY_PENDING
+          - EMAIL_CHANGE_FROZEN
         "429":
           - EMAIL_CHANGE_TOO_SOON
       security:
@@ -1788,7 +1781,7 @@ paths:
       tags:
         - Auth
       summary: Confirm a pending email change
-      description: Completes the email-change flow started by `POST /account/email-change`. Validates the one-time `email-change` token sent to the NEW address and, if valid, swaps `pendingEmail` into `email`, marks the account verified, and revokes every refresh token — the same treatment `POST /account/password` gives a password change, since an email change is the stronger takeover primitive of the two. A `verify` token from the signup flow is refused here, and this token is refused by `/account/email-verification/confirm` — the two prove different things.
+      description: Completes the email-change flow started by `POST /account/email-change`. Validates the one-time `email-change` token sent to the NEW address and, if valid, swaps `pendingEmail` into `email`, marks the account verified, and revokes every refresh token — the same treatment `POST /account/password` gives a password change, since an email change is the stronger takeover primitive of the two. A `verify` token from the signup flow is refused here, and this token is refused by `/account/email-verification/confirm` — the two prove different things. Answers 409 when the new address was meanwhile taken, or reserved for another account's undo link; the link stays live.
       operationId: confirmEmailChange
       security: []
       requestBody:
@@ -1824,7 +1817,7 @@ paths:
       tags:
         - Auth
       summary: Undo an email change
-      description: Reverts an email change from the one-time link in the notice mailed to the OLD address when the change was requested. Valid for 7 days from that request, and untouched by a password change, so a person who reads mail weekly can still use it. While the change is only pending it is canceled; once the new address was confirmed the previous one is restored, and every session is ended (a refresh token cannot outlive the address it was issued under). Public, like `POST /account/email-change/confirm`, the token in the body is the credential. Answers 409 when the previous address was meanwhile claimed by another account.
+      description: Reverts an email change from the one-time link in the notice mailed to the OLD address when the change was requested. Valid for 7 days from that request, and untouched by a password change, so a person who reads mail weekly can still use it. While the change is only pending it is canceled; once the new address was confirmed the previous one is restored, and every session is ended (a refresh token cannot outlive the address it was issued under). The password is removed, every Google or GitHub sign-in is disconnected, an authenticator app armed since the change was asked for is removed with its backup codes (never on a staff account), and the restored address is mailed a link that sets a new password. Public, like `POST /account/email-change/confirm`, the token in the body is the credential. While the link lives the previous address is reserved, so 409 is only the rare leftover of an account that took it some other way.
       operationId: undoEmailChange
       security: []
       requestBody:
@@ -18398,24 +18391,24 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "A session credential: an access JWT (`jwt` mode), an opaque `ses_…` session id (`cookie` mode, for a client that asked for `transport: bearer`), or an `sk_…` API key (see `apiKeyAuth`) or a `pat_…` personal token (see `personalTokenAuth`). In `cookie` mode the `__Host-session` cookie authenticates the same routes without a header (see `cookieAuth`)."
-    apiKeyAuth:
-      type: http
-      scheme: bearer
-      description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
-    personalTokenAuth:
-      type: http
-      scheme: bearer
-      description: An opaque `pat_...` personal token, made by a person in their own account. It acts as that person, holding at most the rules it was made with and at most what the person holds at the moment of each call; it never counts as a fresh login.
+      description: A bearer credential of the module that signs a person in, when one is installed; that module's tags say which forms it takes.
     cookieAuth:
       type: apiKey
       in: cookie
       name: __Host-session
       description: The HttpOnly session cookie — the refresh token in `jwt` mode, the session id in `cookie` mode. In `jwt` mode only the two Server-Sent Events streams take it, because a browser `EventSource` cannot set an `Authorization` header. In `cookie` mode it authenticates every route a bearer does, and a state-changing request it authenticates is refused with 403 unless its `Origin` is an allowed frontend origin.
+    apiKeyAuth:
+      type: http
+      scheme: bearer
+      description: An opaque `sk_...` machine-to-machine credential, minted via `POST /api-keys`.
     metricsBearer:
       type: http
       scheme: bearer
       description: The static scrape credential Prometheus sends to `GET /observability/metrics`. Not a session token, not an `sk_...` key and not a `pat_...` token.
+    personalTokenAuth:
+      type: http
+      scheme: bearer
+      description: An opaque `pat_...` personal token, made by a person in their own account. It acts as that person, holding at most the rules it was made with and at most what the person holds at the moment of each call; it never counts as a fresh login.
   parameters:
     PageParam:
       name: page
@@ -18658,7 +18651,7 @@ components:
         type: string
     ContentLanguage:
       required: false
-      description: The language the answer was written in (RFC 9110 section 8.5), chosen from the caller's `Accept-Language` or its stored locale. Absent on an answer no locale was resolved for, and on the success of a language-neutral read (the root description says which); the two dictionary reads send the language of their path.
+      description: The language the answer was written in (RFC 9110 section 8.5), chosen from the caller's `Accept-Language` or its stored locale. Absent on an answer no locale was resolved for, and on the success of a language-neutral read (the root description says which).
       schema:
         type: string
     Vary:
@@ -18680,12 +18673,12 @@ components:
         type: string
     RateLimit:
       required: false
-      description: 'What is left of each budget in `RateLimit-Policy`, in the same order: `"global";r=97;t=41, "credentials-identity";r=9;t=880` is 97 and 9 requests left, resetting in 41 and 880 seconds. Back off before `r` reaches 0. Any response may carry it. Ignore it on a response served from a cache (`Age` > 0). On a `429`, the budget that refused is always listed with `r=0` and `t` equal to `Retry-After`, even one with no `RateLimit-Policy` item. It is never listed on a success.'
+      description: 'What is left of each budget in `RateLimit-Policy`, in the same order: `"global";a=97;w=41, "credentials-identity";a=9;w=880` is 97 and 9 requests left, resetting in 41 and 880 seconds. Back off before `a` reaches 0. Any response may carry it. Ignore it on a response served from a cache (`Age` > 0). On a `429`, the budget that refused is always listed with `a=0` and `w` equal to `Retry-After`, even one with no `RateLimit-Policy` item, which only a `429` lists.'
       schema:
         type: string
     Retry-After:
       required: false
-      description: "How long to wait before trying again, in whole seconds (RFC 9110 §10.2.3). A `429` always carries it: the seconds (at least 1) until the refusal that answered ends (a budget's window, a cooldown, the 2FA lock); the same number is in the error's `details.retryAfter`. A `503` carries a rough hint."
+      description: "How long to wait before trying again, in whole seconds (RFC 9110 §10.2.3). A `429` always carries it: the seconds (at least 1) until the refusal that answered ends (a budget's window, a cooldown, a lock); the same number is in the error's `details.retryAfter`. A `503` carries a rough hint."
       schema:
         type: integer
         minimum: 1
@@ -18941,7 +18934,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     TooManyRequests:
-      description: The caller has spent a rate-limit budget, or hit a cooldown or the 2FA lock, and must wait. The wait is in `Retry-After` and in the error's `details.retryAfter` (the same seconds). A budget that refused is also named in `details.policy` and listed in `RateLimit` with `r=0`.
+      description: The caller has spent a rate-limit budget, or hit a cooldown or a lock, and must wait. The wait is in `Retry-After` and in the error's `details.retryAfter` (the same seconds). A budget that refused is also named in `details.policy` and listed in `RateLimit` with `a=0`.
       headers:
         Cache-Control:
           $ref: "#/components/headers/CacheControlNoStore"
@@ -19314,7 +19307,7 @@ components:
       type: string
       maxLength: 35
       format: bcp47
-      description: BCP 47 language tag, e.g. `en` or `pt-BR`. Any casing is accepted and compared case-blind; the API stores and returns the canonical spelling (`pt-BR`, `zh-Hant-TW`). Which tags a deployment actually supports is a runtime fact, not a contract one — ask `GET /locales`.
+      description: "BCP 47 language tag, e.g. `en` or `pt-BR`. Any casing is accepted and compared case-blind; the API stores and returns the canonical spelling (`pt-BR`, `zh-Hant-TW`). Which tags a deployment actually supports is a runtime fact, not a contract one: a module that manages languages lists them (its tag says where)."
       pattern: ^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$
       example: it
     CountryCode:
@@ -26399,7 +26392,7 @@ components:
           $ref: "#/components/schemas/Id"
         title:
           type: string
-          description: The title in the request's language, falling back to the stored default-language one. Other languages are written through `/locales/translations/note/{id}`; the default language is this title itself.
+          description: The title in the request's language, falling back to the stored default-language one. The default language is this title itself.
         body:
           type: string
         status:
@@ -33531,13 +33524,16 @@ x-error-codes:
     description: The requested address is the one the account already has, so there is nothing to change.
   EMAIL_ALREADY_USED:
     status: 409
-    description: Another account already holds this email address — on signup, or on an email change.
+    description: Another account already holds this email address, or it is reserved while an email change can still be undone.
   EMAIL_ALREADY_VERIFIED:
     status: 409
     description: The account's email address is verified already, so there is nothing to resend.
   EMAIL_CHANGE_ALREADY_PENDING:
     status: 409
     description: This address is already the pending one, and its link is on the way — `POST /account/email-change/resend` mails it again.
+  EMAIL_CHANGE_FROZEN:
+    status: 409
+    description: The address was changed and its undo link is still live, so it cannot be changed again until that link ends.
   EMAIL_CHANGE_TOO_SOON:
     status: 429
     description: An email change was already requested for this account in the last minute — carries `details.retryAfter`.
@@ -33789,10 +33785,10 @@ x-error-codes:
   RATE_LIMITED:
     scope: app
     status: 429
-    description: "The caller spent a rate-limit budget: a request limiter, a mailbox's send budget, an account's wrong-code budget (the 2FA lock), or an account's cap on open live streams. Carries `Retry-After`, and `details.retryAfter` with the same seconds; `details.policy` names the budget when there is one."
+    description: "The caller spent a rate-limit budget: a request limiter, or a budget an installed module declares (its tag says which). Carries `Retry-After`, and `details.retryAfter` with the same seconds; `details.policy` names the budget when there is one."
   REAUTH_REQUIRED:
     status: 401
-    description: "This action requires a session fresher than the caller's current one — see `POST /account/reauth`. `details.maxAge` is the freshness asked for; `details.methods`, when present, lists what the re-authentication must also prove (`otp`: a code from an armed second factor)."
+    description: "This action requires a session fresher than the caller's current one — re-authenticate through the installed sign-in module (its tag names the route). `details.maxAge` is the freshness asked for; `details.methods`, when present, lists what the re-authentication must also prove (`otp`: a code from an armed second factor)."
   REORDER_UNAVAILABLE:
     status: 409
     description: "The past order named for reorder has no line left to add: every one was removed from the catalogue. An order with lines merely off sale answers 200, by the merge rule."
@@ -33855,7 +33851,7 @@ x-error-codes:
     description: "The caller holds the permission this route requires, but the change needs `assign:Role`, which they do not hold: it would hand out a staff role, or it would change an account that holds one. Staff without it change customers only, and a role they may not give is refused here before any role name is judged. The caller's own account is judged like any other, and an API key never acts on the account that minted it."
   SECOND_FACTOR_ENROLLMENT_REQUIRED:
     status: 403
-    description: The caller's staff role grants nothing until an authenticator app is armed, and this action needs it. Enrol at `POST /account/2fa/methods/totp/setup`; the account keeps its customer powers meanwhile.
+    description: The caller's staff role grants nothing until an authenticator app is armed, and this action needs it. Enrol through the installed sign-in module (its tag names the route); the account keeps its customer powers meanwhile.
   SERVICE_UNAVAILABLE:
     scope: app
     status: 503
