@@ -89,7 +89,7 @@ tags:
     description: The note module - the small, complete domain to copy when starting a new one, and the anchor of the core tests. It stays standalone, so it depends on no module and no module depends on it.
   - name: Notifications
     x-family: Core
-    description: The signed-in user's in-app notifications, their own and the site's work notices for staff.
+    description: The signed-in user's in-app notifications, their own and the site's work notices for staff. An account's open live streams are capped, these and the observability ones together (`RATE_LIMITED`).
   - name: Observability
     x-family: Core
     description: Operational observability endpoints (metrics, health, audit, events). Protected endpoints require admin role. Open live streams are capped per account (`RATE_LIMITED`).
@@ -6375,7 +6375,7 @@ paths:
       tags:
         - Invoicing
       summary: Fix one line's VAT category (staff)
-      description: "The staff tool for a line the payment day left unresolved (`tax_category_review`): cancels the live invoice and issues a new one in which the named line is at 0 % under the picked category, its gross kept and net and VAT split again; the order's line and VAT summary follow in the same step, so the order and the invoice never disagree. For `E` a reason key in force on the invoice's day is required. `E` and its reason are for holders of `read:TaxRule` only. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same invoice and issues no second correction. Refused with a 409 when a credit note (or an earlier reissue's adjustment line) put an amount with no product on the line's VAT row: the message names the documents and the steps, and a to-do tells the staff."
+      description: "The staff tool for a line the payment day left unresolved (`tax_category_review`): cancels the live invoice and issues a new one in which the named line is at 0 % under the picked category, its gross kept and net and VAT split again; the order's line and VAT summary follow in the same step, so the order and the invoice never disagree. For `E` a reason key in force on the invoice's day is required. `E` and its reason are for holders of `read:TaxRule` only. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same invoice and issues no second correction. Refused with a 409 when a credit note (or an earlier reissue's adjustment line) put an amount with no product on the line's VAT row: the message names the documents and gives the steps, or, when staff cannot reverse one of them, sends staff to the accountant; a to-do tells the staff."
       operationId: fixOrderLineCategory
       x-error-codes:
         "401":
@@ -14592,7 +14592,7 @@ paths:
       tags:
         - Stats
       summary: Stamp duty by quarter (staff)
-      description: "The stamp duty frozen on the year's invoices, credit notes and debit notes, four quarters of the shop's calendar. Each quarter has two figures: \"via SdI\", the stamps of documents the e-invoice network accepted (what the tax agency asks the shop to pay each quarter), and \"frozen, not sent\", every other frozen stamp (unsent, pending or rejected documents). A stamp is never part of the buyer's total. Credit notes count with a minus. Needs `read:Stats`. Never cached."
+      description: "The stamp duty frozen on the year's invoices, credit notes and debit notes, four quarters of the shop's calendar. Each quarter has two figures: \"via SdI\", the stamps of documents the e-invoice network accepted (what the tax agency asks the shop to pay each quarter), and \"frozen, not sent\", every other frozen stamp (unsent, pending or rejected documents). A stamp is never part of the buyer's total. Needs `read:Stats`. Never cached."
       operationId: getStampDutyStats
       security:
         - bearerAuth:
