@@ -572,7 +572,12 @@ describe('a refused VAT category fix', () => {
         expect(text).toContain(
             `"Blue mug" on invoice 2026/10 could not be moved to Z: an amount with no product sits on its ${formatPercent(0.22)} VAT row and would stay at the old VAT. In the way: ${goodwillBlocker()}.`
         );
+        expect(text).toContain(
+            'If the whole payment was refunded since, reverse nothing and resolve this. Otherwise, on the order page, in this order: 1. Reverse each credit note named here.'
+        );
         expect(text).toContain('3. Issue each one again for its full amount');
+        // The closing sentence stays last.
+        expect(text).toMatch(/the order page says when it ended\. Resolve this when done\.$/);
         expect(text).not.toContain('Ask your accountant');
     });
 
@@ -587,7 +592,9 @@ describe('a refused VAT category fix', () => {
         expect(text).toContain(
             `In the way: ${goodwillBlocker()}; credit note CN-2, ${formatCurrency('12.00', 'EUR')} in all, ${formatCurrency('3.00', 'EUR')} of it on this row.`
         );
-        expect(text).toContain('Ask your accountant before you reverse anything');
+        expect(text).toContain(
+            'Ask your accountant before you reverse anything, also where the order page offers Reverse: this fix has no steps for all of these. A repair made outside the app changes nothing here: the fix stays refused, because the app cannot record it. Resolve this when the accountant is done.'
+        );
         expect(text).not.toContain('in this order');
     });
 
@@ -609,6 +616,27 @@ describe('a refused VAT category fix', () => {
         );
         expect(text).toContain('Ask your accountant');
         expect(text).not.toContain('in this order');
+    });
+});
+
+describe('a refused VAT category fix in Italian', () => {
+    beforeEach(() => loadLocale('it'));
+
+    it('puts the whole-payment sentence before the steps, and the closing one last', () => {
+        const text = refused({ notes: [GOODWILL_NOTE] });
+
+        expect(text).toContain(
+            "Se intanto è stato rimborsato tutto il pagamento, non stornare nulla e risolvi questo task. Altrimenti, nella pagina dell'ordine, in quest'ordine: 1. Storna ogni nota di credito indicata qui."
+        );
+        expect(text).toMatch(/Risolvi questo task quando hai finito\.$/);
+    });
+
+    it('sends staff to the accountant also where Reverse is offered', () => {
+        const text = refused({ notes: [], adjustment: '-1.22' });
+
+        expect(text).toContain(
+            "Chiedi al commercialista prima di stornare qualsiasi documento, anche dove la pagina dell'ordine offre Storna: la correzione non ha passaggi per tutti questi. Una sistemazione fatta fuori dall'app qui non cambia nulla: la correzione resta rifiutata, perché l'app non può registrarla. Risolvi questo task quando il commercialista ha finito."
+        );
     });
 });
 
@@ -642,7 +670,7 @@ const WORDS = {
         units: (title: string, credited: number, back: number) =>
             `"${title}": credited ${credited}, came back or were cancelled before shipping ${back}.`,
         reverse:
-            'If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, press Reverse on that note, on the order page. If every note is right, reverse nothing. If you did not issue a note, ask who did; if you are still not sure, ask your accountant. Resolve this when done.',
+            'If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, press Reverse on that note, on the order page, and follow the window. If every note is right, reverse nothing. If you did not issue a note, ask who did; if you are still not sure, ask your accountant. Resolve this when done.',
         accountant:
             'If a refund paid for the same thing as a note issued by hand, and the buyer did not also get that money another way, such as cash or a card dispute you lost, one credit is too many, and the app cannot repair all of this. If every note is right, there is nothing to repair. If you did not issue the note, ask who did, then ask your accountant. Resolve this when done.',
         uncovered: (amount: string) =>
@@ -651,9 +679,9 @@ const WORDS = {
             `${amount} of the refund has no credit note, and this order's invoice or sale record has nothing left, so the app refuses another credit note. Ask your accountant how the rest is documented. Resolve this when done.`,
         listed: (notes: string) => `Issued by hand: ${notes}.`,
         question:
-            'Did the buyer also get the money of the note issued by hand another way, such as cash or a card dispute you lost? If not, press Reverse on that note, on the order page, then ask your accountant how much to issue again. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
+            'Did the buyer also get the money of the note issued by hand another way, such as cash or a card dispute you lost? If not, press Reverse on that note, on the order page, and follow the window; if it has no Reverse button, ask your accountant. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
         questionEach:
-            'For each note issued by hand: did the buyer also get its money another way, such as cash or a card dispute you lost? If not, press Reverse on it, on the order page, then ask your accountant how much to issue again; if it has no Reverse button, ask your accountant. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
+            'For each note issued by hand: did the buyer also get its money another way, such as cash or a card dispute you lost? If not, press Reverse on it, on the order page, and follow the window; if it has no Reverse button, ask your accountant. If yes, or if you are not sure: if you did not issue it, ask who did, then ask your accountant. Resolve this when done.',
         overRefunded: 'The payment is over-refunded: see it on the payments page.',
         /** 22:30 UTC on 1 October, as a browser in Rome dates it. */
         lateDay: '10/2/2026'
@@ -667,7 +695,7 @@ const WORDS = {
         units: (title: string, credited: number, back: number) =>
             `"${title}": accreditati ${credited}, rientrati o annullati prima della spedizione ${back}.`,
         reverse:
-            "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, premi Storna su quella nota, nella pagina dell'ordine. Se tutte le note sono giuste, non stornare nulla. Se una nota non l'hai emessa tu, chiedi a chi l'ha emessa; se hai ancora dubbi, chiedi al commercialista. Risolvi questo task quando hai finito.",
+            "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, premi Storna su quella nota, nella pagina dell'ordine, e segui la finestra. Se tutte le note sono giuste, non stornare nulla. Se una nota non l'hai emessa tu, chiedi a chi l'ha emessa; se hai ancora dubbi, chiedi al commercialista. Risolvi questo task quando hai finito.",
         accountant:
             "Se un rimborso era per la stessa cosa di una nota emessa a mano, e l'acquirente non ha avuto quei soldi anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca, un accredito è di troppo, e l'app non può sistemare tutto. Se tutte le note sono giuste, non c'è nulla da sistemare. Se la nota non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
         uncovered: (amount: string) =>
@@ -676,9 +704,9 @@ const WORDS = {
             `${amount} del rimborso non ha nota di credito, e sulla fattura o sulla registrazione di vendita di questo ordine non resta nulla, quindi l'app rifiuta un'altra nota di credito. Chiedi al commercialista come documentare il resto. Risolvi questo task quando hai finito.`,
         listed: (notes: string) => `Emesse a mano: ${notes}.`,
         question:
-            "L'acquirente ha avuto i soldi della nota emessa a mano anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+            "L'acquirente ha avuto i soldi della nota emessa a mano anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, e segui la finestra; se non ha il pulsante Storna, chiedi al commercialista. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
         questionEach:
-            "Per ogni nota emessa a mano: l'acquirente ha avuto il suo importo anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, poi chiedi al commercialista quanto emettere di nuovo; se non ha il pulsante Storna, chiedi al commercialista. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
+            "Per ogni nota emessa a mano: l'acquirente ha avuto il suo importo anche in un altro modo, per esempio in contanti o con una contestazione persa con la banca? Se no, premi Storna su quella nota, nella pagina dell'ordine, e segui la finestra; se non ha il pulsante Storna, chiedi al commercialista. Se sì, o se hai dubbi: se non l'hai emessa tu, chiedi a chi l'ha emessa, poi chiedi al commercialista. Risolvi questo task quando hai finito.",
         overRefunded:
             'Il pagamento risulta rimborsato oltre il dovuto: controllalo nella pagina dei pagamenti.',
         lateDay: '02/10/2026'

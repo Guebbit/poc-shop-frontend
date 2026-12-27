@@ -20,19 +20,18 @@ export default {
  */
 import { fieldErrorProps } from '@/ui/vuetify/field-error.ts';
 import { DIALOG_MAX_WIDTH } from '@/ui/organisms/dialog-width.ts';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import type { ComponentPublicInstance } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useNotificationsStore, useStructureFormValidation } from '@guebbit/vue-toolkit';
 import DialogShell from '@/ui/organisms/DialogShell.vue';
 import InlineErrorAlert from '@/ui/molecules/InlineErrorAlert.vue';
-import { refocusIfLost } from '@/ui/composables/use-refocus.ts';
 import { useBlockingError } from '@/infrastructure/utils/use-blocking-error.ts';
-import { formatCurrency, formatDate } from '@/infrastructure/utils/formatters.ts';
 import { useObservabilityStore } from '@/infrastructure/observability/store.ts';
 import { GoodwillVatWarning } from '@/modules/payments';
 import { useOrdersStore } from '../store.ts';
 import { creditNoteFormSchema } from '../schemas.ts';
+import { useDocumentWindow } from '../composables/use-document-window.ts';
+import { earlierNotesOf, earlierNoteText } from '../earlier-notes.ts';
 import type { OrderDocument } from '@types';
 
 /**
@@ -95,93 +94,33 @@ const {
 } = useBlockingError();
 
 /**
- * Says the earlier notes could not be read.
- */
-const readError = ref<string>();
-
-/**
- * The notes that count as already credited: not reversed, and not an invoice correction.
- *
- * @param rows - The order's documents, oldest first.
- * @returns The credit notes and records among them.
- */
-const earlierNotesOf = (rows: OrderDocument[]) =>
-    rows.filter(
-        ({ kind, reversed, reason }) =>
-            (kind === 'credit_note' || kind === 'credit_record') &&
-            !reversed &&
-            reason !== 'correction'
-    );
-
-/**
  * The list on screen. It starts from the page's documents; from then on only this window's reads
  * change it.
  */
 const earlierNotes = ref<OrderDocument[]>([]);
 
-/**
- * How many reads are on their way: the button waits for every one.
- */
-const pendingReads = ref(0);
+const { readError, pendingReads, submitButton, readDocuments, startPress, isLive, refocusAfter } =
+    useDocumentWindow(open, 'credit-note-dialog.read-failed');
 
 /**
- * The number of the latest read started: an older one answering late writes nothing.
- */
-let latestRead = 0;
-
-/**
- * The press still wanted. Dropped when the window closes, so what that press started stops.
- */
-let livePress: symbol | undefined;
-
-/**
- * The window's button, where focus goes back after a press that left the window open.
- */
-const submitButton = ref<ComponentPublicInstance>();
-
-/**
- * Reads the order's earlier notes again. A failure leaves the list as it was and says so.
+ * Reads the order's earlier notes again, and lists them.
  *
  * @returns The notes just read, or `undefined` when the read failed.
  */
-const readEarlierNotes = (): Promise<OrderDocument[] | undefined> => {
-    const read = ++latestRead;
-    pendingReads.value += 1;
-    return ordersStore
-        .fetchDocuments(orderId)
-        .then((rows) => {
-            const fresh = earlierNotesOf(rows);
-            if (read === latestRead) earlierNotes.value = fresh;
-            return fresh;
-        })
-        .catch((error: unknown) => {
-            useObservabilityStore().captureException(error);
-            if (read === latestRead) readError.value = t('credit-note-dialog.read-failed');
-            return undefined;
-        })
-        .finally(() => {
-            pendingReads.value -= 1;
-        });
-};
+const readEarlierNotes = () =>
+    readDocuments(orderId, (rows) => {
+        earlierNotes.value = earlierNotesOf(rows);
+    }).then((rows) => rows && earlierNotesOf(rows));
 
 /**
- * Starts blank each time the dialog opens, and reads the earlier notes again. Closing it drops the
- * press.
+ * Starts blank each time the dialog opens, and reads the earlier notes again.
  */
 watch(open, (isOpen) => {
-    if (!isOpen) {
-        livePress = undefined;
-        return;
-    }
+    if (!isOpen) return;
     setForm({ mode: 'goods', reason: '', goodwillAmount: '', quantities: {} });
     clearSubmitError();
-    readError.value = undefined;
     earlierNotes.value = earlierNotesOf(documents);
     return readEarlierNotes();
-});
-
-onBeforeUnmount(() => {
-    livePress = undefined;
 });
 
 /**
@@ -196,22 +135,7 @@ const modeItems = computed(() => [
  * The listed notes, one sentence each.
  */
 const earlierNoteRows = computed(() =>
-    earlierNotes.value.map((note) => ({
-        id: note.id,
-        text: t('credit-note-dialog.earlier-note', {
-            kind: t(`order-documents.kind-${note.kind}`),
-            number: note.number,
-            date: formatDate(note.issuedAt),
-            amount: formatCurrency(note.grandTotal, note.currency),
-            source: t(`credit-note-dialog.source-${note.reason}`),
-            goods:
-                (note.goods ?? [])
-                    .map(({ units, title }) =>
-                        t('credit-note-dialog.earlier-note-goods', { units, title })
-                    )
-                    .join(', ') || t('credit-note-dialog.earlier-note-no-goods')
-        })
-    }))
+    earlierNotes.value.map((note) => ({ id: note.id, text: earlierNoteText(note, t) }))
 );
 
 /**
@@ -235,7 +159,7 @@ const quantityHint = (line: { productId: string; quantity: number }) => {
  * goodwill amount. A note that is new since the list on screen stops the press.
  */
 const submitForm = () => {
-    const press = Symbol('press');
+    let press: symbol | undefined;
     return handleSubmit((values) => {
         clearSubmitError();
         readError.value = undefined;
@@ -256,10 +180,10 @@ const submitForm = () => {
                       reason: values.reason,
                       goodwillAmount: values.goodwillAmount.replace(',', '.')
                   };
-        livePress = press;
+        press = startPress();
         const shown = new Set(earlierNotes.value.map(({ id }) => id));
         return readEarlierNotes().then((fresh) => {
-            if (!fresh || livePress !== press) return;
+            if (!fresh || !isLive(press)) return;
             const added = fresh.filter(({ id }) => !shown.has(id));
             if (added.length > 0) {
                 const notes = added
@@ -277,26 +201,19 @@ const submitForm = () => {
                 .issueCreditNote(target, body)
                 .then(() => {
                     addMessage(t('credit-note-dialog.success'));
-                    if (livePress === press) open.value = false;
+                    if (isLive(press)) open.value = false;
                     emit('issued');
                 })
                 .catch((error: unknown) => {
                     // A window closed meanwhile shows nothing, but the failure is still reported.
-                    if (livePress !== press) {
+                    if (!isLive(press)) {
                         useObservabilityStore().captureException(error);
                         return;
                     }
                     applyServerErrors(error, { onUnmapped: () => reportSubmitError(error) });
                 });
         });
-    }).finally(() =>
-        // After the update, so the button is live again. A window closed meanwhile takes no focus.
-        nextTick(() => {
-            if (livePress !== press) return;
-            // Narrowing cast: a Vuetify button's root element is the native `<button>`.
-            refocusIfLost(submitButton.value?.$el as HTMLElement | undefined);
-        })
-    );
+    }).finally(() => refocusAfter(press));
 };
 </script>
 
@@ -399,7 +316,7 @@ const submitForm = () => {
                     class="mt-2"
                     data-test="credit-note-read-error"
                 />
-                <div class="mt-4 flex justify-end gap-2">
+                <div class="mt-4 flex flex-wrap justify-end gap-2">
                     <v-btn variant="text" @click="open = false">{{ t('generic.cancel') }}</v-btn>
                     <v-btn
                         ref="submitButton"

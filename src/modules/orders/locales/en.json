@@ -427,7 +427,8 @@
         "sent-again": "Sent again.",
         "button-credit-note": "Issue credit note",
         "button-reverse": "Reverse",
-        "button-line-category": "Fix a line's VAT category"
+        "button-line-category": "Fix a line's VAT category",
+        "button-done": "Done"
     },
     "credit-note-dialog": {
         "title": "Issue a credit note",
@@ -470,7 +471,23 @@
             "button-submit": "Reverse credit record",
             "success": "The credit record was reversed."
         },
-        "read-first": "If a VAT category fix was refused, read its to-do before you reverse: it gives the steps, or tells you to ask your accountant first."
+        "read-first": "If a VAT category fix was refused, read its to-do before you reverse: it gives the steps, or tells you to ask your accountant first.",
+        "accountant-first": {
+            "lead": "Ask your accountant before you reverse:",
+            "moved_rate": "Part of a refund's note sits on another VAT rate, and reversing does not move it.",
+            "several_rates": "This sale has more than one VAT rate: the total will be right, the VAT may not.",
+            "bank_kept": "You lost a card dispute on this order.",
+            "other_notes": "Other notes issued by hand still stand on this order."
+        },
+        "duplicate": {
+            "units": "\"{title}\": credited {credited}, came back or were cancelled before shipping {back}.",
+            "stop": "If another \"{title}\" really came back, stop."
+        },
+        "issue-again-title": "After reversing {number}, issue again by hand:",
+        "issue-again": "As \"Returned goods\": {lines}.",
+        "issue-again-amount": "As \"Goodwill amount\": {amount}. Refunds took more than their notes show. If you also gave a separate goodwill on purpose, add its amount.",
+        "figures-changed": "The figures changed since you opened this window. Nothing was reversed: check them, then press again.",
+        "read-failed": "We could not read this order's documents. Nothing is reversed until we do: press the button again."
     },
     "line-category-dialog": {
         "title": "Fix a line's VAT category",

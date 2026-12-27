@@ -11,6 +11,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { ref } from 'vue';
 import CreditNoteDialog from '../components/CreditNoteDialog.vue';
 import OrderDocumentsPanel from '../components/OrderDocumentsPanel.vue';
+import ReverseCreditNoteDialog from '../components/ReverseCreditNoteDialog.vue';
 import { useOrdersStore } from '../store.ts';
 import { useProductsStore } from '@/modules/products';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -903,7 +904,8 @@ describe('reversing a credit note', () => {
                 .then(flushPromises)
                 .then(() => {
                     expect(store.reverseCreditNote).toHaveBeenCalledExactlyOnceWith('o1', 'cn1');
-                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                    // The page's read, the opening's, the press's, and the page's again.
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(4);
                 });
         });
     });
@@ -964,28 +966,34 @@ describe('reversing a credit note', () => {
                     answer = resolve;
                 })
             );
-            return wrapper
-                .get('[data-test=order-document-reverse]')
-                .trigger('click')
-                .then(flushPromises)
-                .then(() => wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click'))
-                .then(() =>
-                    wrapper
-                        .get('[data-test=reverse-credit-note-dialog]')
-                        .findAll('button')
-                        .find((button) => button.text() === 'Cancel')
-                        ?.trigger('click')
-                )
-                .then(flushPromises)
-                .then(() => {
-                    answer?.(DEBIT);
-                    return flushPromises();
-                })
-                .then(() => {
-                    expect(addMessage).toHaveBeenCalledExactlyOnceWith(
-                        'The credit record was reversed.'
-                    );
-                });
+            return (
+                wrapper
+                    .get('[data-test=order-document-reverse]')
+                    .trigger('click')
+                    .then(flushPromises)
+                    .then(() =>
+                        wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click')
+                    )
+                    // The read before sending answers; the send is still on its way.
+                    .then(flushPromises)
+                    .then(() =>
+                        wrapper
+                            .get('[data-test=reverse-credit-note-dialog]')
+                            .findAll('button')
+                            .find((button) => button.text() === 'Cancel')
+                            ?.trigger('click')
+                    )
+                    .then(flushPromises)
+                    .then(() => {
+                        answer?.(DEBIT);
+                        return flushPromises();
+                    })
+                    .then(() => {
+                        expect(addMessage).toHaveBeenCalledExactlyOnceWith(
+                            'The credit record was reversed.'
+                        );
+                    })
+            );
         });
     });
 
@@ -1031,6 +1039,699 @@ describe('reversing a credit note', () => {
     });
 });
 
+/** A goods note by hand that a refund credited too: Widget twice, one unit back. */
+const DUPLICATE: OrderDocument = {
+    ...HAND_RETURN,
+    reversible: true,
+    duplicate: { units: [{ productId: 'p1', title: 'Widget', credited: 2, back: 1 }] },
+    issueAgain: [{ title: 'Gadget', quantity: 1 }],
+    issueAgainAmount: '40.00',
+    accountantFirst: ['moved_rate', 'several_rates', 'bank_kept', 'other_notes']
+};
+
+/** The refund's own note for the same Widget. */
+const REFUND_WIDGET: OrderDocument = {
+    ...REFUND_NOTE,
+    id: 'cn7',
+    number: 'CN-7',
+    goods: [{ productId: 'p1', title: 'Widget', units: 1 }]
+};
+
+/** A goodwill note with nothing to say: no reason to ask anyone, nothing to issue again. */
+const PLAIN_GOODWILL: OrderDocument = {
+    ...GOODWILL,
+    issueAgain: [],
+    issueAgainAmount: '0.00',
+    accountantFirst: []
+};
+
+/**
+ * Opens the reverse window of the only reversible row.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once the window's read settled or is held.
+ */
+const openReverse = (wrapper: Panel) =>
+    wrapper.get('[data-test=order-document-reverse]').trigger('click').then(flushPromises);
+
+/**
+ * The window's words, each block on its own line, so an absent block is absent from the list.
+ *
+ * @param wrapper - The mounted panel.
+ * @returns One string per paragraph, heading and list item of the window.
+ */
+const windowLines = (wrapper: Panel) =>
+    wrapper
+        .get('[data-test=reverse-credit-note-dialog]')
+        .findAll('h2, h3, p, li')
+        .map((element) => element.text());
+
+/** What the window says about a duplicate with every reason, amount and goods, per language. */
+const FIGURES_WORDS = [
+    {
+        locale: 'en',
+        lines: [
+            'Ask your accountant before you reverse:',
+            "Part of a refund's note sits on another VAT rate, and reversing does not move it.",
+            'This sale has more than one VAT rate: the total will be right, the VAT may not.',
+            'You lost a card dispute on this order.',
+            'Other notes issued by hand still stand on this order.',
+            '"Widget": credited 2, came back or were cancelled before shipping 1.',
+            'Already credited on this order',
+            'Credit note CN-7, 3/5/2026, €15.00, by a refund: 1 × Widget',
+            'Credit note CN-3, 3/7/2026, €30.00, returned goods, by hand: 1 × Widget',
+            'If another "Widget" really came back, stop.',
+            'After reversing CN-3, issue again by hand:',
+            'As "Returned goods": 1 × Gadget.',
+            'As "Goodwill amount": €40.00. Refunds took more than their notes show. If you also gave a separate goodwill on purpose, add its amount.'
+        ]
+    },
+    {
+        locale: 'it',
+        lines: [
+            'Chiedi al commercialista prima di stornare:',
+            "Una parte della nota di un rimborso è su un'altra aliquota IVA, e lo storno non la sposta.",
+            "Questa vendita ha più di un'aliquota IVA: il totale sarà giusto, l'IVA forse no.",
+            'Su questo ordine hai perso una contestazione con la banca.',
+            'Su questo ordine restano altre note emesse a mano.',
+            '"Widget": accreditati 2, rientrati o annullati prima della spedizione 1.',
+            'Già accreditato su questo ordine',
+            'Nota di credito CN-7, 05/03/2026, 15,00\u00A0€, emessa da un rimborso: 1 × Widget',
+            'Nota di credito CN-3, 07/03/2026, 30,00\u00A0€, merce resa, emessa a mano: 1 × Widget',
+            'Se è tornato davvero un altro "Widget", fermati.',
+            'Dopo lo storno di CN-3, emetti di nuovo a mano:',
+            'Come "Merce resa": 1 × Gadget.',
+            'Come "Importo di cortesia": 40,00\u00A0€. I rimborsi hanno preso più di quanto mostrano le loro note. Se avevi dato apposta anche un altro importo di cortesia, aggiungilo.'
+        ]
+    }
+];
+
+describe('what the reverse window says about the figures', () => {
+    it.each(FIGURES_WORDS)(
+        'lists the accountant, the counts, the notes, stop and what to issue again ($locale)',
+        async ({ locale, lines }) => {
+            signIn([['create', 'CreditNote']]);
+            await loadLocale(locale);
+            const { wrapper } = await mountPanel([
+                INVOICE,
+                REFUND_WIDGET,
+                DUPLICATE,
+                GOODWILL,
+                // None of these is listed: reversed, a correction, and another product of the same title.
+                REVERSED,
+                CORRECTION,
+                {
+                    ...HAND_RETURN,
+                    id: 'cn9',
+                    number: 'CN-9',
+                    goods: [{ productId: 'p3', title: 'Widget', units: 1 }]
+                }
+            ]);
+
+            await openReverse(wrapper);
+
+            const shown = windowLines(wrapper);
+            const from = shown.indexOf(lines[0] ?? '');
+            expect(from).toBeGreaterThan(-1);
+            expect(shown.slice(from, from + lines.length)).toEqual(lines);
+            // Then the note to read first, after what to issue again.
+            expect(shown[from + lines.length]).toBe(
+                i18n.global.t('reverse-credit-note-dialog.read-first')
+            );
+        }
+    );
+
+    it('says none of it for a goodwill note with no figures, and keeps the VAT warning', async () => {
+        signIn([['create', 'CreditNote']]);
+        mockGoodwillVatUntil.value = '2020-01-31';
+        const { wrapper } = await mountPanel([INVOICE, PLAIN_GOODWILL, HAND_RETURN]);
+
+        await openReverse(wrapper);
+
+        expect(windowLines(wrapper)).toEqual([
+            'Reverse credit note CN-1',
+            'A debit note cancels this credit note: the invoice has again what the note took off it. Nothing is refunded or charged.',
+            'If a VAT category fix was refused, read its to-do before you reverse: it gives the steps, or tells you to ask your accountant first.'
+        ]);
+        expect(wrapper.find('[data-test=goodwill-vat-warning]').exists()).toBe(true);
+    });
+
+    it('shows no goodwill VAT warning on a duplicate', async () => {
+        signIn([['create', 'CreditNote']]);
+        mockGoodwillVatUntil.value = '2020-01-31';
+        const { wrapper } = await mountPanel([INVOICE, DUPLICATE]);
+
+        await openReverse(wrapper);
+
+        expect(wrapper.find('[data-test=goodwill-vat-warning]').exists()).toBe(false);
+    });
+
+    it.each([
+        ['goods only', '0.00', ['As "Returned goods": 1 × Gadget.']],
+        [
+            'an amount only',
+            '5.00',
+            [
+                'As "Goodwill amount": €5.00. Refunds took more than their notes show. If you also gave a separate goodwill on purpose, add its amount.'
+            ]
+        ]
+    ])('says only what applies: %s', async (_name, amount, sentences) => {
+        signIn([['create', 'CreditNote']]);
+        const note: OrderDocument = {
+            ...PLAIN_GOODWILL,
+            issueAgain: amount === '0.00' ? [{ title: 'Gadget', quantity: 1 }] : [],
+            issueAgainAmount: amount
+        };
+        const { wrapper } = await mountPanel([INVOICE, note]);
+
+        await openReverse(wrapper);
+
+        const shown = windowLines(wrapper);
+        const from = shown.indexOf('After reversing CN-1, issue again by hand:');
+        expect(shown.slice(from + 1, -1)).toEqual(sentences);
+    });
+
+    it('reads again on opening and shows the fresh row’s amount, not the page’s', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            { ...PLAIN_GOODWILL, issueAgainAmount: '7.00' }
+        ]);
+
+        await openReverse(wrapper);
+
+        expect(windowLines(wrapper).join('\n')).toContain('As "Goodwill amount": €7.00.');
+    });
+});
+
+/**
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once the press and everything that could settle has.
+ */
+const pressReverse = (wrapper: Panel) =>
+    wrapper.get('[data-test=reverse-credit-note-submit]').trigger('click').then(flushPromises);
+
+/**
+ * @param wrapper - The mounted panel.
+ * @returns A promise resolving once the window saw the close.
+ */
+const cancelReverse = (wrapper: Panel) =>
+    wrapper
+        .get('[data-test=reverse-credit-note-dialog]')
+        .findAll('button')
+        .find((button) => button.text() === 'Cancel')
+        ?.trigger('click')
+        .then(flushPromises);
+
+/**
+ * @param wrapper - The mounted panel.
+ * @returns `true` while the window's button cannot be pressed.
+ */
+const isReverseHeld = (wrapper: Panel) =>
+    wrapper.get('[data-test=reverse-credit-note-submit]').attributes('disabled') !== undefined;
+
+/** A read that no longer offers Reverse on the goodwill note: the whole payment came back. */
+const NO_LONGER_REVERSIBLE: OrderDocument = { ...GOODWILL, reversible: false };
+
+describe('pressing the reverse button', () => {
+    it.each([
+        ['an amount that changed', { ...PLAIN_GOODWILL, issueAgainAmount: '9.00' }],
+        [
+            'goods that changed',
+            { ...PLAIN_GOODWILL, issueAgain: [{ title: 'Gadget', quantity: 1 }] }
+        ],
+        [
+            'a new reason to ask the accountant',
+            { ...PLAIN_GOODWILL, accountantFirst: ['bank_kept' as const] }
+        ]
+    ])('sends nothing on %s, says so, and sends on the next press', async (_name, fresh) => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        const reverse = vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, fresh]);
+
+        await pressReverse(wrapper);
+
+        expect(reverse).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-test=reverse-credit-note-error]').text()).toBe(
+            'The figures changed since you opened this window. Nothing was reversed: check them, then press again.'
+        );
+
+        await pressReverse(wrapper);
+
+        expect(reverse).toHaveBeenCalledExactlyOnceWith('o1', 'cn1');
+    });
+
+    it('sends nothing when a note that credited the product is new, and lists it', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, DUPLICATE]);
+        const reverse = vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, REFUND_WIDGET, DUPLICATE]);
+
+        await pressReverse(wrapper);
+
+        expect(reverse).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-test=reverse-credit-note-notes]').text()).toContain('CN-7');
+    });
+
+    it('shows no figures for a note no longer reversible, and the server’s refusal in place', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, DUPLICATE]);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            { ...HAND_RETURN, reversible: false }
+        ]);
+        const reverse = vi.spyOn(store, 'reverseCreditNote').mockRejectedValue(
+            aProblem(409, [
+                {
+                    code: 'ORDER_CREDIT_NOTE_NOT_REVERSIBLE',
+                    message: 'This note cannot be reversed.'
+                }
+            ])
+        );
+
+        await openReverse(wrapper);
+        expect(wrapper.find('[data-test=reverse-credit-note-counts]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=reverse-credit-note-issue-again]').exists()).toBe(false);
+        expect(wrapper.find('[data-test=reverse-credit-note-accountant]').exists()).toBe(false);
+        await pressReverse(wrapper);
+
+        expect(reverse).toHaveBeenCalledTimes(1);
+        expect(wrapper.get('[data-test=reverse-credit-note-error]').text()).toContain(
+            'This note cannot be reversed.'
+        );
+    });
+
+    it('sends a note that stopped being reversible, and shows the server’s refusal in place', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        const reverse = vi.spyOn(store, 'reverseCreditNote').mockRejectedValue(
+            aProblem(409, [
+                {
+                    code: 'ORDER_CREDIT_NOTE_NOT_REVERSIBLE',
+                    message: 'This note cannot be reversed.'
+                }
+            ])
+        );
+        await openReverse(wrapper);
+        vi.mocked(store.fetchDocuments).mockResolvedValue([INVOICE, NO_LONGER_REVERSIBLE]);
+
+        await pressReverse(wrapper);
+
+        expect(reverse).toHaveBeenCalledExactlyOnceWith('o1', 'cn1');
+        expect(wrapper.get('[data-test=reverse-credit-note-error]').text()).toContain(
+            'This note cannot be reversed.'
+        );
+        expect(wrapper.text()).not.toContain('The figures changed');
+    });
+
+    it.each(['opening', 'the press'])(
+        'says a read that failed at %s, sends nothing and reads again',
+        async (moment) => {
+            signIn([['create', 'CreditNote']]);
+            const captureException = vi.spyOn(useObservabilityStore(), 'captureException');
+            const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+            const reverse = vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+            const boom = new Error('boom');
+            const read = vi.mocked(store.fetchDocuments);
+            if (moment === 'opening') read.mockRejectedValueOnce(boom);
+            await openReverse(wrapper);
+            if (moment === 'the press') {
+                read.mockRejectedValueOnce(boom);
+                await pressReverse(wrapper);
+            }
+
+            expect(reverse).not.toHaveBeenCalled();
+            expect(wrapper.get('[data-test=reverse-credit-note-read-error]').text()).toBe(
+                "We could not read this order's documents. Nothing is reversed until we do: press the button again."
+            );
+            expect(captureException).toHaveBeenCalledExactlyOnceWith(boom);
+
+            await pressReverse(wrapper);
+
+            expect(wrapper.find('[data-test=reverse-credit-note-read-error]').exists()).toBe(false);
+            expect(reverse).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('holds the button during the opening read, the press’s read and the send', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        const send = Promise.withResolvers<OrderDocument>();
+        vi.spyOn(store, 'reverseCreditNote').mockReturnValue(send.promise);
+        const opening = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(opening.promise);
+
+        await openReverse(wrapper);
+        expect(isReverseHeld(wrapper)).toBe(true);
+        opening.resolve([INVOICE, PLAIN_GOODWILL]);
+        await flushPromises();
+        expect(isReverseHeld(wrapper)).toBe(false);
+
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+        await pressReverse(wrapper);
+        expect(isReverseHeld(wrapper)).toBe(true);
+        read.resolve([INVOICE, PLAIN_GOODWILL]);
+        await flushPromises();
+        expect(isReverseHeld(wrapper)).toBe(true);
+        send.resolve(DEBIT);
+        await flushPromises();
+        expect(isReverseHeld(wrapper)).toBe(false);
+    });
+
+    it('sends nothing when the window is closed during the read', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+        const reverse = vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        const read = Promise.withResolvers<OrderDocument[]>();
+        vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+
+        await pressReverse(wrapper);
+        await cancelReverse(wrapper);
+        read.resolve([INVOICE, PLAIN_GOODWILL]);
+        await flushPromises();
+
+        expect(reverse).not.toHaveBeenCalled();
+    });
+
+    it.each(['succeeds', 'is refused'])(
+        'leaves a window opened after the one that sent alone when the send %s',
+        async (outcome) => {
+            signIn([['create', 'CreditNote']]);
+            const captureException = vi.spyOn(useObservabilityStore(), 'captureException');
+            const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+            const send = Promise.withResolvers<OrderDocument>();
+            vi.spyOn(store, 'reverseCreditNote').mockReturnValue(send.promise);
+            await openReverse(wrapper);
+
+            await pressReverse(wrapper);
+            await cancelReverse(wrapper);
+            await openReverse(wrapper);
+            const refusal = aProblem(409, [
+                { code: 'ORDER_CREDIT_NOTE_NOT_REVERSIBLE', message: 'Not reversible.' }
+            ]);
+            if (outcome === 'succeeds') send.resolve(DEBIT);
+            else send.reject(refusal);
+            await flushPromises();
+
+            expect(wrapper.findComponent(ReverseCreditNoteDialog).props('modelValue')).toBe(true);
+            expect(wrapper.find('[data-test=reverse-credit-note-error]').exists()).toBe(false);
+            expect(captureException).toHaveBeenCalledTimes(outcome === 'succeeds' ? 0 : 1);
+        }
+    );
+});
+
+/**
+ * Presses with the read held, over a panel in the document. The button has the focus at the press
+ * and loses it to the page body, as in a browser once it is disabled.
+ *
+ * @returns The held read and the button.
+ */
+const pressReverseFocused = async () => {
+    signIn([['create', 'CreditNote']]);
+    const { wrapper, store } = await mountPanel([INVOICE, PLAIN_GOODWILL]);
+    document.body.append(wrapper.get('[data-test=order-documents]').element);
+    await openReverse(wrapper);
+    const read = Promise.withResolvers<OrderDocument[]>();
+    vi.mocked(store.fetchDocuments).mockReturnValueOnce(read.promise);
+    const submit = wrapper.get<HTMLElement>('[data-test=reverse-credit-note-submit]').element;
+    submit.focus();
+    await pressReverse(wrapper);
+    submit.blur();
+    expect(document.activeElement).toBe(document.body);
+    return { read, submit };
+};
+
+describe('focus after a reverse press that left the window open', () => {
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    it.each(['changed figures', 'a failed read'])(
+        'goes back to the button after %s',
+        async (stop) => {
+            const { read, submit } = await pressReverseFocused();
+
+            if (stop === 'a failed read') read.reject(new Error('boom'));
+            else read.resolve([INVOICE, { ...PLAIN_GOODWILL, issueAgainAmount: '9.00' }]);
+            await flushPromises();
+
+            expect(document.activeElement).toBe(submit);
+        }
+    );
+});
+
+/** The goodwill note with both an amount and goods to issue again. */
+const TWO_SENTENCES: OrderDocument = {
+    ...PLAIN_GOODWILL,
+    issueAgain: [{ title: 'Gadget', quantity: 1 }],
+    issueAgainAmount: '40.00'
+};
+
+/** The same note with an amount only. */
+const ONE_SENTENCE: OrderDocument = { ...PLAIN_GOODWILL, issueAgainAmount: '40.00' };
+
+/** The order page after the reversal: the note is reversed, so no row offers Reverse. */
+const AFTER_REVERSAL: OrderDocument[] = [INVOICE, { ...GOODWILL, reversible: false }, DEBIT];
+
+/** The amount sentence of the notice, in English. */
+const AMOUNT_SENTENCE =
+    'As "Goodwill amount": €40.00. Refunds took more than their notes show. If you also gave a separate goodwill on purpose, add its amount.';
+
+/**
+ * Reverses the given note through the window: the page's read, the window's and the press's answer
+ * with it, the page's read after the reversal without it.
+ *
+ * @param note - The reversible row.
+ * @returns The wrapper and the store.
+ */
+const reverseNote = async (note: OrderDocument) => {
+    signIn([['create', 'CreditNote']]);
+    const { wrapper, store } = await mountPanel([INVOICE, note]);
+    vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+    document.body.append(wrapper.get('[data-test=order-documents]').element);
+    await openReverse(wrapper);
+    vi.mocked(store.fetchDocuments)
+        .mockResolvedValueOnce([INVOICE, note])
+        .mockResolvedValue(AFTER_REVERSAL);
+    await pressReverse(wrapper);
+    return { wrapper, store };
+};
+
+/**
+ * @param wrapper - The mounted panel.
+ * @returns The notice's paragraphs, or `undefined` when there is no notice.
+ */
+const noticeLines = (wrapper: Panel) => {
+    const notice = wrapper.find('[data-test=order-issue-again]');
+    return notice.exists() ? notice.findAll('p').map((line) => line.text()) : undefined;
+};
+
+/**
+ * Sends one Widget by hand from the credit-note window.
+ *
+ * @param wrapper - The mounted panel.
+ * @param store - The orders store.
+ * @returns A promise resolving once the note was issued.
+ */
+const issueByHand = async (wrapper: Panel, store: ReturnType<typeof useOrdersStore>) => {
+    vi.spyOn(store, 'issueCreditNote').mockResolvedValue(CREDIT_NOTE);
+    await openWindow(wrapper);
+    await fillGoods(wrapper);
+    await press(wrapper);
+};
+
+describe('the notice on the order page after a reversal', () => {
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    it.each([
+        {
+            locale: 'en',
+            done: 'Done',
+            lines: [
+                'After reversing CN-1, issue again by hand:',
+                'As "Returned goods": 1 × Gadget.',
+                AMOUNT_SENTENCE
+            ]
+        },
+        {
+            locale: 'it',
+            done: 'Fatto',
+            lines: [
+                'Dopo lo storno di CN-1, emetti di nuovo a mano:',
+                'Come "Merce resa": 1 × Gadget.',
+                'Come "Importo di cortesia": 40,00\u00A0€. I rimborsi hanno preso più di quanto mostrano le loro note. Se avevi dato apposta anche un altro importo di cortesia, aggiungilo.'
+            ]
+        }
+    ])(
+        'says what to issue again, with no accountant text, above the buttons ($locale)',
+        async ({ locale, done, lines }) => {
+            await loadLocale(locale);
+            const { wrapper } = await reverseNote({
+                ...TWO_SENTENCES,
+                accountantFirst: ['bank_kept']
+            });
+
+            expect(noticeLines(wrapper)).toEqual(lines);
+            const notice = wrapper.get('[data-test=order-issue-again]');
+            expect(notice.get('button').text()).toBe(done);
+            expect(
+                notice.element.compareDocumentPosition(
+                    wrapper.get('[data-test=order-issue-credit-note]').element
+                )
+            ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        }
+    );
+
+    it('takes the focus after the reload, and is no live region', async () => {
+        const { wrapper } = await reverseNote(TWO_SENTENCES);
+
+        const notice = wrapper.get('[data-test=order-issue-again]');
+        expect(wrapper.find('[data-test=order-document-reverse]').exists()).toBe(false);
+        expect(notice.attributes('tabindex')).toBe('-1');
+        expect(notice.attributes('role')).toBe('group');
+        expect(notice.attributes('aria-live')).toBeUndefined();
+        expect(document.activeElement).toBe(notice.element);
+    });
+
+    it('is not shown when nothing is to be issued again, and the window closes', async () => {
+        const { wrapper } = await reverseNote(PLAIN_GOODWILL);
+
+        expect(noticeLines(wrapper)).toBeUndefined();
+        expect(wrapper.findComponent(ReverseCreditNoteDialog).props('modelValue')).toBe(false);
+    });
+
+    it('gets the success and keeps the amount when the first answer was lost', async () => {
+        signIn([['create', 'CreditNote']]);
+        const addMessage = vi.spyOn(useNotificationsStore(), 'addMessage');
+        const { wrapper, store } = await mountPanel([INVOICE, ONE_SENTENCE]);
+        const reverse = vi
+            .spyOn(store, 'reverseCreditNote')
+            .mockRejectedValueOnce(new Error('Network Error'))
+            .mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+        // The server did reverse it: every read from here says so.
+        vi.mocked(store.fetchDocuments).mockResolvedValue([
+            INVOICE,
+            { ...GOODWILL, reversible: false, reversed: true },
+            DEBIT
+        ]);
+
+        await pressReverse(wrapper);
+
+        expect(reverse).toHaveBeenCalledTimes(2);
+        expect(addMessage).toHaveBeenCalledWith('The credit note was reversed.');
+        expect(wrapper.findComponent(ReverseCreditNoteDialog).props('modelValue')).toBe(false);
+        expect(noticeLines(wrapper)).toEqual([
+            'After reversing CN-1, issue again by hand:',
+            AMOUNT_SENTENCE
+        ]);
+    });
+
+    it('goes on Done', async () => {
+        const { wrapper } = await reverseNote(TWO_SENTENCES);
+
+        const done = wrapper.get<HTMLElement>('[data-test=order-issue-again] button');
+        done.element.focus();
+
+        await done.trigger('click');
+        await flushPromises();
+
+        expect(noticeLines(wrapper)).toBeUndefined();
+        expect(document.activeElement).toBe(
+            wrapper.get('[data-test=order-issue-credit-note]').element
+        );
+    });
+
+    it('goes on another reversal that leaves nothing to issue', async () => {
+        const second: OrderDocument = { ...PLAIN_GOODWILL, id: 'cn8', number: 'CN-8' };
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, TWO_SENTENCES]);
+        vi.spyOn(store, 'reverseCreditNote').mockResolvedValue(DEBIT);
+        await openReverse(wrapper);
+        vi.mocked(store.fetchDocuments)
+            .mockResolvedValueOnce([INVOICE, TWO_SENTENCES])
+            .mockResolvedValue([INVOICE, second]);
+        await pressReverse(wrapper);
+        expect(noticeLines(wrapper)).toHaveLength(3);
+
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+
+        expect(store.reverseCreditNote).toHaveBeenLastCalledWith('o1', 'cn8');
+        expect(noticeLines(wrapper)).toBeUndefined();
+    });
+
+    it('goes when the page shows another order', async () => {
+        const { wrapper } = await reverseNote(TWO_SENTENCES);
+
+        expect(noticeLines(wrapper)).toHaveLength(3);
+        await wrapper.setProps({ orderId: 'o2' });
+        await flushPromises();
+
+        expect(noticeLines(wrapper)).toBeUndefined();
+    });
+
+    it('is not shown for a reversal answered after the page moved to another order', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, TWO_SENTENCES]);
+        const send = Promise.withResolvers<OrderDocument>();
+        vi.spyOn(store, 'reverseCreditNote').mockReturnValue(send.promise);
+        await openReverse(wrapper);
+        await pressReverse(wrapper);
+
+        await wrapper.setProps({ orderId: 'o2' });
+        send.resolve(DEBIT);
+        await flushPromises();
+
+        expect(noticeLines(wrapper)).toBeUndefined();
+    });
+
+    it('goes once a note is issued, when it held one sentence', async () => {
+        const { wrapper, store } = await reverseNote(ONE_SENTENCE);
+        expect(noticeLines(wrapper)).toHaveLength(2);
+
+        await issueByHand(wrapper, store);
+
+        expect(noticeLines(wrapper)).toBeUndefined();
+    });
+
+    it('stays once a note is issued, when it held two sentences', async () => {
+        const { wrapper, store } = await reverseNote(TWO_SENTENCES);
+
+        await issueByHand(wrapper, store);
+
+        expect(store.issueCreditNote).toHaveBeenCalledTimes(1);
+        expect(noticeLines(wrapper)).toHaveLength(3);
+    });
+
+    it('is shown when the window was closed while the reversal was on its way', async () => {
+        signIn([['create', 'CreditNote']]);
+        const { wrapper, store } = await mountPanel([INVOICE, ONE_SENTENCE]);
+        const send = Promise.withResolvers<OrderDocument>();
+        vi.spyOn(store, 'reverseCreditNote').mockReturnValue(send.promise);
+        await openReverse(wrapper);
+
+        await pressReverse(wrapper);
+        await cancelReverse(wrapper);
+        send.resolve(DEBIT);
+        await flushPromises();
+
+        expect(noticeLines(wrapper)).toEqual([
+            'After reversing CN-1, issue again by hand:',
+            AMOUNT_SENTENCE
+        ]);
+    });
+});
+
 describe('reading the page again after a write', () => {
     it('asks for the notes and the history again once a note was issued by hand', () => {
         signIn([['create', 'CreditNote']]);
@@ -1067,7 +1768,8 @@ describe('reading the page again after a write', () => {
                 .then(flushPromises)
                 .then(() => {
                     expect(store.documentsRevision).toBe(1);
-                    expect(store.fetchDocuments).toHaveBeenCalledTimes(2);
+                    // The page's read, the opening's, the press's, and the page's again.
+                    expect(store.fetchDocuments).toHaveBeenCalledTimes(4);
                 });
         });
     });

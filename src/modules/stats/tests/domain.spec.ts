@@ -253,6 +253,23 @@ describe('xyChartSource', () => {
     });
 });
 
+describe('a period that put units back', () => {
+    /** April of a reversal: a unit comes back into the counts, so "reversed" is below zero. */
+    const BELOW_ZERO: ChartModel = {
+        title: 'Units',
+        labels: ['Mar', 'Apr'],
+        series: [{ name: 'Reversed', kind: 'line', values: [2, -1] }]
+    };
+
+    it('is drawn and tabled as below zero', () => {
+        expect(xyChartSource(BELOW_ZERO).split('\n')).toContain('    line [2, -1]');
+        expect(chartTable(BELOW_ZERO, 'Month').rows).toEqual([
+            ['Mar', 2],
+            ['Apr', -1]
+        ]);
+    });
+});
+
 describe('pieChartSource', () => {
     it('reads the first series and drops slices that are not positive', () => {
         const source = pieChartSource({

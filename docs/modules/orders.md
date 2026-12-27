@@ -123,9 +123,9 @@ invoice the network never issued (`updateAll:Order`). Whoever holds `create:Cred
 
 - **Issue credit note** (`CreditNoteDialog`): returned goods (a quantity per line) or a goodwill amount, plus a reason. Past the payment's goodwill-VAT day the same warning as on the refund screens shows, never a block.
   No money moves. A refund issues its own credit note, so the dialog says to stop while one is still to be made; the refund screens say the same. It also shows [what was already credited](#already-credited).
-- **Reverse** (`ReverseCreditNoteDialog`), on a credit note row the server marks `reversible`: a numbered debit note cancels the note, and the invoice has again what the note took off it (on a sale record a debit record cancels the credit record, and the dialog says so). The dialog gives no repair steps: it points at the to-do of a
-  refused VAT category fix, which gives them or says to ask the accountant first. It shows the same goodwill-VAT warning, never a block. A refusal (the note cannot be reversed, or already was) blocks the dialog in place. Its own idempotency scope,
-  keyed by order and note, so a lost answer resends the same key.
+- **Reverse** (`ReverseCreditNoteDialog`), on a credit note row the server marks `reversible`: a numbered debit note cancels the note, and the invoice has again what the note took off it (on a sale record a debit record cancels the credit record, and the dialog says so).
+  It reads the documents again and says [what follows from the figures](#reverse). It points at the to-do of a refused VAT category fix, which gives the steps or says to ask the accountant first. A refusal (the note cannot be reversed, or already was)
+  blocks the dialog in place. Its own idempotency scope, keyed by order and note, so a lost answer resends the same key.
 - **Fix a line's VAT category** (`LineCategoryDialog`): the line, `Z` or `E` and, for `E`, the legal reason, from `GET /products/tax-options`. `E` and the reasons are offered only to whoever holds `read:TaxRule`.
   A fix the server refuses with `ORDER_INVOICE_LINE_ALREADY_DISCOUNTED` (money with no product sits on the line's VAT row) is an expected state: the server's message, which says what is in the way and what to do, shows as a
   warning in the dialog and nothing is sent to the error monitor (`line-category-blocked.ts`).
@@ -139,7 +139,8 @@ The order's VAT summary reads Subtotal, Shipping and Total, then one "of which V
 
 ### What the credit-note window shows as already credited {#already-credited}
 
-The server refuses a note only past what the invoice has left. With two units bought and one back, a second note for the same unit still passes, so the window shows what is there:
+The server refuses a note only past what the invoice has left. With two units bought and one back, a second note for the same unit still passes, so the window shows what is there
+(the [reverse window](#reverse) lists the same notes for a product credited twice):
 
 - every credit note and credit record on the order, oldest first, with its source (by hand or by a refund) and its products. Reversed notes and invoice corrections are left out.
 - under each line, how many were bought and how many of them are already credited.
@@ -156,6 +157,38 @@ flowchart TD
 ```
 
 It is a warning, not a lock: a note issued while the person types their password still passes.
+
+### What the reverse window says, and the notice after it {#reverse}
+
+The server works out every figure on the note's row (`GET /orders/{id}/documents`, only where `reversible` is true). The window shows, in this order:
+
+| Block                                                                                        | Field                            | Shown when                   |
+| -------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------- |
+| Ask the accountant first, with each reason                                                   | `accountantFirst`                | the list is not empty        |
+| Units credited, and how many came back or were cancelled before shipping                     | `duplicate.units`                | the note credits goods twice |
+| The notes that credited those products ([as already credited](#already-credited)) and "stop" | `duplicate.units[].productId`    | the same                     |
+| What to issue again by hand: goods, then a goodwill amount                                   | `issueAgain`, `issueAgainAmount` | there is something to issue  |
+
+The goodwill-VAT warning (never a block) does not show on a duplicate.
+
+The window reads the documents on opening and again at the press. While the note can still be reversed, it sends only what it showed:
+
+```mermaid
+flowchart TD
+    press[Press] --> read[Read the documents again]
+    read -->|the read failed| failed[Say so, send nothing]
+    read -->|the window was closed meanwhile| cancelled[Send nothing]
+    read -->|still reversible, but a figure or a listed note changed| changed[Show the new figures, send nothing]
+    read -->|same as on screen, or no longer reversible| send[Reverse]
+    send -->|something to issue again| notice[Close, keep a notice on the order page]
+    send -->|nothing| close[Close]
+```
+
+A note reversed already, or no longer `reversible`, shows no figures and is sent as it is: the server replays its own success, as after a lost answer, or refuses with the reason, shown in place. The notice then keeps the figures of the last read in which the note was reversible.
+**Limit:** a refund that settles while the password is being asked is not seen: the send and the notice use the figures read before it.
+
+The notice is an alert above the panel's buttons, with what to issue again and "Done". It takes the focus once the reload has removed the pressed button, and is not a live region. It goes on "Done", on another reversal, on another order, or once a note is issued if it held one sentence.
+**Limit:** leaving or reloading the page loses it.
 
 ## The timeline
 

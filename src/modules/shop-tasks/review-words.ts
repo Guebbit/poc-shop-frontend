@@ -442,8 +442,9 @@ const reviews = {
                         amount: formatCurrency(adjustment, currency)
                     })
                 );
-            // The steps work only if staff can reverse all that is in the way; the adjustment line
-            // never can be, so with it, as with any other blocker, the accountant comes first.
+            // A note's `reversible` means the fix's three steps cover it, and can be false where the
+            // order page offers Reverse. The adjustment line never can be reversed, so with it, as
+            // with any note the steps do not cover, the accountant comes first.
             const allReversible =
                 adjustment === undefined &&
                 notes.length > 0 &&

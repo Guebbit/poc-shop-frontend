@@ -212,6 +212,27 @@ describe('ProductsSection', () => {
         expect(href).toContain('interval=week');
     });
 
+    it('shows a count below zero, and says when units come back into one', () => {
+        const wrapper = mount(ProductsSection, {
+            props: {
+                products: {
+                    ...PRODUCTS,
+                    products: PRODUCTS.products.map((product) => ({
+                        ...product,
+                        unitsReversed: -1,
+                        netUnits: 4
+                    }))
+                },
+                period: { from: '2026-10-01', to: '2026-10-07', interval: 'day' }
+            },
+            global: GLOBAL
+        });
+        expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toContain('-1');
+        expect(wrapper.text()).toContain(
+            'A reversed credit note gives its units back in the period it was reversed, so the figure can go below zero.'
+        );
+    });
+
     it('draws categories as a pie and says a product can count twice', () => {
         const wrapper = mount(ProductsSection, {
             props: {

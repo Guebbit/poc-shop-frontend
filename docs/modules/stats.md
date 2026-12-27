@@ -103,7 +103,7 @@ The words this module uses, as it means them.
 | Term          | What it means here                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | **Net sales** | Goods sold, net of VAT, minus reversals. Computed by the backend from invoices, credit notes and debit notes, never here. |
-| **Reversal**  | The goods part of a credit note, dated when it was issued.                                                                |
+| **Reversal**  | The goods part of a credit note, dated when it was issued, less what a debit note put back, so a period can be below 0.   |
 | **Bucket**    | One day, week (Monday) or month of a series, edged at the shop's local midnight.                                          |
 | **Period**    | Two calendar days and a bucket size: the one question every stats page asks.                                              |
 

@@ -427,7 +427,8 @@
         "sent-again": "Inviato di nuovo.",
         "button-credit-note": "Emetti nota di credito",
         "button-reverse": "Storna",
-        "button-line-category": "Correggi la categoria IVA di una riga"
+        "button-line-category": "Correggi la categoria IVA di una riga",
+        "button-done": "Fatto"
     },
     "credit-note-dialog": {
         "title": "Emetti una nota di credito",
@@ -470,7 +471,23 @@
             "button-submit": "Storna la registrazione di storno",
             "success": "La registrazione di storno è stata stornata."
         },
-        "read-first": "Se una correzione della categoria IVA è stata rifiutata, leggi il suo task prima di stornare: dà i passaggi, o dice di chiedere prima al commercialista."
+        "read-first": "Se una correzione della categoria IVA è stata rifiutata, leggi il suo task prima di stornare: dà i passaggi, o dice di chiedere prima al commercialista.",
+        "accountant-first": {
+            "lead": "Chiedi al commercialista prima di stornare:",
+            "moved_rate": "Una parte della nota di un rimborso è su un'altra aliquota IVA, e lo storno non la sposta.",
+            "several_rates": "Questa vendita ha più di un'aliquota IVA: il totale sarà giusto, l'IVA forse no.",
+            "bank_kept": "Su questo ordine hai perso una contestazione con la banca.",
+            "other_notes": "Su questo ordine restano altre note emesse a mano."
+        },
+        "duplicate": {
+            "units": "\"{title}\": accreditati {credited}, rientrati o annullati prima della spedizione {back}.",
+            "stop": "Se è tornato davvero un altro \"{title}\", fermati."
+        },
+        "issue-again-title": "Dopo lo storno di {number}, emetti di nuovo a mano:",
+        "issue-again": "Come \"Merce resa\": {lines}.",
+        "issue-again-amount": "Come \"Importo di cortesia\": {amount}. I rimborsi hanno preso più di quanto mostrano le loro note. Se avevi dato apposta anche un altro importo di cortesia, aggiungilo.",
+        "figures-changed": "I dati sono cambiati da quando hai aperto questa finestra. Non è stato stornato nulla: controllali, poi premi di nuovo.",
+        "read-failed": "Non siamo riusciti a leggere i documenti di questo ordine. Finché non ci riusciamo non viene stornato nulla: premi di nuovo il pulsante."
     },
     "line-category-dialog": {
         "title": "Correggi la categoria IVA di una riga",

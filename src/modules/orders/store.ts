@@ -207,7 +207,8 @@ const creditNoteIdempotencyKeys = useIdempotencyKeys();
 
 /**
  * Issues a credit note by hand — `POST /orders/{id}/credit-notes` (`create:CreditNote`, step-up,
- * the HTTP layer's job). No money moves: the refund, when there is one, is made on the payment.
+ * the HTTP layer's job). No money moves: a refund issues its own credit note, so this is for a
+ * credit no refund will follow.
  *
  * @param orderId - Identifier of the order.
  * @param body - The returned goods or a goodwill amount, plus the reason.

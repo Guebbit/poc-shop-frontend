@@ -208,6 +208,34 @@ describe('StatsProductSales', () => {
         });
     });
 
+    it.each([
+        [
+            'en',
+            'A reversed credit note gives its units back in the period it was reversed, so the figure can go below zero.'
+        ],
+        [
+            'it',
+            'Una nota stornata restituisce le sue unità nel periodo dello storno, quindi il numero può scendere sotto zero.'
+        ]
+    ])('shows a count below zero and says why, in %s', (locale, sentence) => {
+        answerProductWith({
+            ...SERIES,
+            buckets: [{ start: '2026-09-30T22:00:00.000Z', unitsOrdered: 0, unitsReversed: -1 }]
+        });
+        return loadLocale(locale)
+            .then(() => mountProduct(makeRouter(), `/${locale}/sales/stats/products/p1`))
+            .then(async (wrapper) => {
+                expect(wrapper.find('[data-test=sold-nothing]').exists()).toBe(false);
+                // The picture's source carries the figure, and so does the table behind the toggle.
+                expect(wrapper.findComponent(MermaidStub).props('definition')).toContain(
+                    'line [-1]'
+                );
+                await wrapper.get('[data-test=chart-toggle]').trigger('click');
+                expect(wrapper.findAll('tbody td').map((cell) => cell.text())).toContain('-1');
+                expect(wrapper.text()).toContain(sentence);
+            });
+    });
+
     it('says so when the product sold nothing in the period', () => {
         answerProductWith({
             ...SERIES,

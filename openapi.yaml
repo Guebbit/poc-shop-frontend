@@ -6188,7 +6188,7 @@ paths:
       tags:
         - Invoicing
       summary: Reverse a credit note (staff)
-      description: "Cancels the credit note `{creditNoteId}` with a debit note (a TD05): a numbered document that mirrors the credit note's lines, delivery, VAT and totals, so the VAT of the two cancels to the cent and the invoice has again what the note took off it. On an order that has only a sale record it writes a debit record instead. It is the first of three steps that repair a line's VAT category once a credit note put an amount with no product on its row (`POST /orders/{id}/invoice/line-category` refuses with 409 `ORDER_INVOICE_LINE_ALREADY_DISCOUNTED`): reverse the note, fix the category, issue the credit note again. Only a note on the live invoice for goodwill or with no goods can be reversed (`OrderDocument.reversible`); one note is reversed once. Allowed after the goodwill VAT window too. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same debit note and issues no second one."
+      description: "Cancels the credit note `{creditNoteId}` with a debit note (a TD05): a numbered document that mirrors the credit note's lines, delivery, VAT and totals, so the VAT of the two cancels to the cent and the invoice has again what the note took off it. On an order that has only a sale record it writes a debit record instead. It is the first of three steps that repair a line's VAT category once a credit note put an amount with no product on its row (`POST /orders/{id}/invoice/line-category` refuses with 409 `ORDER_INVOICE_LINE_ALREADY_DISCOUNTED`): reverse the note, fix the category, issue the credit note again. Only a note issued by hand on the live invoice, for goodwill or for goods a refund credited too, can be reversed, while the refunds have not returned the whole payment (`OrderDocument.reversible`); one note is reversed once. Allowed after the goodwill VAT window too. Needs `create:CreditNote` and a recent re-authentication (`REAUTH_REQUIRED`). Safe to retry with an `Idempotency-Key`: the same key answers with the same debit note and issues no second one."
       operationId: reverseOrderCreditNote
       x-error-codes:
         "401":
@@ -14658,7 +14658,7 @@ paths:
       tags:
         - Stats
       summary: Top products (staff)
-      description: "The products that sold most in the period, by net sales: units ordered, refunded units (the units on the credit documents issued in the period, goodwill excluded), net units and net sales (VAT out), less what those documents took back. A product with only refunds in the period has a row too, and the ranking is made after the two are merged. A refund with no product (goodwill) is in no row, so the rows may not add up to the headline reversals. Reads the order lines as they were frozen, so a deleted order drops out. Needs `read:Stats`."
+      description: "The products that sold most in the period, by net sales: units ordered, refunded units (the units on the credit documents issued in the period, less those a debit note put back, goodwill excluded), net units and net sales (VAT out), less what those documents took back, plus what debit notes put back. A product with only refunds in the period has a row too, and the ranking is made after the two are merged. A refund with no product (goodwill) is in no row, so the rows may not add up to the headline reversals. Reads the order lines as they were frozen, so a deleted order drops out. Needs `read:Stats`."
       operationId: getProductStats
       security:
         - bearerAuth:
@@ -14794,7 +14794,7 @@ paths:
       tags:
         - Stats
       summary: Sales by category (staff)
-      description: "Net sales and units per category, from the categories each order line froze, less what the credit documents issued in the period took back: each credit line goes to the categories its own order line froze. A product in two categories counts in both, so the rows do not add up to the total. Needs `read:Stats`."
+      description: "Net sales and units per category, from the categories each order line froze, less what the credit documents issued in the period took back, plus what debit notes put back: each credit line goes to the categories its own order line froze. A product in two categories counts in both, so the rows do not add up to the total. Needs `read:Stats`."
       operationId: getCategoryStats
       security:
         - bearerAuth:
@@ -25655,7 +25655,7 @@ components:
           description: Why a credit note or credit record was issued, as on `CreditNoteSummary`. Absent on every other kind.
         goods:
           type: array
-          description: The products a credit note or credit record took back, with their units. Empty for goodwill, a `correction`, and a refund of part of the payment that names no goods. A refund of the whole payment lists every product the invoice had left. Absent on every other kind.
+          description: "The products a credit note or credit record took back, with their units. Empty for goodwill, a `correction`, and a refund of part of the payment that names no goods. A refund of the whole payment lists every product the invoice had left. A product the live invoice no longer lists when its refund is credited is left out: its money is on a line with no product. Absent on every other kind."
           items:
             type: object
             additionalProperties: false
@@ -25680,7 +25680,67 @@ components:
           description: Whether `POST /orders/{id}/documents/{documentId}/send` would send it again.
         reversible:
           type: boolean
-          description: "Whether `POST /orders/{id}/credit-notes/{creditNoteId}/reverse` would reverse it: a credit note or credit record on the live invoice, for goodwill or with no goods, not reversed yet. The server's rule, like `sendable`."
+          description: "Whether `POST /orders/{id}/credit-notes/{creditNoteId}/reverse` would reverse it: a credit note or credit record issued by hand on the live invoice, for goodwill or for goods credited twice, not reversed yet, while the refunds have not returned the whole payment. The server's rule, like `sendable`."
+        duplicate:
+          type: object
+          additionalProperties: false
+          required:
+            - units
+          description: "Why a note for returned goods is `reversible`: a refund credited the same goods too, in more units than the returns recorded as back. Present only on such a row."
+          properties:
+            units:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - productId
+                  - title
+                  - credited
+                  - back
+                properties:
+                  productId:
+                    $ref: "#/components/schemas/Id"
+                  title:
+                    type: string
+                    description: The product's title as frozen on a note issued by hand.
+                  credited:
+                    type: integer
+                    minimum: 1
+                    description: Units on notes by hand plus the units the refunds name.
+                  back:
+                    type: integer
+                    minimum: 0
+                    description: Units the returns show came back, or were cancelled before shipping.
+        issueAgain:
+          type: array
+          description: Goods to issue again by hand, as returned goods, once this note is reversed. Present only when `reversible` is true; empty when there are none.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - title
+              - quantity
+            properties:
+              title:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+        issueAgainAmount:
+          $ref: "#/components/schemas/NonNegativeDecimalAmount"
+          description: What to issue again by hand as goodwill once this note is reversed, on top of `issueAgain`. Present only when `reversible` is true; `0.00` when nothing.
+        accountantFirst:
+          type: array
+          description: "Why staff ask the accountant before they reverse. Present only when `reversible` is true; empty when there is no reason. `moved_rate`: part of a refund's note sits on another VAT rate. `several_rates`: an amount is to be issued again on an invoice of several VAT rates. `bank_kept`: a lost dispute left money with the bank. `other_notes`: nothing is to be issued again, though other notes by hand still stand on an order with a refund."
+          items:
+            type: string
+            enum:
+              - moved_rate
+              - several_rates
+              - bank_kept
+              - other_notes
     DebitNoteSummary:
       type: object
       additionalProperties: false
@@ -30028,8 +30088,7 @@ components:
           description: Units on those orders.
         unitsReversed:
           type: integer
-          minimum: 0
-          description: Refunded units - the units on the credit documents issued in the period, dated by the document. A refund that names no product (goodwill) adds none.
+          description: Refunded units - the units on the credit documents issued in the period, dated by the document, less the units a debit note put back; it can be below 0. A refund that names no product (goodwill) adds none.
         netUnits:
           type: integer
           description: "`unitsOrdered` minus `unitsReversed`."
@@ -30168,12 +30227,11 @@ components:
           minimum: 0
         unitsReversed:
           type: integer
-          minimum: 0
         netUnits:
           type: integer
         netSales:
           $ref: "#/components/schemas/DecimalAmount"
-          description: Net of VAT, from the frozen line price and rate, less the credit documents' net for the product.
+          description: Net of VAT, from the frozen line price and rate, less the credit documents' net for the product (debit notes put it back).
     ProductStats:
       type: object
       additionalProperties: false
@@ -30206,7 +30264,6 @@ components:
           minimum: 0
         unitsReversed:
           type: integer
-          minimum: 0
     ProductSeries:
       type: object
       additionalProperties: false
@@ -30248,10 +30305,9 @@ components:
           minimum: 0
         unitsReversed:
           type: integer
-          minimum: 0
         netSales:
           $ref: "#/components/schemas/DecimalAmount"
-          description: Net of VAT, less the credit documents' net for the category.
+          description: Net of VAT, less the credit documents' net for the category (debit notes put it back).
     CategoryStats:
       type: object
       additionalProperties: false
@@ -33226,7 +33282,7 @@ components:
                 description: "The whole note's gross, a decimal: what reversing it cancels."
               reversible:
                 type: boolean
-                description: Whether staff can reverse the note in the app.
+                description: Whether the fix's three steps cover this note (reverse it, fix, issue it again). False for a note for returned goods, also where the order page offers Reverse.
         adjustment:
           type: string
           description: Signed gross of the invoice's own adjustment line on that row; absent when it has none.
@@ -33849,7 +33905,7 @@ x-error-codes:
     description: The order exists but has no such credit note.
   ORDER_CREDIT_NOTE_NOT_REVERSIBLE:
     status: 409
-    description: "The credit note cannot be reversed in the app: it is not on the live invoice, or it is for returned goods or a refund."
+    description: "The credit note cannot be reversed in the app: it is not on the live invoice, it belongs to a refund, its goods were not credited twice, the refunds returned the whole payment, or a refund's note is still on its way."
   ORDER_DEBIT_NOTE_NOT_ISSUED:
     status: 404
     description: The order exists but has no such debit note.
