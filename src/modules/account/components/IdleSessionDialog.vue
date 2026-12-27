@@ -23,6 +23,11 @@ import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
 import { useFullscreenDialog } from '@/ui/composables/use-fullscreen-dialog.ts';
 import { useCredentialStore } from '../stores/credential.ts';
+import {
+    hidePageUntilNext,
+    offerToFinishSignOut,
+    whileSigningOut
+} from '../unfinished-sign-out.ts';
 
 /**
  * Translation function.
@@ -56,8 +61,9 @@ const router = useRouter();
 /**
  * A staff session that ended for inactivity: a toast with the sentence that says why, then a
  * forced `replace` to the same address, which runs the route guard again (a protected page goes to
- * login, a public one stays). Lives here, not in the shell: this dialog is always mounted, and the
- * clock is this module's.
+ * login). `app/router/fresh-page.ts` turns that navigation into a page load, and carries the
+ * message over. Lives here, not in the shell: this dialog is always mounted, and the clock is
+ * this module's.
  */
 watch(idleSignal, () => {
     useNotificationsStore().addMessage(t('idle-session.ended'));
@@ -170,9 +176,13 @@ const dismiss = () => {
 };
 
 /**
- * The visitor chose to leave instead.
+ * The visitor chose to leave instead: the page goes at once, and a sign-out the server did not
+ * confirm is offered again.
  */
-const leave = () => session.logout();
+const leave = () => {
+    hidePageUntilNext(router);
+    return whileSigningOut(session.logout()).catch(() => offerToFinishSignOut(router));
+};
 
 onMounted(() => {
     ticker = setInterval(tick, 1000);

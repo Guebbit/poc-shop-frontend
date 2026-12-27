@@ -88,7 +88,10 @@ describe('FR20 · My staff session idled out with a form open', () => {
             // Enabled again only once the reload is over; checking before it starts would pass too early.
             cy.get('[data-test=product-price-field] input').should('not.be.disabled').clear();
             cy.get('[data-test=product-price-field] input').type(LOST_PRICE);
-            cy.travelEverywhere(31 * MINUTE_MS);
+            // The session ending loads the page afresh.
+            cy.throughFreshPage(() => {
+                cy.travelEverywhere(31 * MINUTE_MS);
+            });
             cy.get('#login-page').should('exist');
             cy.location('search').then((search) => {
                 expect(decodeURIComponent(search)).to.include(`continue=${editPath}`);

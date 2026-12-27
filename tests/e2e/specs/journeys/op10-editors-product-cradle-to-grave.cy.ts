@@ -15,9 +15,7 @@
 
 import { eventually, refusedWith } from '../../../support/e2e/steps';
 import { loginDevice } from '../../../support/e2e/harness';
-
-/** A value unique per run, so two specs on one backend cannot collide. */
-const unique = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../support/e2e/unique';
 
 /** The slice of a product this story reads. */
 interface ProductLike {

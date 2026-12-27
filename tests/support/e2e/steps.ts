@@ -6,6 +6,7 @@ import { mailAbout } from '../../../scripts/e2e/mail-filters';
 import type { MailedEmail } from '../../../scripts/e2e/mail-message';
 import type { E2ERole } from '../scenario-description';
 import { requestAsDevice, type Device, type DeviceResponse } from './harness';
+import { unique } from './unique';
 
 export { cents, sumCents } from '../../../scripts/e2e/cents';
 
@@ -514,9 +515,7 @@ export const preorderOnSale = (options: {
         .apiAs<{ id: string }>('editor', 'POST', '/products', {
             price: '19.90',
             releaseDate: releaseDateIn(options.releaseInDays),
-            title:
-                options.title ??
-                `preorder ${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`
+            title: options.title ?? `preorder ${unique()}`
         })
         .then((product) => {
             const id = String(product?.id);

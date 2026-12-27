@@ -23,8 +23,9 @@ import {
     logoutAll as apiLogoutAll,
     touchSession as apiTouchSession
 } from '@api';
+import { ERROR_CODES } from '@api/error-codes';
 import { loadConfig } from '@/infrastructure/config.ts';
-import { isObjectRecord } from '@/infrastructure/http/envelope.ts';
+import { getFirstApiError, isObjectRecord } from '@/infrastructure/http/envelope.ts';
 import { clearEtags } from '@/infrastructure/http/etag.ts';
 import { asPassive } from '@/infrastructure/http/passive.ts';
 import { useSessionStore } from '@/infrastructure/session.ts';
@@ -526,7 +527,8 @@ export const useCredentialStore = defineStore('credential', () => {
      * Reacts to another tab's broadcast: a `login` re-reads the shared session, a `logout`
      * clears this tab's session locally without echoing the message back, so two tabs cannot
      * ping-pong it. A `logout` also tells the shell the rules just emptied, so the page on
-     * screen is checked again: a private one goes to sign-in, a public one stays.
+     * screen is checked again: a private one goes to sign-in, a public one is loaded afresh
+     * (`src/app/router/fresh-page.ts`).
      */
     const onBroadcast = (event: MessageEvent<unknown>) => {
         /**
@@ -587,32 +589,45 @@ export const useCredentialStore = defineStore('credential', () => {
     };
 
     /**
-     * Ends THIS session only: the refresh cookie's token is revoked server-side and local state is
-     * cleared. Other devices keep their own tokens — `logoutAll` is the one that ends everything.
+     * Signs out through one of the two calls below, once a refresh in flight has settled: the server
+     * rotates the refresh cookie on every renewal, and revoking too early can leave a rotated cookie
+     * behind, unrevoked.
      *
-     * Waits out an in-flight refresh first  — the server rotates the refresh cookie on every
-     * renewal, and revoking too early can race a renewal already under way into leaving a rotated
-     * cookie behind, unrevoked.
+     * Local state clears even when the call fails (a network error, a 5xx): a visitor who asked to
+     * sign out sees themselves signed out on THIS device whether or not the server could be reached,
+     * and `unconfirmedEnd` says the server did not confirm. Two failures change nothing here:
      *
-     * Local state clears even when the API call fails (a network error, a 5xx): a visitor who
-     * asked to sign out sees themselves signed out on THIS device regardless of whether the
-     * server could be reached — the caller reports that failure, this store does not swallow it.
+     * - the password question was closed (`REAUTH_REQUIRED`): the server did nothing;
+     * - the session ended by itself meanwhile: its own notice and fresh page are on their way.
      *
-     * @returns A promise resolving once the API call succeeds, or rejecting with its error —
-     *  either way, after local state has already cleared.
+     * @param call - The request that revokes the session, or all of them.
+     * @returns A promise resolving once the call succeeds, or rejecting with its error; local state
+     *  has cleared by then, except after the two failures above.
      */
-    const logout = () =>
-        (refreshInFlight ?? Promise.resolve()).then(() => apiLogout()).finally(clearSession);
+    const signOutWith = (call: () => Promise<void>) =>
+        (refreshInFlight ?? Promise.resolve()).then(() => {
+            const epochAtStart = sessionEpoch.value;
+            return call().then(clearSession, (error: unknown) => {
+                const isStillSignedIn =
+                    getFirstApiError(error)?.code === ERROR_CODES.REAUTH_REQUIRED;
+                if (!isStillSignedIn && epochAtStart === sessionEpoch.value) {
+                    useSessionStore().unconfirmedEnd = true;
+                    clearSession();
+                }
+                throw error;
+            });
+        });
 
     /**
-     * Ends every session for this visitor, server-side and locally. Same in-flight-refresh wait
-     * and same fails-closed-on-local-state guarantee as {@link logout}.
-     *
-     * @returns A promise resolving once the API call succeeds, or rejecting with its error —
-     *  either way, after local state has already cleared.
+     * Ends THIS session only: the refresh cookie's token is revoked server-side. Other devices keep
+     * their own tokens; `logoutAll` is the one that ends everything.
      */
-    const logoutAll = () =>
-        (refreshInFlight ?? Promise.resolve()).then(() => apiLogoutAll()).finally(clearSession);
+    const logout = () => signOutWith(() => apiLogout());
+
+    /**
+     * Ends every session for this visitor, server-side and locally.
+     */
+    const logoutAll = () => signOutWith(() => apiLogoutAll());
 
     return {
         accessToken,

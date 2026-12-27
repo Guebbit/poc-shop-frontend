@@ -7,6 +7,7 @@
  * buyable, and the staff list's sale-status filter finds it. The checkout side of these flags is
  * CU10's.
  */
+import { unique } from '../../../support/e2e/unique';
 
 /** The slice of a product this story reads. */
 interface FlagsLike {
@@ -15,9 +16,6 @@ interface FlagsLike {
     noWithdrawal?: boolean;
     purchasable?: boolean;
 }
-
-/** A value unique per run, so two specs on one backend cannot collide. */
-const unique = (): string => `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
 
 /**
  * The editor creates a product through the form with one switch flipped, and lands on its page.

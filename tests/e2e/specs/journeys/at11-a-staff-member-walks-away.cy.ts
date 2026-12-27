@@ -88,7 +88,9 @@ describe('AT11 · A staff member walks away', () => {
 
         cy.step('ignored, the tab is signed out and sent to login, remembering the page');
         cy.navigateViaMenu('account', '/en/profile');
-        cy.travelEverywhere(PAST_IDLE_MS);
+        cy.throughFreshPage(() => {
+            cy.travelEverywhere(PAST_IDLE_MS);
+        });
         cy.contains(ENDED).should('exist');
         cy.url().should('include', '/login').and('include', 'continue');
         cy.get('[data-test=user-menu]').should('not.exist');
@@ -115,7 +117,9 @@ describe('AT11 · A staff member walks away', () => {
             cy.get(DIALOG).should('not.exist');
 
             cy.step('the next click is refused as idle, and the page says so');
-            cy.navigateViaMenu('account', '/en/profile');
+            cy.throughFreshPage(() => {
+                cy.navigateViaMenu('account', '/en/profile');
+            });
             cy.contains(ENDED).should('exist');
             cy.get('#login-page').should('exist');
 
@@ -140,8 +144,30 @@ describe('AT11 · A staff member walks away', () => {
         cy.loginAs('manager');
         cy.travelEverywhere(BEFORE_WARNING_MS + INTO_WARNING_MS);
         cy.get(DIALOG).should('be.visible');
-        cy.get('[data-test=idle-session-leave]').click();
+        cy.throughFreshPage(() => {
+            cy.get('[data-test=idle-session-leave]').click();
+        });
         cy.get('[data-test=nav-login-link]').should('exist');
         cy.get('[data-test=user-menu]').should('not.exist');
+    });
+
+    it('"Sign out" in the prompt takes the page away even when the server does not answer', () => {
+        cy.loginAs('manager');
+        cy.trackNetwork();
+        cy.visit('/en/profile');
+        cy.get('#profile-page').should('exist');
+        // A read still running when the clocks jump would count as activity and reset them.
+        cy.settleNetwork();
+        cy.travelEverywhere(BEFORE_WARNING_MS + INTO_WARNING_MS);
+        cy.get(DIALOG).should('be.visible');
+        cy.intercept('POST', '**/account/logout', { forceNetworkError: true });
+
+        cy.get('[data-test=idle-session-leave]').click();
+
+        cy.get('#profile-page').should('not.exist');
+        cy.get(DIALOG).should('not.exist');
+        cy.get('[data-test=app-dialog-message]')
+            .should('be.visible')
+            .and('contain.text', 'You may still be signed in on this device.');
     });
 });

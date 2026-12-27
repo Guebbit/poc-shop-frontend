@@ -5,9 +5,7 @@
  * validation error on a tab that is not selected still showing on the tab itself.
  */
 import { applyViewport } from '../../../../../tests/support/e2e/apply-viewport';
-
-/** A value unique enough per run that two specs racing the same backend cannot collide. */
-const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../../../tests/support/e2e/unique';
 
 describe('Product write surface', () => {
     beforeEach(() => {

@@ -101,13 +101,15 @@ describe('PaymentsList — the tabs', () => {
         const wrapper = await mountAt('/en/sales/payments');
 
         await wrapper.get('[data-test="payments-tab-refunds"]').trigger('click');
-        await flushPromises();
-        expect(router.currentRoute.value.query.tab).toBe('refunds');
-        expect(wrapper.get('[data-test="refunds-body"]').isVisible()).toBe(true);
+        await vi.waitFor(() => {
+            expect(router.currentRoute.value.query.tab).toBe('refunds');
+            expect(wrapper.get('[data-test="refunds-body"]').isVisible()).toBe(true);
+        });
 
         await wrapper.get('[data-test="payments-tab-all"]').trigger('click');
-        await flushPromises();
-        expect(router.currentRoute.value.query.tab).toBeUndefined();
+        await vi.waitFor(() => {
+            expect(router.currentRoute.value.query.tab).toBeUndefined();
+        });
     });
 });
 

@@ -4,7 +4,7 @@
  * tab only needs the page's own key), how the tab and the product filter land in and come out of the
  * URL, and the hand-off from the products tab to the orders tab. The tab bodies are stubbed.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
@@ -93,10 +93,11 @@ describe('PreordersBoard tabs', () => {
             return wrapper
                 .get('[data-test=preorders-tab-products]')
                 .trigger('click')
-                .then(flushPromises)
-                .then(() => {
-                    expect(router.currentRoute.value.query.tab).toBeUndefined();
-                });
+                .then(() =>
+                    vi.waitFor(() => {
+                        expect(router.currentRoute.value.query.tab).toBeUndefined();
+                    })
+                );
         }));
 });
 
@@ -114,7 +115,7 @@ describe('PreordersBoard product filter', () => {
                 'p1',
                 'Desk'
             );
-            return flushPromises().then(() => {
+            return vi.waitFor(() => {
                 const body = wrapper.get('[data-test=orders-body]');
 
                 expect(body.attributes('data-product')).toBe('p1');
@@ -129,7 +130,7 @@ describe('PreordersBoard product filter', () => {
     it('forgets the product when the orders tab lets it go', () =>
         mountAt('/en/sales/preorders?tab=orders&productId=p7', BOTH).then((wrapper) => {
             emitOn(wrapper.findComponent({ name: 'PreorderFulfillmentTable' }), 'clearProduct');
-            return flushPromises().then(() => {
+            return vi.waitFor(() => {
                 expect(
                     wrapper.get('[data-test=orders-body]').attributes('data-product')
                 ).toBeUndefined();

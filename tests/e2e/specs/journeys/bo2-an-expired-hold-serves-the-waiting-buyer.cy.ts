@@ -11,12 +11,10 @@
  * selectors nudged.
  */
 import { checkoutAs, eventually } from '../../../support/e2e/steps';
+import { unique } from '../../../support/e2e/unique';
 
 /** One hour in milliseconds, for the clock jump. */
 const HOUR_MS = 3_600_000;
-
-/** A value unique per run, so two specs on one backend cannot collide. */
-const unique = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
 /** The slice of an order this story reads. */
 interface OrderLike {

@@ -22,6 +22,7 @@ import App from './App.vue';
 import router from '@/app/router';
 import { handleUncaughtVueError } from '@/app/vue-error-handler.ts';
 import { forgetQueriesOnViewerChange } from '@/app/forget-viewer-queries.ts';
+import { loadFreshPageWhenNobody } from '@/app/router/fresh-page.ts';
 
 /**
  * Global CSS
@@ -35,7 +36,7 @@ import '@/styles/main.css';
 import vuetify from '@/ui/vuetify/index.ts';
 import { logger } from '@/infrastructure/utils/logger.ts';
 import { registerSessionCredential, useSessionStore } from '@/infrastructure/session.ts';
-import { loadResponseSchemas } from '@/infrastructure/http/response-schema-map.ts';
+import { loadResponseSchemas } from '@/infrastructure/http/response-schema-lookup.ts';
 import { shouldValidateResponses } from '@/infrastructure/http/validate.ts';
 import { installHttpInterceptors } from '@/infrastructure/http/install.ts';
 import { onLocaleLoadError, registerLocaleContributors } from '@/i18n';
@@ -219,6 +220,9 @@ const bootstrapApp = () =>
              * leaves or is replaced. Registered before the watch below, so it runs first.
              */
             forgetQueriesOnViewerChange(router);
+
+            /** A session that ends, in any tab, ends its page too: the next person gets a fresh one. */
+            loadFreshPageWhenNobody(router);
 
             /**
              * The language manifest differs per caller (staff also see draft languages), but the

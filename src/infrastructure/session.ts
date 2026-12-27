@@ -232,6 +232,19 @@ export const useSessionStore = defineStore('session', () => {
     const expiredSignal = ref(0);
 
     /**
+     * Whether the last session ended on a sign-out the server did not confirm (offline, an error).
+     * No fresh page is loaded: the module that signs out says so and offers to try again.
+     */
+    const unconfirmedEnd = ref(false);
+
+    /**
+     * Whether a session just ended and a fresh page is on its way, or a sign-out is under way or
+     * unfinished. `LayoutDefault.vue` takes the page off the screen meanwhile. Written by
+     * `app/router/fresh-page.ts` and the account module's `unfinished-sign-out.ts`.
+     */
+    const isEnding = ref(false);
+
+    /**
      * Bumped each time the credential lands new rules on a live session. `LayoutDefault.vue`
      * watches it to re-check the page on screen against them.
      */
@@ -339,6 +352,7 @@ export const useSessionStore = defineStore('session', () => {
      *  (a profile write): the rules already held stay.
      */
     const setViewer = (nextViewer?: SessionViewer, abilities?: PackedAbilities) => {
+        if (nextViewer) unconfirmedEnd.value = false;
         viewer.value = nextViewer;
         if (!nextViewer) {
             setAbilities();
@@ -373,6 +387,8 @@ export const useSessionStore = defineStore('session', () => {
         viewer,
         isAuth,
         expiredSignal,
+        unconfirmedEnd,
+        isEnding,
         abilitiesSignal,
         setViewer,
         signalExpired,

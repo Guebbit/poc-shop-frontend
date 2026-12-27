@@ -126,7 +126,10 @@ describe('FR5 · Shopping on a phone', () => {
         cy.step('logs out through the drawer, which then offers login again');
         dismissToasts();
         openDrawer();
-        cy.contains(`${DRAWER} [role=button]`, 'Logout').tap();
+        // A sign-out loads the page afresh.
+        cy.throughFreshPage(() => {
+            cy.contains(`${DRAWER} [role=button]`, 'Logout').tap();
+        });
         /**
          * The drawer closes with the navigation; a tap on the hamburger sent before that would
          * toggle it shut again instead of opening it.

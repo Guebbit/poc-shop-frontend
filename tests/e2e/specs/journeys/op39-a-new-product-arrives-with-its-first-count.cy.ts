@@ -7,9 +7,7 @@
  * "Received" row for it. Only what holds however the two calls are made is asserted: the field on
  * screen and the stock that results.
  */
-
-/** A value unique per run, so two specs on one backend cannot collide. */
-const unique = (): string => `${String(Date.now())}-${String(Math.floor(Math.random() * 1000))}`;
+import { unique } from '../../../support/e2e/unique';
 
 describe('OP39 · A new product arrives with its first count', () => {
     beforeEach(() => {

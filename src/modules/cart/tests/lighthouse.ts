@@ -20,7 +20,12 @@ const addRichProduct = (page: Page, context: PrepareContext): Promise<void> =>
          * https://pptr.dev/api/puppeteer.page.waitforselector
          */
         .then(() => page.waitForSelector('[data-test=add-to-cart]'))
-        .then(() => page.click('[data-test=add-to-cart]'))
+        // Click the element itself: a coordinate click can land on the analytics consent banner.
+        .then(() =>
+            page.$eval('[data-test=add-to-cart]', (button) => {
+                button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            })
+        )
         /**
          * The add is a store write, and a request for a signed-in shopper: wait until the network
          * is quiet. A signed-in page polls (notifications, stock) and may never be quiet, so five

@@ -26,6 +26,7 @@ import { declaredAuditFlags } from '@/kernel/audit-flags.ts';
 import { EMPTY_VALUE, formatDateTime } from '@/infrastructure/utils/formatters.ts';
 import { useAnyFilterChoice } from '@/ui/composables/use-any-filter-choice.ts';
 import { useListUrlState } from '@/ui/composables/use-list-url-state.ts';
+import { toKeyName, writeKeyName } from '@/infrastructure/utils/credential-name.ts';
 
 /**
  * i18n translator for this component's template and messages.
@@ -114,31 +115,30 @@ const { sync: syncUrl } = useListUrlState({
     }
 });
 
-/**
- * A pasted whole key or personal token (`sk_` or `pat_`, then 8, `_` and the secret) cut to its
- * public name: the prefix and the 8. The name is all the trail stores, and the secret must not land
- * in the address bar, the browser's history or a request log.
- *
- * A paste often carries a space or a newline, so the value is trimmed first.
- *
- * @param value - What the visitor typed or a link carried.
- * @returns The trimmed value, or the public name when it was a whole credential.
- */
-const toKeyName = (value?: string) => {
-    const trimmed = value?.trim();
-    // Group 1 is the public name, which the capture bounds: `.{8}` then the `_` that starts the secret.
-    return trimmed?.match(/^((?:sk|pat)_.{8})_/)?.[1] ?? trimmed;
-};
+// A link that carries a whole key starts on its name only, and the address loses the secret.
+// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it is the link that opened the page
+const openedCredential = filters.value.credential;
 
-// A link that carries a whole key starts on its name only.
-// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
-filters.value.credential = toKeyName(filters.value.credential);
+const openedName = toKeyName(openedCredential);
+
+if (openedName !== openedCredential) {
+    filters.value.credential = openedName;
+    syncUrl();
+}
 
 // A link without a `target` still starts a record's own history on that record.
 // eslint-disable-next-line vue/no-ref-object-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
 if (filters.value.target === undefined && props.endpoint === 'tenant' && props.target)
     // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- read once on purpose: it seeds a form that owns its state afterwards
     filters.value.target = props.target;
+
+/**
+ * The credential box's value, cut before it reaches the filters: the URL helper writes them into
+ * the address on every page change, searched or not.
+ *
+ * @param value - What was typed or pasted.
+ */
+const setCredential = (value: string) => writeKeyName(filters.value, value);
 
 /**
  * Reads the page the criteria and page state name.
@@ -241,8 +241,6 @@ const tableHeaders = computed<CoreDataTableHeader<AuditEntryItem>[]>(() => [
 const handleSearch = () => {
     // Back to the first page: the previous page number belongs to the previous result set.
     page.value = 1;
-    // Before the URL and the request: a pasted whole key leaves the field as its name.
-    filters.value.credential = toKeyName(filters.value.credential);
     syncUrl();
     return load();
 };
@@ -353,13 +351,14 @@ void load();
                     />
                     <v-text-field
                         v-if="isTenant"
-                        v-model="filters.credential"
+                        :model-value="filters.credential ?? ''"
                         type="text"
                         name="credential"
                         autocomplete="off"
                         data-test="filter-credential"
                         :label="t('admin-page.audit-filter-credential')"
                         hide-details
+                        @update:model-value="setCredential"
                     />
                     <v-select
                         v-if="isTenant && auditFlags.length > 0"

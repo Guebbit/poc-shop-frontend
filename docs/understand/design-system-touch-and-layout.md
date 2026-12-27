@@ -28,6 +28,17 @@ A form or step dialog sits in `DialogShell` (`src/ui/organisms/DialogShell.vue`)
 `:fullscreen`, names the dialog by its heading and hands focus back to the opener. `DialogHost.vue`
 stays its own `v-dialog` on purpose.
 
+Toasts stand at the bottom. While the consent banner is open they move to the top, and from 600 px up
+they also do while a dialog is open; below that a dialog makes room for them at its end. So they
+never lie on its buttons (`.toast-stack` and `.dialog-content` in `src/styles/main.css`).
+
+The consent banner covers the bottom of the screen until it is answered, so what ends there keeps its
+height free: the banner publishes it as `--consent-reserve`, the page gets longer by it below the
+footer, a focused control stops above it, and the phone drawer's list ends where the banner starts
+(`.page-end`, `.phone-drawer` and `scroll-padding-bottom` in `src/styles/main.css`). The page's room
+sits below the full-height layout, not inside the footer, so nothing on screen moves when the banner
+appears. A new box fixed to the bottom edge needs the same room.
+
 ## Breakpoints, viewport bands and layout invariants
 
 Where the layout changes, and the rules a page has to keep at every width. The sweep that checks

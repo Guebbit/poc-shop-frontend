@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Mock } from 'vitest';
+import { watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import * as schemas from '@api/schemas';
 import { contractBody } from '../../../../tests/support/unit/orval-fixture-schema.ts';
@@ -368,6 +369,28 @@ describe.each(['logout', 'logoutAll'] as const)('%s fails open', (method) => {
             });
     });
 
+    it('tells the shell the server did not confirm it, before the viewer goes, until the next sign-in', () => {
+        const mock = method === 'logout' ? logoutMock : logoutAllMock;
+        mock.mockRejectedValue(new Error('network error'));
+        const store = signedIn();
+        const session = useSessionStore();
+        const seen: boolean[] = [];
+        watch(
+            () => session.viewer?.id,
+            () => {
+                seen.push(session.unconfirmedEnd);
+            },
+            { flush: 'sync' }
+        );
+
+        return (store[method]() as Promise<unknown>)
+            .catch(() => undefined)
+            .then(() => {
+                session.setViewer({ id: 'next', email: 'b@b.c' });
+                expect(seen).toEqual([true, false]);
+            });
+    });
+
     it('still rejects with the original error, so a caller can report the failure', () => {
         const mock = method === 'logout' ? logoutMock : logoutAllMock;
         const error = new Error('network error');
@@ -383,7 +406,35 @@ describe.each(['logout', 'logoutAll'] as const)('%s fails open', (method) => {
 
         return (store[method]() as Promise<unknown>).then(() => {
             expect(useSessionStore().isAuth).toBe(false);
+            expect(useSessionStore().unconfirmedEnd).toBe(false);
         });
+    });
+});
+
+describe("a sign-out from every device that is not this session's end", () => {
+    it('changes nothing when the password question is closed', async () => {
+        const closed = aProblem(401, [{ code: 'REAUTH_REQUIRED', message: 'Prove it is you' }]);
+        logoutAllMock.mockRejectedValue(closed);
+        const store = signedIn();
+
+        await expect(store.logoutAll()).rejects.toBe(closed);
+
+        expect(useSessionStore().isAuth).toBe(true);
+        expect(store.accessToken).toBe('token');
+        expect(useSessionStore().unconfirmedEnd).toBe(false);
+    });
+
+    it('is not an unfinished sign-out when the session expired by itself meanwhile', async () => {
+        const store = signedIn();
+        logoutAllMock.mockImplementation(() => {
+            store.signalExpired();
+            return Promise.reject(new Error('unauthorized'));
+        });
+
+        await expect(store.logoutAll()).rejects.toThrow('unauthorized');
+
+        expect(useSessionStore().isAuth).toBe(false);
+        expect(useSessionStore().unconfirmedEnd).toBe(false);
     });
 });
 

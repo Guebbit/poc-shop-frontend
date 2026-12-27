@@ -2,8 +2,8 @@
 /**
  * @module
  * FR11 · One device, two people. A customer fills the cart and saves products, logs out, and a
- * second person signs in on the same tab, with no reload in between. The bar's count and total and
- * the hearts have to be the second person's own: nothing the first one left in memory may show.
+ * second person signs in on the same tab. The bar's count and total and the hearts have to be the
+ * second person's own: nothing the first one left in memory may show.
  *
  * Then the other half of "shared device": a logout in another tab reaches this one over the
  * `session` BroadcastChannel. The spec posts that message itself, standing in for the other tab.
@@ -57,7 +57,10 @@ describe('FR11 · One device, two people', () => {
         cy.get('[data-test=nav-badge]').should('contain.text', '1');
 
         cy.step('another tab logs out: this one is signed out and the cart leaves the bar');
-        otherTab.post({ type: 'logout' });
+        // A sign-out loads the page afresh.
+        cy.throughFreshPage(() => {
+            otherTab.post({ type: 'logout' });
+        });
         cy.get('[data-test=nav-login-link]').should('exist');
         cy.get('[data-test=nav-badge]').should('not.exist');
         // The guest's own cart is theirs to fill, and the second person's lines are not in it.

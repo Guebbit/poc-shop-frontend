@@ -14,8 +14,10 @@ export default {
  * Public confirm page for an email change: the token mailed to the NEW address is the credential.
  * The server checks it as a different token type from the verify-email confirm, never the
  * other's, but the form is the same `LinkTokenConfirmCard`.
- * Success lands on Home, where a live session shows the new address.
+ * The server ends every session when the address swaps, this tab's included: the next sign-in
+ * uses the new address.
  */
+import { useSessionStore } from '@/infrastructure/session.ts';
 import { useAccountProfileStore } from '../stores/profile.ts';
 import LinkTokenConfirmCard from '../components/LinkTokenConfirmCard.vue';
 
@@ -23,6 +25,11 @@ import LinkTokenConfirmCard from '../components/LinkTokenConfirmCard.vue';
  * Confirms the new address against the emailed token.
  */
 const { confirmEmailChange } = useAccountProfileStore();
+
+/**
+ * Login once this tab holds no session; Home for somebody else who is signed in here.
+ */
+const successRoute = () => (useSessionStore().isAuth ? 'Home' : 'Login');
 
 /**
  * This page's translation keys.
@@ -51,7 +58,7 @@ const testIds = {
             :copy="copy"
             :test-ids="testIds"
             :spend="confirmEmailChange"
-            success-route="Home"
+            :success-route="successRoute"
         />
     </div>
 </template>

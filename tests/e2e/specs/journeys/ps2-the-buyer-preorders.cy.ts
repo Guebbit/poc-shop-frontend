@@ -19,9 +19,7 @@ import {
     releaseDateIn,
     addOpenProductToCart
 } from '../../../support/e2e/steps';
-
-/** A value unique per run, so two specs on one backend cannot collide. */
-const unique = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+import { unique } from '../../../support/e2e/unique';
 
 /** The slice of an order this story reads. */
 interface OrderLike {

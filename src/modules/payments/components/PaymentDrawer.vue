@@ -326,6 +326,7 @@ const handleSyncRefunds = singleFlight(() => {
         v-model="open"
         temporary
         location="end"
+        class="phone-drawer"
         :width="drawerWidth"
         :aria-label="t('payments-list-page.drawer-label')"
         data-test="payment-drawer"

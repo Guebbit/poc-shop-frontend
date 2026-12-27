@@ -7,6 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { createPinia } from 'pinia';
 import UserPurchaseHoldDialog from '../components/UserPurchaseHoldDialog.vue';
 import { i18n, loadLocale } from '@/i18n';
 import vuetify from '@/ui/vuetify';
@@ -23,7 +24,7 @@ const mountOpen = () => {
     const wrapper = mount(UserPurchaseHoldDialog, {
         props: { modelValue: false, target: { id: 'u1', name: 'ada' } },
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [createPinia(), vuetify, i18n],
             stubs: { VDialog: { template: '<div><slot /></div>' } }
         }
     });
