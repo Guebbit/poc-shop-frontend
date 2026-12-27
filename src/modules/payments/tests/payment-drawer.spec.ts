@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import { useNotificationsStore } from '@guebbit/vue-toolkit';
 import PaymentDrawer from '../components/PaymentDrawer.vue';
 import { usePaymentsStore } from '../store.ts';
 import { useDialogStore } from '@/ui/dialog.ts';
@@ -604,6 +605,22 @@ describe('PaymentDrawer', () => {
 
             expect(cancel).not.toHaveBeenCalled();
             expect(wrapper.find('[data-test="refund-cancel-form"]').exists()).toBe(false);
+        });
+
+        it.each([
+            ['the drawer closes', 'drawer-close'],
+            ['the form is dismissed', 'refund-cancel-dismiss']
+        ])('takes the "fix the errors" notice away when %s', async (_when, control) => {
+            const wrapper = mountDrawer(VOIDABLE);
+            const notifications = useNotificationsStore();
+
+            await wrapper.get('[data-test="drawer-cancel-refund-r-owed"]').trigger('click');
+            await wrapper.get('[data-test="refund-cancel-form"]').trigger('submit');
+            await flushPromises();
+            expect(notifications.messages).toHaveLength(1);
+            await wrapper.get(`[data-test="${control}"]`).trigger('click');
+
+            expect(notifications.messages).toHaveLength(0);
         });
 
         it('shows a refusal in the drawer, which stays open', async () => {

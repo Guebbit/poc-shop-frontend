@@ -748,8 +748,9 @@ describe('useCartStore', () => {
     });
 
     /**
-     * A cart belongs to one person. The store outlives a logout (the tab does), so a second
-     * person signing in on the same tab must not meet the first one's lines in the header.
+     * A cart belongs to one person. A sign-out loads a new page, but the store stays when another
+     * account signs in from another tab, or when the sign-out loaded no page: the next person must
+     * not meet the first one's lines in the header.
      */
     describe('when the person changes', () => {
         it('empties the cart, the badge seed and the pending checkout attempt on logout', () => {

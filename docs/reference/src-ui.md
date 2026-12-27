@@ -53,8 +53,11 @@ is the one flag every dialog binds so it fills the screen below 600 px.
 with no `activator` has nobody for Vuetify to return focus to, so Escape would otherwise drop a
 keyboard user on the page body; every dialog calls it with its open flag, and the
 [FR12 journey](./tests-e2e.md#journeys-—-stories-that-cross-modules) proves it end to end.
+`use-refocus.ts` gives a button its focus back when the browser dropped it on the page body because
+the button was disabled while its request ran; the cart's "Place order" and the credit-note dialog
+call it once the request settled.
 `use-form-notice.ts` hides the "fix the errors" notice once its form is sent again, left, or closed
-with its dialog; the shell and `DialogShell` call it, a form never does.
+with its dialog or drawer; the shell, `DialogShell` and the payment drawer call it, a form never does.
 
 `use-leave-guard.ts` stops a half-typed record form being thrown away: the router's leave hook asks
 through the confirm dialog ("Leave / Stay"), and a tab close or reload gets the browser's own

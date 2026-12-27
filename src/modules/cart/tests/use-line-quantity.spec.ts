@@ -156,6 +156,38 @@ describe('useLineQuantity — the ways a debounce loses data', () => {
         ]);
     });
 
+    it.each(['answers', 'fails'])(
+        'sends a third step for the first one’s number when the first %s during its wait',
+        async (outcome) => {
+            const requests: PromiseWithResolvers<unknown>[] = [];
+            const update = vi.fn((_productId: string, _quantity: number) => {
+                const request = Promise.withResolvers<unknown>();
+                requests.push(request);
+                return request.promise;
+            });
+            const lines = useLineQuantity(update, vi.fn(), DELAY);
+
+            lines.stepQuantity('p1', 2, 1);
+            await vi.advanceTimersByTimeAsync(DELAY);
+            lines.stepQuantity('p1', 2, 1);
+            await vi.advanceTimersByTimeAsync(DELAY);
+            // Back to 3, the number the first request is still carrying.
+            lines.stepQuantity('p1', 2, -1);
+            if (outcome === 'answers') requests[0]?.resolve(undefined);
+            else requests[0]?.reject(new Error('nope'));
+            await vi.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(DELAY);
+
+            expect(update.mock.calls.map(([, quantity]) => quantity)).toEqual([3, 4, 3]);
+            requests[1]?.resolve(undefined);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(lines.isStepPending.value).toBe(true);
+            requests[2]?.resolve(undefined);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(lines.isStepPending.value).toBe(false);
+        }
+    );
+
     it('flushes on unmount rather than cancelling', () => {
         /**
          * A step made and then navigated away from is a change the visitor asked for. Dropping it
